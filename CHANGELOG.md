@@ -8,6 +8,14 @@ public version; this file stays as the concise project history.
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- A connected Lunii V2 (firmware 2.x) is now recognized as such, with its software version, instead of being
+  described as having damaged or unknown information. It stays read-only: Story Studio cannot write to this
+  model yet.
+
 ## [0.9.13] - 2026-11-16
 
 Story Studio 0.9.13 is a quick follow-up to 0.9.12: it fixes saving a new project and adds night mode to the

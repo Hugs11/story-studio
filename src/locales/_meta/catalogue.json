@@ -8338,6 +8338,28 @@
       "status": "ai-reviewed"
     }
   },
+  "lunii.readOnlyModelTitle": {
+    "context": "Catalogue > panneau Lunii en consultation : readOnlyModelTitle",
+    "en": {
+      "sourceHash": "6f75c18e2696",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6f75c18e2696",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.readOnlyModel": {
+    "context": "Catalogue > panneau Lunii en consultation : readOnlyModel",
+    "en": {
+      "sourceHash": "a874afa0b17f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a874afa0b17f",
+      "status": "ai-reviewed"
+    }
+  },
   "lunii.readOnlyVolumeTitle": {
     "context": "Catalogue > panneau Lunii : titre du bandeau quand le système a monté la Lunii en lecture seule (système de fichiers à vérifier)",
     "en": {
