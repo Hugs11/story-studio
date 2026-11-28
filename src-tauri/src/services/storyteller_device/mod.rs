@@ -41,6 +41,8 @@ pub(crate) enum Error {
     OfficialStory,
     UnsafePath,
     UnknownFormat,
+    /// A recognized model Story Studio cannot write to yet (Lunii V2).
+    UnsupportedModel,
     InvalidMetadata,
     MetadataSize,
     InvalidPlaylist,
@@ -102,9 +104,10 @@ impl From<Error> for crate::support::user_message::UserMessage {
             Error::InvalidOrder => codes::STORYTELLER_INVALID_ORDER,
             Error::Disconnected => codes::STORYTELLER_SEND_DISCONNECTED,
             Error::ReadOnly => codes::STORYTELLER_VOLUME_READ_ONLY,
-            Error::UnknownFormat | Error::InvalidMetadata | Error::MetadataSize => {
-                codes::STORYTELLER_READ_ONLY
-            }
+            Error::UnknownFormat
+            | Error::UnsupportedModel
+            | Error::InvalidMetadata
+            | Error::MetadataSize => codes::STORYTELLER_READ_ONLY,
             Error::Busy => codes::STORYTELLER_DEVICE_BUSY,
             Error::Cancelled => codes::STORYTELLER_SEND_CANCELLED,
             Error::InvalidName => codes::STORYTELLER_INVALID_NAME,
@@ -175,6 +178,8 @@ pub(crate) enum ReadOnlyCause {
     /// read-only after a file system error (Linux `errors=remount-ro`), as
     /// after an unplug without ejection: the volume needs a disk check.
     Volume,
+    /// A sound `.md` of a model without write support yet (Lunii V2).
+    Model,
     /// `.md` version, size or public fields are not supported.
     Metadata,
     /// `.pi` cannot be read.
@@ -188,6 +193,8 @@ impl Inventory {
     pub(crate) fn read_only_cause(&self, writable: bool) -> Option<ReadOnlyCause> {
         if !writable {
             Some(ReadOnlyCause::Volume)
+        } else if self.metadata.read_only == Some(Error::UnsupportedModel) {
+            Some(ReadOnlyCause::Model)
         } else if self.metadata.read_only.is_some() {
             Some(ReadOnlyCause::Metadata)
         } else if self.playlist_state == PlaylistState::Unavailable {

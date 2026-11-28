@@ -2123,3 +2123,125 @@ fn untyped_device_gesture_failure_has_a_distinct_code_from_send() {
     assert_eq!(send.code, codes::STORYTELLER_WRITE_FAILED);
     assert_eq!(send.device_fault, Some(true));
 }
+
+/// Synthetic Lunii V2 `.md` (version 3, 512 bytes). The serial is fake and the
+/// device key block is a filler: neither comes from a real device.
+fn v2_md(serial: [u8; 8]) -> Vec<u8> {
+    let mut md = vec![0; 512];
+    md[..2].copy_from_slice(&3u16.to_le_bytes());
+    md[2..6].fill(0xFF);
+    md[6..8].copy_from_slice(&2u16.to_le_bytes());
+    md[8..10].copy_from_slice(&22u16.to_le_bytes());
+    md[10..18].copy_from_slice(&serial);
+    md[0x100..].fill(0xA5);
+    md
+}
+const V2_SERIAL: [u8; 8] = [0x00, 0x12, 0x34, 0x56, 0x78, 0x90, 0x12, 0x34];
+
+#[test]
+fn lunii_v2_is_recognized_listed_and_kept_read_only() {
+    let f = Fixture::new();
+    fs::write(f.root.join(".md"), v2_md(V2_SERIAL)).unwrap();
+    let inventory = f.inventory();
+    assert_eq!(inventory.metadata.version, 3);
+    assert_eq!(inventory.metadata.firmware.as_deref(), Some("2.22"));
+    assert_eq!(inventory.metadata.serial(), Some("12345678901234"));
+    assert_eq!(inventory.metadata.read_only, Some(Error::UnsupportedModel));
+    assert!(!format!("{:?}", inventory.metadata).contains("12345678901234"));
+    // Its stories stay visible; the model, not damage, is the stated cause.
+    assert!(inventory
+        .stories
+        .iter()
+        .any(|s| s.uuid == Some(A) && s.listed));
+    assert_eq!(inventory.read_only_cause(true), Some(ReadOnlyCause::Model));
+    assert_eq!(
+        inventory.read_only_cause(false),
+        Some(ReadOnlyCause::Volume)
+    );
+    for action in [
+        Action::Remove(A),
+        Action::Reorder(vec![B, A]),
+        Action::DeleteOrphan(folder(C)),
+    ] {
+        assert_eq!(f.device().apply(action), Err(Error::UnsupportedModel));
+    }
+    assert!(f.backups().is_empty());
+    // No transport material is ever derived from a V2 `.md`.
+    assert!(matches!(
+        Metadata::read_cipher_material(&f.root),
+        Err(Error::UnsupportedModel)
+    ));
+    let message = crate::support::user_message::UserMessage::from(Error::UnsupportedModel);
+    assert_eq!(
+        message.code,
+        crate::support::user_message::codes::STORYTELLER_READ_ONLY
+    );
+}
+
+#[test]
+fn lunii_v2_serial_is_padded_to_fourteen_digits() {
+    let f = Fixture::new();
+    let mut serial = [0; 8];
+    serial[7] = 0x42;
+    fs::write(f.root.join(".md"), v2_md(serial)).unwrap();
+    assert_eq!(f.inventory().metadata.serial(), Some("00000000000042"));
+}
+
+#[test]
+fn lunii_v2_metadata_with_wrong_size_or_fields_is_refused() {
+    let f = Fixture::new();
+    let valid = v2_md(V2_SERIAL);
+    for (bytes, error) in [
+        (valid[..511].to_vec(), Error::MetadataSize),
+        (
+            {
+                let mut b = valid.clone();
+                b.push(0);
+                b
+            },
+            Error::MetadataSize,
+        ),
+        (
+            {
+                let mut b = valid.clone();
+                b[17] = 0x3A;
+                b
+            },
+            Error::InvalidMetadata,
+        ),
+        (
+            {
+                let mut b = valid.clone();
+                b[10..18].fill(0);
+                b
+            },
+            Error::InvalidMetadata,
+        ),
+        (
+            {
+                let mut b = valid.clone();
+                b[10..18].fill(0xFF);
+                b
+            },
+            Error::InvalidMetadata,
+        ),
+        (
+            {
+                let mut b = valid.clone();
+                b[6..8].fill(0xFF);
+                b
+            },
+            Error::InvalidMetadata,
+        ),
+    ] {
+        fs::write(f.root.join(".md"), bytes).unwrap();
+        let inventory = f.inventory();
+        assert_eq!(inventory.metadata.read_only, Some(error));
+        assert_eq!(inventory.metadata.serial(), None);
+        assert_eq!(
+            inventory.read_only_cause(true),
+            Some(ReadOnlyCause::Metadata)
+        );
+        assert_eq!(f.device().apply(Action::Remove(A)), Err(error));
+    }
+}
