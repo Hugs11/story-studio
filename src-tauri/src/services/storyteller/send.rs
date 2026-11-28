@@ -391,7 +391,7 @@ pub(crate) fn run(
                 };
                 target.require_unchanged(std::time::Duration::from_secs(5))?;
                 enter("device");
-                let cipher = cipher::DeviceCipher::from_metadata(&device.root)?;
+                let cipher = cipher::DeviceCipher::for_writing(&device.root)?;
                 // Shown only when encryption outlasts the delay: a fast one
                 // keeps the previous label instead of flashing a new one.
                 // The failure log names the real step, shown or not.

@@ -41,7 +41,7 @@ Story Studio è in beta: è utilizzabile, ma può ancora presentare bug, casi pa
 
 ## Usare Story Studio con la tua Lunii
 
-La scrittura sul dispositivo (invio, eliminazione, riordino e recupero di audiolibri) è stata testata su una **Lunii V3 con firmware 3.1.5 e 3.3.4**, su Windows, Linux e macOS. Altri modelli e versioni del firmware non sono stati verificati su un dispositivo reale, e un aggiornamento del firmware può cambiare il modo in cui il dispositivo memorizza gli audiolibri.
+La scrittura sul dispositivo (invio, eliminazione, riordino e recupero di audiolibri) è stata testata su una **Lunii V3 con firmware 3.1.5 e 3.3.4**, su Windows, Linux e macOS. Altri modelli e versioni del firmware non sono stati verificati su un dispositivo reale, e un aggiornamento del firmware può cambiare il modo in cui il dispositivo memorizza gli audiolibri. Anche una **Lunii V2 con firmware 2.22** è supportata: invio, eliminazione, riordino, occultamento, denominazione e recupero sono stati testati su un dispositivo reale, su Windows.
 
 - Fai un backup della Lunii prima della prima scrittura e conserva copie dei tuoi audiolibri.
 - Gli audiolibri ufficiali Lunii non vengono mai copiati sul tuo computer.

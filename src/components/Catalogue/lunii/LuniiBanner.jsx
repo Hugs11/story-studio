@@ -20,7 +20,7 @@ export function LuniiBanner({ kind, device, gestures, repairWaiting = false, mar
     Icon = History; tone = 'info'; title = t('catalogue:lunii.resumeTitle'); description = t('catalogue:lunii.resume'); action = t('catalogue:lunii.restore');
   } else if (kind === 'readOnly') {
     // The engine names the cause; the firmware version is never one.
-    const reason = device.readOnlyReason ?? (![6, 7].includes(device.metadataVersion) || !device.firmware ? 'metadata' : null);
+    const reason = device.readOnlyReason ?? (![3, 6, 7].includes(device.metadataVersion) || !device.firmware ? 'metadata' : null);
     if (reason === 'volume') {
       Icon = TriangleAlert; tone = 'warning'; title = t('catalogue:lunii.readOnlyVolumeTitle'); description = t('catalogue:lunii.readOnlyVolume');
     } else if (reason === 'unavailable') {

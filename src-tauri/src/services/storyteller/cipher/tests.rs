@@ -39,6 +39,7 @@ fn nist_sp800_38a_f2_1_four_block_cbc() {
         key: hex("2b7e151628aed2a6abf7158809cf4f3c").try_into().unwrap(),
         iv: hex("000102030405060708090a0b0c0d0e0f").try_into().unwrap(),
         bt: [0; 32],
+        v2_device_key: None,
     };
     let plain = hex(concat!(
         "6bc1bee22e409f96e93d7e117393172a",

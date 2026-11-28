@@ -8,6 +8,22 @@ public version; this file stays as the concise project history.
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- Lunii V2 (firmware 2.x): Story Studio can now send, remove, reorder, hide and name stories, as on a V3.
+  Tested on firmware 2.22. The device's `.md` is never written, a story prepared for another Lunii is
+  never copied, and a story without any image is refused.
+
+### Fixed
+
+- A connected Lunii V2 (firmware 2.x) is now recognized as such, with its software version, instead of being
+  described as having damaged or unknown information.
+- Lunii V2: your creations now show their first screen and can be brought back into the Catalogue, including
+  stories made by other tools whose media files are not named in hexadecimal. Official stories are still
+  never read.
+
 ## [0.9.13] - 2026-11-16
 
 Story Studio 0.9.13 is a quick follow-up to 0.9.12: it fixes saving a new project and adds night mode to the
