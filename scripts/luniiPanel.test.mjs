@@ -80,11 +80,12 @@ test('read-only banner follows the engine cause, never the firmware version', ()
   assert.doesNotMatch(text(render(LuniiBanner, { kind: 'readOnly', device: { ...device, firmware: '3.3.4', metadataVersion: 7 } })), /3\.3\.4|ne connaît pas/);
 });
 
-test('a recognized Lunii V2 is named with its software, not called damaged or unknown', () => {
-  const tree = render(LuniiBanner, { kind: 'readOnly', device: { ...device, firmware: '2.22', metadataVersion: 3, readOnlyReason: 'model' } });
-  assert.match(text(tree), /Lunii V2 : lecture seule/);
-  assert.match(text(tree), /Lunii V2 \(logiciel 2\.22\) est bien reconnue.*rapatrier tes créations.*pas encore écrire sur ce modèle/);
-  assert.doesNotMatch(text(tree), /abîmées ou inconnues/);
+test('a Lunii V2 is a known model: never called damaged or unknown', () => {
+  // A V2 is writable; read-only only for a cause it shares with a V3.
+  const volume = text(render(LuniiBanner, { kind: 'readOnly', device: { ...device, firmware: '2.22', metadataVersion: 3, readOnlyReason: 'volume' } }));
+  assert.doesNotMatch(volume, /abîmées ou inconnues/);
+  const unspecified = text(render(LuniiBanner, { kind: 'readOnly', device: { ...device, firmware: '2.22', metadataVersion: 3 } }));
+  assert.doesNotMatch(unspecified, /abîmées ou inconnues/);
 });
 
 test('S1 is the only empty state offering an action; S2/S19/S18/S17 have their own text', () => {
