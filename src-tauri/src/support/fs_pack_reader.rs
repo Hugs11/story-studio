@@ -219,72 +219,11 @@ pub(crate) fn detect_fs_pack_variant_with(
     }
 }
 
-// XXTEA common key (hardcoded in STUdio)
-const COMMON_KEY: [u8; 16] = [
-    0x91, 0xbd, 0x7a, 0x0a, 0xa7, 0x54, 0x40, 0xa9, 0xbb, 0xd4, 0x9d, 0x6c, 0xe0, 0xdc, 0xc0, 0xe3,
-];
-
-fn xxtea_key() -> [u32; 4] {
-    [
-        u32::from_be_bytes([COMMON_KEY[0], COMMON_KEY[1], COMMON_KEY[2], COMMON_KEY[3]]),
-        u32::from_be_bytes([COMMON_KEY[4], COMMON_KEY[5], COMMON_KEY[6], COMMON_KEY[7]]),
-        u32::from_be_bytes([COMMON_KEY[8], COMMON_KEY[9], COMMON_KEY[10], COMMON_KEY[11]]),
-        u32::from_be_bytes([
-            COMMON_KEY[12],
-            COMMON_KEY[13],
-            COMMON_KEY[14],
-            COMMON_KEY[15],
-        ]),
-    ]
-}
-
-fn xxtea_mx(k: &[u32; 4], e: usize, p: usize, y: u32, z: u32, sum: u32) -> u32 {
-    ((z >> 5 ^ y << 2).wrapping_add(y >> 3 ^ z << 4)) ^ ((sum ^ y).wrapping_add(k[(p & 3) ^ e] ^ z))
-}
-
-fn xxtea_decipher(v: &mut [u32]) {
-    let n = v.len();
-    if n < 2 {
-        return;
-    }
-    let k = xxtea_key();
-    const DELTA: u32 = 0x9e3779b9;
-    let rounds = 1u32 + 52 / n as u32;
-    let mut sum = rounds.wrapping_mul(DELTA);
-    let mut y = v[0];
-    for _ in 0..rounds {
-        let e = ((sum >> 2) & 3) as usize;
-        for p in (1..n).rev() {
-            let z = v[p - 1];
-            let m = xxtea_mx(&k, e, p, y, z, sum);
-            v[p] = v[p].wrapping_sub(m);
-            y = v[p];
-        }
-        let z = v[n - 1];
-        let m = xxtea_mx(&k, e, 0, y, z, sum);
-        v[0] = v[0].wrapping_sub(m);
-        y = v[0];
-        sum = sum.wrapping_sub(DELTA);
-    }
-}
-
 // Mirror of Java XXTEACipher.cipherCommonKey(DECIPHER, data):
 // deciphers min(128, len/4) ints from the first 512 bytes, leaves the rest unchanged.
 // A Lunii V2 enciphers its stories the same way (`storyteller::cipher::StoryReader`).
 pub(crate) fn decipher_common_key(data: &[u8]) -> Vec<u8> {
-    let op = (data.len() / 4).min(128);
-    if op < 2 {
-        return data.to_vec();
-    }
-    let mut v: Vec<u32> = (0..op)
-        .map(|i| u32::from_le_bytes(data[i * 4..i * 4 + 4].try_into().unwrap()))
-        .collect();
-    xxtea_decipher(&mut v);
-    let mut result = data.to_vec();
-    for (i, val) in v.iter().enumerate() {
-        result[i * 4..i * 4 + 4].copy_from_slice(&val.to_le_bytes());
-    }
-    result
+    crate::support::xxtea::decipher_prefix(data, &crate::support::xxtea::common_key())
 }
 
 #[cfg(test)]
@@ -1545,32 +1484,7 @@ pub(crate) mod fs_fixtures {
     /// Test-only inverse of `decipher_common_key`: an encrypted fixture can
     /// only be produced by enciphering, never by the decoder under test.
     pub(crate) fn encipher_common_key(data: &[u8]) -> Vec<u8> {
-        let n = (data.len() / 4).min(128);
-        if n < 2 {
-            return data.to_vec();
-        }
-        let mut v: Vec<u32> = (0..n)
-            .map(|i| u32::from_le_bytes(data[i * 4..i * 4 + 4].try_into().unwrap()))
-            .collect();
-        let k = super::xxtea_key();
-        const DELTA: u32 = 0x9e3779b9;
-        let rounds = 1u32 + 52 / n as u32;
-        let mut sum = 0u32;
-        let mut z = v[n - 1];
-        for _ in 0..rounds {
-            sum = sum.wrapping_add(DELTA);
-            let e = ((sum >> 2) & 3) as usize;
-            for p in 0..n {
-                let y = v[(p + 1) % n];
-                v[p] = v[p].wrapping_add(super::xxtea_mx(&k, e, p, y, z, sum));
-                z = v[p];
-            }
-        }
-        let mut result = data.to_vec();
-        for (i, val) in v.iter().enumerate() {
-            result[i * 4..i * 4 + 4].copy_from_slice(&val.to_le_bytes());
-        }
-        result
+        crate::support::xxtea::encipher_prefix(data, &crate::support::xxtea::common_key())
     }
 
     /// Image and sound of [`write_cleartext_pack`], long enough (more than

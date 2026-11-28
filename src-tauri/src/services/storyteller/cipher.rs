@@ -1,10 +1,15 @@
 //! V3 creation transport, independently implemented from the L8c recipe and
 //! specification-conteuse. AES recipe remains subject to the E4 hardware check.
+//! Lunii V2 transport (XXTEA) checked against the `bt` of every story of a
+//! real V2 (firmware 2.22).
 //! No playlist writes, device discovery or official-story decryption.
 use super::{failure, PlainStory, Result, Scratch};
 use crate::{
     services::storyteller_device::Metadata,
-    support::user_message::{codes, UserMessage},
+    support::{
+        user_message::{codes, UserMessage},
+        xxtea,
+    },
 };
 use aes::{
     cipher::{BlockDecrypt, BlockEncrypt, KeyInit},
@@ -38,6 +43,11 @@ pub(crate) struct EncryptedStory {
 impl EncryptedStory {
     /// Revalidate the target before copying, without exposing key material.
     pub(crate) fn matches_device(&self, root: &Path) -> bool {
+        if self.target.is_v2() {
+            return Metadata::read_v2_material(root).is_ok_and(|(metadata, _, fingerprint)| {
+                metadata == self.target && fingerprint == self.material_fingerprint
+            });
+        }
         Metadata::read_cipher_material(root).is_ok_and(|(metadata, _, _, bt, fingerprint)| {
             metadata == self.target
                 && fingerprint == self.material_fingerprint
@@ -53,7 +63,7 @@ pub(crate) enum StoryReader {
     Device(DeviceCipher),
     /// Lunii V2 (`.md` v3): XXTEA with the public common key over at most the
     /// first 512 bytes, as for STUdio packs. Neither `bt` nor the `.md` key
-    /// block is read, and writing stays refused (`read_cipher_material`).
+    /// block is read: only writing needs them (`DeviceCipher::for_writing`).
     Common,
 }
 impl StoryReader {
@@ -102,6 +112,10 @@ pub(crate) struct DeviceCipher {
     iv: [u8; 16],
     bt: [u8; 32],
     material_fingerprint: [u8; 32],
+    /// Lunii V2 only (`for_writing`): the device key that seals each story's
+    /// `bt`. Indexes and media prefixes
+    /// then use the common key; `key`, `iv` and `bt` above are unused.
+    v2_device_key: Option<[u32; 4]>,
 }
 // Keep existing v6 test vectors and manual manufacturing recipes unchanged.
 #[cfg(test)]
@@ -125,6 +139,33 @@ impl DeviceCipher {
             iv,
             bt,
             material_fingerprint,
+            v2_device_key: None,
+        })
+    }
+    /// Cipher to send a story to this device: the XXTEA transport for a
+    /// Lunii V2, otherwise [`Self::from_metadata`] (V3, AES).
+    pub(crate) fn for_writing(root: &Path) -> Result<Self> {
+        let is_v2 = Metadata::read_public(root)
+            .map_err(|_| UserMessage::new(codes::STORYTELLER_CIPHER_METADATA_IO))?
+            .is_v2();
+        if !is_v2 {
+            return Self::from_metadata(root);
+        }
+        let (metadata, device_key, material_fingerprint) = Metadata::read_v2_material(root)
+            .map_err(|e| {
+                UserMessage::new(if e == crate::services::storyteller_device::Error::Io {
+                    codes::STORYTELLER_CIPHER_METADATA_IO
+                } else {
+                    codes::STORYTELLER_CIPHER_METADATA_REFUSED
+                })
+            })?;
+        Ok(Self {
+            metadata,
+            key: [0; 16],
+            iv: [0; 16],
+            bt: [0; 32],
+            material_fingerprint,
+            v2_device_key: Some(device_key),
         })
     }
     /// E15: v7 stories identify their recipe by bt; older stories keep v6 keys.
@@ -202,6 +243,11 @@ impl DeviceCipher {
         }
     }
     fn encrypt_prefix(&self, bytes: &mut Vec<u8>) {
+        if self.v2_device_key.is_some() {
+            // Common key, length kept: no block padding on a V2.
+            *bytes = xxtea::encipher_prefix(bytes, &xxtea::common_key());
+            return;
+        }
         let prefix = bytes.len().min(512);
         bytes.resize(prefix.div_ceil(16) * 16, 0);
         self.cbc(bytes, false);
@@ -214,6 +260,9 @@ impl DeviceCipher {
     /// (start + count) over both transitions of every ni node (not node count).
     /// Already padded write_plain_story inputs retain their pre-existing padding.
     pub(crate) fn decrypt(&self, bytes: &[u8], original_len: Option<usize>) -> Result<Vec<u8>> {
+        if self.v2_device_key.is_some() {
+            return StoryReader::Common.decrypt(bytes, original_len);
+        }
         let prefix = bytes.len().min(512);
         if !prefix.is_multiple_of(16) {
             return Err(failure("unaligned encrypted prefix"));
@@ -254,9 +303,21 @@ impl DeviceCipher {
         let story = scratch.0.join("story");
         fs::create_dir(&story).map_err(failure)?;
         let mut total = 0;
+        // A V2 reads its indexes at their exact length: drop the zero padding
+        // write_plain_story adds to short files.
+        let v2_lengths = match self.v2_device_key {
+            Some(_) => Some(v2_index_lengths(
+                &fs::read(plain.path.join("ni")).map_err(failure)?,
+            )?),
+            None => None,
+        };
         for name in ["ni", "li", "ri", "si", "nm"] {
             let source = plain.path.join(name);
             if name == "nm" && !source.try_exists().map_err(failure)? {
+                continue;
+            }
+            if let Some(len) = v2_lengths.as_ref().and_then(|l| l.get(name)) {
+                total += self.copy_v2_index(&source, &story.join(name), *len, cancel)?;
                 continue;
             }
             total += self.copy_file(
@@ -292,8 +353,12 @@ impl DeviceCipher {
                 total += self.copy_file(&entry.path(), &target.join(name), true, cancel)?;
             }
         }
+        let bt_bytes = match &self.v2_device_key {
+            Some(device_key) => v2_bt(&fs::read(story.join("ri")).map_err(failure)?, device_key)?,
+            None => self.bt.to_vec(),
+        };
         let mut bt = fs::File::create_new(story.join("bt")).map_err(failure)?;
-        bt.write_all(&self.bt).map_err(failure)?;
+        bt.write_all(&bt_bytes).map_err(failure)?;
         bt.sync_all().map_err(failure)?;
         // Windows cannot rename a directory while a child handle is open.
         // Finish and close the staged file before publishing its directory.
@@ -303,10 +368,36 @@ impl DeviceCipher {
         Ok(EncryptedStory {
             path: destination,
             uuid: plain.uuid,
-            total_bytes: total + 32,
+            total_bytes: total + bt_bytes.len() as u64,
             target: self.metadata.clone(),
             material_fingerprint: self.material_fingerprint,
         })
+    }
+    /// V2 index: exact length, common key over its first 512 bytes.
+    fn copy_v2_index(
+        &self,
+        source: &Path,
+        destination: &Path,
+        len: usize,
+        cancel: &AtomicBool,
+    ) -> Result<u64> {
+        check(cancel)?;
+        if !fs::symlink_metadata(source)
+            .map_err(failure)?
+            .file_type()
+            .is_file()
+        {
+            return Err(failure("invalid story file"));
+        }
+        let bytes = fs::read(source).map_err(failure)?;
+        if bytes.len() < len || bytes[len..].iter().any(|b| *b != 0) {
+            return Err(failure("index longer than its node index"));
+        }
+        let enciphered = xxtea::encipher_prefix(&bytes[..len], &xxtea::common_key());
+        let mut output = fs::File::create_new(destination).map_err(failure)?;
+        output.write_all(&enciphered).map_err(failure)?;
+        output.sync_all().map_err(failure)?;
+        Ok(len as u64)
     }
     fn copy_file(
         &self,
@@ -351,6 +442,54 @@ impl DeviceCipher {
         Ok(total)
     }
 }
+/// Exact `li`, `ri`, `si` lengths from a clear node index: 12 bytes per
+/// image or sound record, 4 per link up to the furthest transition.
+fn v2_index_lengths(ni: &[u8]) -> Result<std::collections::HashMap<&'static str, usize>> {
+    let int = |offset: usize| -> Result<i64> {
+        ni.get(offset..offset + 4)
+            .map(|b| i64::from(i32::from_le_bytes(b.try_into().unwrap())))
+            .ok_or_else(|| failure("short node index"))
+    };
+    let (stride, stages) = (int(8)?, int(12)?);
+    if int(4)? != 512 || !(44..=1024).contains(&stride) || stages < 1 {
+        return Err(failure("invalid node index"));
+    }
+    let (stride, stages) = (stride as usize, stages as usize);
+    if ni.len() != 512 + stride * stages {
+        return Err(failure("invalid node index"));
+    }
+    let (mut images, mut sounds, mut links) = (int(16)?, int(20)?, 0);
+    for node in 0..stages {
+        let base = 512 + node * stride;
+        images = images.max(int(base)? + 1);
+        sounds = sounds.max(int(base + 4)? + 1);
+        for offset in [8, 20] {
+            let start = int(base + offset)?;
+            if start >= 0 {
+                links = links.max(start + int(base + offset + 4)?.max(0));
+            }
+        }
+    }
+    let len = |count: i64, size: i64| usize::try_from(count * size).map_err(failure);
+    Ok([
+        ("li", len(links, 4)?),
+        ("ri", len(images, 12)?),
+        ("si", len(sounds, 12)?),
+    ]
+    .into())
+}
+
+/// The V2 authorization: the first (up to 64) bytes of the enciphered `ri`,
+/// sealed with the device key. The firmware compares the two before playing.
+/// A story without any image has no `ri` to seal: refused rather than guessed.
+fn v2_bt(enciphered_ri: &[u8], device_key: &[u32; 4]) -> Result<Vec<u8>> {
+    let len = enciphered_ri.len().min(64);
+    if len < 8 {
+        return Err(failure("a Lunii V2 story needs at least one image"));
+    }
+    Ok(xxtea::encipher_prefix(&enciphered_ri[..len], device_key))
+}
+
 #[cfg(test)]
 mod lab_tests;
 #[cfg(test)]

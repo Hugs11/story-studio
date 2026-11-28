@@ -67,8 +67,8 @@ const V2_METADATA_SIZE: u64 = 512;
 /// Public V2 fields only: firmware major/minor as u16 LE at 6 and 8, serial as
 /// 8 BCD bytes at 10. Read as hex they give the printed number once leading
 /// zeros are trimmed (checked on a real device; reading them as a big-endian
-/// integer does not). The device key block at 0x100 is never read here.
-/// Recognized V2 devices stay read-only until a V2 transport exists.
+/// integer does not). The device key block at 0x100 is never read here: only
+/// writing reads it (`read_v2_material`).
 fn v2_metadata(file: &mut fs::File, size: u64, mut m: Metadata) -> Result<Metadata> {
     if size != V2_METADATA_SIZE {
         m.read_only = Some(Error::MetadataSize);
@@ -90,7 +90,7 @@ fn v2_metadata(file: &mut fs::File, size: u64, mut m: Metadata) -> Result<Metada
     let digits: String = serial.iter().map(|b| format!("{b:02x}")).collect();
     m.firmware = Some(format!("{major}.{minor}"));
     m.serial = Some(format!("{:0>14}", digits.trim_start_matches('0')));
-    m.read_only = Some(Error::UnsupportedModel);
+    m.read_only = None;
     Ok(m)
 }
 impl Metadata {
@@ -98,10 +98,11 @@ impl Metadata {
     pub(crate) fn read_public(root: &Path) -> Result<Self> {
         metadata(root)
     }
-    /// A recognized Lunii V2: its stories are read with the public common key
-    /// (no device key, no `bt`), and it stays read-only.
+    /// A recognized Lunii V2 (valid `.md` v3): its stories are read with the
+    /// public common key (no device key, no `bt`) and written with the XXTEA
+    /// transport (`DeviceCipher::for_writing`).
     pub(crate) fn is_v2(&self) -> bool {
-        self.version == V2_METADATA_VERSION && self.read_only == Some(Error::UnsupportedModel)
+        self.version == V2_METADATA_VERSION && self.read_only.is_none()
     }
 }
 pub(super) fn playlist(root: &Path) -> Result<Vec<Uuid>> {
@@ -317,6 +318,8 @@ pub(super) fn recovery(root: &Path) -> Result<Option<RecoveryState>> {
 
 /// Ephemeral transport tuple: deliberately no Debug or serialization wrapper.
 type CipherMaterial = (Metadata, [u8; 16], [u8; 16], [u8; 32], [u8; 32]);
+/// Lunii V2 counterpart: device key words and key block fingerprint.
+type V2Material = (Metadata, [u32; 4], [u8; 32]);
 
 /// Explicit opt-in to transport material; ordinary inspection never reads it.
 impl Metadata {
@@ -330,6 +333,10 @@ impl Metadata {
         let metadata = metadata_file(&mut file)?;
         if let Some(error) = metadata.read_only {
             return Err(error);
+        }
+        // A V2 has no AES material: its transport is `read_v2_material`.
+        if metadata.is_v2() {
+            return Err(Error::UnsupportedModel);
         }
         let expected = if metadata.version == 6 { 112 } else { 128 };
         if file.metadata()?.len() != expected {
@@ -358,6 +365,36 @@ impl Metadata {
         use sha2::{Digest, Sha256};
         let fingerprint = Sha256::digest(block).into();
         Ok((metadata, key, iv, bt, fingerprint))
+    }
+    /// Writing to a Lunii V2 only: its device key is the `.md` block at 0x100
+    /// deciphered with the common key, halves swapped, read as little-endian
+    /// words. The key block fingerprint lets a staged story check it still
+    /// targets this device.
+    pub(crate) fn read_v2_material(root: &Path) -> Result<V2Material> {
+        let _guard = platform::access_guard();
+        use std::io::{Seek, SeekFrom};
+        let path = root.join(".md");
+        safe(&path, false)?;
+        let mut file = fs::File::open(path)?;
+        let metadata = metadata_file(&mut file)?;
+        if !metadata.is_v2() {
+            return Err(metadata.read_only.unwrap_or(Error::UnknownFormat));
+        }
+        file.seek(SeekFrom::Start(0x100))?;
+        let mut block = [0; 0x100];
+        file.read_exact(&mut block)?;
+        let plain =
+            crate::support::xxtea::decipher_prefix(&block, &crate::support::xxtea::common_key());
+        let mut key = [0; 16];
+        key[..8].copy_from_slice(&plain[8..16]);
+        key[8..].copy_from_slice(&plain[..8]);
+        use sha2::{Digest, Sha256};
+        let fingerprint = Sha256::digest(block).into();
+        Ok((
+            metadata,
+            crate::support::xxtea::key_from_le(&key),
+            fingerprint,
+        ))
     }
     /// Raw v6 ingredients; the transport performs the common word reversal.
     pub(crate) fn legacy_material(serial: &[u8]) -> ([u8; 16], [u8; 16]) {

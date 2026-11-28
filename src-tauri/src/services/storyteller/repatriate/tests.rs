@@ -1004,3 +1004,90 @@ fn common_key_reading_requires_the_exact_index_length() {
     // Shorter than two words: stored as is, nothing to decipher.
     assert_eq!(reader.decrypt(b"1234", None).unwrap(), b"1234");
 }
+
+#[test]
+fn lunii_v2_written_story_reads_back_byte_for_byte() {
+    use crate::support::xxtea;
+    let src = scratch();
+    let out = scratch();
+    let cache = scratch();
+    let (doc, bindings) = source(&src.0);
+    let authorization = native_pack::output_identity::authorize_storyteller(
+        &serde_json::to_string(&doc).unwrap(),
+        None,
+    )
+    .unwrap();
+    let plain = super::super::write_plain_story(
+        &authorization,
+        &bindings,
+        &out.0,
+        &cache.0,
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    let root = scratch();
+    let (md, key) = crate::services::storyteller_device::tests::v2_md_with_key();
+    fs::write(root.0.join(".md"), &md).unwrap();
+    fs::create_dir(root.0.join(".content")).unwrap();
+    let encrypted = DeviceCipher::for_writing(&root.0)
+        .unwrap()
+        .encrypt_story(&plain, &root.0.join(".content"), &AtomicBool::new(false))
+        .unwrap();
+    fs::write(root.0.join(".pi"), authorization.uuid().as_bytes()).unwrap();
+    // Indexes at their exact length, as on a real V2, and a sealed bt.
+    let ni = fs::read(encrypted.path.join("ni")).unwrap();
+    let layout = layout(ni).unwrap();
+    for (name, len) in [
+        ("ri", layout.images * 12),
+        ("si", layout.sounds * 12),
+        ("li", layout.links * 4),
+    ] {
+        assert_eq!(
+            fs::read(encrypted.path.join(name)).unwrap().len(),
+            len,
+            "{name}"
+        );
+    }
+    let ri = fs::read(encrypted.path.join("ri")).unwrap();
+    let bt = fs::read(encrypted.path.join("bt")).unwrap();
+    assert_eq!(bt.len(), ri.len().min(64));
+    assert_eq!(xxtea::decipher_prefix(&bt, &key), ri[..bt.len()]);
+    assert!(encrypted.matches_device(&root.0));
+
+    let data = scratch();
+    let store = Store::open(&data.0.join("data"), &data.0.join("cache")).unwrap();
+    let device = Device::open(&root.0, &data.0).unwrap();
+    let acquired = scratch();
+    let zip = acquire(
+        &store,
+        &device,
+        authorization.uuid(),
+        &acquired.0,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap();
+    let (recovered, entries) = archive(&zip);
+    assert_eq!(navigation(&doc), navigation(&recovered));
+    let ni = fs::read(plain.path.join("ni")).unwrap();
+    for (rank, stage) in recovered.stage_nodes.iter().enumerate() {
+        for (offset, folder, reference) in [
+            (0, "rf", stage.image.value()),
+            (4, "sf", stage.audio.value()),
+        ] {
+            if let Some(reference) = reference {
+                let index = int(&ni, 512 + rank * 44 + offset).unwrap();
+                let expected = fs::read(
+                    plain
+                        .path
+                        .join(folder)
+                        .join("000")
+                        .join(format!("{index:08X}")),
+                )
+                .unwrap();
+                assert_eq!(entries[&format!("assets/{reference}")], expected);
+            }
+        }
+    }
+    assert_eq!(fs::read(root.0.join(".md")).unwrap(), md);
+}

@@ -17,5 +17,6 @@ pub mod paths;
 pub mod temp;
 pub(crate) mod tool_resolver;
 pub(crate) mod user_message;
+pub(crate) mod xxtea;
 
 pub(crate) mod startup_log;

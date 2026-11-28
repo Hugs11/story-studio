@@ -2137,45 +2137,70 @@ pub(crate) fn v2_md(serial: [u8; 8]) -> Vec<u8> {
     md
 }
 pub(crate) const V2_SERIAL: [u8; 8] = [0x00, 0x12, 0x34, 0x56, 0x78, 0x90, 0x12, 0x34];
+/// Same, with a key block that hides a chosen device key: the block is
+/// produced by enciphering, never by the derivation under test. Returns the
+/// `.md` and the key words the device would use (halves swapped, LE words).
+pub(crate) fn v2_md_with_key() -> (Vec<u8>, [u32; 4]) {
+    use crate::support::xxtea;
+    let plain: Vec<u8> = (0..0x100u32).map(|i| (i * 37 + 11) as u8).collect();
+    let mut md = v2_md(V2_SERIAL);
+    md[0x100..].copy_from_slice(&xxtea::encipher_prefix(&plain, &xxtea::common_key()));
+    let mut key = [0; 16];
+    key[..8].copy_from_slice(&plain[8..16]);
+    key[8..].copy_from_slice(&plain[..8]);
+    (md, xxtea::key_from_le(&key))
+}
 
 #[test]
-fn lunii_v2_is_recognized_listed_and_kept_read_only() {
+fn lunii_v2_device_key_comes_from_the_md_block_and_never_from_a_v3() {
     let f = Fixture::new();
-    fs::write(f.root.join(".md"), v2_md(V2_SERIAL)).unwrap();
+    assert_eq!(
+        Metadata::read_v2_material(&f.root).err(),
+        Some(Error::UnknownFormat)
+    );
+    let (md, key) = v2_md_with_key();
+    fs::write(f.root.join(".md"), &md).unwrap();
+    let (metadata, derived, fingerprint) = Metadata::read_v2_material(&f.root).unwrap();
+    assert!(metadata.is_v2());
+    assert_eq!(derived, key);
+    // Another key block is another device.
+    let mut other = md.clone();
+    other[0x1FF] ^= 1;
+    fs::write(f.root.join(".md"), other).unwrap();
+    assert_ne!(Metadata::read_v2_material(&f.root).unwrap().2, fingerprint);
+}
+
+#[test]
+fn lunii_v2_is_recognized_listed_and_writable() {
+    let f = Fixture::new();
+    let (md, _) = v2_md_with_key();
+    fs::write(f.root.join(".md"), &md).unwrap();
     let inventory = f.inventory();
     assert_eq!(inventory.metadata.version, 3);
     assert_eq!(inventory.metadata.firmware.as_deref(), Some("2.22"));
     assert_eq!(inventory.metadata.serial(), Some("12345678901234"));
-    assert_eq!(inventory.metadata.read_only, Some(Error::UnsupportedModel));
+    assert_eq!(inventory.metadata.read_only, None);
+    assert!(inventory.metadata.is_v2());
     assert!(!format!("{:?}", inventory.metadata).contains("12345678901234"));
-    // Its stories stay visible; the model, not damage, is the stated cause.
     assert!(inventory
         .stories
         .iter()
         .any(|s| s.uuid == Some(A) && s.listed));
-    assert_eq!(inventory.read_only_cause(true), Some(ReadOnlyCause::Model));
+    assert_eq!(inventory.read_only_cause(true), None);
     assert_eq!(
         inventory.read_only_cause(false),
         Some(ReadOnlyCause::Volume)
     );
-    for action in [
-        Action::Remove(A),
-        Action::Reorder(vec![B, A]),
-        Action::DeleteOrphan(folder(C)),
-    ] {
-        assert_eq!(f.device().apply(action), Err(Error::UnsupportedModel));
-    }
-    assert!(f.backups().is_empty());
-    // No transport material is ever derived from a V2 `.md`.
+    f.device().apply(Action::Reorder(vec![B, A])).unwrap();
+    assert_eq!(read::playlist(&f.root).unwrap(), vec![B, A]);
+    f.device().apply(Action::Remove(A)).unwrap();
+    assert_eq!(read::playlist(&f.root).unwrap(), vec![B]);
+    // The V3 transport is never derived from a V2 `.md`, and it is never written.
     assert!(matches!(
         Metadata::read_cipher_material(&f.root),
         Err(Error::UnsupportedModel)
     ));
-    let message = crate::support::user_message::UserMessage::from(Error::UnsupportedModel);
-    assert_eq!(
-        message.code,
-        crate::support::user_message::codes::STORYTELLER_READ_ONLY
-    );
+    assert_eq!(fs::read(f.root.join(".md")).unwrap(), md);
 }
 
 #[test]

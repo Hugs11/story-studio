@@ -41,7 +41,7 @@ pub(crate) enum Error {
     OfficialStory,
     UnsafePath,
     UnknownFormat,
-    /// A recognized model Story Studio cannot write to yet (Lunii V2).
+    /// A Lunii V2 has no V3 (AES) transport material; see `read_v2_material`.
     UnsupportedModel,
     InvalidMetadata,
     MetadataSize,
@@ -178,8 +178,6 @@ pub(crate) enum ReadOnlyCause {
     /// read-only after a file system error (Linux `errors=remount-ro`), as
     /// after an unplug without ejection: the volume needs a disk check.
     Volume,
-    /// A sound `.md` of a model without write support yet (Lunii V2).
-    Model,
     /// `.md` version, size or public fields are not supported.
     Metadata,
     /// `.pi` cannot be read.
@@ -193,8 +191,6 @@ impl Inventory {
     pub(crate) fn read_only_cause(&self, writable: bool) -> Option<ReadOnlyCause> {
         if !writable {
             Some(ReadOnlyCause::Volume)
-        } else if self.metadata.read_only == Some(Error::UnsupportedModel) {
-            Some(ReadOnlyCause::Model)
         } else if self.metadata.read_only.is_some() {
             Some(ReadOnlyCause::Metadata)
         } else if self.playlist_state == PlaylistState::Unavailable {

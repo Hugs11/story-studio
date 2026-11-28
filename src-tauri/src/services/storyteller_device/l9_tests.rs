@@ -2368,3 +2368,104 @@ fn final_barrier_failure_downgrades_every_success_but_keeps_warnings() {
         assert_eq!(not_durable(outcome, install, restore), expected);
     }
 }
+
+fn v2_encrypt(f: &Fixture, source: &Path) -> crate::services::storyteller::cipher::EncryptedStory {
+    let output = f.base.join(format!("encrypted-v2-{}", Uuid::new_v4()));
+    fs::create_dir(&output).unwrap();
+    crate::services::storyteller::cipher::DeviceCipher::for_writing(&f.root)
+        .unwrap()
+        .encrypt_story(
+            &crate::services::storyteller::PlainStory {
+                path: source.to_owned(),
+                total_bytes: 0,
+                uuid: C,
+            },
+            &output,
+            &AtomicBool::new(false),
+        )
+        .unwrap()
+}
+
+#[test]
+fn lunii_v2_install_seals_bt_with_the_device_key() {
+    use crate::support::xxtea;
+    let f = Fixture::new();
+    let (md, key) = super::v2_md_with_key();
+    fs::write(f.root.join(".md"), &md).unwrap();
+    f.story(C);
+    let source = f.base.join("plain-v2");
+    fs::rename(f.root.join(".content").join(folder(C)), &source).unwrap();
+
+    let story = v2_encrypt(&f, &source);
+    let ri = fs::read(story.path.join("ri")).unwrap();
+    let bt = fs::read(story.path.join("bt")).unwrap();
+    // Exact index length (no 16-byte padding), common key, bt sealed by the device key.
+    assert_eq!(ri.len(), 12);
+    assert_eq!(
+        xxtea::decipher_prefix(&ri, &xxtea::common_key()),
+        fs::read(source.join("ri")).unwrap()[..12]
+    );
+    assert_eq!(bt.len(), 12);
+    assert_ne!(bt, ri);
+    assert_eq!(xxtea::decipher_prefix(&bt, &key), ri);
+
+    f.device()
+        .apply_with_catalogue(action(story, None), &room(), Some(&Catalogue))
+        .unwrap();
+    assert_eq!(read::playlist(&f.root).unwrap(), vec![A, B, C]);
+    let installed = f.root.join(".content").join(folder(C));
+    assert_eq!(fs::read(installed.join("bt")).unwrap(), bt);
+    assert!(read::complete(&installed, 3));
+    // The .md is never written.
+    assert_eq!(fs::read(f.root.join(".md")).unwrap(), md);
+}
+
+#[test]
+fn lunii_v2_story_staged_for_another_device_is_not_installed() {
+    let f = Fixture::new();
+    let (md, _) = super::v2_md_with_key();
+    fs::write(f.root.join(".md"), &md).unwrap();
+    f.story(C);
+    let source = f.base.join("plain-v2");
+    fs::rename(f.root.join(".content").join(folder(C)), &source).unwrap();
+    let story = v2_encrypt(&f, &source);
+    let mut other = md.clone();
+    other[0x1FF] ^= 1;
+    fs::write(f.root.join(".md"), other).unwrap();
+    assert!(!story.matches_device(&f.root));
+    assert!(f
+        .device()
+        .apply_with_catalogue(action(story, None), &room(), Some(&Catalogue))
+        .is_err());
+    assert_eq!(read::playlist(&f.root).unwrap(), vec![A, B]);
+}
+
+#[test]
+fn lunii_v2_story_without_image_is_refused() {
+    let f = Fixture::new();
+    let (md, _) = super::v2_md_with_key();
+    fs::write(f.root.join(".md"), md).unwrap();
+    f.story(C);
+    let source = f.base.join("plain-v2");
+    fs::rename(f.root.join(".content").join(folder(C)), &source).unwrap();
+    // No image anywhere: header count 0 and no node references one.
+    let mut ni = fs::read(source.join("ni")).unwrap();
+    ni[16..20].copy_from_slice(&0u32.to_le_bytes());
+    ni[512..516].copy_from_slice(&(-1i32).to_le_bytes());
+    fs::write(source.join("ni"), ni).unwrap();
+    let output = f.base.join("encrypted-no-image");
+    fs::create_dir(&output).unwrap();
+    let result = crate::services::storyteller::cipher::DeviceCipher::for_writing(&f.root)
+        .unwrap()
+        .encrypt_story(
+            &crate::services::storyteller::PlainStory {
+                path: source,
+                total_bytes: 0,
+                uuid: C,
+            },
+            &output,
+            &AtomicBool::new(false),
+        );
+    assert!(result.is_err());
+    assert_eq!(fs::read_dir(&output).unwrap().count(), 0);
+}
