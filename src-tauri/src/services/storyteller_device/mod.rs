@@ -10,7 +10,7 @@ mod read;
 mod state;
 pub(crate) use state::story_path;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod writes;
 
 use crate::domain::official_provenance::{recognizes_official, OfficialProvenance};
@@ -41,6 +41,8 @@ pub(crate) enum Error {
     OfficialStory,
     UnsafePath,
     UnknownFormat,
+    /// A recognized model Story Studio cannot write to yet (Lunii V2).
+    UnsupportedModel,
     InvalidMetadata,
     MetadataSize,
     InvalidPlaylist,
@@ -102,9 +104,10 @@ impl From<Error> for crate::support::user_message::UserMessage {
             Error::InvalidOrder => codes::STORYTELLER_INVALID_ORDER,
             Error::Disconnected => codes::STORYTELLER_SEND_DISCONNECTED,
             Error::ReadOnly => codes::STORYTELLER_VOLUME_READ_ONLY,
-            Error::UnknownFormat | Error::InvalidMetadata | Error::MetadataSize => {
-                codes::STORYTELLER_READ_ONLY
-            }
+            Error::UnknownFormat
+            | Error::UnsupportedModel
+            | Error::InvalidMetadata
+            | Error::MetadataSize => codes::STORYTELLER_READ_ONLY,
             Error::Busy => codes::STORYTELLER_DEVICE_BUSY,
             Error::Cancelled => codes::STORYTELLER_SEND_CANCELLED,
             Error::InvalidName => codes::STORYTELLER_INVALID_NAME,
@@ -175,6 +178,8 @@ pub(crate) enum ReadOnlyCause {
     /// read-only after a file system error (Linux `errors=remount-ro`), as
     /// after an unplug without ejection: the volume needs a disk check.
     Volume,
+    /// A sound `.md` of a model without write support yet (Lunii V2).
+    Model,
     /// `.md` version, size or public fields are not supported.
     Metadata,
     /// `.pi` cannot be read.
@@ -188,6 +193,8 @@ impl Inventory {
     pub(crate) fn read_only_cause(&self, writable: bool) -> Option<ReadOnlyCause> {
         if !writable {
             Some(ReadOnlyCause::Volume)
+        } else if self.metadata.read_only == Some(Error::UnsupportedModel) {
+            Some(ReadOnlyCause::Model)
         } else if self.metadata.read_only.is_some() {
             Some(ReadOnlyCause::Metadata)
         } else if self.playlist_state == PlaylistState::Unavailable {
@@ -368,6 +375,15 @@ fn official_state(recognized: bool, degraded: bool) -> OfficialProvenance {
     }
 }
 use crate::services::storyteller::story_folder as folder;
+/// Media file name inside `rf/000` or `sf/000`. Story Studio and STUdio write
+/// 8 hexadecimal digits; other tools, seen on a Lunii V2, use 8 uppercase
+/// letters or digits (`YZTQQNW1`). Story folders keep [`valid_folder`].
+pub(crate) fn valid_media_name(name: &str) -> bool {
+    name.len() == 8
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_digit() || b.is_ascii_uppercase())
+}
 fn valid_folder(name: &str) -> bool {
     name.len() == 8
         && name

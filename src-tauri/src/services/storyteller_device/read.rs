@@ -31,6 +31,9 @@ fn metadata_file(file: &mut fs::File) -> Result<Metadata> {
     }
     file.read_exact(&mut prefix[..2])?;
     m.version = u16::from_le_bytes(prefix[..2].try_into().unwrap());
+    if m.version == V2_METADATA_VERSION {
+        return v2_metadata(file, size, m);
+    }
     if !matches!(m.version, 6 | 7) {
         m.read_only = Some(Error::UnknownFormat);
         return Ok(m);
@@ -57,6 +60,49 @@ fn metadata_file(file: &mut fs::File) -> Result<Metadata> {
     m.serial = Some(String::from_utf8(prefix[26..40].to_vec()).unwrap());
     m.read_only = None;
     Ok(m)
+}
+/// Lunii V2 (firmware 2.x) writes a 512-byte `.md` in version 3.
+const V2_METADATA_VERSION: u16 = 3;
+const V2_METADATA_SIZE: u64 = 512;
+/// Public V2 fields only: firmware major/minor as u16 LE at 6 and 8, serial as
+/// 8 BCD bytes at 10. Read as hex they give the printed number once leading
+/// zeros are trimmed (checked on a real device; reading them as a big-endian
+/// integer does not). The device key block at 0x100 is never read here.
+/// Recognized V2 devices stay read-only until a V2 transport exists.
+fn v2_metadata(file: &mut fs::File, size: u64, mut m: Metadata) -> Result<Metadata> {
+    if size != V2_METADATA_SIZE {
+        m.read_only = Some(Error::MetadataSize);
+        return Ok(m);
+    }
+    // Offsets 2..18 of the file.
+    let mut fields = [0; 16];
+    file.read_exact(&mut fields)?;
+    let major = u16::from_le_bytes([fields[4], fields[5]]);
+    let minor = u16::from_le_bytes([fields[6], fields[7]]);
+    let serial = &fields[8..16];
+    if major > 99
+        || minor > 999
+        || serial.iter().any(|b| b >> 4 > 9 || b & 0x0F > 9)
+        || serial.iter().all(|b| *b == 0)
+    {
+        return Ok(m);
+    }
+    let digits: String = serial.iter().map(|b| format!("{b:02x}")).collect();
+    m.firmware = Some(format!("{major}.{minor}"));
+    m.serial = Some(format!("{:0>14}", digits.trim_start_matches('0')));
+    m.read_only = Some(Error::UnsupportedModel);
+    Ok(m)
+}
+impl Metadata {
+    /// Public fields only, never the key block. Unreadable metadata is not V2.
+    pub(crate) fn read_public(root: &Path) -> Result<Self> {
+        metadata(root)
+    }
+    /// A recognized Lunii V2: its stories are read with the public common key
+    /// (no device key, no `bt`), and it stays read-only.
+    pub(crate) fn is_v2(&self) -> bool {
+        self.version == V2_METADATA_VERSION && self.read_only == Some(Error::UnsupportedModel)
+    }
 }
 pub(super) fn playlist(root: &Path) -> Result<Vec<Uuid>> {
     playlist_file(&root.join(".pi"))
@@ -192,7 +238,7 @@ fn check_complete(path: &Path, version: u16) -> Result<bool> {
         for entry in fs::read_dir(&directory)? {
             let entry = entry?;
             let name = entry.file_name().to_string_lossy().into_owned();
-            if valid_folder(&name) {
+            if valid_media_name(&name) {
                 safe(&entry.path(), false)?;
                 names.insert(name);
             }
@@ -218,7 +264,7 @@ fn check_complete(path: &Path, version: u16) -> Result<bool> {
                     return Ok(false);
                 }
                 let name = std::str::from_utf8(&record[4..]).map_err(|_| Error::IncompleteStory)?;
-                if !valid_folder(name) || !names.contains(name) {
+                if !valid_media_name(name) || !names.contains(name) {
                     return Ok(false);
                 }
             }

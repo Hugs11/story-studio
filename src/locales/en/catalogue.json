@@ -701,6 +701,8 @@
   "lunii.readOnlyTitle": "Read only",
   "lunii.readOnly": "This Lunii’s software or information is not supported, or its drive is read only. You can view its stories; Story Studio will not write to it.",
   "lunii.readOnlyMetadata": "This Lunii’s information is damaged or unknown. You can view its stories; Story Studio will not write to it.",
+  "lunii.readOnlyModelTitle": "Lunii V2: read only",
+  "lunii.readOnlyModel": "This Lunii V2 (software {{firmware}}) is recognized. You can view its stories and bring your creations back; Story Studio cannot write to this model yet.",
   "lunii.readOnlyVolumeTitle": "The Lunii needs to be checked",
   "lunii.readOnlyVolume": "It was probably unplugged without being ejected first. Its file system is read-only: Story Studio cannot write to it. Check it with your system’s tool (Linux: fsck.vfat; Windows: chkdsk; macOS: Disk Utility), then plug it back in.",
   "lunii.readOnlyUnavailableTitle": "The Lunii’s list cannot be read right now",

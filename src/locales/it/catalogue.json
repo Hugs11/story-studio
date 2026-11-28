@@ -748,6 +748,8 @@
   "lunii.readOnlyTitle": "Sola lettura",
   "lunii.readOnly": "Il software o le informazioni di questa Lunii non sono supportati, oppure il disco è in sola lettura. Puoi vedere le sue storie; Story Studio non vi scriverà nulla.",
   "lunii.readOnlyMetadata": "Le informazioni di questa Lunii sono danneggiate o sconosciute. Puoi vedere le sue storie; Story Studio non vi scriverà nulla.",
+  "lunii.readOnlyModelTitle": "Lunii V2: sola lettura",
+  "lunii.readOnlyModel": "Questa Lunii V2 (software {{firmware}}) è riconosciuta. Puoi vedere le sue storie e recuperare le tue creazioni; Story Studio non sa ancora scrivere su questo modello.",
   "lunii.readOnlyVolumeTitle": "La Lunii deve essere controllata",
   "lunii.readOnlyVolume": "Probabilmente è stata scollegata senza essere espulsa. Il suo file system è in sola lettura: Story Studio non può scriverci. Controllala con lo strumento del tuo sistema (Linux: fsck.vfat; Windows: chkdsk; macOS: Utility Disco), poi ricollegala.",
   "lunii.readOnlyUnavailableTitle": "L’elenco della Lunii al momento non è leggibile",
