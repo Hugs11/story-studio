@@ -60,7 +60,7 @@ GitHub issues.
 
 ## Using Story Studio with your Lunii
 
-Writing to the device (sending, deleting, reordering and retrieving audiobooks) has been tested on a **Lunii V3 with firmware 3.1.5 and 3.3.4**, on Windows, Linux and macOS. Other models and firmware versions have not been verified on a real device, and a firmware update may change how the device stores audiobooks. A **Lunii V2 with firmware 2.22** is recognized read-only: Story Studio lists its stories and can retrieve your creations, but does not write to it yet.
+Writing to the device (sending, deleting, reordering and retrieving audiobooks) has been tested on a **Lunii V3 with firmware 3.1.5 and 3.3.4**, on Windows, Linux and macOS. Other models and firmware versions have not been verified on a real device, and a firmware update may change how the device stores audiobooks. A **Lunii V2 with firmware 2.22** is supported too: sending, deleting, reordering, hiding, naming and retrieving have been tested on a real device, on Windows.
 
 - Back up your Lunii before writing to it for the first time, and keep copies of your packs.
 - Official Lunii audiobooks are never copied back to your computer.
