@@ -749,7 +749,7 @@
   "lunii.readOnly": "Le logiciel ou les informations de cette Lunii ne sont pas pris en charge, ou son disque est en lecture seule. Tu peux regarder ses histoires ; Story Studio n’y écrira rien.",
   "lunii.readOnlyMetadata": "Les informations de cette Lunii sont abîmées ou inconnues. Tu peux regarder ses histoires ; Story Studio n’y écrira rien.",
   "lunii.readOnlyModelTitle": "Lunii V2 : lecture seule",
-  "lunii.readOnlyModel": "Cette Lunii V2 (logiciel {{firmware}}) est bien reconnue. Tu peux regarder ses histoires ; Story Studio ne sait pas encore écrire sur ce modèle.",
+  "lunii.readOnlyModel": "Cette Lunii V2 (logiciel {{firmware}}) est bien reconnue. Tu peux regarder ses histoires et rapatrier tes créations ; Story Studio ne sait pas encore écrire sur ce modèle.",
   "lunii.readOnlyVolumeTitle": "La Lunii doit être vérifiée",
   "lunii.readOnlyVolume": "Elle n’a sans doute pas été éjectée avant d’être débranchée. Son système de fichiers est en lecture seule : Story Studio ne peut pas y écrire. Vérifie-la avec l’outil de ton système (Linux : fsck.vfat ; Windows : chkdsk ; macOS : Utilitaire de disque), puis rebranche-la.",
   "lunii.readOnlyUnavailableTitle": "La liste de la Lunii est illisible pour l’instant",

@@ -8352,11 +8352,11 @@
   "lunii.readOnlyModel": {
     "context": "Catalogue > panneau Lunii en consultation : readOnlyModel",
     "en": {
-      "sourceHash": "a874afa0b17f",
+      "sourceHash": "20733820fd51",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "a874afa0b17f",
+      "sourceHash": "20733820fd51",
       "status": "ai-reviewed"
     }
   },

@@ -4,6 +4,7 @@ use crate::native_pack::{
     persistence::{AdvancedMediaBinding, MediaBindingStatus},
     Presence, StoryDocument,
 };
+use crate::services::storyteller::cipher::DeviceCipher;
 use serde_json::{json, Value};
 use std::{collections::BTreeMap, io::Read};
 const ID: &str = "00000000-0000-4000-8000-123456abcdef";
@@ -91,7 +92,8 @@ fn reconstruction_diagnostics_distinguish_missing_node_index_and_invalid_layout(
 fn index_diagnostics_distinguish_reading_and_decryption_without_source_data() {
     let root = scratch();
     metadata(&root.0, 6);
-    let cipher = DeviceCipher::from_metadata(&root.0).unwrap();
+    let cipher =
+        super::super::cipher::StoryReader::Device(DeviceCipher::from_metadata(&root.0).unwrap());
     let story = Path::new("private-title");
     fs::create_dir(root.0.join(story)).unwrap();
     let read_error = index(&cipher, &root.0, story, "li", 4, &AtomicBool::new(false)).unwrap_err();
@@ -860,4 +862,145 @@ fn disconnected_repatriation_reports_device_fault_instead_of_pack_failure() {
     assert_eq!(error.device_fault, Some(true));
     drop(progress);
     assert!(store.all_sources().unwrap().items.is_empty());
+}
+
+/// Lays a plain story out as a Lunii V2 holds it: indexes at their exact
+/// length, `ri`/`si`/`li` and every media prefix enciphered with the common
+/// key, even-ranked media under non-hexadecimal names, and a `bt` that is not
+/// the 32 bytes of a V3. Returns the original media keyed by their new path.
+fn v2_story(plain: &Path, story: &Path, bt: &[u8]) -> BTreeMap<String, Vec<u8>> {
+    use crate::support::fs_pack_reader::fs_fixtures::encipher_common_key;
+    let ni = fs::read(plain.join("ni")).unwrap();
+    let layout = layout(ni.clone()).unwrap();
+    fs::create_dir_all(story).unwrap();
+    fs::write(story.join("ni"), &ni).unwrap();
+    fs::write(story.join("bt"), bt).unwrap();
+    if plain.join("nm").exists() {
+        fs::write(story.join("nm"), []).unwrap();
+    }
+    let li = fs::read(plain.join("li")).unwrap();
+    fs::write(
+        story.join("li"),
+        encipher_common_key(&li[..layout.links * 4]),
+    )
+    .unwrap();
+    let mut media = BTreeMap::new();
+    for (index, folder, count, prefix) in [
+        ("ri", "rf", layout.images, "V2IMG"),
+        ("si", "sf", layout.sounds, "V2SND"),
+    ] {
+        fs::create_dir_all(story.join(folder).join("000")).unwrap();
+        let records = fs::read(plain.join(index)).unwrap();
+        let mut renamed = Vec::new();
+        for (rank, record) in records[..count * 12].chunks_exact(12).enumerate() {
+            let old = std::str::from_utf8(&record[4..]).unwrap();
+            let name = if rank % 2 == 0 {
+                format!("{prefix}{rank:03}")
+            } else {
+                old.to_owned()
+            };
+            let bytes = fs::read(plain.join(folder).join("000").join(old)).unwrap();
+            fs::write(
+                story.join(folder).join("000").join(&name),
+                encipher_common_key(&bytes),
+            )
+            .unwrap();
+            media.insert(format!("{folder}/{name}"), bytes);
+            renamed.extend(format!("000\\{name}").bytes());
+        }
+        fs::write(story.join(index), encipher_common_key(&renamed)).unwrap();
+    }
+    media
+}
+
+#[test]
+fn lunii_v2_creation_is_repatriated_with_the_common_key_and_left_untouched() {
+    let src = scratch();
+    let out = scratch();
+    let cache = scratch();
+    let (doc, bindings) = source(&src.0);
+    let authorization = native_pack::output_identity::authorize_storyteller(
+        &serde_json::to_string(&doc).unwrap(),
+        None,
+    )
+    .unwrap();
+    let plain = super::super::write_plain_story(
+        &authorization,
+        &bindings,
+        &out.0,
+        &cache.0,
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    // 64 bytes as usual on a V2; 48 when its ri is shorter than 64 bytes.
+    for bt in [vec![0x5A; 64], vec![0xA5; 48]] {
+        let root = scratch();
+        fs::write(
+            root.0.join(".md"),
+            crate::services::storyteller_device::tests::v2_md(
+                crate::services::storyteller_device::tests::V2_SERIAL,
+            ),
+        )
+        .unwrap();
+        let story = root
+            .0
+            .join(".content")
+            .join(super::super::story_folder(authorization.uuid()));
+        let media = v2_story(&plain.path, &story, &bt);
+        fs::write(root.0.join(".pi"), authorization.uuid().as_bytes()).unwrap();
+        // Reading never yields write material for a V2.
+        assert!(DeviceCipher::from_metadata(&root.0).is_err());
+        let data = scratch();
+        let store = Store::open(&data.0.join("data"), &data.0.join("cache")).unwrap();
+        let device = Device::open(&root.0, &data.0).unwrap();
+        let acquired = scratch();
+        let before = snapshot(&root.0);
+        let zip = acquire(
+            &store,
+            &device,
+            authorization.uuid(),
+            &acquired.0,
+            &AtomicBool::new(false),
+            |_| {},
+        )
+        .unwrap();
+        let (recovered, entries) = archive(&zip);
+        assert_eq!(navigation(&doc), navigation(&recovered));
+        // The common key keeps lengths: media come back byte for byte.
+        let ni = fs::read(story.join("ni")).unwrap();
+        let ri = super::super::cipher::StoryReader::Common
+            .decrypt(&fs::read(story.join("ri")).unwrap(), None)
+            .unwrap();
+        let si = super::super::cipher::StoryReader::Common
+            .decrypt(&fs::read(story.join("si")).unwrap(), None)
+            .unwrap();
+        for (rank, stage) in recovered.stage_nodes.iter().enumerate() {
+            for (offset, folder, records, reference) in [
+                (0, "rf", &ri, stage.image.value()),
+                (4, "sf", &si, stage.audio.value()),
+            ] {
+                if let Some(reference) = reference {
+                    let index = int(&ni, 512 + rank * 44 + offset).unwrap() as usize;
+                    let name =
+                        std::str::from_utf8(&records[index * 12 + 4..index * 12 + 12]).unwrap();
+                    assert_eq!(
+                        entries[&format!("assets/{reference}")],
+                        media[&format!("{folder}/{name}")]
+                    );
+                }
+            }
+        }
+        assert_eq!(snapshot(&root.0), before);
+    }
+}
+
+#[test]
+fn common_key_reading_requires_the_exact_index_length() {
+    let reader = super::super::cipher::StoryReader::Common;
+    assert!(reader.decrypt(&[0; 24], Some(24)).is_ok());
+    for len in [12, 28] {
+        assert!(reader.decrypt(&[0; 24], Some(len)).is_err());
+    }
+    // Shorter than two words: stored as is, nothing to decipher.
+    assert_eq!(reader.decrypt(b"1234", None).unwrap(), b"1234");
 }

@@ -93,6 +93,17 @@ fn v2_metadata(file: &mut fs::File, size: u64, mut m: Metadata) -> Result<Metada
     m.read_only = Some(Error::UnsupportedModel);
     Ok(m)
 }
+impl Metadata {
+    /// Public fields only, never the key block. Unreadable metadata is not V2.
+    pub(crate) fn read_public(root: &Path) -> Result<Self> {
+        metadata(root)
+    }
+    /// A recognized Lunii V2: its stories are read with the public common key
+    /// (no device key, no `bt`), and it stays read-only.
+    pub(crate) fn is_v2(&self) -> bool {
+        self.version == V2_METADATA_VERSION && self.read_only == Some(Error::UnsupportedModel)
+    }
+}
 pub(super) fn playlist(root: &Path) -> Result<Vec<Uuid>> {
     playlist_file(&root.join(".pi"))
 }
@@ -227,7 +238,7 @@ fn check_complete(path: &Path, version: u16) -> Result<bool> {
         for entry in fs::read_dir(&directory)? {
             let entry = entry?;
             let name = entry.file_name().to_string_lossy().into_owned();
-            if valid_folder(&name) {
+            if valid_media_name(&name) {
                 safe(&entry.path(), false)?;
                 names.insert(name);
             }
@@ -253,7 +264,7 @@ fn check_complete(path: &Path, version: u16) -> Result<bool> {
                     return Ok(false);
                 }
                 let name = std::str::from_utf8(&record[4..]).map_err(|_| Error::IncompleteStory)?;
-                if !valid_folder(name) || !names.contains(name) {
+                if !valid_media_name(name) || !names.contains(name) {
                     return Ok(false);
                 }
             }

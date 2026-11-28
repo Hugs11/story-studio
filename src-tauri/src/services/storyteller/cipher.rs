@@ -46,6 +46,55 @@ impl EncryptedStory {
     }
 }
 
+/// How the indexes and media prefixes of a story on a device are read back.
+/// Intentionally no Debug/serialization: `Device` holds device secrets.
+pub(crate) enum StoryReader {
+    /// V3 (`.md` v6/v7): AES with the device material selected by `bt`.
+    Device(DeviceCipher),
+    /// Lunii V2 (`.md` v3): XXTEA with the public common key over at most the
+    /// first 512 bytes, as for STUdio packs. Neither `bt` nor the `.md` key
+    /// block is read, and writing stays refused (`read_cipher_material`).
+    Common,
+}
+impl StoryReader {
+    /// Recipes to try, in order, for one story. `bt` is read only for a V3.
+    pub(crate) fn candidates<E: From<crate::services::storyteller_device::Error>>(
+        root: &Path,
+        bt: impl FnOnce() -> std::result::Result<Vec<u8>, E>,
+    ) -> std::result::Result<Vec<Self>, E> {
+        if Metadata::read_public(root)?.is_v2() {
+            return Ok(vec![Self::Common]);
+        }
+        Ok(DeviceCipher::candidates(root, &bt()?)?
+            .into_iter()
+            .map(Self::Device)
+            .collect())
+    }
+    /// The story-selected recipe only (first-screen preview).
+    pub(crate) fn for_story<E: From<crate::services::storyteller_device::Error>>(
+        root: &Path,
+        bt: impl FnOnce() -> std::result::Result<Vec<u8>, E>,
+    ) -> std::result::Result<Self, E> {
+        if Metadata::read_public(root)?.is_v2() {
+            return Ok(Self::Common);
+        }
+        Ok(DeviceCipher::for_story(root, &bt()?).map(Self::Device)?)
+    }
+    /// Same contract as [`DeviceCipher::decrypt`]. The common key keeps the
+    /// file length (no block padding), so `original_len` must match it exactly.
+    pub(crate) fn decrypt(&self, bytes: &[u8], original_len: Option<usize>) -> Result<Vec<u8>> {
+        match self {
+            Self::Device(cipher) => cipher.decrypt(bytes, original_len),
+            Self::Common => {
+                if original_len.is_some_and(|len| len != bytes.len()) {
+                    return Err(failure("invalid original length"));
+                }
+                Ok(crate::support::fs_pack_reader::decipher_common_key(bytes))
+            }
+        }
+    }
+}
+
 /// Intentionally no Debug/serialization: contains device-specific secrets.
 pub(crate) struct DeviceCipher {
     metadata: Metadata,

@@ -2126,7 +2126,7 @@ fn untyped_device_gesture_failure_has_a_distinct_code_from_send() {
 
 /// Synthetic Lunii V2 `.md` (version 3, 512 bytes). The serial is fake and the
 /// device key block is a filler: neither comes from a real device.
-fn v2_md(serial: [u8; 8]) -> Vec<u8> {
+pub(crate) fn v2_md(serial: [u8; 8]) -> Vec<u8> {
     let mut md = vec![0; 512];
     md[..2].copy_from_slice(&3u16.to_le_bytes());
     md[2..6].fill(0xFF);
@@ -2136,7 +2136,7 @@ fn v2_md(serial: [u8; 8]) -> Vec<u8> {
     md[0x100..].fill(0xA5);
     md
 }
-const V2_SERIAL: [u8; 8] = [0x00, 0x12, 0x34, 0x56, 0x78, 0x90, 0x12, 0x34];
+pub(crate) const V2_SERIAL: [u8; 8] = [0x00, 0x12, 0x34, 0x56, 0x78, 0x90, 0x12, 0x34];
 
 #[test]
 fn lunii_v2_is_recognized_listed_and_kept_read_only() {
@@ -2244,4 +2244,96 @@ fn lunii_v2_metadata_with_wrong_size_or_fields_is_refused() {
         );
         assert_eq!(f.device().apply(Action::Remove(A)), Err(error));
     }
+}
+
+/// A 320x240, 4-bit RLE (BI_RLE4) BMP, the format of every image observed on
+/// a Lunii V2. Built by hand: the image crate does not encode RLE.
+pub(crate) fn rle4_bmp() -> Vec<u8> {
+    let mut pixels = Vec::new();
+    for row in 0..240u32 {
+        let color = if row < 120 { 0x11 } else { 0x23 };
+        pixels.extend([160, color, 160, color, 0, 0]);
+    }
+    pixels.extend([0, 1]);
+    let offset = 14 + 40 + 16 * 4;
+    let mut bmp = b"BM".to_vec();
+    bmp.extend((offset + pixels.len() as u32).to_le_bytes());
+    bmp.extend([0; 4]);
+    bmp.extend(offset.to_le_bytes());
+    bmp.extend(40u32.to_le_bytes());
+    bmp.extend(320i32.to_le_bytes());
+    bmp.extend(240i32.to_le_bytes());
+    bmp.extend(1u16.to_le_bytes());
+    bmp.extend(4u16.to_le_bytes());
+    bmp.extend(2u32.to_le_bytes());
+    bmp.extend((pixels.len() as u32).to_le_bytes());
+    bmp.extend([0; 8]);
+    bmp.extend(16u32.to_le_bytes());
+    bmp.extend([0; 4]);
+    for i in 0..16u8 {
+        bmp.extend([i * 16, 255 - i * 16, i * 8, 0]);
+    }
+    bmp.extend(pixels);
+    bmp
+}
+
+#[test]
+fn lunii_v2_creation_first_screen_is_read_with_the_common_key() {
+    use crate::support::fs_pack_reader::fs_fixtures::encipher_common_key;
+    let f = Fixture::new();
+    fs::write(f.root.join(".md"), v2_md(V2_SERIAL)).unwrap();
+    f.story(C);
+    let dir = f.root.join(".content").join(folder(C));
+    // As on a real V2: a 64-byte bt, a non-hexadecimal media name, an RLE4
+    // image and indexes enciphered with the common key.
+    fs::write(dir.join("bt"), [0x5A; 64]).unwrap();
+    fs::remove_file(dir.join("rf/000/00000000")).unwrap();
+    fs::write(
+        dir.join("rf/000/YZTQQNW1"),
+        encipher_common_key(&rle4_bmp()),
+    )
+    .unwrap();
+    fs::write(dir.join("ri"), encipher_common_key(b"000\\YZTQQNW1")).unwrap();
+    f.list(&[A, B, C]);
+    let inventory = f.inventory();
+    let story = inventory
+        .stories
+        .iter()
+        .find(|s| s.uuid == Some(C))
+        .unwrap();
+    assert!(story.complete);
+    let cover = f.device().first_screen(C, &Catalogue).unwrap();
+    assert_eq!(
+        image::guess_format(&cover).unwrap(),
+        image::ImageFormat::Png
+    );
+    // Official stories are never deciphered, even with the public key.
+    assert_eq!(
+        f.device().read_first_screen(A, &Catalogue),
+        Err(Error::OfficialStory)
+    );
+    // Garbage under the common key is reported as unreadable, not decoded.
+    fs::write(dir.join("ri"), b"000\\YZTQQNW1").unwrap();
+    assert_eq!(
+        f.device().read_first_screen(C, &Catalogue),
+        Err(Error::UnreadableStory)
+    );
+}
+
+#[test]
+fn media_names_accept_uppercase_letters_but_story_folders_stay_hexadecimal() {
+    for name in ["0CCD42FD", "YZTQQNW1", "1805I33M"] {
+        assert!(valid_media_name(name), "{name}");
+    }
+    for name in [
+        "yztqqnw1",
+        "YZTQQNW",
+        "YZTQQNW12",
+        "YZTQ-NW1",
+        "../ABCDE",
+        "",
+    ] {
+        assert!(!valid_media_name(name), "{name}");
+    }
+    assert!(!valid_folder("YZTQQNW1"));
 }

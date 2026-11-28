@@ -62,7 +62,7 @@ issues.
 
 ## Utiliser Story Studio avec ta Lunii
 
-L'écriture sur la conteuse (envoi, suppression, réorganisation et rapatriement de packs) a été testée sur une **Lunii V3 en firmware 3.1.5 et 3.3.4**, sous Windows, Linux et macOS. Les autres modèles et versions de firmware n'ont pas été vérifiés sur un vrai appareil, et une mise à jour du firmware peut changer la façon dont la conteuse range les packs.
+L'écriture sur la conteuse (envoi, suppression, réorganisation et rapatriement de packs) a été testée sur une **Lunii V3 en firmware 3.1.5 et 3.3.4**, sous Windows, Linux et macOS. Les autres modèles et versions de firmware n'ont pas été vérifiés sur un vrai appareil, et une mise à jour du firmware peut changer la façon dont la conteuse range les packs. Une **Lunii V2 en firmware 2.22** est reconnue en lecture seule : Story Studio affiche ses histoires et peut rapatrier tes créations, mais n'écrit pas encore dessus.
 
 - Sauvegarde ta Lunii avant la première écriture et garde des copies de tes packs.
 - Les packs officiels Lunii ne sont jamais recopiés sur ton ordinateur.

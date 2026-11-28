@@ -270,7 +270,8 @@ fn xxtea_decipher(v: &mut [u32]) {
 
 // Mirror of Java XXTEACipher.cipherCommonKey(DECIPHER, data):
 // deciphers min(128, len/4) ints from the first 512 bytes, leaves the rest unchanged.
-fn decipher_common_key(data: &[u8]) -> Vec<u8> {
+// A Lunii V2 enciphers its stories the same way (`storyteller::cipher::StoryReader`).
+pub(crate) fn decipher_common_key(data: &[u8]) -> Vec<u8> {
     let op = (data.len() / 4).min(128);
     if op < 2 {
         return data.to_vec();

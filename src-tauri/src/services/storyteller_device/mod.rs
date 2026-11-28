@@ -10,7 +10,7 @@ mod read;
 mod state;
 pub(crate) use state::story_path;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod writes;
 
 use crate::domain::official_provenance::{recognizes_official, OfficialProvenance};
@@ -375,6 +375,15 @@ fn official_state(recognized: bool, degraded: bool) -> OfficialProvenance {
     }
 }
 use crate::services::storyteller::story_folder as folder;
+/// Media file name inside `rf/000` or `sf/000`. Story Studio and STUdio write
+/// 8 hexadecimal digits; other tools, seen on a Lunii V2, use 8 uppercase
+/// letters or digits (`YZTQQNW1`). Story folders keep [`valid_folder`].
+pub(crate) fn valid_media_name(name: &str) -> bool {
+    name.len() == 8
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_digit() || b.is_ascii_uppercase())
+}
 fn valid_folder(name: &str) -> bool {
     name.len() == 8
         && name

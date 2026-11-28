@@ -83,7 +83,7 @@ test('read-only banner follows the engine cause, never the firmware version', ()
 test('a recognized Lunii V2 is named with its software, not called damaged or unknown', () => {
   const tree = render(LuniiBanner, { kind: 'readOnly', device: { ...device, firmware: '2.22', metadataVersion: 3, readOnlyReason: 'model' } });
   assert.match(text(tree), /Lunii V2 : lecture seule/);
-  assert.match(text(tree), /Lunii V2 \(logiciel 2\.22\) est bien reconnue.*pas encore écrire sur ce modèle/);
+  assert.match(text(tree), /Lunii V2 \(logiciel 2\.22\) est bien reconnue.*rapatrier tes créations.*pas encore écrire sur ce modèle/);
   assert.doesNotMatch(text(tree), /abîmées ou inconnues/);
 });
 
