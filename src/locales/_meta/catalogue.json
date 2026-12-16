@@ -2383,118 +2383,6 @@
       "status": "ai-reviewed"
     }
   },
-  "fiche.field.uuid": {
-    "context": "Bibliothèque de packs : champ de la fiche complète, identifiant du pack. Sigle identique dans toutes les langues.",
-    "maxLength": 8,
-    "en": {
-      "sourceHash": "2a898bc98aaf",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "2a898bc98aaf",
-      "status": "ai-reviewed"
-    }
-  },
-  "fiche.field.addedAt": {
-    "context": "Bibliothèque de packs : champ de la fiche complète, date d’entrée de la fiche dans le catalogue (distincte de la modification du fichier).",
-    "maxLength": 24,
-    "en": {
-      "sourceHash": "155d5feab290",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "155d5feab290",
-      "status": "ai-reviewed"
-    }
-  },
-  "fiche.reference.source": {
-    "context": "Bibliothèque de packs : provenance des valeurs affichées dans la fiche complète ; {{name}} = fichier de référence.",
-    "en": {
-      "sourceHash": "3c9bd2ea34d7",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "3c9bd2ea34d7",
-      "status": "ai-reviewed"
-    }
-  },
-  "fiche.reference.unavailable": {
-    "context": "Bibliothèque de packs : état de la fiche complète quand le fichier de référence n’est plus disponible ; aucun autre fichier n’est utilisé à sa place.",
-    "en": {
-      "sourceHash": "065529575d1e",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "065529575d1e",
-      "status": "ai-reviewed"
-    }
-  },
-  "fiche.reference.unknown": {
-    "context": "Bibliothèque de packs : état de la fiche complète quand la référence est indisponible et que son fichier n’est plus listé.",
-    "en": {
-      "sourceHash": "463eb04c14fc",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "463eb04c14fc",
-      "status": "ai-reviewed"
-    }
-  },
-  "fiche.reference.none": {
-    "context": "Bibliothèque de packs : état de la fiche complète sans fichier de référence.",
-    "en": {
-      "sourceHash": "b571a87698a3",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "b571a87698a3",
-      "status": "ai-reviewed"
-    }
-  },
-  "fiche.age.fromName": {
-    "context": "Bibliothèque de packs : remarque sous l’âge de la fiche complète quand il vient du préfixe du nom (repli).",
-    "en": {
-      "sourceHash": "eba33790ca3d",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "eba33790ca3d",
-      "status": "ai-reviewed"
-    }
-  },
-  "fiche.age.nameConflict": {
-    "context": "Bibliothèque de packs : remarque sous l’âge de la fiche complète en cas de préfixes d’âge contradictoires.",
-    "en": {
-      "sourceHash": "25c9aaf4f4c3",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "25c9aaf4f4c3",
-      "status": "ai-reviewed"
-    }
-  },
-  "fiche.age.outOfRange": {
-    "context": "Bibliothèque de packs : remarque sous l’âge de la fiche complète pour une valeur invalide.",
-    "en": {
-      "sourceHash": "d52d5ec0caea",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "d52d5ec0caea",
-      "status": "ai-reviewed"
-    }
-  },
-  "fiche.age.minAboveMax": {
-    "context": "Bibliothèque de packs : remarque sous l’âge de la fiche complète pour des bornes contradictoires.",
-    "en": {
-      "sourceHash": "ca60bf0a2e63",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "ca60bf0a2e63",
-      "status": "ai-reviewed"
-    }
-  },
   "menu.back.label": {
     "context": "Bibliothèque de packs : premier élément du choix d’exemplaire dans le menu de carte ; revient aux actions de la fiche.",
     "maxLength": 16,
@@ -3390,18 +3278,6 @@
       "sourceHash": "8464a3f7f7d0"
     }
   },
-  "fiche.edit.otherLanguage": {
-    "context": "Option pour saisir un code de langue de contenu de deux ou trois lettres minuscules.",
-    "maxLength": 52,
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "f0ee6cff31d5"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "f0ee6cff31d5"
-    }
-  },
   "fiche.edit.loading": {
     "context": "Statut pendant le chargement de la fiche complète depuis le catalogue.",
     "maxLength": 51,
@@ -3856,6 +3732,17 @@
     },
     "maxLength": 80
   },
+  "open.cleanup.failed.title": {
+    "context": "Notification d’avertissement du catalogue : après une simulation, ses fichiers temporaires n’ont pas pu être supprimés ; un nouvel essai a lieu plus tard. Le détail donne le chemin et la cause.",
+    "en": {
+      "sourceHash": "c47c62d02eeb",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c47c62d02eeb",
+      "status": "ai-reviewed"
+    }
+  },
   "startup.page.label": {
     "context": "Catalogue : startup.page.label, ouverture, navigation ou démarrage.",
     "en": {
@@ -4029,18 +3916,6 @@
       "status": "ai-reviewed"
     }
   },
-  "data.done": {
-    "context": "Catalogue : organisation des fiches, favoris, étiquettes et actions explicites de sélection. data.done",
-    "maxLength": 140,
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "62de1891ece2"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "62de1891ece2"
-    }
-  },
   "data.confirm": {
     "context": "Catalogue : organisation des fiches, favoris, étiquettes et actions explicites de sélection. data.confirm",
     "maxLength": 140,
@@ -4101,78 +3976,6 @@
       "sourceHash": "bf5ffce5cefb"
     }
   },
-  "tags.input.label": {
-    "context": "Catalogue : organisation des fiches, favoris, étiquettes et actions explicites de sélection. tags.input.label",
-    "maxLength": 140,
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "050dccff1db5"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "050dccff1db5"
-    }
-  },
-  "tags.input.reuse": {
-    "context": "Catalogue : organisation des fiches, favoris, étiquettes et actions explicites de sélection. tags.input.reuse",
-    "maxLength": 140,
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "4e946de2f792"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "4e946de2f792"
-    }
-  },
-  "tags.input.add": {
-    "context": "Catalogue : organisation des fiches, favoris, étiquettes et actions explicites de sélection. tags.input.add",
-    "maxLength": 140,
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "7ec52dbc5e2c"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "7ec52dbc5e2c"
-    }
-  },
-  "tags.input.collision": {
-    "context": "Catalogue : organisation des fiches, favoris, étiquettes et actions explicites de sélection. tags.input.collision",
-    "maxLength": 600,
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "482133496040"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "482133496040"
-    }
-  },
-  "tags.input.help": {
-    "context": "Catalogue : organisation des fiches, favoris, étiquettes et actions explicites de sélection. tags.input.help",
-    "maxLength": 600,
-    "en": {
-      "sourceHash": "a429773aa336",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "a429773aa336",
-      "status": "ai-reviewed"
-    }
-  },
-  "tags.input.suggestions": {
-    "context": "Catalogue : organisation des fiches, favoris, étiquettes et actions explicites de sélection. tags.input.suggestions",
-    "maxLength": 140,
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "4bb6522f445d"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "4bb6522f445d"
-    }
-  },
   "tags.filterEmpty": {
     "context": "Filtre étiquettes : absence de valeurs existantes, invite à en créer sur une fiche.",
     "en": {
@@ -4215,6 +4018,61 @@
     "it": {
       "status": "ai-reviewed",
       "sourceHash": "3324d9fc90d5"
+    }
+  },
+  "undo.notice.applied": {
+    "context": "Notification du catalogue après une modification multiple annulable.",
+    "en": {
+      "sourceHash": "f301766cb3f9",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f301766cb3f9",
+      "status": "ai-reviewed"
+    }
+  },
+  "undo.notice.appliedCount_one": {
+    "context": "Notification du catalogue après une modification multiple annulable.",
+    "en": {
+      "sourceHash": "a95006d34cce",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a95006d34cce",
+      "status": "ai-reviewed"
+    }
+  },
+  "undo.notice.appliedCount_many": {
+    "context": "Notification du catalogue après une modification multiple annulable.",
+    "en": {
+      "sourceHash": "aa256a006ce5",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "aa256a006ce5",
+      "status": "ai-reviewed"
+    }
+  },
+  "undo.notice.appliedCount_other": {
+    "context": "Notification du catalogue après une modification multiple annulable.",
+    "en": {
+      "sourceHash": "aa256a006ce5",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "aa256a006ce5",
+      "status": "ai-reviewed"
+    }
+  },
+  "undo.notice.action": {
+    "context": "Notification du catalogue après une modification multiple annulable.",
+    "en": {
+      "sourceHash": "46ad3916f6a0",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "46ad3916f6a0",
+      "status": "ai-reviewed"
     }
   },
   "files.running": {
@@ -5954,17 +5812,6 @@
       "status": "ai-reviewed"
     }
   },
-  "header.operationDone": {
-    "context": "Catalogue : en-tête, activité et actions à la demande.",
-    "en": {
-      "sourceHash": "0a280aba8a9c",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "0a280aba8a9c",
-      "status": "ai-reviewed"
-    }
-  },
   "filter.hideOffline": {
     "context": "Catalogue : barre de recherche, affichage et panneau de filtres à la demande.",
     "en": {
@@ -6108,35 +5955,6 @@
       "status": "ai-reviewed"
     }
   },
-  "actions.removeFromCatalogue.done_one": {
-    "context": "Catalogue : annonce (aria-live) après le retrait confirmé de packs hors ligne ; {{count}} = nombre de fiches retirées.",
-    "en": {
-      "sourceHash": "0680b8afc9aa",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "0680b8afc9aa",
-      "status": "ai-reviewed"
-    }
-  },
-  "actions.removeFromCatalogue.done_many": {
-    "context": "Catalogue : annonce (aria-live) après le retrait confirmé de packs hors ligne ; {{count}} = nombre de fiches retirées.",
-    "it": {
-      "sourceHash": "2e6a575c551a",
-      "status": "ai-reviewed"
-    }
-  },
-  "actions.removeFromCatalogue.done_other": {
-    "context": "Catalogue : annonce (aria-live) après le retrait confirmé de packs hors ligne ; {{count}} = nombre de fiches retirées.",
-    "en": {
-      "sourceHash": "2e6a575c551a",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "2e6a575c551a",
-      "status": "ai-reviewed"
-    }
-  },
   "preferences.link.label": {
     "context": "Catalogue : bouton qui ouvre la fenêtre Préférences sur l’encart du catalogue ; « › » sépare Préférences et le nom de l’encart (le nom de l’encart est celui du titre du catalogue).",
     "en": {
@@ -6148,14 +5966,25 @@
       "status": "ai-reviewed"
     }
   },
-  "sources.addedHint.message": {
-    "context": "Catalogue : message temporaire (~10 s) après l’ajout d’un dossier depuis l’écran ; <link> entoure le lien qui ouvre Préférences › Catalogue et doit rester en place.",
+  "sources.addedNotice.title": {
+    "context": "Notification après l’ajout d’un dossier. Son action ouvre Préférences › Catalogue.",
     "en": {
-      "sourceHash": "c2bbd7e53208",
+      "sourceHash": "ab039553d0da",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "c2bbd7e53208",
+      "sourceHash": "ab039553d0da",
+      "status": "ai-reviewed"
+    }
+  },
+  "sources.addedNotice.action": {
+    "context": "Notification après l’ajout d’un dossier. Son action ouvre Préférences › Catalogue.",
+    "en": {
+      "sourceHash": "c38650582b3d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c38650582b3d",
       "status": "ai-reviewed"
     }
   },
@@ -8503,28 +8332,6 @@
       "status": "ai-reviewed"
     }
   },
-  "lunii.unsupportedTitle": {
-    "context": "Catalogue > panneau Lunii en consultation : unsupportedTitle",
-    "en": {
-      "sourceHash": "122161da4752",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "122161da4752",
-      "status": "ai-reviewed"
-    }
-  },
-  "lunii.unsupported": {
-    "context": "Catalogue > panneau Lunii en consultation : unsupported",
-    "en": {
-      "sourceHash": "a55dd64719d2",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "a55dd64719d2",
-      "status": "ai-reviewed"
-    }
-  },
   "lunii.ejectedTitle": {
     "context": "Catalogue > panneau Lunii en consultation : ejectedTitle",
     "en": {
@@ -9269,6 +9076,17 @@
     },
     "it": {
       "sourceHash": "8784d20ec130",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.queueReport.kind.update": {
+    "context": "lunii.queueReport.kind.update : nature d’une opération dans le bilan de fin de file Lunii (lunii.queueReport.item), quand l’envoi échoué remplaçait une histoire déjà sur la Lunii (mise à jour) ; pendant de lunii.queueReport.kind.send.",
+    "en": {
+      "sourceHash": "65c1796eabb2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "65c1796eabb2",
       "status": "ai-reviewed"
     }
   },
@@ -10317,6 +10135,116 @@
       "status": "ai-reviewed"
     }
   },
+  "lunii.transferNotice.sent_one": {
+    "context": "Notification après une file Lunii réussie. Le compte est celui des histoires et name désigne l’appareil.",
+    "en": {
+      "sourceHash": "7897010796ed",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7897010796ed",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.transferNotice.sent_many": {
+    "context": "Notification après une file Lunii réussie. Le compte est celui des histoires et name désigne l’appareil.",
+    "en": {
+      "sourceHash": "1fa3637b3fcc",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1fa3637b3fcc",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.transferNotice.sent_other": {
+    "context": "Notification après une file Lunii réussie. Le compte est celui des histoires et name désigne l’appareil.",
+    "en": {
+      "sourceHash": "1fa3637b3fcc",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1fa3637b3fcc",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.transferNotice.repatriated_one": {
+    "context": "Notification après une file Lunii réussie. Le compte est celui des histoires et name désigne l’appareil.",
+    "en": {
+      "sourceHash": "1a64f9395f32",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1a64f9395f32",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.transferNotice.repatriated_many": {
+    "context": "Notification après une file Lunii réussie. Le compte est celui des histoires et name désigne l’appareil.",
+    "en": {
+      "sourceHash": "33fdf805ecd6",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "33fdf805ecd6",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.transferNotice.repatriated_other": {
+    "context": "Notification après une file Lunii réussie. Le compte est celui des histoires et name désigne l’appareil.",
+    "en": {
+      "sourceHash": "33fdf805ecd6",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "33fdf805ecd6",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.transferNotice.failed": {
+    "context": "Notification hors du Catalogue après un transfert Lunii échoué ou refusé. name désigne l’appareil.",
+    "en": {
+      "sourceHash": "7ae7ddae2050",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7ae7ddae2050",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.transferNotice.sendFailed": {
+    "context": "Notification hors du Catalogue après un envoi échoué ou refusé. title : histoire envoyée ; name : l’appareil.",
+    "en": {
+      "sourceHash": "d95822aaf4a1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d95822aaf4a1",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.transferNotice.repatriateFailed": {
+    "context": "Notification hors du Catalogue après un rapatriement échoué. title : histoire ; name : l’appareil.",
+    "en": {
+      "sourceHash": "3d7e0d1b311a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3d7e0d1b311a",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.transferNotice.report": {
+    "context": "Action de la notification d’échec d’un transfert Lunii : ouvre le Catalogue sur le bilan.",
+    "en": {
+      "sourceHash": "8192feafc683",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "8192feafc683",
+      "status": "ai-reviewed"
+    }
+  },
   "lunii.sendBilan.partial": {
     "context": "Pastille d’activité : titre du bilan d’un envoi vers la Lunii dont une partie seulement des histoires est partie (avertissement). Libellé court.",
     "en": {
@@ -10769,6 +10697,28 @@
       "status": "ai-reviewed"
     }
   },
+  "lunii.status.mounting": {
+    "context": "Shared Lunii pill: mount request in progress; button disabled.",
+    "en": {
+      "sourceHash": "30c8d31ab1ba",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "30c8d31ab1ba",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.status.mount": {
+    "context": "Catalogue et éditeurs > puce Lunii : monter un appareil détecté sans volume monté.",
+    "en": {
+      "sourceHash": "37b60293a81c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "37b60293a81c",
+      "status": "ai-reviewed"
+    }
+  },
   "lunii.status.none": {
     "context": "Catalogue > barre du haut : pastille de statut grise quand aucune Lunii n’est branchée.",
     "en": {
@@ -11060,6 +11010,540 @@
     },
     "it": {
       "sourceHash": "2420981fecb3",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.status.checkState": {
+    "context": "Puce Lunii : nom et statut distincts ; infobulle avec nom complet et action du clic.",
+    "en": {
+      "sourceHash": "62a44cb0df05",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "62a44cb0df05",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.status.readyState": {
+    "context": "Puce Lunii : nom et statut distincts ; infobulle avec nom complet et action du clic.",
+    "en": {
+      "sourceHash": "911b381e37e3",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "911b381e37e3",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.status.checkSuffix": {
+    "context": "Catalogue : séparateur et état après le nom ; sans espace de bord, espacement assuré par CSS.",
+    "en": {
+      "sourceHash": "bac7477fbd97",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "bac7477fbd97",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.status.namedHint": {
+    "context": "Puce Lunii : nom et statut distincts ; infobulle avec nom complet et action du clic.",
+    "en": {
+      "sourceHash": "f9183eccfaf1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f9183eccfaf1",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.status.editorHint": {
+    "context": "Puce Lunii : nom et statut distincts ; infobulle avec nom complet et action du clic.",
+    "en": {
+      "sourceHash": "1684ffcc1aca",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1684ffcc1aca",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.destination.menu": {
+    "context": "Éditeurs > menu de la puce Lunii : titre du choix de destination du bouton principal (dossier ou Lunii).",
+    "en": {
+      "sourceHash": "323639d7206c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "323639d7206c",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.destination.folder": {
+    "context": "Éditeurs > destination « dossier » : le bouton principal génère le pack dans un dossier. Mot court, affiché dans la puce.",
+    "en": {
+      "sourceHash": "2cdf175d11ce",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2cdf175d11ce",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.destination.folderDetail": {
+    "context": "Éditeurs > menu de destination, seconde ligne de l’entrée « Dossier ».",
+    "en": {
+      "sourceHash": "bf8313d785a9",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "bf8313d785a9",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.destination.folderHint": {
+    "context": "Infobulle de la puce de destination quand le dossier est choisi.",
+    "en": {
+      "sourceHash": "0e1e545ce896",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0e1e545ce896",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.destination.luniiDetail": {
+    "context": "Éditeurs > menu de destination, seconde ligne de l’entrée d’une Lunii (son nom est la première ligne).",
+    "en": {
+      "sourceHash": "981c100d46dc",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "981c100d46dc",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.destination.luniiHint": {
+    "context": "Infobulle de la puce de destination quand une Lunii est choisie. name : nom de la Lunii.",
+    "en": {
+      "sourceHash": "41b74f1dc43f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "41b74f1dc43f",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.status.editorCheck": {
+    "context": "Puce des éditeurs : état seul, sans nom, avec majuscule initiale.",
+    "en": {
+      "sourceHash": "03a088312dad",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "03a088312dad",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.sendStep.updated": {
+    "context": "État terminal d’un remplacement réussi sur une Lunii.",
+    "en": {
+      "sourceHash": "575d9237812e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "575d9237812e",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.firstSend.title": {
+    "context": "Confirmation du premier envoi depuis l’éditeur. title désigne le pack et name la Lunii.",
+    "en": {
+      "sourceHash": "f8896b3c8495",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f8896b3c8495",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.firstSend.confirm": {
+    "context": "Bouton de confirmation du premier envoi depuis l’éditeur.",
+    "en": {
+      "sourceHash": "79075209f2bb",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "79075209f2bb",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.replacement.title": {
+    "context": "Mise à jour sur la Lunii : bouton, confirmation commune, reprise et bilan.",
+    "en": {
+      "sourceHash": "9fc2e199f66f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9fc2e199f66f",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.replacement.help": {
+    "context": "Mise à jour sur la Lunii : bouton, confirmation commune, reprise et bilan.",
+    "en": {
+      "sourceHash": "ebf2b625b32f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ebf2b625b32f",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.replacement.unknown": {
+    "context": "Mise à jour sur la Lunii : bouton, confirmation commune, reprise et bilan.",
+    "en": {
+      "sourceHash": "7ae02ae5400e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7ae02ae5400e",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.replacement.confirm": {
+    "context": "Mise à jour sur la Lunii : bouton, confirmation commune, reprise et bilan.",
+    "en": {
+      "sourceHash": "f475e8cf6bdc",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f475e8cf6bdc",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.replacement.update": {
+    "context": "Mise à jour sur la Lunii : bouton, confirmation commune, reprise et bilan.",
+    "en": {
+      "sourceHash": "f475e8cf6bdc",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f475e8cf6bdc",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.replacement.updateTo": {
+    "context": "Mise à jour sur la Lunii : bouton, confirmation commune, reprise et bilan.",
+    "en": {
+      "sourceHash": "8bb7187c86bf",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "8bb7187c86bf",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.replacement.unknownVersion": {
+    "context": "Envoi et mise à jour : état de la version présente sur la Lunii.",
+    "en": {
+      "sourceHash": "cd9553ff82cd",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "cd9553ff82cd",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.replacement.pending": {
+    "context": "Mise à jour sur la Lunii : bouton, confirmation commune, reprise et bilan.",
+    "en": {
+      "sourceHash": "4a4f9e898c50",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4a4f9e898c50",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.replacement.resume": {
+    "context": "Mise à jour sur la Lunii : bouton, confirmation commune, reprise et bilan.",
+    "en": {
+      "sourceHash": "fad151ec36ba",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fad151ec36ba",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.replacement.updated_one": {
+    "context": "Mise à jour sur la Lunii : bouton, confirmation commune, reprise et bilan.",
+    "en": {
+      "sourceHash": "a2074c8fbeab",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a2074c8fbeab",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.replacement.updated_other": {
+    "context": "Mise à jour sur la Lunii : bouton, confirmation commune, reprise et bilan.",
+    "en": {
+      "sourceHash": "5c299e43b498",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5c299e43b498",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.replacement.updatedNotice_one": {
+    "context": "Mise à jour sur la Lunii : bouton, confirmation commune, reprise et bilan.",
+    "en": {
+      "sourceHash": "c0c5c18d9093",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c0c5c18d9093",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.replacement.updatedNotice_other": {
+    "context": "Mise à jour sur la Lunii : bouton, confirmation commune, reprise et bilan.",
+    "en": {
+      "sourceHash": "eb51fb1c59b2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "eb51fb1c59b2",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.replacement.changed": {
+    "context": "Mise à jour sur la Lunii : bouton, confirmation commune, reprise et bilan.",
+    "en": {
+      "sourceHash": "ed9e7649fa5a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ed9e7649fa5a",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.replacement.noSpace": {
+    "context": "Mise à jour sur la Lunii : bouton, confirmation commune, reprise et bilan.",
+    "en": {
+      "sourceHash": "6e30db7d8f2d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6e30db7d8f2d",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.replacement.noSpaceUnknown": {
+    "context": "Mise à jour sur la Lunii : bouton, confirmation commune, reprise et bilan.",
+    "en": {
+      "sourceHash": "599a3dc3b6a2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "599a3dc3b6a2",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.replacement.updated_many": {
+    "context": "Mise à jour sur la Lunii : bouton, confirmation commune, reprise et bilan.",
+    "it": {
+      "sourceHash": "5c299e43b498",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.replacement.updatedNotice_many": {
+    "context": "Mise à jour sur la Lunii : bouton, confirmation commune, reprise et bilan.",
+    "it": {
+      "sourceHash": "eb51fb1c59b2",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.replacement.unreadable": {
+    "context": "Envoi et mise à jour : état de la version présente sur la Lunii.",
+    "en": {
+      "sourceHash": "1b206bf9cdde",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1b206bf9cdde",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.replacement.updateAt": {
+    "context": "Envoi et mise à jour : état de la version présente sur la Lunii.",
+    "en": {
+      "sourceHash": "246cd2d42883",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "246cd2d42883",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.replacement.updateHidden": {
+    "context": "Envoi et mise à jour : état de la version présente sur la Lunii.",
+    "en": {
+      "sourceHash": "f47bf1b6233e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f47bf1b6233e",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.replacement.failedNotice": {
+    "context": "lunii.replacement.failedNotice : notification hors du Catalogue quand une mise à jour (remplacement) sur la Lunii échoue ou est refusée ; pendant de lunii.transferNotice.sendFailed pour un envoi simple. title : titre de l’histoire, le même que dans lunii.replacement.title ; name : l’appareil.",
+    "en": {
+      "sourceHash": "892f4201e404",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "892f4201e404",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.replacement.failedBilan": {
+    "context": "lunii.replacement.failedBilan : titre du bilan de l’Activité du Catalogue quand aucune mise à jour (remplacement) n’a abouti ; pendant de lunii.sendBilan.failed pour un envoi simple.",
+    "en": {
+      "sourceHash": "a57ca9f1a3a3",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a57ca9f1a3a3",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.quarantine.action": {
+    "context": "Panneau Lunii : libération explicite des copies en quarantaine ; les copies à risque restent conservées.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "fd5b426ad1ad"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "fd5b426ad1ad"
+    }
+  },
+  "lunii.quarantine.space": {
+    "context": "Panneau Lunii : copies indépendantes libérables, copies gardées par précaution ; taille logique maximale.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "e0b4bc13b47e"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "e0b4bc13b47e"
+    }
+  },
+  "lunii.quarantine.unknownSize": {
+    "context": "Panneau Lunii : libération explicite des copies en quarantaine ; les copies à risque restent conservées.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "4219d776c820"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "4219d776c820"
+    }
+  },
+  "lunii.quarantine.confirm": {
+    "context": "Panneau Lunii : copies indépendantes libérables, copies gardées par précaution ; taille logique maximale.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "ce2cdb6caf35"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "ce2cdb6caf35"
+    }
+  },
+  "lunii.quarantine.result_one": {
+    "context": "Panneau Lunii : copies indépendantes libérables, copies gardées par précaution ; taille logique maximale.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "e21c9355c760"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "e21c9355c760"
+    }
+  },
+  "lunii.quarantine.result_other": {
+    "context": "Panneau Lunii : copies indépendantes libérables, copies gardées par précaution ; taille logique maximale.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "0f5032d197cc"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "0f5032d197cc"
+    }
+  },
+  "lunii.quarantine.result_many": {
+    "context": "Panneau Lunii : copies indépendantes libérables, copies gardées par précaution ; taille logique maximale.",
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "0f5032d197cc"
+    }
+  },
+  "lunii.quarantine.resultRetained_one": {
+    "context": "Panneau Lunii : copies indépendantes libérables, copies gardées par précaution ; taille logique maximale.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "2e9ca4fad094"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "2e9ca4fad094"
+    }
+  },
+  "lunii.quarantine.resultRetained_other": {
+    "context": "Panneau Lunii : copies indépendantes libérables, copies gardées par précaution ; taille logique maximale.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "e6da9827e2ad"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "e6da9827e2ad"
+    }
+  },
+  "lunii.quarantine.resultRetained_many": {
+    "context": "Panneau Lunii : copies indépendantes libérables, copies gardées par précaution ; taille logique maximale.",
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "e6da9827e2ad"
+    }
+  },
+  "lunii.quarantine.unchanged": {
+    "context": "Bilan du clic de libération quand aucune copie n’a été supprimée.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "ba74b6ca7be4"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "ba74b6ca7be4"
+    }
+  },
+  "lunii.sendBilan.resumeUpdate": {
+    "context": "Activité après interruption d’une mise à jour sur la Lunii.",
+    "en": {
+      "sourceHash": "c294865fca4e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c294865fca4e",
       "status": "ai-reviewed"
     }
   }

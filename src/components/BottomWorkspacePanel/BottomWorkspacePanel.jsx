@@ -5,6 +5,8 @@ import { RenderQueuePanel } from '../RenderQueuePanel/RenderQueuePanel';
 import { SDQueuePanel } from '../SDQueuePanel/SDQueuePanel';
 import { collectMediaLibrary } from '../../store/mediaLibrary';
 import { read, write } from '../../store/persistentSettings';
+import { jobsHaveErrors, queueBadge } from '../../store/production/queueBadge.js';
+import { QueueErrorMark } from './QueueErrorMark.jsx';
 import './BottomWorkspacePanel.css';
 
 const DEFAULT_HEIGHT = 270;
@@ -22,6 +24,7 @@ export function BottomWorkspacePanel({
   onActiveTabChange,
   onClose,
   project,
+  projectEpoch,
   pathAudit,
   sdJobs,
   xttsJobs,
@@ -48,16 +51,15 @@ export function BottomWorkspacePanel({
   onAddMediaTag,
   onRemoveMediaTag,
   onDeleteMedia,
+  onRenameMedia,
   onMediaCatalogChanged,
   workspaceDir = '',
-  savePath,
   projectName = '',
   onMediaCreated,
   mediaToolRequest,
   onAcknowledgeMediaToolRequest,
   onInvalidateMediaToolRequest,
   onValidateMediaToolRequest,
-  onApplyMediaToolProjectAction,
   pendingMediaReveal = null,
   onMediaRevealConsumed,
 }) {
@@ -70,7 +72,9 @@ export function BottomWorkspacePanel({
   const aiActiveCount = aiJobs.filter((job) => (
     job.status === 'pending' || job.status === 'submitting' || job.status === 'running'
   )).length;
-  const aiDoneCount = aiJobs.filter((job) => job.status === 'done' || job.status === 'error').length;
+  const aiDoneCount = aiJobs.filter((job) => job.status === 'done').length;
+  const queueMark = queueBadge({ activeCount, hasErrors: jobsHaveErrors(renderQueue.jobs) });
+  const aiMark = queueBadge({ activeCount: aiActiveCount, hasErrors: jobsHaveErrors(aiJobs), hasResults: aiDoneCount > 0 });
   const mediaCount = useMemo(
     () => collectMediaLibrary({
       project, statusByPath: pathAudit, sdJobs, xttsJobs,
@@ -123,13 +127,13 @@ export function BottomWorkspacePanel({
           type="button"
           className={tabClassName('queue')}
           onClick={() => onActiveTabChange('queue')}
-        >{t('common:workspace.renderQueue.tab')}{activeCount > 0 && <span>{activeCount}</span>}
+        >{t('common:workspace.renderQueue.tab')}{queueMark === 'active' && <span>{activeCount}</span>}{queueMark === 'error' && <QueueErrorMark />}
         </button>
         <button
           type="button"
           className={tabClassName('ai')}
           onClick={() => onActiveTabChange('ai')}
-        >{t('common:workspace.aiQueue.tab')}{aiActiveCount > 0 ? <span>{aiActiveCount}</span> : aiDoneCount > 0 ? <span>✓</span> : null}
+        >{t('common:workspace.aiQueue.tab')}{aiMark === 'active' ? <span>{aiActiveCount}</span> : aiMark === 'error' ? <QueueErrorMark /> : aiMark === 'done' ? <span>✓</span> : null}
         </button>
         <div className="bottom-workspace-spacer" />
         <button type="button" className="bottom-workspace-close" onClick={onClose} title={t('common:window.minimize.label')}>×</button>
@@ -138,6 +142,7 @@ export function BottomWorkspacePanel({
         {activeTab === 'media' ? (
           <MediaExplorer
             project={project}
+            projectEpoch={projectEpoch}
             statusByPath={pathAudit}
             sdJobs={sdJobs}
             xttsJobs={xttsJobs}
@@ -152,16 +157,15 @@ export function BottomWorkspacePanel({
             onAddMediaTag={onAddMediaTag}
             onRemoveMediaTag={onRemoveMediaTag}
             onDeleteMedia={onDeleteMedia}
+            onRenameMedia={onRenameMedia}
             onMediaCatalogChanged={onMediaCatalogChanged}
             workspaceDir={workspaceDir}
-            savePath={savePath}
             projectName={projectName}
             onMediaCreated={onMediaCreated}
             mediaToolRequest={mediaToolRequest}
             onAcknowledgeMediaToolRequest={onAcknowledgeMediaToolRequest}
             onInvalidateMediaToolRequest={onInvalidateMediaToolRequest}
             onValidateMediaToolRequest={onValidateMediaToolRequest}
-            onApplyMediaToolProjectAction={onApplyMediaToolProjectAction}
             pendingMediaReveal={pendingMediaReveal}
             onMediaRevealConsumed={onMediaRevealConsumed}
           />

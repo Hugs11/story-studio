@@ -1,5 +1,6 @@
 //! Install commits payload first, playlist last. Failed copies remain unlisted.
 use super::*;
+use sha2::{Digest, Sha256};
 use std::{
     io::{Read, Write},
     sync::atomic::{AtomicBool, Ordering},
@@ -13,6 +14,8 @@ pub(crate) enum CopyEvent {
 }
 pub(crate) type CopyProgress = Box<dyn Fn(CopyEvent) + Send>;
 struct Copy<'a> {
+    root: PathBuf,
+    written: version::Written,
     cancel: &'a AtomicBool,
     progress: Option<&'a CopyProgress>,
     copied: u64,
@@ -59,6 +62,43 @@ fn check(cancel: &AtomicBool) -> Result<()> {
     }
 }
 impl Device {
+    pub(super) fn check_install_space(
+        &self,
+        path: &Path,
+        count: usize,
+        extra_bytes: u64,
+        volumes: &impl Volumes,
+    ) -> Result<()> {
+        let unit = volumes.allocation_unit(&self.root)?;
+        let required = allocated_size(path, unit)?;
+        let overhead = ((count as u64 + 1) * 16)
+            .div_ceil(unit)
+            .checked_add(8 + ((224 + 1024) * 1024u64).div_ceil(unit))
+            .and_then(|v| v.checked_mul(unit))
+            .ok_or(Error::NoSpace {
+                missing_bytes: u64::MAX,
+            })?;
+        let extra = extra_bytes
+            .div_ceil(unit)
+            .checked_mul(unit)
+            .ok_or(Error::NoSpace {
+                missing_bytes: u64::MAX,
+            })?;
+        let required = required
+            .checked_add(overhead)
+            .and_then(|v| v.checked_add(extra))
+            .ok_or(Error::NoSpace {
+                missing_bytes: u64::MAX,
+            })?;
+        let free = volumes.capacity(&self.root)?.0;
+        if required > free {
+            return Err(Error::NoSpace {
+                missing_bytes: required - free,
+            });
+        }
+        Ok(())
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(super) fn install_payload(
         &self,
@@ -88,24 +128,7 @@ impl Device {
         if !read::complete(&story.path, metadata.version) {
             return Err(Error::IncompleteStory);
         }
-        let unit = volumes.allocation_unit(&self.root)?;
-        let required = allocated_size(&story.path, unit)?;
-        let overhead = ((old.len() as u64 + 1) * 16)
-            .div_ceil(unit)
-            .checked_add(8 + ((224 + 1024) * 1024u64).div_ceil(unit))
-            .and_then(|v| v.checked_mul(unit))
-            .ok_or(Error::NoSpace {
-                missing_bytes: u64::MAX,
-            })?;
-        let required = required.checked_add(overhead).ok_or(Error::NoSpace {
-            missing_bytes: u64::MAX,
-        })?;
-        let free = volumes.capacity(&self.root)?.0;
-        if required > free {
-            return Err(Error::NoSpace {
-                missing_bytes: required - free,
-            });
-        }
+        self.check_install_space(&story.path, old.len(), 0, volumes)?;
         self.backup(metadata.serial().ok_or(Error::InvalidMetadata)?)
             .map_err(|_| Error::BackupFailed)?;
         let temp = self
@@ -120,12 +143,16 @@ impl Device {
         let mut renamed = false;
         let result = (|| {
             let mut copy = Copy {
+                root: temp.clone(),
+                written: Default::default(),
                 cancel,
                 progress,
                 copied: 0,
                 total: story.total_bytes,
             };
             self.copy_payload(&story.path, &temp, &mut copy)?;
+            let version = std::mem::take(&mut copy.written).finish(story.input.clone());
+            *story.installed_version.lock().map_err(|_| Error::Io)? = Some(version);
             if let Some(progress) = copy.progress {
                 progress(CopyEvent::Finalizing);
             }
@@ -191,6 +218,8 @@ impl Device {
                 safe(&source, false)?;
                 let mut input = fs::File::open(&source)?;
                 let mut output = fs::File::create_new(&target)?;
+                let mut hash = Sha256::new();
+                let mut size = 0u64;
                 let mut buffer = [0; 128 * 1024];
                 loop {
                     check(cancel)?;
@@ -200,6 +229,8 @@ impl Device {
                         break;
                     }
                     output.write_all(&buffer[..n])?;
+                    hash.update(&buffer[..n]);
+                    size += n as u64;
                     copy.copied += n as u64;
                     if let Some(progress) = copy.progress {
                         progress(CopyEvent::Copied {
@@ -213,6 +244,14 @@ impl Device {
                     }
                 }
                 output.sync_all()?;
+                let relative = target
+                    .strip_prefix(&copy.root)
+                    .map_err(|_| Error::UnsafePath)?
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                copy.written
+                    .0
+                    .push((relative, size, format!("{:x}", hash.finalize())));
             }
         }
         // No barrier per directory: one covers the whole copy before the rename.
@@ -221,6 +260,32 @@ impl Device {
 }
 
 impl Device {
+    pub(super) fn stage_replacement(
+        &self,
+        story: &crate::services::storyteller::cipher::EncryptedStory,
+        to: &Path,
+        cancel: &AtomicBool,
+        progress: Option<&CopyProgress>,
+    ) -> Result<version::Version> {
+        fs::create_dir(to)?;
+        let mut copy = Copy {
+            root: to.to_owned(),
+            written: Default::default(),
+            cancel,
+            progress,
+            copied: 0,
+            total: story.total_bytes,
+        };
+        self.copy_payload(&story.path, to, &mut copy)?;
+        if !read::complete(to, read::metadata(&self.root)?.version) {
+            return Err(Error::IncompleteStory);
+        }
+        if let Some(progress) = progress {
+            progress(CopyEvent::Finalizing);
+        }
+        Ok(copy.written.finish(story.input.clone()))
+    }
+
     /// Cheap preflight before media generation. Install repeats it under the
     /// mutation lock and adds exact allocation after staging is complete.
     pub(crate) fn preflight(
@@ -242,6 +307,9 @@ impl Device {
         }
         if read::recovery(&self.root)?.is_some_and(RecoveryState::requires_restore) {
             return Err(Error::RecoveryRequired);
+        }
+        if !replacement::pending(&self.root)?.is_empty() {
+            return Err(Error::ReplacementPending);
         }
         let list = read::playlist(&self.root).map_err(|_| Error::PlaylistDamaged)?;
         if read::has_missing_folders(&self.root, &list)? {

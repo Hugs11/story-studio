@@ -4,7 +4,8 @@
 import { launchApp } from '../lib/launch.mjs';
 import { createRun } from '../lib/run-context.mjs';
 import { importPack, returnHome } from '../lib/actions.mjs';
-import { smallestArchive } from '../lib/corpus.mjs';
+import { archivesForRole } from '../lib/corpus.mjs';
+import { launchSimulatorFromToolbar } from '../lib/simulator.mjs';
 
 const GEOMETRY_KEYS = {
   menus: 'storyStudio.free.floatingSimulatorGeometry',
@@ -45,11 +46,11 @@ async function dragBy(page, locator, dx, dy) {
 }
 
 async function openEditor(page, editor) {
-  await importPack(page, smallestArchive('01 - Editable'), { editor });
+  await importPack(page, archivesForRole('editable')[0], { editor });
 }
 
 async function configureBottomPanel(page, editor) {
-  const tab = editor === 'menus' ? 'File IA' : 'File de rendu';
+  const tab = editor === 'menus' ? 'File IA' : 'File de génération';
   await page.locator('.rq-bottombar-btn').filter({ hasText: tab }).click();
   const panel = page.locator('.bottom-workspace-panel');
   await panel.waitFor({ timeout: 15_000 });
@@ -66,7 +67,7 @@ async function configureBottomPanel(page, editor) {
 async function assertBottomPanel(ctx, page, editor, expectedHeight, label) {
   const panel = page.locator('.bottom-workspace-panel');
   await panel.waitFor({ timeout: 15_000 });
-  const expectedTab = editor === 'menus' ? 'File IA' : 'File de rendu';
+  const expectedTab = editor === 'menus' ? 'File IA' : 'File de génération';
   const tab = panel.getByRole('button', { name: expectedTab });
   const box = await panel.boundingBox();
   ctx.check(`${label} : panneau inférieur ouvert sur ${expectedTab}`, await tab.evaluate((node) => node.classList.contains('is-active')));
@@ -75,9 +76,7 @@ async function assertBottomPanel(ctx, page, editor, expectedHeight, label) {
 }
 
 async function openSimulator(page) {
-  const launcher = page.getByRole('button', { name: 'Lancer le simulateur' }).first();
-  await launcher.waitFor({ timeout: 30_000 });
-  await launcher.click();
+  await launchSimulatorFromToolbar(page, { timeout: 30_000 });
   const simulator = page.locator('.floating-simulator:not(.floating-simulator--notice)');
   await simulator.waitFor({ timeout: 120_000 });
   await simulator.locator('.lunii-sim').waitFor({ timeout: 120_000 });
@@ -115,8 +114,17 @@ async function storedState(page) {
 
 export async function run() {
   const ctx = createRun('c6-disposition-simulateur');
+  try {
+    return await runLayout(ctx);
+  } catch (error) {
+    ctx.check('parcours interrompu', false, { error: String(error?.message ?? error), stack: error?.stack });
+    return ctx.finish();
+  }
+}
+
+async function runLayout(ctx) {
   const workspaceDir = ctx.dir('workspace');
-  const archive = smallestArchive('01 - Editable');
+  const archive = archivesForRole('editable')[0];
   const expected = {};
   let app = await launchApp({ runDir: ctx.dir('premier-lancement'), fresh: true, workspaceDir });
 

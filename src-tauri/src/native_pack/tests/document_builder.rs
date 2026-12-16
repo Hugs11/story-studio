@@ -1415,6 +1415,7 @@ fn writes_each_deduplicated_asset_only_once_in_final_zip() {
         notes: Vec::new(),
         warnings: Vec::new(),
         for_simulation: false,
+        executor_outputs: crate::native_pack::ExecutorOutputs::none(),
     };
 
     let zip_path = write_native_pack_archive(

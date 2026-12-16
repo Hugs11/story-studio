@@ -3,15 +3,16 @@ import { isAdvancedProject } from './projectModel/envelope.js';
 import { isProjectOpen } from './projectWorkState.js';
 import { readMediaBindings } from './projectModel/mediaBindings.js';
 import { isOriginalBackup } from '../utils/mediaConventions.js';
+import { hasAudioRecipes, isAudioRecipeTable, mapAudioRecipePaths } from './audioRecipes.js';
 import { pathKey } from '../utils/fileUtils.js';
 import { reconcileMediaLibraryPaths } from './mediaLibrary.js';
+import { isAudioExtension } from '../utils/mediaFormats.js';
 
 // `kinds` (chemin -> 'folder' | 'file' | 'other', lu sur le système de fichiers)
 // départage dossiers et fichiers : un dossier nommé `x.mp3` n'est pas de l'audio.
 // Sans `kinds` (aperçu web), seul le classement par extension s'applique.
 export function classifyOsDroppedFiles(paths, kinds = null) {
   const ext = (p) => (String(p).split('.').pop() || '').toLowerCase();
-  const AUDIO = new Set(['mp3', 'wav', 'ogg', 'm4a', 'flac', 'webm']);
   const IMAGES = new Set(['png', 'jpg', 'jpeg', 'webp']);
   const ARCHIVES = new Set(['zip', '7z']);
   const isFolder = (p) => kinds?.get(p) === 'folder';
@@ -19,7 +20,7 @@ export function classifyOsDroppedFiles(paths, kinds = null) {
   const filtered = paths.filter((p) => !isOriginalBackup(p));
   const files = filtered.filter((p) => !isFolder(p));
   return {
-    audio: files.filter((p) => AUDIO.has(ext(p))),
+    audio: files.filter((p) => isAudioExtension(ext(p))),
     images: files.filter((p) => IMAGES.has(ext(p))),
     archives: files.filter((p) => ARCHIVES.has(ext(p))),
     folders: filtered.filter(isFolder),
@@ -105,11 +106,14 @@ function canonicalValue(value) {
 // tags font partie du document au même titre que l'arbre du projet. En mode
 // avancé, le document, son contexte et son identité y entrent par la chaîne du
 // payload : une mutation d'auteur, si petite soit-elle, change cette chaîne.
-export function createWorkSnapshot(project, mediaLibraryPaths = [], mediaTags = {}) {
+export function createWorkSnapshot(project, mediaLibraryPaths = [], mediaTags = {}, audioRecipes = {}) {
   return JSON.stringify({
     project: canonicalValue(isAdvancedProject(project) ? advancedWorkBody(project) : project),
     mediaLibraryPaths: canonicalMediaLibraryPaths(mediaLibraryPaths),
     mediaTags: canonicalMediaTags(mediaTags),
+    audioRecipes: isAudioRecipeTable(audioRecipes)
+      ? canonicalValue(mapAudioRecipePaths(audioRecipes, pathKey))
+      : audioRecipes,
   });
 }
 
@@ -119,7 +123,9 @@ export function isSaveInputStillCurrent(inputAtSaveStart, currentInput) {
 
 export function assertProjectCanSaveInPlace(project, savePath) {
   if (savePath && !isProjectOpen(project)) {
-    throw new Error('Enregistrement refusé : aucun projet valide n’est ouvert. Le fichier existant a été conservé.');
+    throw Object.assign(new Error('SAVE_NO_OPEN_PROJECT'), {
+      presentationRef: { key: 'production:save.error.noProject' },
+    });
   }
 }
 
@@ -144,11 +150,13 @@ export function publishedWorkSnapshot({
   currentProject = null,
   mediaLibraryPaths = [],
   mediaTags = {},
+  audioRecipes = {},
 } = {}) {
   return createWorkSnapshot(
     projectStillCurrent ? resultProject : currentProject,
     mediaLibraryPaths,
     mediaTags,
+    audioRecipes,
   );
 }
 
@@ -201,16 +209,18 @@ export function hasUnsavedWork({
   project,
   mediaLibraryPaths = [],
   mediaTags = {},
+  audioRecipes = {},
   savedSnapshot = null,
   pristine = false,
 } = {}) {
   if (savedSnapshot !== null) {
-    return createWorkSnapshot(project, mediaLibraryPaths, mediaTags) !== savedSnapshot;
+    return createWorkSnapshot(project, mediaLibraryPaths, mediaTags, audioRecipes) !== savedSnapshot;
   }
   // Travail neuf encore dans son état de départ (`isPristineWork`) : rien à
   // perdre tant que la médiathèque et ses étiquettes n'ont rien d'autre. Les
   // médias que le projet référence déjà (le catalogue s'en peuple après
   // l'atterrissage d'un pack importé) ne sont pas du travail de l'auteur.
+  if (hasAudioRecipes(audioRecipes)) return true;
   if (pristine) {
     const own = new Set(canonicalMediaLibraryPaths(reconcileMediaLibraryPaths(project, [])));
     const extras = canonicalMediaLibraryPaths(mediaLibraryPaths).filter((key) => !own.has(key));

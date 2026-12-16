@@ -14,6 +14,11 @@ fn card_id(c: &rusqlite::Connection, id: Uuid) -> rusqlite::Result<Option<String
         .optional()
 }
 impl CardCatalogue for Store {
+    fn catalogue_id(&self) -> Option<String> {
+        self.read_snapshot(|c| c.query_row("SELECT id FROM catalogue", [], |row| row.get(0)))
+            .ok()
+    }
+
     fn official_title(&self, id: Uuid) -> Result<Option<String>> {
         self.read(|c| {
             let raw: Option<String> = c

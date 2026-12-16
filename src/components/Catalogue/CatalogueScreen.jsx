@@ -3,6 +3,7 @@ import { withCardTitles, withKnownOrphans } from '../../store/catalogue/luniiDev
 import { queueReports, withQueuedOrder } from '../../store/catalogue/luniiQueueView.js';
 import { useLuniiGestures } from '../../hooks/useLuniiGestures.js';
 import { useLuniiDevices } from '../../hooks/useLuniiDevices.js';
+import { useLuniiReplacement } from '../../hooks/useLuniiReplacement.js';
 import { useLuniiSend } from '../../hooks/useLuniiSend.js';
 import { useSendExemplarChoice } from '../../hooks/useSendExemplarChoice.js';
 import { ExemplarChoiceDialog } from './open/ExemplarChoiceDialog.jsx';
@@ -14,6 +15,7 @@ import { catalogueApi, presentCatalogueError } from '../../store/catalogue/catal
 import { useCatalogueSourceActions } from '../../hooks/useCatalogueSourceActions.js';
 import { useCatalogueAddFolders } from '../../hooks/useCatalogueAddFolders.js';
 import { FolderAddedNotice } from './FolderAddedNotice.jsx';
+import { LuniiRepairNotice } from './lunii/LuniiRepairNotice.jsx';
 import { useCatalogueSources } from '../../hooks/useCatalogueSources.js';
 import { useCatalogueOperations } from '../../hooks/useCatalogueOperations.js';
 import { useCatalogueFilters } from '../../hooks/useCatalogueFilters.js';
@@ -40,7 +42,8 @@ export function CatalogueScreen({ leaveGuard, onLandAggregate, workspaceDir, onC
   // Waiting moves are shown at once; gestures and drops then read the order the user sees.
   const luniiBase = { ...luniiState, luniiDevices: withQueuedOrder(withCardTitles(withKnownOrphans(luniiState.luniiDevices, entries.cards), entries.cards), luniiState.luniiQueue), gestures };
   const sendChoice = useSendExemplarChoice();
-  const send = useLuniiSend({ lunii: luniiBase, operations, cards: entries.cards, revision: entries.revision, chooseExemplar: sendChoice.ask });
+  const confirmReplacement = useLuniiReplacement();
+  const send = useLuniiSend({ lunii: luniiBase, operations, cards: entries.cards, revision: entries.revision, chooseExemplar: sendChoice.ask, confirmReplacement });
   const lunii = { ...luniiBase, send };
   const sendBridge = useRef(null);
   const sends = { contextFor: send.contextFor, contexts: send.contexts, devices: lunii.luniiDevices,
@@ -127,7 +130,7 @@ export function CatalogueScreen({ leaveGuard, onLandAggregate, workspaceDir, onC
         missing, removing, onRemoveMissing: removeMissing, onShowMissing: showMissing,
         running: recent.filter(s => !operationView(s).terminal), onCancel: operations.cancel,
         summaries, api, onDismissSummary: operations.dismiss, onDismissLocal: send.dismissLocal, onShowAdditions: showAdditions,
-        sourceNotice: sources.notice, browserNotice: lunii.notice ?? browserNotice, onDismissBrowserNotice: () => { lunii.store.dismissNotice(); setBrowserNotice(null); },
+        sourceNotice: sources.notice, browserNotice, onDismissBrowserNotice: () => setBrowserNotice(null),
         recoveries: sessionRecoveries, onRecoverSession, onIgnoreSessionRecovery,
       }} />}
       renderEmpty={({ filtered, onClearFilters, ...emptyContext }) => fatal
@@ -135,6 +138,7 @@ export function CatalogueScreen({ leaveGuard, onLandAggregate, workspaceDir, onC
         : <CataloguePlaceholder {...emptyContext} sources={sources.items} count={0} loading={entries.status === 'loading'} scanning={running} filtered={filtered} onAddFolder={folders.choose} onPreferences={onPreferences} onClearFilters={onClearFilters} />} />
     <div className="catalogue-visually-hidden" aria-live="polite" aria-atomic="true">{browserNotice ? line(browserNotice) : ''}</div>
     <FolderAddedNotice stamp={folders.added} onPreferences={onPreferences} onClose={folders.dismiss} />
+    <LuniiRepairNotice notice={lunii.notice} onClose={lunii.store.dismissNotice} />
     <ExemplarChoiceDialog choice={sendChoice.choice.state} card={sendChoice.choice.card} items={sendChoice.choice.items} dispatch={sendChoice.choice.dispatch} onChoose={sendChoice.choice.choose} onCancel={sendChoice.choice.cancel} />
     {editorHost?.surface}
     {preferencesSurface}

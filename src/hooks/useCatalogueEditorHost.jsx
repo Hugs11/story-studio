@@ -7,6 +7,7 @@ const EditPackFunnel = lazy(() => import('../components/EditPack/EditPackFunnel.
 import { CatalogueSimulator } from '../components/Catalogue/open/CatalogueSimulator.jsx';
 import { useCatalogueConsultation } from './useCatalogueConsultation.js';
 import { catalogueOpenApi } from '../store/catalogue/catalogueOpenApi.js';
+import { CleanupFailureNotice } from '../components/Catalogue/open/CleanupFailureNotice.jsx';
 
 /** Owns the preselected funnel above the browser. An editor landing closes the catalogue. */
 export function useCatalogueEditorHost({ active, editorReady, onGenerate, onRecoverSession, openProjectFromPath, onLand, onLandAdvanced, onBeforeReplace, onCloseCatalogue, onNotice, onError }) {
@@ -21,7 +22,10 @@ export function useCatalogueEditorHost({ active, editorReady, onGenerate, onReco
     void Promise.resolve().then(onGenerate).catch(onError);
   }, [pendingGeneration, active, editorReady, onGenerate, onError]);
   const [pending, setPending] = useState(null);
-  const consultation = useCatalogueConsultation({ api: catalogueOpenApi(), active, onCleanupFailed: onError });
+  // Fichiers temporaires d'une consultation non supprimés : rien à décider (nouvel essai au lancement suivant),
+  // donc un avertissement non bloquant plutôt qu'un dialogue d'erreur.
+  const [cleanupFailure, setCleanupFailure] = useState(null);
+  const consultation = useCatalogueConsultation({ api: catalogueOpenApi(), active, onCleanupFailed: setCleanupFailure });
   useEffect(() => { if (!active) setPending(null); }, [active]);
   const open = useCallback(async (intention) => {
     if (intention.kind === 'openProject') {
@@ -49,5 +53,6 @@ export function useCatalogueEditorHost({ active, editorReady, onGenerate, onReco
         await consultation.launch(target, {});
       }} />}
     <CatalogueSimulator consultation={consultation} onChooseAgain={() => consultation.close()} />
+    <CleanupFailureNotice failure={cleanupFailure} onClose={() => setCleanupFailure(null)} />
   </Suspense> };
 }

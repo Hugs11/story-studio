@@ -13,6 +13,7 @@ import { createDiskHarness } from './tauriDiskHarness.mjs';
 import preparation from './fixtures/catalogue/assembly-preparation.json' with { type: 'json' };
 import { DndContext, KeyboardSensor } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
+import { holdPublication, resetWaitingPublications, waitingPublications } from '../src/components/AudioWorkshop/pendingPublications.js';
 import { prepareAggregateLanding } from '../src/components/AggregatePacks/aggregateLanding.js';
 
 // Set only the initial UI state; every handler remains the production handler.
@@ -20,6 +21,8 @@ registerHooks({ load(url, context, next) {
   if (url.endsWith('/AppModalPortal.jsx')) return { format: 'module', source: 'export function AppModalPortal({ children }) { return children; }', shortCircuit: true };
   if (!url.endsWith('/AggregatePacksFunnel.jsx')) return next(url, context);
   const code = readFileSync(fileURLToPath(url), 'utf8')
+    .replace('const [audioWorkshopOpen, setAudioWorkshopOpen] = useState(false)', 'const [audioWorkshopOpen, setAudioWorkshopOpen] = useState(globalThis.__aggregateFixture.workshop ?? false)')
+    .replace("const sessionDirRef = useRef('')", "const sessionDirRef = useRef(globalThis.__aggregateFixture.workspace ?? '')")
     .replace('useState(0)', 'useState(globalThis.__aggregateFixture.step)')
     .replace('useState(() => preparation ? assemblyPacks(preparation) : [])', 'useState(() => globalThis.__aggregateFixture.packs ?? assemblyPacks(preparation))')
     .replace("useState('');\n  const [rootImage, setRootImage] = useState('')", "useState(globalThis.__aggregateFixture.audio);\n  const [rootImage, setRootImage] = useState(globalThis.__aggregateFixture.image)")
@@ -149,4 +152,33 @@ test('metadata primary chooses the folder and immediately invokes generation; ca
     delete globalThis.__aggregateFixture;
     await harness.dispose();
   }
+});
+
+test('root audio opens the workshop as a field in the aggregate session and confirms only its publications', async () => {
+  const confirmed = [];
+  const harness = await createDiskHarness({ commands: {
+    audio_workshop_confirm_assigned: ({ publicationId }) => { confirmed.push(publicationId); },
+  } });
+  resetWaitingPublications();
+  try {
+    globalThis.__aggregateFixture = { step: 1, packs: [], audio: '/outside/root.flac', workshop: true, workspace: '/session/aggregate' };
+    const surface = mountSurface(React.createElement(AggregatePacksFunnel, {}));
+    const workshop = surface.elements.find(element => element.props?.field?.file === '/outside/root.flac');
+    assert.ok(workshop, 'the root audio is the montage field of the workshop');
+    const context = surface.elements.find(element => element.props?.value?.readAudioRecipes)?.props.value;
+    assert.equal(context.workspaceDir, '/session/aggregate');
+    assert.equal(context.savePath, null);
+    assert.equal(context.mediaStorage, null);
+    const recipe = { length: 44100 };
+    context.addAudioRecipe('/session/aggregate/edited.flac', recipe);
+    context.onMediaCreated('/session/aggregate/edited.flac');
+    assert.equal(context.readAudioRecipes()['/session/aggregate/edited.flac'], recipe);
+    assert.deepEqual(context.readMediaLibrary().items.map(item => item.path), ['/outside/root.flac', '/session/aggregate/edited.flac']);
+    holdPublication({ publicationId: 'aggregate', output: '/session/aggregate/edited.flac', project: '/session/aggregate' });
+    holdPublication({ publicationId: 'other', output: '/other/unrelated.flac', project: '/other' });
+    holdPublication({ publicationId: 'same-name', output: '/project/edited.flac', project: '/project/story.mbah' });
+    await workshop.props.onClose();
+    assert.deepEqual(confirmed, ['aggregate']);
+    assert.deepEqual(waitingPublications().map(entry => entry.publicationId), ['other', 'same-name']);
+  } finally { resetWaitingPublications(); await harness.dispose(); }
 });

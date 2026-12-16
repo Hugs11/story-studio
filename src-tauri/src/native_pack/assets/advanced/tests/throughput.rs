@@ -76,6 +76,7 @@ fn advanced_preparation_throughput() {
         &bindings,
         &scratch.workspace(),
         &ffmpeg,
+        &crate::native_pack::assets::sound_facts::test_context(),
         &AdvancedAudioOptions::default(),
     )
     .expect("préparation réussie");

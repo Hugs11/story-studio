@@ -4,6 +4,10 @@ import { formatPlaybackTime } from './navigationResolvers';
 import '../EmulatorTab.css';
 
 export function LuniiShell({
+  stageKey,
+  autoAdvance,
+  audioDurationMs,
+  audioPositionMs,
   image,
   title,
   sub,
@@ -17,12 +21,18 @@ export function LuniiShell({
   okDisabled,
   homeDisabled,
   playbackControls,
+  audioError = null,
   chromeControls,
   onClose,
   dragHandleProps = null,
 }) {
   return (
-    <div className={`lunii-sim${chromeControls?.transparentPreview ? ' is-transparent-preview' : ''}`}>
+    <div className={`lunii-sim${chromeControls?.transparentPreview ? ' is-transparent-preview' : ''}`}
+      data-stage-key={stageKey}
+      data-auto-advance={autoAdvance}
+      data-audio-duration-ms={audioDurationMs}
+      data-audio-position-ms={audioPositionMs}
+    >
       {(chromeControls || onClose) && (
         <div className="lunii-top-controls">
           <div className="lunii-top-controls-left">
@@ -94,6 +104,7 @@ export function LuniiShell({
           </Tooltip>
         </div>
       )}
+      {audioError && <div role="alert">{audioError}</div>}
       <div className="lunii-body">
         <div className="lunii-wheel-zone">
           <div className="lunii-wheel" onClick={onOk}>

@@ -6,8 +6,7 @@ const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'
 test('native media producers delegate destinations and never join a flat workspace category', () => {
   const producers = [
     'piper/output.rs', 'xtts/output.rs', 'comfyui/jobs.rs',
-    'project_files/recording.rs', 'project_files/audio/pipeline.rs',
-    'project_files/audio/split.rs', 'project_files/audio/edit/operations.rs',
+    'project_files/recording/journal.rs',
   ];
   for (const file of producers) {
     const source = read(`src-tauri/src/services/${file}`).split('#[cfg(test)]')[0];
@@ -20,9 +19,7 @@ test('frontend producers capture an output lease rather than a project filename 
   for (const file of [
     'src/hooks/useAiGeneration.js', 'src/hooks/useImportSession.js',
     'src/components/RecordModal/RecordModal.jsx',
-    'src/components/AudioAssemblyModal/AudioAssemblyModal.jsx',
-    'src/components/AudioSplitterModal/AudioSplitterModal.jsx',
-    'src/components/AudioEditorModal/useStagedAudioEdit.js',
+    'src/components/AudioWorkshop/useWorkshopExtract.js',
     'src/components/TextImageGenerator/generateTextImage.js',
     'src/components/ImageEditorModal/imageEditorExport.js',
   ]) {

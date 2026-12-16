@@ -12,8 +12,8 @@ registerHooks({ load(url, context, next) {
   if (url.endsWith('.jsx')) return { format: 'module', source: `import * as InteractionReact from '${new URL('../node_modules/react/index.js', import.meta.url).href}';\n` + transformSync(fileURLToPath(url), readFileSync(fileURLToPath(url), 'utf8'), { jsx: { runtime: 'classic', pragma: 'InteractionReact.createElement', pragmaFrag: 'InteractionReact.Fragment' } }).code, shortCircuit: true };
   return next(url, context);
 } });
+const { Select } = await import('../src/components/common/Select.jsx');
 const { SelectionMetadataControls } = await import('../src/components/Catalogue/selection/SelectionControls.jsx');
-const { LanguageSelect } = await import('../src/components/Catalogue/fiche/LanguageSelect.jsx');
 const { FieldEditor } = await import('../src/components/Catalogue/fiche/FieldEditor.jsx');
 const { Button } = await import('../src/components/common/Button.jsx');
 function elements(node) { if (!node || typeof node !== 'object') return []; if (Array.isArray(node)) return node.flatMap(elements); return [node, ...elements(node.props?.children)]; }
@@ -38,7 +38,7 @@ test('age applies immediately with fiche revisions and partial rejection is expo
     age.props.onClick(); await Promise.resolve(); await Promise.resolve();
     tree = app.render();
     assert.ok(elements(tree).some(e => e.props?.role === 'alert'));
-    assert.equal(elements(tree).find(e => e.type === LanguageSelect), undefined);
+    assert.equal(elements(tree).find(e => e.type === Select), undefined);
     assert.deepEqual(mutations, [
       { kind: 'bulkSetMetadata', ficheIds: ['a', 'b'], expectedFicheRevisions: { a: 4, b: 9 }, changes: { ageMin: { state: 'defined', value: 5 }, ageMax: { state: 'cleared' } } },
     ]);

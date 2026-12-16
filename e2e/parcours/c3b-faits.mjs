@@ -12,16 +12,16 @@
 // autre raison (« … à corriger ») que celle qu'on veut observer. On préfère
 // donc une archive corpus **complète et valide**, dont on retire ensuite un
 // asset audio à la pince (7z) avant de la poser dans l'arbre et de la
-// simuler : c'est exactement le chemin de code visé (`get_pack_asset` échoue
+// simuler : c'est exactement le chemin de code visé (`audio_output_open_entry` échoue
 // sur un nom d'entrée absent du zip), sans dépendre d'un projet à moitié
 // construit.
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
+import { extname, join } from 'node:path';
 import { launchApp } from '../lib/launch.mjs';
 import { createRun } from '../lib/run-context.mjs';
 import { newProject } from '../lib/actions.mjs';
-import { smallestArchive } from '../lib/corpus.mjs';
+import { archivesForRole } from '../lib/corpus.mjs';
 import { invokeTauri } from '../lib/oracles.mjs';
 import { dropFiles } from '../lib/drop.mjs';
 import { REPO_DIR } from '../lib/config.mjs';
@@ -74,10 +74,10 @@ export async function run() {
     }
 
     // ---- Histoire dont l'audio a disparu (asset retiré d'une copie de zip) ----
-    const source = smallestArchive('01 - Editable');
+    const source = archivesForRole('editable')[0];
     const copyDir = ctx.dir('pack-source');
-    const originalCopy = join(copyDir, 'original.zip');
-    const corruptedCopy = join(copyDir, 'corrompu.zip');
+    const originalCopy = join(copyDir, `original${extname(source)}`);
+    const corruptedCopy = join(copyDir, `corrompu${extname(source)}`);
     copyFileSync(source, originalCopy);
     copyFileSync(source, corruptedCopy);
 

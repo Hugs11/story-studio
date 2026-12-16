@@ -4,10 +4,11 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
+use tauri::State;
 use tokio::sync::{watch, Semaphore};
 
+use crate::support::audio_norm::analysis::{AnalysisContext, SoundAnalysisState};
 use crate::support::audio_norm::{self, AudioLevelReport};
-use crate::support::ffmpeg::get_ffmpeg_path;
 use crate::support::user_message::{codes, UserMessage};
 
 // null is an obsolete source, to be silently discarded by the JS boundary.
@@ -96,10 +97,20 @@ async fn inspect(path: PathBuf) -> Result<FileKey, String> {
 }
 
 impl AudioLevelSession {
+    #[cfg(test)]
     async fn measure(
         self: &Arc<Self>,
         path: PathBuf,
         measure: impl FnOnce(&Path) -> Analysis + Send + 'static,
+    ) -> Measurement {
+        self.measure_requested(path, measure, None).await
+    }
+
+    async fn measure_requested(
+        self: &Arc<Self>,
+        path: PathBuf,
+        measure: impl FnOnce(&Path) -> Analysis + Send + 'static,
+        measurement: Option<Arc<audio_norm::level_sessions::Measurement>>,
     ) -> Measurement {
         let key = inspect(path.clone()).await?;
         let mut receiver = {
@@ -119,22 +130,43 @@ impl AudioLevelSession {
                 let key = key.clone();
                 // This task owns completion even if the invoking future is dropped.
                 tokio::spawn(async move {
-                    let permit = session.semaphore.clone().acquire_owned().await.unwrap();
-                    let worker_key = key.clone();
-                    let result = tokio::task::spawn_blocking(move || {
-                        let _permit = permit;
-                        if file_key(&path).ok().as_ref() != Some(&worker_key) {
-                            return Ok(None);
+                    // La révocation retire aussi une mesure en attente d'admission.
+                    let mut acquire = std::pin::pin!(session.semaphore.clone().acquire_owned());
+                    let stopped = async {
+                        match &measurement {
+                            Some(measurement) => measurement.stopped().await,
+                            None => std::future::pending::<()>().await,
                         }
-                        let result = measure(&path);
-                        // A replaced, removed or inaccessible source is obsolete too.
-                        if file_key(&path).ok().as_ref() != Some(&worker_key) {
-                            return Ok(None);
+                    };
+                    let mut stopped = std::pin::pin!(stopped);
+                    let permit = std::future::poll_fn(|cx| {
+                        use std::future::Future;
+                        if stopped.as_mut().poll(cx).is_ready() {
+                            return std::task::Poll::Ready(None);
                         }
-                        result.map(Some)
+                        acquire.as_mut().poll(cx).map(Some)
                     })
-                    .await
-                    .unwrap_or_else(|error| Err(interrupted(&error.to_string())));
+                    .await;
+                    let result = if let Some(permit) = permit {
+                        let permit = permit.unwrap();
+                        let worker_key = key.clone();
+                        tokio::task::spawn_blocking(move || {
+                            let _permit = permit;
+                            if file_key(&path).ok().as_ref() != Some(&worker_key) {
+                                return Ok(None);
+                            }
+                            let result = measure(&path);
+                            // A replaced, removed or inaccessible source is obsolete too.
+                            if file_key(&path).ok().as_ref() != Some(&worker_key) {
+                                return Ok(None);
+                            }
+                            result.map(Some)
+                        })
+                        .await
+                        .unwrap_or_else(|error| Err(interrupted(&error.to_string())))
+                    } else {
+                        Err(interrupted("cancelled"))
+                    };
                     let mut state = session.state.lock().unwrap();
                     if let Ok(Some(report)) = &result {
                         state
@@ -164,15 +196,52 @@ impl AudioLevelSession {
     }
 }
 
-#[tauri::command]
-pub(crate) async fn measure_audio_level(path: String) -> Measurement {
+/// Clé de contenu **synthétique** de la pastille : elle mesure le fichier vivant, sans le
+/// lire en entier (≈ 0,6 s sur un son de 25 min). `sha256("story-studio/pastille\0" ‖
+/// chemin canonique ‖ taille ‖ date en ns)`, le chemin tel quel (jamais la casse changée).
+/// Le préfixe d'espace de noms empêche toute collision avec une empreinte de contenu ;
+/// de toute façon la pastille est `LocalOnly` : elle n'écrit rien au cache partagé.
+fn level_key(key: &FileKey) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    let nanos = key
+        .modified
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_nanos());
+    let mut hasher = Sha256::new();
+    hasher.update(b"story-studio/pastille\0");
+    hasher.update(key.path.to_string_lossy().as_bytes());
+    hasher.update(key.size.to_le_bytes());
+    hasher.update(nanos.to_le_bytes());
+    hasher.finalize().into()
+}
+
+/// La session de la commande (admission, regroupement, cache) avec le contexte
+/// d'analyse donné : le harnais de l'oracle l'appelle sans état Tauri.
+pub(crate) async fn measure_with_context(context: AnalysisContext, path: String) -> Measurement {
     static SESSION: OnceLock<Arc<AudioLevelSession>> = OnceLock::new();
+    let measurement = audio_norm::level_sessions::Measurement::begin(Path::new(&path));
+    let worker_measurement = measurement.clone();
     SESSION
         .get_or_init(|| Arc::new(AudioLevelSession::default()))
-        .measure(PathBuf::from(path), |path| {
-            audio_norm::measure_audio_level(&get_ffmpeg_path()?, path)
-        })
+        .measure_requested(
+            PathBuf::from(path),
+            move |path| {
+                let key = level_key(&file_key(path)?);
+                audio_norm::measure_audio_level_cancellable(&context, path, key, &|| {
+                    worker_measurement.cancelled()
+                })
+            },
+            Some(measurement),
+        )
         .await
+}
+
+#[tauri::command]
+pub(crate) async fn measure_audio_level(
+    path: String,
+    state: State<'_, SoundAnalysisState>,
+) -> Measurement {
+    measure_with_context(state.context()?, path).await
 }
 
 #[cfg(test)]

@@ -57,6 +57,9 @@ import { normalizeNavigationTarget } from './navigationTargets';
 import { logger } from '../utils/logger';
 import { basenameNoExt, pathKey } from '../utils/fileUtils';
 import { sanitizeImportedEntries, sanitizeImportedName } from './importedNames';
+import { dropAudioRecipes } from './audioRecipes';
+import { HISTORY_TYPE, createHistoryLabels, historyAction } from './historyActions';
+import { commitAssignAudio, commitReplaceEverywhere } from './audioProjectActions';
 import { withMediaTag, withoutMediaTag } from './mediaTags';
 import {
   attachStoryEndToGlobalProject,
@@ -144,6 +147,11 @@ function applyPromotedMenuDefaultsToChild(child, promotedMenu) {
   return next;
 }
 
+function entryNameIn(project, id) {
+  const name = findEntryById(project, id)?.name;
+  return typeof name === 'string' ? name : '';
+}
+
 export function useProjectStore() {
   const [project, setProjectRaw] = useState(() => ensureProjectStorage({ ...DEFAULT_PROJECT, rootName: t('home:project.creation.rootName'), endNodeName: t('home:project.creation.endName') }));
   const projectMutationRef = useRef(project);
@@ -154,6 +162,9 @@ export function useProjectStore() {
   const historyRef = useRef([]);
   const redoRef = useRef([]);
   const historyGroupRef = useRef(null);
+  // Le geste qui a produit chaque étape, noté hors de l'historique (voir historyActions.js).
+  const historyLabelsRef = useRef(null);
+  historyLabelsRef.current ??= createHistoryLabels();
   const setSelectedId = useCallback((id) => {
     historyGroupRef.current = null;
     setSelectedIdRaw(id);
@@ -187,9 +198,16 @@ export function useProjectStore() {
     setMediaTagsState(next);
   }, []);
   const readMediaTags = useCallback(() => mediaTagsMutationRef.current, []);
+  const [audioRecipes, setAudioRecipesState] = useState({});
+  const audioRecipesRef = useRef(audioRecipes);
+  const setAudioRecipes = useCallback((recipes = {}) => {
+    audioRecipesRef.current = recipes;
+    setAudioRecipesState(audioRecipesRef.current);
+  }, []);
+  const readAudioRecipes = useCallback(() => audioRecipesRef.current, []);
 
   // Toute modification passe par ici pour alimenter l'historique
-  const setProject = useCallback((updater, { historyGroup = null } = {}) => {
+  const setProject = useCallback((updater, { historyGroup = null, action = null } = {}) => {
     const current = projectMutationRef.current;
     const next = normalizeWorkProject(
       typeof updater === 'function' ? updater(current) : updater,
@@ -201,10 +219,15 @@ export function useProjectStore() {
     historyRef.current = historyGroup && historyGroup === historyGroupRef.current
       ? [...historyRef.current]
       : pushWorkHistory(historyRef.current, current);
+    // Un groupe de frappes garde l'état d'avant le groupe en haut de pile : la note
+    // y est reposée à chaque frappe, pour que l'annonce reflète l'état final du groupe.
+    if (historyGroup && historyGroup === historyGroupRef.current) historyLabelsRef.current.left(historyRef.current.at(-1), action);
+    else historyLabelsRef.current.left(current, action);
     historyGroupRef.current = historyGroup;
     redoRef.current = [];
     projectMutationRef.current = next;
     setProjectRaw(next);
+    setMutationError(null);
   }, []);
 
   const clearMutationError = useCallback(() => setMutationError(null), []);
@@ -222,7 +245,7 @@ export function useProjectStore() {
     return rejection;
   }, []);
 
-  const commitDepthMutation = useCallback((diagnostic, buildNextProject) => {
+  const commitDepthMutation = useCallback((diagnostic, buildNextProject, action = null) => {
     if (!diagnostic.allowed) return rejectMenuDepthMutation(diagnostic);
     const current = projectMutationRef.current;
     const next = buildNextProject(current);
@@ -231,15 +254,15 @@ export function useProjectStore() {
     // `setProject` doit encore voir `current` pour l'empiler dans l'historique.
     // Installer `next` dans la ref ici créait une étape fantôme contenant deux
     // fois l'état final : le premier Annuler après ajout/collage ne faisait rien.
-    setProject(next);
+    setProject(next, { action });
     return { ...finalDiagnostic, project: next };
   }, [rejectMenuDepthMutation, setProject]);
 
-  const setProjectWithDepthGuard = useCallback((updater) => {
+  const setProjectWithDepthGuard = useCallback((updater, action = null) => {
     const current = projectMutationRef.current;
     const next = typeof updater === 'function' ? updater(current) : updater;
     const diagnostic = workProjectDepthDiagnostic(next);
-    return commitDepthMutation(diagnostic, () => next);
+    return commitDepthMutation(diagnostic, () => next, action);
   }, [commitDepthMutation]);
 
   const undo = useCallback(() => {
@@ -249,11 +272,14 @@ export function useProjectStore() {
       redo: redoRef.current,
       current: projectMutationRef.current,
     });
-    if (!step) return;
+    if (!step) return null;
+    const action = historyLabelsRef.current.undo(step.project, projectMutationRef.current);
     historyRef.current = step.history;
     redoRef.current = step.redo;
     projectMutationRef.current = step.project;
     setProjectRaw(step.project);
+    setMutationError(null);
+    return { direction: 'undo', action };
   }, []);
 
   const redo = useCallback(() => {
@@ -263,11 +289,14 @@ export function useProjectStore() {
       redo: redoRef.current,
       current: projectMutationRef.current,
     });
-    if (!step) return;
+    if (!step) return null;
+    const action = historyLabelsRef.current.redo(step.project, projectMutationRef.current);
     historyRef.current = step.history;
     redoRef.current = step.redo;
     projectMutationRef.current = step.project;
     setProjectRaw(step.project);
+    setMutationError(null);
+    return { direction: 'redo', action };
   }, []);
 
   // Repère opaque de l'historique : la pile d'undo est remplacée (jamais
@@ -283,7 +312,11 @@ export function useProjectStore() {
     const next = relocateWorkHistory({
       history: historyRef.current,
       redo: redoRef.current,
-      relocate,
+      relocate: (project) => {
+        const moved = relocate(project);
+        if (moved) historyLabelsRef.current.carry(project, moved);
+        return moved;
+      },
     });
     historyRef.current = next.history;
     redoRef.current = next.redo;
@@ -295,6 +328,7 @@ export function useProjectStore() {
     historyGroupRef.current = null;
     creationNamesPendingRef.current = true;
     workEpochRef.current += 1;
+    setMutationError(null);
     historyRef.current = [];
     redoRef.current = [];
     pristineRef.current = null;
@@ -304,7 +338,8 @@ export function useProjectStore() {
     setSelectedId('root');
     setSavePath(null);
     setMediaTagsRaw({});
-  }, []);
+    setAudioRecipes({});
+  }, [setAudioRecipes]);
 
   // Installation d'un projet acquis ou relu. L'historique est vidé : une identité
   // générée à l'initialisation ne peut donc pas disparaître au premier undo, et
@@ -314,6 +349,7 @@ export function useProjectStore() {
     if (!diagnostic.allowed) return rejectMenuDepthMutation(diagnostic);
     historyGroupRef.current = null;
     workEpochRef.current += 1;
+    setMutationError(null);
     historyRef.current = [];
     redoRef.current = [];
     pristineRef.current = null;
@@ -355,6 +391,7 @@ export function useProjectStore() {
 
   const deleteMediaTagsForPath = useCallback((path) => {
     if (!path) return;
+    setAudioRecipes(dropAudioRecipes(readAudioRecipes(), new Set([pathKey(path)])));
     setMediaTagsRaw(prev => {
       const key = pathKey(path);
       let changed = false;
@@ -368,14 +405,14 @@ export function useProjectStore() {
       }
       return changed ? next : prev;
     });
-  }, []);
+  }, [readAudioRecipes, setAudioRecipes]);
 
-  const syncProjectWithoutHistory = useCallback((data) => {
+  const syncProjectWithoutHistory = useCallback((data, { markModified = false } = {}) => {
     const diagnostic = workProjectDepthDiagnostic(data);
     if (!diagnostic.allowed) return rejectMenuDepthMutation(diagnostic);
     historyGroupRef.current = null;
     const next = normalizeWorkProject(data);
-    pristineRef.current = followSystemChange(pristineRef.current, projectMutationRef.current, next);
+    pristineRef.current = markModified ? null : followSystemChange(pristineRef.current, projectMutationRef.current, next);
     projectMutationRef.current = next;
     setProjectRaw((current) => {
       return JSON.stringify(next) === JSON.stringify(current) ? current : next;
@@ -433,11 +470,11 @@ export function useProjectStore() {
       const simpleStoryId = p.rootEntries?.[0]?.id;
       if (!simpleStoryId) return p;
       return updateEntry(p, simpleStoryId, { audio });
-    });
+    }, { action: historyAction(HISTORY_TYPE.STORY_AUDIO) });
   }, [setProject]);
 
   const updateProjectName = useCallback((name) => {
-    setProject(p => ({ ...p, projectName: name }));
+    setProject(p => ({ ...p, projectName: name }), { action: historyAction(HISTORY_TYPE.PROJECT_RENAME, { name }) });
   }, [setProject]);
 
   const updatePackMetadata = useCallback((fields) => {
@@ -447,28 +484,28 @@ export function useProjectStore() {
         ...(p.packMetadata ?? DEFAULT_PACK_METADATA),
         ...(fields ?? {}),
       },
-    }));
+    }), { action: historyAction(HISTORY_TYPE.PACK_METADATA) });
   }, [setProject]);
 
   const updateRootMedia = useCallback((field, value) => {
     setProject(p => {
-      const next = { ...p, [field]: value };
+      const next = { ...p, ...(typeof field === 'object' ? field : { [field]: value }) };
       return next;
-    });
+    }, { action: historyAction(HISTORY_TYPE.ROOT_MEDIA) });
   }, [setProject]);
 
   const updateGlobalOption = useCallback((key, value) => {
-    setProject(p => ({ ...p, globalOptions: { ...p.globalOptions, [key]: value } }));
+    setProject(p => ({ ...p, globalOptions: { ...p.globalOptions, [key]: value } }), { action: historyAction(HISTORY_TYPE.GLOBAL_OPTION) });
   }, [setProject]);
 
   // Une modification du message global et de ses projections liees est une
   // mutation unique : undo restaure donc toujours un etat coherent.
   const updateGlobalEndMessage = useCallback((fields) => {
-    setProject((project) => updateGlobalEndMessageProject(project, fields));
+    setProject((project) => updateGlobalEndMessageProject(project, fields), { action: historyAction(HISTORY_TYPE.END_MESSAGE_EDIT) });
   }, [setProject]);
 
   const updateGlobalEndPlayback = useCallback((autoplay) => {
-    setProject((project) => updateGlobalEndPlaybackProject(project, autoplay));
+    setProject((project) => updateGlobalEndPlaybackProject(project, autoplay), { action: historyAction(HISTORY_TYPE.END_MESSAGE_PLAYBACK) });
   }, [setProject]);
 
   const addGlobalEndMessage = useCallback(() => {
@@ -479,15 +516,15 @@ export function useProjectStore() {
         endNode: true,
         endMessageAutoplay: false,
       },
-    }));
+    }), { action: historyAction(HISTORY_TYPE.END_MESSAGE_ADD) });
   }, [setProject]);
 
   const attachStoryEndToGlobal = useCallback((storyId) => {
-    setProject((project) => attachStoryEndToGlobalProject(project, storyId));
+    setProject((project) => attachStoryEndToGlobalProject(project, storyId), { action: historyAction(HISTORY_TYPE.END_MESSAGE_ATTACH) });
   }, [setProject]);
 
   const removeGlobalEndMessage = useCallback(() => {
-    setProject(removeGlobalEndMessageProject);
+    setProject(removeGlobalEndMessageProject, { action: historyAction(HISTORY_TYPE.END_MESSAGE_REMOVE) });
     setSelectedId('root');
   }, [setProject]);
 
@@ -500,6 +537,7 @@ export function useProjectStore() {
     const outcome = commitDepthMutation(
       diagnostic,
       (value) => appendEntry(value, parentMenuId, newMenu),
+      historyAction(HISTORY_TYPE.MENU_ADD),
     );
     if (!outcome.allowed) return null;
     setSelectedId(newMenu.id);
@@ -509,18 +547,23 @@ export function useProjectStore() {
   const updateMenu = useCallback((menuId, fields, options = {}) => {
     // eslint-disable-next-line i18next/no-literal-string -- Clé interne de regroupement de l'historique, jamais affichée.
     const historyGroup = Object.keys(fields).length === 1 && 'name' in fields ? `name:${menuId}` : null;
+    const action = historyGroup
+      ? historyAction(HISTORY_TYPE.ENTRY_RENAME, { name: fields.name })
+      : historyAction(HISTORY_TYPE.MENU_UPDATE, { name: entryNameIn(projectMutationRef.current, menuId) });
     setProject(p => updateEntry(p, menuId, fields), {
       historyGroup,
+      action,
       ...options,
     });
   }, [setProject]);
 
   const deleteMenu = useCallback((menuId) => {
-    setProject(p => removeEntry(p, menuId));
+    setProject(p => removeEntry(p, menuId), { action: historyAction(HISTORY_TYPE.MENU_DELETE, { name: entryNameIn(projectMutationRef.current, menuId) }) });
     setSelectedId('root');
   }, [setProject]);
 
   const promoteMenuToRoot = useCallback((menuId) => {
+    const promotedMenuName = entryNameIn(projectMutationRef.current, menuId);
     setProject(p => {
       const menu = (p.rootEntries ?? []).find(e => e.id === menuId);
       if (!menu) return p;
@@ -546,7 +589,7 @@ export function useProjectStore() {
         next,
         promoted
       );
-    });
+    }, { action: historyAction(HISTORY_TYPE.MENU_PROMOTE, { name: promotedMenuName }) });
     setSelectedId('root');
   }, [setProject]);
 
@@ -571,7 +614,7 @@ export function useProjectStore() {
         sameImage: false,
         rootEntries: [newMenu],
       };
-    });
+    }, historyAction(HISTORY_TYPE.ROOT_DEMOTE));
     if (!outcome.allowed) return outcome;
     setSelectedId('root');
     return outcome;
@@ -594,7 +637,7 @@ export function useProjectStore() {
         });
         return null;
       }
-      setProject(p => updateEntry(p, simpleStory.id, { audio: audioPath }));
+      setProject(p => updateEntry(p, simpleStory.id, { audio: audioPath }), { action: historyAction(HISTORY_TYPE.STORY_AUDIO) });
       return null;
     }
     const autoName = nameFromPath(audioPath);
@@ -616,7 +659,7 @@ export function useProjectStore() {
           }
         : {}),
     });
-    setProject(p => appendEntry(p, menuId, newStory));
+    setProject(p => appendEntry(p, menuId, newStory), { action: historyAction(HISTORY_TYPE.STORY_ADD, { name: newStory.name }) });
     setSelectedId(newStory.id);
     return newStory.id;
   }, [setProject]);
@@ -634,7 +677,7 @@ export function useProjectStore() {
     const rawName = preferredName || basenameNoExt(zipPath);
     const name = sanitizeImportedName(rawName, t('home:project.creation.importedZip'));
     const newZip = createZipEntry({ name, zipPath: zipPath || null, coverImage, coverAudio, ...packIdentity });
-    setProject(p => appendEntry(p, menuId, newZip));
+    setProject(p => appendEntry(p, menuId, newZip), { action: historyAction(HISTORY_TYPE.ZIP_ADD, { name: newZip.name }) });
     setSelectedId(newZip.id);
     return newZip.id;
   }, [setProject]);
@@ -642,8 +685,12 @@ export function useProjectStore() {
   const updateItem = useCallback((itemId, fields, options = {}) => {
     // eslint-disable-next-line i18next/no-literal-string -- Clé interne de regroupement de l'historique, jamais affichée.
     const historyGroup = Object.keys(fields).length === 1 && 'name' in fields ? `name:${itemId}` : null;
+    const action = historyGroup
+      ? historyAction(HISTORY_TYPE.ENTRY_RENAME, { name: fields.name })
+      : historyAction(HISTORY_TYPE.ITEM_UPDATE, { name: entryNameIn(projectMutationRef.current, itemId) });
     setProject(p => updateEntry(p, itemId, fields), {
       historyGroup,
+      action,
       ...options,
     });
   }, [setProject]);
@@ -656,26 +703,28 @@ export function useProjectStore() {
         if (entry) result = updateEntry(result, id, getFields(entry));
       }
       return result;
-    });
+    }, { action: historyAction(HISTORY_TYPE.ITEMS_UPDATE, { count: ids.length }) });
   }, [setProject]);
 
   const bulkDeleteItems = useCallback((ids) => {
-    setProject(p => removeEntries(p, ids));
+    setProject(p => removeEntries(p, ids), { action: historyAction(HISTORY_TYPE.ENTRIES_DELETE, { count: ids.length }) });
     setSelectedId('root');
   }, [setProject]);
 
   const deleteItem = useCallback((itemId) => {
-    setProject(p => removeEntry(p, itemId));
+    setProject(p => removeEntry(p, itemId), { action: historyAction(HISTORY_TYPE.ENTRY_DELETE, { name: entryNameIn(projectMutationRef.current, itemId) }) });
     setSelectedId('root');
   }, [setProject]);
 
   const replaceStoriesWithAssembly = useCallback((options) => {
-    const outcome = replaceStoriesWithAssembledStory(project, options);
+    // Projet vivant, pas celui du dernier rendu : un rendu long laisse l'arbre se modifier (et la surface
+    // qui a lancé l'appel peut être démontée).
+    const outcome = replaceStoriesWithAssembledStory(projectMutationRef.current, options);
     if (!outcome.ok) return outcome;
-    setProject(outcome.project);
+    setProject(outcome.project, { action: historyAction(HISTORY_TYPE.STORIES_ASSEMBLE) });
     setSelectedId(outcome.retainedId);
     return outcome;
-  }, [project, setProject]);
+  }, [setProject]);
 
   // Remplace un ZIP par des entrées éditables (story/menu) issues de l'extraction
   const replaceZipWithEntries = useCallback((menuId, itemId, entries) => {
@@ -684,6 +733,7 @@ export function useProjectStore() {
     const outcome = commitDepthMutation(
       diagnostic,
       (value) => replaceEntryWithEntries(value, menuId, itemId, entries),
+      historyAction(HISTORY_TYPE.ZIP_EXTRACT),
     );
     if (!outcome.allowed) return outcome;
     setSelectedId('root');
@@ -696,6 +746,7 @@ export function useProjectStore() {
     return commitDepthMutation(
       diagnostic,
       (value) => appendEntries(value, targetMenuId, entries),
+      historyAction(HISTORY_TYPE.ENTRIES_PASTE, { count: entries.length }),
     );
   }, [commitDepthMutation]);
 
@@ -720,6 +771,7 @@ export function useProjectStore() {
     return commitDepthMutation(
       diagnostic,
       (value) => cutPasteEntries(value, sourceIds, targetMenuId),
+      historyAction(HISTORY_TYPE.ENTRIES_MOVE, { count: sourceIds.length }),
     );
   }, [commitDepthMutation]);
 
@@ -735,23 +787,34 @@ export function useProjectStore() {
     return commitDepthMutation(
       diagnostic,
       (value) => insertEntryAfter(value, nodeId, clone),
+      historyAction(HISTORY_TYPE.ENTRY_DUPLICATE, { name: entry.name }),
     );
   }, [commitDepthMutation]);
 
   const removeMediaReferences = useCallback((path) => {
-    setProject(p => clearMediaReferences(p, path));
+    setProject(p => clearMediaReferences(p, path), { action: historyAction(HISTORY_TYPE.MEDIA_UNLINK) });
   }, [setProject]);
 
+  // Atelier audio : une étape d'historique chacun (`audioProjectActions.js`), recettes hors historique.
+  const replaceAudioEverywhere = useCallback(
+    (fromPath, toPath) => commitReplaceEverywhere({ read: () => projectMutationRef.current, setProject }, fromPath, toPath),
+    [setProject],
+  );
+  const assignAudioToField = useCallback(
+    (target, path) => commitAssignAudio({ read: () => projectMutationRef.current, setProject }, target, path),
+    [setProject],
+  );
+
   const reorderMenuItems = useCallback((menuId, newItems) => {
-    setProject(p => reorderMenuVisibleChildren(p, menuId, newItems));
+    setProject(p => reorderMenuVisibleChildren(p, menuId, newItems), { action: historyAction(HISTORY_TYPE.ENTRIES_REORDER) });
   }, [setProject]);
 
   const reorderRootItems = useCallback((newItems) => {
-    setProject(p => reorderRootVisibleEntries(p, newItems));
+    setProject(p => reorderRootVisibleEntries(p, newItems), { action: historyAction(HISTORY_TYPE.ENTRIES_REORDER) });
   }, [setProject]);
 
   const reorderMenus = useCallback((newMenus) => {
-    setProject(p => reorderTopLevelMenus(p, newMenus));
+    setProject(p => reorderTopLevelMenus(p, newMenus), { action: historyAction(HISTORY_TYPE.ENTRIES_REORDER) });
   }, [setProject]);
 
   const moveItemToMenu = useCallback((itemIdOrIds, fromMenuId, toMenuId, anchorId = null, insertPosition = 'inside') => {
@@ -767,11 +830,13 @@ export function useProjectStore() {
       return commitDepthMutation(
         diagnostic,
         (value) => moveEntryNextTo(value, itemIds[0], anchorId, insertPosition),
+        historyAction(HISTORY_TYPE.ENTRIES_MOVE, { count: itemIds.length }),
       );
     }
     return commitDepthMutation(
       diagnostic,
       (value) => moveEntriesToContainer(value, itemIds, toMenuId),
+      historyAction(HISTORY_TYPE.ENTRIES_MOVE, { count: itemIds.length }),
     );
   }, [commitDepthMutation]);
 
@@ -812,9 +877,10 @@ export function useProjectStore() {
     addStory, addZip, updateItem, bulkUpdateItems, bulkDeleteItems, deleteItem, replaceZipWithEntries,
     replaceStoriesWithAssembly,
     pasteEntriesToMenu, cutPasteEntriesToMenu, duplicateEntry,
-    removeMediaReferences,
+    removeMediaReferences, replaceAudioEverywhere, assignAudioToField,
     reorderMenuItems, reorderRootItems, reorderMenus, moveItemToMenu,
     getSelectedNode, getParentMenuId,
+    audioRecipes, readAudioRecipes, setAudioRecipes,
     mediaTags, readMediaTags, setMediaTags, addMediaTag, removeMediaTag, deleteMediaTag, deleteMediaTagsForPath,
   };
 }

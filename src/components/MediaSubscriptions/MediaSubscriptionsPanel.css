@@ -63,8 +63,7 @@
 
 .media-subscriptions-actions button,
 .media-subscriptions-section-heading button,
-.media-subscriptions-tools button,
-.media-subscriptions-toast button {
+.media-subscriptions-tools button {
   padding: 5px 8px;
   border: 1px solid var(--borderLt);
   border-radius: var(--border-radius-sm);
@@ -73,14 +72,11 @@
   font-size: 12px;
 }
 
-.media-subscriptions button:hover:not(:disabled),
-.media-subscriptions-toast button:hover { border-color: var(--accent); color: var(--accent-text); }
+.media-subscriptions button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-text); }
 .media-subscriptions button:disabled { cursor: default; opacity: .55; }
-.media-subscriptions button:focus-visible,
-.media-subscriptions-toast button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.media-subscriptions button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
-.media-subscriptions-close,
-.media-subscriptions-toast .media-subscriptions-close {
+.media-subscriptions-close {
   flex: none;
   padding: 2px 6px;
   border: 0;
@@ -89,23 +85,3 @@
   font-size: 20px;
   line-height: 1;
 }
-
-.media-subscriptions-toast {
-  position: fixed;
-  right: 18px;
-  bottom: 18px;
-  z-index: 90;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: min(360px, calc(100vw - 36px));
-  box-sizing: border-box;
-  padding: 12px;
-  border: 1px solid var(--borderLt);
-  border-radius: var(--border-radius-md);
-  background: var(--bg1);
-  color: var(--text);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3);
-}
-
-.media-subscriptions-toast .media-subscriptions-item-text { flex: 1; }

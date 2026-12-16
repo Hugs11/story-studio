@@ -1,17 +1,12 @@
-import { useEffect, useState } from 'react';
 import { useCatalogueTranslation } from '../../i18n/useCatalogueTranslation.js';
-import { Button } from '../common/Button.jsx';
-export function UndoNotice({ state, noticeToken, busy, onUndo }) {
+import { NotificationToast } from '../common/NotificationToast.jsx';
+
+export function UndoNotice({ state, notice, busy, onUndo, onClose }) {
   const { t } = useCatalogueTranslation();
-  const [visibleToken, setVisibleToken] = useState(null);
-  useEffect(() => {
-    if (!noticeToken) return;
-    setVisibleToken(noticeToken);
-    const timer = setTimeout(() => setVisibleToken(null), 10000);
-    return () => clearTimeout(timer);
-  }, [noticeToken]);
-  if (state.status !== 'ready' || !visibleToken || visibleToken !== state.token) return null;
-  return <aside className="catalogue-toast catalogue-undo-toast" role="status">
-    {t('catalogue:header.operationDone')} <Button size="sm" disabled={busy} onClick={onUndo}>{t('catalogue:data.undo.title')}</Button>
-  </aside>;
+  if (state.status !== 'ready' || !notice || notice.token !== state.token) return null;
+  return <NotificationToast
+    title={notice.count == null ? t('catalogue:undo.notice.applied') : t('catalogue:undo.notice.appliedCount', { count: notice.count })}
+    severity="success" visible autoCloseMs={10000} resetKey={notice.token}
+    actionLabel={t('catalogue:undo.notice.action')} actionDisabled={busy} onAction={onUndo} onClose={onClose}
+  />;
 }

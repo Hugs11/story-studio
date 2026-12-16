@@ -69,7 +69,7 @@ fn a_cover_is_made_once_then_read_back_without_source_or_decoder() {
     let signature = listed_cover_signatures(&f)[&id].clone();
     let made = ready(f.store.served_cover(&id, &signature).unwrap());
     // The command keeps answering the same image.
-    let thumbnail = f.store.get_thumbnail(None, Some(&id), None).unwrap();
+    let thumbnail = f.store.fiche_thumbnail(&id).unwrap();
     assert_eq!(thumbnail.signature.as_deref(), Some(signature.as_str()));
     assert_eq!(thumbnail.bytes.as_deref(), Some(made.as_slice()));
     assert_eq!(stored_files(&f, &id).len(), 1);
@@ -185,7 +185,7 @@ fn missing_or_corrupt_official_cover_falls_back_to_pack() {
     for corrupt in [false, true] {
         let f = Fixture::new();
         let id = f.publish(&[covered(&f, "pack", [255, 0, 0], 1)]);
-        let pack = f.store.fiche_thumbnail(&id, None).unwrap().bytes.unwrap();
+        let pack = f.store.fiche_thumbnail(&id).unwrap().bytes.unwrap();
         official_lunii(&f);
         review1_retained_cover(&f, &id);
         let sha = field_value(&f.store, &id, "cover")["sha256"]

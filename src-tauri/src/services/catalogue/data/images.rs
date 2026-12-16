@@ -136,19 +136,29 @@ pub fn publish(store: &Store, tx: &Transaction<'_>, id: &str) -> Result<String> 
 
 /// Shared bounded image decoding and JPEG encoding for retained and assembled covers.
 pub(crate) fn normalized_cover(bytes: &[u8]) -> Result<(Vec<u8>, u32, u32)> {
-    normalize_cover(bytes, true)
+    normalize_cover(bytes, true, INPUT)
 }
 
 /// Official covers retain their resolution below the shared technical ceiling.
 /// Assembly and user-image normalization keep their existing canonical size.
 pub(crate) fn normalized_official_cover(bytes: &[u8]) -> Result<(Vec<u8>, u32, u32)> {
-    normalize_cover(bytes, false)
+    normalize_cover(bytes, false, INPUT)
 }
 
-fn normalize_cover(bytes: &[u8], canonical_size: bool) -> Result<(Vec<u8>, u32, u32)> {
+/// Project media use the analyzer's 32 MiB read budget, with the same
+/// pixel ceiling, decoder and reduction as retained Catalogue covers.
+pub(crate) fn normalized_project_cover(bytes: &[u8]) -> Result<(Vec<u8>, u32, u32)> {
+    normalize_cover(bytes, true, 32 * 1024 * 1024)
+}
+
+fn normalize_cover(
+    bytes: &[u8],
+    canonical_size: bool,
+    input_limit: u64,
+) -> Result<(Vec<u8>, u32, u32)> {
     let path_label = String::new();
     let decoder = DECODER.lock().map_err(error)?;
-    if bytes.len() as u64 > INPUT {
+    if bytes.len() as u64 > input_limit {
         return Err(invalid(""));
     }
     let format = image::guess_format(bytes).map_err(|_| invalid(&path_label))?;

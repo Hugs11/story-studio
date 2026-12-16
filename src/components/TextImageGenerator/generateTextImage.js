@@ -27,6 +27,7 @@ export async function generateTextImage(text, workspaceDir = '', { filename: req
     const filename = requestedFilename ?? `edited_${Date.now()}.png`;
 
     const managedWorkspace = workspaceDir?.trim();
+    let cachedFallback = false;
     if (managedWorkspace) {
       try {
         return await (async () => {
@@ -41,7 +42,7 @@ export async function generateTextImage(text, workspaceDir = '', { filename: req
         })();
       } catch (error) {
         logger.warn('text-image:workspace-output-failed-cache-fallback', error);
-        mediaStorage?.onFallback?.();
+        cachedFallback = true;
       }
     }
 
@@ -49,6 +50,10 @@ export async function generateTextImage(text, workspaceDir = '', { filename: req
     await mkdir(cacheDir, { recursive: true });
     const cachePath = await join(cacheDir, filename);
     await writeFile(cachePath, new Uint8Array(buf));
+    // Seulement après une copie réussie dans le cache : un échec du cache remonte au canal
+    // d'échec de la génération, sans annoncer une image conservée.
+    // L'époque du projet capturée au départ du lot (projectEpoch) : un avis du projet A n'apparaît pas dans B.
+    if (cachedFallback) mediaStorage?.onFallback?.(mediaStorage.projectEpoch);
     return cachePath;
   } finally { output?.release(); }
 }

@@ -1,8 +1,11 @@
 import { basename, joinPath, pathKey } from '../utils/fileUtils.js';
+import { invoke } from '@tauri-apps/api/core';
+import { audioRecipePaths, mapAudioRecipePaths, recipeSourceIdentities } from './audioRecipes.js';
 import { getIntlLocale } from '../i18n/language.js';
 import { walkProjectMediaReferences } from './projectModel/index.js';
 import { readMediaBindings } from './projectModel/mediaBindings.js';
 import { MANAGED_PROJECT_DIRS } from './workspaceDirs.js';
+import { isAudioExtension } from '../utils/mediaFormats.js';
 
 function hasPath(path) {
   return typeof path === 'string' && path.trim().length > 0;
@@ -16,7 +19,7 @@ function replacementForPath(path, replacements) {
 
 export function mediaKindFromPath(path) {
   const ext = String(path || '').toLowerCase().replace(/^.*\./, '');
-  if (['mp3', 'ogg', 'wav', 'm4a', 'webm', 'flac', 'aac'].includes(ext)) return 'audio';
+  if (isAudioExtension(ext)) return 'audio';
   if (['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'].includes(ext)) return 'image';
   if (['zip', '7z'].includes(ext)) return 'archive';
   return 'media';
@@ -24,7 +27,7 @@ export function mediaKindFromPath(path) {
 
 // L'atelier fournit le Set des références citées par sa vue du document.
 // Ce filtre ne concerne que les liaisons graphe, jamais les médias des menus.
-export function collectMissingMedia(project, statusByPath = {}, referencedAssetRefs = null) {
+export function collectMissingMedia(project, statusByPath = {}, referencedAssetRefs = null, audioRecipes) {
   const byPath = new Map();
   for (const ref of walkProjectMediaReferences(project)) {
     if (ref.scope === 'advanced-asset' && referencedAssetRefs && !referencedAssetRefs.has(ref.obj.assetRef)) continue;
@@ -41,7 +44,46 @@ export function collectMissingMedia(project, statusByPath = {}, referencedAssetR
     if (ref.label && !current.labels.includes(ref.label)) current.labels.push(ref.label);
     byPath.set(key, current);
   }
+  for (const path of audioRecipePaths(audioRecipes)) {
+    if (statusByPath?.[path] !== false || byPath.has(pathKey(path))) continue;
+    byPath.set(pathKey(path), {
+      path, fileName: basename(path) || path, kind: mediaKindFromPath(path), labels: [], count: 1,
+    });
+  }
+  const identities = recipeSourceIdentities(audioRecipes);
+  for (const [key, row] of byPath) {
+    if (identities.has(key)) row.fingerprints = [...identities.get(key).values()];
+  }
   return [...byPath.values()].sort((a, b) => a.fileName.localeCompare(b.fileName, getIntlLocale()));
+}
+
+export async function readRelinkFingerprints(paths, fingerprints) {
+  const sizes = [...new Set(fingerprints.map(({ size }) => size))];
+  if (paths.length === 0 || sizes.length === 0) return {};
+  return invoke('audio_workshop_relink_fingerprints', { paths: [...new Set(paths)], sizes });
+}
+
+export function matchingRecipeCandidates(fingerprints, candidates) {
+  return Object.entries(candidates)
+    .filter(([, hash]) => fingerprints.every(({ sha256 }) => sha256 === hash))
+    .map(([path]) => path);
+}
+
+export async function verifyRecipeRelinks(audioRecipes, replacements) {
+  const map = normalizeReplacementMap(replacements);
+  const identities = recipeSourceIdentities(audioRecipes);
+  const toCheck = [...map].filter(([previous]) => identities.has(previous));
+  if (toCheck.length === 0) return replacements;
+  const candidates = await readRelinkFingerprints(
+    toCheck.map(([, path]) => path),
+    toCheck.flatMap(([previous]) => [...identities.get(previous).values()]),
+  );
+  for (const [previous, path] of toCheck) {
+    if (matchingRecipeCandidates([...identities.get(previous).values()], { [path]: candidates[path] }).length === 0) {
+      map.delete(previous);
+    }
+  }
+  return map;
 }
 
 function normalizeReplacementMap(replacements = {}) {
@@ -63,11 +105,14 @@ export function relinkProjectMedia(project, replacements = {}) {
   const map = normalizeReplacementMap(replacements);
   if (map.size === 0) return project;
   const next = structuredClone(project);
+  let changed = false;
   for (const ref of walkProjectMediaReferences(next)) {
     const replacement = replacementForPath(ref.path, map);
-    if (replacement) ref.obj[ref.key] = replacement;
+    if (!replacement || replacement === ref.path) continue;
+    ref.obj[ref.key] = replacement;
+    changed = true;
   }
-  return next;
+  return changed ? next : project;
 }
 
 // La même reliaison, côté projet graphe, **sous forme de plan et non de
@@ -111,6 +156,17 @@ export function relinkMediaTags(mediaTags = {}, replacements = {}) {
     next[nextPath] = [...new Set([...(next[nextPath] ?? []), ...tags])];
   }
   return next;
+}
+
+export function relinkAudioRecipes(audioRecipes, replacements) {
+  const map = normalizeReplacementMap(replacements);
+  return mapAudioRecipePaths(audioRecipes, (path) => replacementForPath(path, map) ?? path);
+}
+
+export function recipeOnlyRelinks(project, audioRecipes, replacements, referencedAssetRefs) {
+  const bindingPaths = new Set(planAdvancedRelink(project, replacements, referencedAssetRefs).map(({ previousPath }) => pathKey(previousPath)));
+  const recipePaths = new Set(audioRecipePaths(audioRecipes).map(pathKey));
+  return new Map([...normalizeReplacementMap(replacements)].filter(([path]) => recipePaths.has(path) && !bindingPaths.has(path)));
 }
 
 export function relinkMediaLibraryPaths(paths = [], replacements = {}) {

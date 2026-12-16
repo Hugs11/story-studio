@@ -76,7 +76,7 @@ test('reconnection cancels the departure timer and inspects anew', async () => {
   assert.equal(calls.length, 2);
 });
 
-for (const state of ['ready', 'readOnly', 'damaged', 'unsupported', 'detected']) test(`eject is available in ${state}, and no write command is exposed`, async () => {
+for (const state of ['ready', 'readOnly', 'damaged', 'detected']) test(`eject is available in ${state}, and no write command is exposed`, async () => {
   const { store, calls } = fixture({ inspect: async id => ({ id, state, stories: [], orphans: [] }) });
   store.reconcile([{ id: 'd', state: state === 'detected' ? 'detected' : 'ready' }]); await tick();
   await store.eject('d');
@@ -235,7 +235,7 @@ test('scan catalogue bursts have one leading and one trailing read per window', 
     changed({ catalogueRevision: revision, scope: 'entries' });
     await tick(); // Reads finish between events: in-flight coalescing alone is insufficient.
   }
-  assert.deepEqual(modes, [undefined, { readOnly: true }]);
+  assert.deepEqual(modes, [{ readOnly: true }, { readOnly: true }]);
   assert.equal(timers.size, 1);
   const flushWindow = () => { const [id, callback] = [...timers][0]; timers.delete(id); callback(); };
   flushWindow(); await tick();

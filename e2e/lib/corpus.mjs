@@ -1,13 +1,40 @@
 // Sélection dynamique d'archives du corpus (lecture seule, jamais modifié).
-// Aucun nom de pack réel n'est versionné dans `e2e/` : seuls des sous-dossiers
-// de classement (catégories choisies par l'auteur, ex. « 01 - Editable ») sont
-// nommés ici. Le fichier précis est toujours choisi au moment de l'exécution
-// (le plus petit trouvé), jamais figé dans le code.
+// Aucun nom de pack réel n'est versionné. Les parcours choisissent un rôle
+// dans le manifeste réduit ; les catégories historiques restent disponibles
+// pour les outils de corpus, avec redirection du rôle éditable disparu.
 import { readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { requireConfig } from './config.mjs';
+import { reducedEntries } from './reduced-corpus.mjs';
 
 const ARCHIVE_RE = /\.(zip|7z)$/i;
+
+const CORPUS_ROLES = {
+  editable: entry => entry.kind === 'pack' && entry.expect?.open === 'menus+graphe',
+  // L'application refuse d'agréger un pack dont l'UUID est officiel
+  // (native_pack/output_identity.rs) ; le manifeste qualifie cette identité.
+  aggregatable: entry => entry.kind === 'pack' && entry.expect?.open === 'menus+graphe'
+    && entry.expect?.generate === 'ok' && entry.cases?.includes('identite:non-officielle'),
+  envelope: entry => entry.kind === 'pack' && entry.expect?.open === 'refus:enveloppe-multi-pack',
+  unreadable: entry => entry.kind === 'pack' && entry.expect?.open === 'refus' && entry.cases?.includes('enveloppe:zip-lzma'),
+  // Le vérificateur propose une correction automatique qualifiée dans le
+  // manifeste ; il ne propose aucune correction de hiérarchie.
+  'checker-fix-candidate': entry => entry.kind === 'pack' && entry.cases?.includes('verificateur:correction-auto'),
+};
+
+// Aucun nom d'archive : verdict d'ouverture + format, puis taille croissante.
+// `entries` permet de tester la sélection sans lire le corpus personnel.
+export function archivesForRole(role, { count = 1, ext = null, entries = reducedEntries() } = {}) {
+  const matches = CORPUS_ROLES[role];
+  if (!matches) throw new Error(`Rôle de corpus inconnu : ${role}`);
+  const candidates = entries.filter(entry => matches(entry) && ARCHIVE_RE.test(entry.file)
+    && (!ext || entry.file.toLowerCase().endsWith(`.${ext.toLowerCase()}`)))
+    .sort((a, b) => a.sizeBytes - b.sizeBytes || a.file.localeCompare(b.file));
+  if (candidates.length < (count ?? 1)) {
+    throw new Error(`Corpus réduit : rôle « ${role} »${ext ? ` (.${ext})` : ''} insuffisant : ${candidates.length} archive(s), ${count} demandée(s). Vérifier reducedCorpusFile.`);
+  }
+  return (count === null ? candidates : candidates.slice(0, count)).map(entry => entry.absPath);
+}
 
 function walk(dir) {
   const found = [];
@@ -22,6 +49,12 @@ function walk(dir) {
 }
 
 function archivesUnder(subDir) {
+  // Les diagnostics/campagnes historiques utilisent encore cette catégorie.
+  // Leurs nombres d'archives et quotas de formats restent inchangés : si le
+  // manifeste est trop petit, ils échouent explicitement, sans réduire la couverture.
+  if (subDir === '01 - Editable') {
+    return archivesForRole('editable', { count: null }).map(path => ({ path, size: statSync(path).size }));
+  }
   return walk(join(requireConfig('corpusDir'), subDir));
 }
 
@@ -29,7 +62,7 @@ function archivesUnder(subDir) {
 export function smallestArchives(subDir, n = 1) {
   const all = archivesUnder(subDir).sort((a, b) => a.size - b.size);
   if (all.length < n) {
-    throw new Error(`Corpus insuffisant sous « ${subDir} » : ${all.length} archive(s) trouvée(s), ${n} demandée(s).`);
+    throw new Error(`Corpus insuffisant sous « ${subDir === '01 - Editable' ? 'rôle editable du corpus réduit (reducedCorpusFile)' : subDir} » : ${all.length} archive(s) trouvée(s), ${n} demandée(s).`);
   }
   return all.slice(0, n).map((entry) => entry.path);
 }
@@ -57,7 +90,7 @@ export function smallestByExt(subDir, ext) {
 export function spreadArchives(subDir, n, { minExt } = {}) {
   const all = archivesUnder(subDir).sort((a, b) => a.size - b.size);
   if (all.length < n) {
-    throw new Error(`Corpus insuffisant sous « ${subDir} » : ${all.length} archive(s) trouvée(s), ${n} demandée(s).`);
+    throw new Error(`Corpus insuffisant sous « ${subDir === '01 - Editable' ? 'rôle editable du corpus réduit (reducedCorpusFile)' : subDir} » : ${all.length} archive(s) trouvée(s), ${n} demandée(s).`);
   }
   const pickIndexes = [];
   for (let i = 0; i < n; i += 1) {

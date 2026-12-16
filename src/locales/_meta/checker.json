@@ -647,11 +647,11 @@
     "context": "Rapport du vérificateur (écran et export HTML) > badge : correction guidée par la fiche des métadonnées. Badge court.",
     "maxLength": 12,
     "en": {
-      "sourceHash": "6f0f829ed89a",
+      "sourceHash": "5ec2c72c5408",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "6f0f829ed89a",
+      "sourceHash": "5ec2c72c5408",
       "status": "ai-reviewed"
     }
   },
@@ -722,7 +722,7 @@
     }
   },
   "severity.error.label": {
-    "context": "Rapport du vérificateur (écran et export HTML) > gravité d’un point, en fin de ligne de fichier et dans l’export Markdown.",
+    "context": "Rapport du vérificateur (écran et export HTML) > gravité d’un point, en fin de ligne de fichier.",
     "maxLength": 14,
     "en": {
       "sourceHash": "46148e250e72",
@@ -742,6 +742,18 @@
     },
     "it": {
       "sourceHash": "f3bf7f3e9c66",
+      "status": "ai-reviewed"
+    }
+  },
+  "severity.automatic.label": {
+    "context": "Rapport du vérificateur (écran et export HTML) > étiquette d’un point que l’application corrige seule (remplace « Avertissement » pour une correction automatique ; même teinte).",
+    "maxLength": 24,
+    "en": {
+      "sourceHash": "a7270f0b27cc",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a7270f0b27cc",
       "status": "ai-reviewed"
     }
   },
@@ -770,7 +782,7 @@
     }
   },
   "verdict.conform.title": {
-    "context": "Rapport du vérificateur (écran et export HTML) > titre du verdict quand aucun problème n’est trouvé ; aussi verdict « valid » de l’export Markdown.",
+    "context": "Rapport du vérificateur (écran et export HTML) > titre du verdict quand aucun problème n’est trouvé.",
     "en": {
       "sourceHash": "a2170af624d4",
       "status": "ai-reviewed"
@@ -1593,46 +1605,13 @@
     }
   },
   "report.pack.analyzed": {
-    "context": "Export du rapport > repli du nom du pack absent ; aussi verdict inconnu de l’export Markdown.",
+    "context": "Export du rapport > repli du nom du pack absent.",
     "en": {
       "sourceHash": "75bd1d93f0a3",
       "status": "ai-reviewed"
     },
     "it": {
       "sourceHash": "75bd1d93f0a3",
-      "status": "ai-reviewed"
-    }
-  },
-  "report.verdict.warnings": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > verdict « validWithWarnings ».",
-    "en": {
-      "sourceHash": "692eda339905",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "692eda339905",
-      "status": "ai-reviewed"
-    }
-  },
-  "report.verdict.needsFix": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > verdict « needsFix ».",
-    "en": {
-      "sourceHash": "80caeb2e0a51",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "80caeb2e0a51",
-      "status": "ai-reviewed"
-    }
-  },
-  "report.verdict.invalid": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > verdict « invalid ».",
-    "en": {
-      "sourceHash": "1039836d982a",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "1039836d982a",
       "status": "ai-reviewed"
     }
   },
@@ -1672,7 +1651,7 @@
     }
   },
   "log.technical.title": {
-    "context": "Rapport du vérificateur (écran et export HTML) > titre repliable du journal brut de l’analyse (écran, exports HTML et Markdown).",
+    "context": "Rapport du vérificateur (écran et export HTML) > titre repliable du journal brut de l’analyse (écran et export HTML).",
     "maxLength": 24,
     "en": {
       "sourceHash": "3f13dd6759c7",
@@ -1950,17 +1929,6 @@
     },
     "it": {
       "sourceHash": "e8c2ae152ec1",
-      "status": "ai-reviewed"
-    }
-  },
-  "export.notice.markdown": {
-    "context": "Vérificateur de pack (parcours « Vérifier / corriger un pack ») > notice après l’export du rapport Markdown.",
-    "en": {
-      "sourceHash": "e32e5d487a93",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "e32e5d487a93",
       "status": "ai-reviewed"
     }
   },
@@ -2340,468 +2308,6 @@
     },
     "it": {
       "sourceHash": "7f62496b0cb8",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.title": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > titre de niveau 1 du fichier.",
-    "en": {
-      "sourceHash": "73c41a0e4062",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "73c41a0e4062",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.pack.analyzed": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) ; name = nom de l’archive analysée (donnée).",
-    "en": {
-      "sourceHash": "0496a7bb6d6c",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "0496a7bb6d6c",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.verdict.line": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) ; verdict = libellé de verdict traduit.",
-    "en": {
-      "sourceHash": "494f71e5c9ae",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "494f71e5c9ae",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.count.errors": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > compte d’erreurs (forme libellé : nombre, comme la source).",
-    "en": {
-      "sourceHash": "b3cdea0175e6",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "b3cdea0175e6",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.count.warnings": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > compte d’avertissements.",
-    "en": {
-      "sourceHash": "2c036508fac3",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "2c036508fac3",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.count.infos": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > compte d’informations.",
-    "en": {
-      "sourceHash": "59de732bb036",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "59de732bb036",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.count.ok": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > compte d’éléments conformes.",
-    "en": {
-      "sourceHash": "205b98c86adc",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "205b98c86adc",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.count.automatic": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > compte de corrections automatiques.",
-    "en": {
-      "sourceHash": "722cc95c2332",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "722cc95c2332",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.count.optional": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > compte de suggestions facultatives.",
-    "en": {
-      "sourceHash": "e0e2bf22caee",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "e0e2bf22caee",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.summary.title": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > titre de niveau 2.",
-    "en": {
-      "sourceHash": "9d750fae7486",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "9d750fae7486",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.summary.audio": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > audios conformes sur le total.",
-    "en": {
-      "sourceHash": "f952e00b24a5",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "f952e00b24a5",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.summary.images": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > images conformes sur le total.",
-    "en": {
-      "sourceHash": "e225fdebce37",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "e225fdebce37",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.structure.valid": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > structure compatible Lunii.",
-    "en": {
-      "sourceHash": "0cdc95ffbaf6",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "0cdc95ffbaf6",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.structure.toFix": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > structure à corriger.",
-    "en": {
-      "sourceHash": "8afaeed1d4a1",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "8afaeed1d4a1",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.editing.supported": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > le pack s’ouvre en édition.",
-    "en": {
-      "sourceHash": "3cf1b1993127",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "3cf1b1993127",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.editing.unsupported": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > édition non garantie.",
-    "en": {
-      "sourceHash": "16992a74339d",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "16992a74339d",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.nightMode.detected": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > résumé : piste de mode nuit trouvée.",
-    "en": {
-      "sourceHash": "ce7d3f06a9e3",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "ce7d3f06a9e3",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.nightMode.available": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > section Mode nuit : disponible.",
-    "en": {
-      "sourceHash": "4b12d19ee347",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "4b12d19ee347",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.nightMode.absent": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > résumé et section Mode nuit : aucune piste.",
-    "en": {
-      "sourceHash": "1a978b167ff0",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "1a978b167ff0",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.issues.title": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > titre de niveau 2.",
-    "en": {
-      "sourceHash": "d12f6a3df656",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "d12f6a3df656",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.issues.none": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > liste des problèmes vide.",
-    "en": {
-      "sourceHash": "99a7eb924705",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "99a7eb924705",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.issue.line": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > un problème : gravité, libellé du fichier ou du point, message traduit.",
-    "en": {
-      "sourceHash": "919efe57e038",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "919efe57e038",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.issue.file": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > sous-ligne : chemin du fichier dans le pack.",
-    "en": {
-      "sourceHash": "53a2e0f2abf5",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "53a2e0f2abf5",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.issue.detail": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > sous-ligne : détail technique du point.",
-    "en": {
-      "sourceHash": "b459ecf6a0aa",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "b459ecf6a0aa",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.issue.suggestion": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > sous-ligne : correction facultative proposée.",
-    "en": {
-      "sourceHash": "68b7f336d29b",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "68b7f336d29b",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.issue.correction": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > sous-ligne : correction automatique proposée.",
-    "en": {
-      "sourceHash": "b862ad6179b0",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "b862ad6179b0",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.measure.pair": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > une mesure « libellé : valeur » dans la ligne d’un fichier conforme (ponctuation selon la langue).",
-    "en": {
-      "sourceHash": "308fc288d2f7",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "308fc288d2f7",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.conform.audio": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > titre de niveau 3 ; total = nombre d’audios conformes.",
-    "en": {
-      "sourceHash": "6b764a8a3c54",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "6b764a8a3c54",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.conform.images": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > titre de niveau 3 ; total = nombre d’images conformes.",
-    "en": {
-      "sourceHash": "461abc9e8a29",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "461abc9e8a29",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.fact.name": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > section Nom du pack.",
-    "en": {
-      "sourceHash": "648a6339146a",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "648a6339146a",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.fact.title": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > section Nom du pack.",
-    "en": {
-      "sourceHash": "df1df5147829",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "df1df5147829",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.fact.version": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > section Nom du pack.",
-    "en": {
-      "sourceHash": "081dcf9fe172",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "081dcf9fe172",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.fact.lunii": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > section Structure ; value = oui/non.",
-    "en": {
-      "sourceHash": "878ef2d3ea7b",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "878ef2d3ea7b",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.fact.editable": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > section Structure ; value = oui/non.",
-    "en": {
-      "sourceHash": "e4e87de5fc5d",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "e4e87de5fc5d",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.fact.stories": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > section Structure.",
-    "en": {
-      "sourceHash": "22407ab35259",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "22407ab35259",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.fact.stages": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > section Structure.",
-    "en": {
-      "sourceHash": "c8e3d5e3b5c5",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "c8e3d5e3b5c5",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.fact.actions": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > section Structure.",
-    "en": {
-      "sourceHash": "208a2ed4e948",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "208a2ed4e948",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.fact.refAudio": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > section Structure.",
-    "en": {
-      "sourceHash": "e0f1480a84bc",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "e0f1480a84bc",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.fact.refImage": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > section Structure.",
-    "en": {
-      "sourceHash": "119313ae2f8e",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "119313ae2f8e",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.fact.blocking": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > section Mode nuit : son absence ne bloque pas.",
-    "en": {
-      "sourceHash": "fa53e2252b9a",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "fa53e2252b9a",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.value.yes": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > valeur booléenne en minuscules.",
-    "en": {
-      "sourceHash": "3a3468fa89b2",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "3a3468fa89b2",
-      "status": "ai-reviewed"
-    }
-  },
-  "markdown.value.no": {
-    "context": "Export Markdown du rapport du vérificateur (fichier .md, ligne de liste) > valeur booléenne en minuscules.",
-    "en": {
-      "sourceHash": "bcee72e6df5d",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "bcee72e6df5d",
       "status": "ai-reviewed"
     }
   },
@@ -4445,11 +3951,11 @@
   "report.callout.assisted_one": {
     "context": "Vérificateur : présentation du rapport, écran et export.",
     "en": {
-      "sourceHash": "82f229e61ca8",
+      "sourceHash": "aaf008792520",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "82f229e61ca8",
+      "sourceHash": "aaf008792520",
       "status": "ai-reviewed"
     }
   },
@@ -4478,11 +3984,11 @@
   "report.callout.assisted_many": {
     "context": "Vérificateur : présentation du rapport, écran et export.",
     "en": {
-      "sourceHash": "6e14ed0b036c",
+      "sourceHash": "aaf008792520",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "6e14ed0b036c",
+      "sourceHash": "aaf008792520",
       "status": "ai-reviewed"
     }
   },
@@ -4511,11 +4017,22 @@
   "report.callout.assisted_other": {
     "context": "Vérificateur : présentation du rapport, écran et export.",
     "en": {
-      "sourceHash": "6e14ed0b036c",
+      "sourceHash": "aaf008792520",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "6e14ed0b036c",
+      "sourceHash": "aaf008792520",
+      "status": "ai-reviewed"
+    }
+  },
+  "fix.fallbackName": {
+    "context": "Nom du ZIP corrigé si ni le titre nettoyé ni le nom du fichier source ne sont utilisables.",
+    "en": {
+      "sourceHash": "7d04a06833a3",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7d04a06833a3",
       "status": "ai-reviewed"
     }
   }

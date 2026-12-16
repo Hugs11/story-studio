@@ -1,3 +1,4 @@
+import { hasAudioRecipes } from './audioRecipes.js';
 // Pure decision helpers for the autosave loop.
 // The React hook useAutosave() consumes these directly so the branching is
 // covered by Node-side tests without spinning up the Tauri/React runtime.
@@ -129,8 +130,9 @@ function isPristinePlaceholderStory(entry) {
     && !hasUserStorySettings(entry);
 }
 
-export function isProjectWorthAutosaving(project, mediaLibraryPaths = [], totalMediaCount = 0) {
+export function isProjectWorthAutosaving(project, mediaLibraryPaths = [], totalMediaCount = 0, audioRecipes = {}) {
   if (!project) return false;
+  if (hasAudioRecipes(audioRecipes)) return true;
   // Un projet avancé porte son document d'auteur depuis l'acquisition : il n'a
   // ni arbre, ni médias racine, ni titre obligatoire à inventorier, et l'absence
   // des trois ne le rend pas vide. Le juger sur l'inventaire Libre reviendrait à

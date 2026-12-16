@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { productionRef, translateProduction } from '../i18n/productionPresentation.js';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { getLastExportDir, saveLastExportDir } from './useFileDialog';
 import { ensureExportsDir, projectToRustExport } from '../store/projectIO';
@@ -11,6 +11,10 @@ import { KEYS, read as readSetting } from '../store/persistentSettings';
 import { logger } from '../utils/logger';
 import { askImportedUuidRevision } from './importedUuidRevision';
 import { captureProjectMediaJob } from '../store/projectMediaOutput';
+import { HISTORY_TYPE, historyAction } from '../store/historyActions.js';
+import { projectSessionGuard, refusalWhileReason } from '../store/projectScopedState.js';
+import { useProjectScopedState } from './useProjectScopedState.js';
+import { METADATA_SAVE_CLOSED } from '../store/packMetadataModel.js';
 
 // Grappe « générer le pack » extraite d'AppContent : étape métadonnées
 // (PackNameModal), gardes de validation (audit en cours puis erreurs bloquantes),
@@ -32,6 +36,13 @@ export function usePackGeneration({
   showErrorDialog,
   showChoiceDialog,
 }) {
+  // Le refus appartient à la session du projet : il disparaît à sa fermeture ou au projet suivant.
+  const [generationRefusal, setGenerationRefusal] = useProjectScopedState(store.workEpochRef);
+  // Le refus « vérification en cours » est masqué au rendu dès la fin de l'audit, puis oublié :
+  // un audit suivant ne le fait pas réapparaître.
+  useEffect(() => {
+    if (!pathAuditPending && generationRefusal?.whileReason) setGenerationRefusal(null);
+  }, [pathAuditPending, generationRefusal, setGenerationRefusal]);
   const [packMetadataOpen, setPackMetadataOpen] = useState(false);
   // Les deux gestes de la fiche sont stables : le bouton de
   // production du graphe ouvre cette fiche, et une identité qui change à chaque
@@ -39,6 +50,35 @@ export function usePackGeneration({
   // le bouton — à chaque battement de l'export.
   const openPackMetadata = useCallback(() => setPackMetadataOpen(true), []);
   const closePackMetadata = useCallback(() => setPackMetadataOpen(false), []);
+  // Premier envoi depuis un éditeur : la même fiche, en mode « envoi » (`{ title }` proposé), au lieu
+  // d'une confirmation. L'envoi attend sa réponse : `{ title, changed }` une fois la fiche appliquée,
+  // `null` si elle est annulée. La fermeture par les gestionnaires d'écriture n'est pas une annulation.
+  const [sendRequest, setSendRequest] = useState(null);
+  const sendAnswerRef = useRef(null);
+  const answerSend = useCallback((answer) => {
+    const resolve = sendAnswerRef.current;
+    sendAnswerRef.current = null;
+    setSendRequest(null);
+    setPackMetadataOpen(false);
+    resolve?.(answer);
+  }, []);
+  const requestSend = useCallback(({ title = '' } = {}) => new Promise((resolve) => {
+    sendAnswerRef.current?.(null);
+    sendAnswerRef.current = resolve;
+    setSendRequest({ title });
+    setPackMetadataOpen(true);
+  }), []);
+  const cancelSend = useCallback(() => answerSend(null), [answerSend]);
+  // `save` est le gestionnaire de la fiche du projet (menus ou graphe), appelé sans générer : la fiche
+  // s'écrit comme depuis « Générer le pack », en une étape annulable. Un refus du graphe (`kept`) laisse
+  // la fiche ouverte avec sa raison, et l'envoi attend toujours.
+  const completeSend = useCallback(async (draft, save) => {
+    const before = store.readProject();
+    const decision = await save(draft);
+    if (decision?.result && decision.result !== METADATA_SAVE_CLOSED) return decision;
+    answerSend({ title: String(draft?.title ?? '').trim(), changed: store.readProject() !== before });
+    return decision;
+  }, [store, answerSend]);
 
   async function resolveDefaultExportDir() {
     // Avant le premier enregistrement, ne jamais proposer le dossier de la
@@ -55,6 +95,8 @@ export function usePackGeneration({
   }
 
   async function handleGenerate(projectOverride = null, { skipMetadata = false } = {}) {
+    setGenerationRefusal(null);
+    const sessionOpen = projectSessionGuard(store.workEpochRef);
     const projectForGeneration = projectOverride && !projectOverride?.preventDefault
       ? projectOverride
       : store.project;
@@ -73,22 +115,25 @@ export function usePackGeneration({
       return;
     }
     if (pathAuditPending) {
-      showErrorDialog({
+      setGenerationRefusal({
         title: productionRef('production:generation.checking.title'),
         message: productionRef('production:generation.checking.message'),
         variant: 'warning',
+        // Retiré dès que la vérification des médias est terminée : son motif a disparu.
+        whileReason: true,
       });
       return;
     }
     const verification = await verifyMenuProduction(projectForGeneration, pathAudit);
+    if (!sessionOpen()) return;
     if (verification.unverifiedPaths.length > 0) {
-      showErrorDialog({ ...mediaVerificationProblem(), variant: 'warning' });
+      setGenerationRefusal(mediaVerificationProblem());
       return;
     }
     const validationErrors = verification.errors;
     if (validationErrors.length > 0) {
       logger.warn(`generate:blocked count=${validationErrors.length}`);
-      showErrorDialog({
+      setGenerationRefusal({
         title: productionRef('production:generation.blocked.title'),
         message: productionRef('production:generation.blocked.message', { get errors() { return { messages: getGenerateErrors(projectForGeneration, verification.statusByPath), separator: '\n• ', data: true }; } }),
       });
@@ -105,6 +150,7 @@ export function usePackGeneration({
     try {
       mediaOutput = await captureProjectMediaJob(mediaStorageRef.current);
     } catch (error) {
+      if (!sessionOpen()) return;
       showErrorDialog({
         title: productionRef('production:generation.blocked.title'),
         message: error,
@@ -165,11 +211,11 @@ export function usePackGeneration({
       } : {}),
     };
     if (!generate) {
-      store.setProject(projectForAction);
+      store.setProject(projectForAction, { action: historyAction(HISTORY_TYPE.PACK_SHEET) });
       setPackMetadataOpen(false);
       return;
     }
-    store.setProject(projectForAction);
+    store.setProject(projectForAction, { action: historyAction(HISTORY_TYPE.PACK_SHEET) });
     setPackMetadataOpen(false);
     // L'utilisateur a confirmé les métadonnées : ne plus reforcer la modal.
     importedPackPendingMetaRef.current = false;
@@ -178,12 +224,22 @@ export function usePackGeneration({
   }
 
   const packMetadata = useMemo(() => ({
-    open: packMetadataOpen,
+    open: Boolean(packMetadataOpen),
+    applyAudio(audio) {
+      const project = store.readProject();
+      store.setProject({ ...project, globalOptions: { ...project.globalOptions, ...audio } },
+        { action: historyAction(HISTORY_TYPE.PACK_SHEET) });
+    },
     openPackMetadata,
     close: closePackMetadata,
-  }), [packMetadataOpen, openPackMetadata, closePackMetadata]);
+    send: sendRequest,
+    requestSend,
+    cancelSend,
+    completeSend,
+  }), [packMetadataOpen, openPackMetadata, closePackMetadata, store, sendRequest, requestSend, cancelSend, completeSend]);
 
   return {
+    generationNotice: { refusal: refusalWhileReason(generationRefusal, pathAuditPending), onClose: () => setGenerationRefusal(null) },
     handleGenerate,
     handleSavePackMetadata,
     packMetadata,

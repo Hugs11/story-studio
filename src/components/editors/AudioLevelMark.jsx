@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { audioLevelMessage } from '../../store/audioLevelNotice.js';
+import { audioLevelMessage, isMonoErrorNotice } from '../../store/audioLevelNotice.js';
 import { Tooltip } from '../common/Tooltip';
 
 // Repère ambre posé à côté du nom du son : le verdict de niveau connu avant la
@@ -19,6 +19,7 @@ export function AudioLevelMark({ mark, label }) {
         tabIndex={0}
         aria-label={`${message} ${current}`}
         data-level-notice={mark.code}
+        data-level-severity={isMonoErrorNotice(mark.code) ? 'error' : undefined}
       />
     </Tooltip>
   );

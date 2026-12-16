@@ -24,6 +24,11 @@ const SOURCE_EXTENSIONS = new Set(['.js', '.jsx']);
 
 // Le jeu partagé — le seul vocabulaire de l'application.
 export const SHARED_ICON_SET = 'src/components/icons/LucideLocal.jsx';
+const SHARED_ICON_SOURCES = new Set([
+  SHARED_ICON_SET,
+  // Le CSS du pointeur et le bouton React utilisent le même tracé, indépendant de React.
+  'src/components/icons/scissorsLineDashed.js',
+]);
 
 // Les familles qui ne sont pas le vocabulaire de l'application, et pourquoi.
 // Chacune est nommée : une exception tue est une exception oubliée.
@@ -102,16 +107,18 @@ export async function collectIconSets() {
 /** Les jeux qui ne sont ni le jeu partagé ni une famille nommée. */
 export function unexplainedSets(sets) {
   const allowed = new Set(ALLOWED_FAMILIES.map((family) => family.file));
-  return sets.filter((set) => set.file !== SHARED_ICON_SET && !allowed.has(set.file));
+  return sets.filter((set) => !SHARED_ICON_SOURCES.has(set.file) && !allowed.has(set.file));
 }
 
 const shapeCount = (n) => `${n} forme${n > 1 ? 's' : ''}`;
 
 function formatReport(sets) {
   const shared = sets.find((set) => set.file === SHARED_ICON_SET);
+  const sharedDrawings = sets.filter((set) => set !== shared && SHARED_ICON_SOURCES.has(set.file));
   const allowed = new Map(ALLOWED_FAMILIES.map((family) => [family.file, family.reason]));
   const lines = [
     `Jeu partagé : ${SHARED_ICON_SET} — ${shapeCount(shared?.shapes ?? 0)}`,
+    ...sharedDrawings.map((set) => `  ${set.file} — ${shapeCount(set.shapes)}`),
     '',
     'Familles conservées, et pourquoi :',
   ];

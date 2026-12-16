@@ -10,7 +10,7 @@ import '../styles/landing.css';
     <title>Story Studio pour Lunii — Crée tes histoires et gère ta collection</title>
     <meta
       name="description"
-      content="Crée tes histoires, range ta collection et envoie tes packs sur ta Lunii avec Story Studio 0.9.13. Application locale pour Windows, Linux et macOS, en français, anglais et italien."
+      content="Crée tes histoires, range ta collection et envoie tes packs sur ta Lunii avec Story Studio 0.9.14. Application locale pour Windows, Linux et macOS, en français, anglais et italien."
     />
     <meta name="robots" content="index, follow" />
     <meta name="google-site-verification" content="EW_r5pSDajA6Py5Z_duzkWnG2z-j_8UgUwk07VyOa4c" />
@@ -51,8 +51,8 @@ import '../styles/landing.css';
         "codeRepository": "https://github.com/Hugs11/story-studio",
         "applicationCategory": "MultimediaApplication",
         "inLanguage": ["fr", "en", "it"],
-        "operatingSystem": "Windows 10+, Linux x86_64, macOS 11+",
-        "softwareVersion": "0.9.13",
+        "operatingSystem": "Windows 10+, Linux x86_64, macOS 13.3+",
+        "softwareVersion": "0.9.14",
         "license": "https://github.com/Hugs11/story-studio/blob/main/LICENSE",
         "author": {
           "@type": "Person",
@@ -76,7 +76,7 @@ import '../styles/landing.css';
         <img class="logo" src="logostory.svg" alt="Story Studio" />
         <div class="badge" id="version-badge" aria-live="polite">
           <span class="dot"></span>
-          <span id="version-text">Story Studio 0.9.13</span>
+          <span id="version-text">Story Studio 0.9.14</span>
         </div>
       </div>
     </header>
@@ -90,6 +90,7 @@ import '../styles/landing.css';
             pour les boîtes à histoires Lunii. Il intègre des outils pour
             éditer le son et les images, et évite de devoir jongler avec
             Audacity ou d'autres logiciels pour créer ton pack d'histoires.
+            Enregistre ta voix, ajoute une musique dans l’atelier audio et envoie ton pack depuis l’un des trois éditeurs.
             Gratuit et open source, il est disponible sur Windows, Linux
             et macOS. Tout reste local : images, audio, navigation,
             simulation et génération du ZIP.
@@ -139,11 +140,17 @@ import '../styles/landing.css';
           </div>
 
           <div class="release-card" aria-labelledby="latest-release-title">
-            <h2 id="latest-release-title">Nouveautés de la version 0.9.13</h2>
+            <h2 id="latest-release-title">De l’enregistrement à la Lunii</h2>
             <ul>
-              <li>L’enregistrement d’un nouveau projet refonctionne dans tous les éditeurs.</li>
-              <li>L’éditeur graphe peut activer le mode nuit de la Lunii depuis la fiche du pack.</li>
-              <li>La fenêtre des nouveautés s’ouvre aussi quand le Catalogue est ton écran de départ.</li>
+              <li>Le micro enregistre sans perte et réduit automatiquement le bruit de fond.</li>
+              <li>Dans l’atelier audio, mixe plusieurs pistes, crée des extraits ou fusionne des histoires consécutives.</li>
+              <li>Les trois éditeurs permettent d’envoyer une histoire ou de la mettre à jour sans changer sa place sur la Lunii.</li>
+              <li>La Lunii V2 est prise en charge grâce à la contribution de nicorominet.</li>
+            </ul>
+            <h3><a class="release-link" href="https://github.com/Hugs11/story-studio/releases/latest">Nouveautés de la version 0.9.14</a></h3>
+            <ul>
+              <li>Un nouvel atelier audio remplace l’éditeur audio, le découpeur et l’assembleur : montage multipiste, fondus, extraits.</li>
+              <li>Moins d’attente à la génération, niveaux sonores plus justes, notifications unifiées.</li>
             </ul>
           </div>
 
@@ -248,6 +255,8 @@ import '../styles/landing.css';
                 <p>
                   Branche ta Lunii pour voir ses histoires, envoyer tes packs,
                   les rapatrier dans le catalogue et gérer la liste de l'appareil.
+                  Depuis un éditeur, choisis <strong>Envoyer sur la Lunii</strong> ou
+                  <strong>Mettre à jour sur la Lunii</strong> si tu as modifié une histoire déjà envoyée.
                   Suis les transferts et éjecte la Lunii une fois terminé.
                   Les titres et jaquettes officiels sont facultatifs et nécessitent
                   ton accord. Sauvegarde ta Lunii avant la première écriture.
@@ -261,40 +270,22 @@ import '../styles/landing.css';
             <article class="journey-step">
               <div class="journey-copy">
                 <span class="journey-number">3</span>
-                <h3>Préparer les fichiers audio</h3>
+                <h3>Atelier audio</h3>
                 <p>
-                  Importe ou enregistre un son, puis ajuste-le avant de
-                  l'utiliser dans une histoire. Un enregistrement long peut être
-                  découpé en extraits réutilisables ; plusieurs fichiers peuvent
-                  aussi être réordonnés et assemblés en une seule piste sans
-                  modifier les originaux.
+                  Glisse ta voix depuis la médiathèque sur une piste et la musique sur une autre.
+                  Ajuste leur volume, ajoute un fondu et écoute un aperçu. Clique sur
+                  <strong>Valider</strong> pour enregistrer le montage dans le champ audio
+                  de départ sans modifier les originaux.
                 </p>
+                <a href="docs/editeur-audio/">Découvrir l’atelier audio</a>
               </div>
               <figure class="journey-media">
                 <img
-                  src="assets/screenshots/audio-editor-dark.png"
-                  alt="Éditeur audio de Story Studio"
+                  src="assets/screenshots/audio-workshop-dark.png"
+                  alt="Atelier audio avec la forme d’onde de la source et les pistes du récit et de la musique"
                   loading="lazy"
                 />
               </figure>
-              <div class="media-pair">
-                <figure>
-                  <img
-                    src="assets/screenshots/Audio-decoupe-light.png"
-                    alt="Découpe d'un enregistrement audio en plusieurs extraits"
-                    loading="lazy"
-                  />
-                  <figcaption>Découper un enregistrement long</figcaption>
-                </figure>
-                <figure>
-                  <img
-                    src="assets/screenshots/Audio-assemble-light.png"
-                    alt="Assemblage de plusieurs fichiers audio"
-                    loading="lazy"
-                  />
-                  <figcaption>Réordonner et assembler plusieurs pistes</figcaption>
-                </figure>
-              </div>
             </article>
 
             <article class="journey-rows">
@@ -374,7 +365,7 @@ import '../styles/landing.css';
                     aléatoires et des parcours croisés.
                   </p>
                   <p>
-                    Les deux éditeurs partagent la Bibliothèque médias, les outils audio, la file de
+                    Les deux éditeurs partagent la médiathèque, l’atelier audio, la file de
                     rendu et le même Simulateur flottant. Tu peux parcourir
                     l'histoire comme sur la boîte avant de générer le ZIP.
                   </p>
@@ -530,7 +521,7 @@ import '../styles/landing.css';
           if (platform === "macos") {
             return {
               label: "Télécharger pour macOS Apple Silicon",
-              meta: "macOS 11 ou plus récent · DMG ARM64",
+              meta: "macOS 13.3 ou plus récent · DMG ARM64",
               pattern: /\.dmg$/i
             };
           }
@@ -560,7 +551,7 @@ import '../styles/landing.css';
         }
 
         function setFallback(message) {
-          versionText.textContent = message || "Story Studio 0.9.13 — Voir les téléchargements";
+          versionText.textContent = message || "Story Studio 0.9.14 — Voir les téléchargements";
           label.textContent = "Voir les téléchargements";
           btn.setAttribute("href", RELEASES_URL);
           meta.textContent = "Ce bouton ouvre la page GitHub Releases.";

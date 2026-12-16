@@ -178,32 +178,6 @@ pub async fn catalogue_list_entries(
     .await
 }
 
-/// Completes an explicitly resolved personal-data conflict, if its file and
-/// catalogue revision still match. False leaves the convergence pending.
-#[tauri::command]
-pub async fn catalogue_resolve_identity_convergence(
-    app: tauri::AppHandle,
-    exemplar_id: String,
-    expected_catalogue_revision: i64,
-) -> Result<bool, UserMessage> {
-    run(app, move |app, store| {
-        let resolved =
-            store.resolve_identity_convergence(&exemplar_id, expected_catalogue_revision)?;
-        if resolved {
-            use tauri::Emitter;
-            let changed = serde_json::json!({
-                "catalogueRevision": expected_catalogue_revision + 1,
-                "scope": "entries",
-            });
-            if let Err(error) = app.emit("catalogue-changed", changed) {
-                log::warn!("Catalogue event: {error}");
-            }
-        }
-        Ok(resolved)
-    })
-    .await
-}
-
 /// A project save by the interface is quick: an unconfirmed declaration is
 /// released after this delay instead of masking its paths.
 const INTERFACE_WRITE_EXPIRY: Duration = Duration::from_secs(5);
@@ -256,17 +230,6 @@ pub async fn catalogue_finish_write(
     .map_err(catalogue::store::error)?
 }
 
-/// Watching mode of each source and activity counters (diagnostics);
-/// `null` while the watcher is not running.
-#[tauri::command]
-pub fn catalogue_get_watch_status(
-    app: tauri::AppHandle,
-) -> Result<Option<catalogue::watch::WatchStatus>, UserMessage> {
-    app.state::<catalogue::CatalogueState>()
-        .ensure_available()?;
-    Ok(catalogue::watch_status(&app))
-}
-
 #[tauri::command]
 pub async fn catalogue_list_operations(
     app: tauri::AppHandle,
@@ -304,43 +267,6 @@ pub async fn catalogue_reveal_path(
 ) -> Result<catalogue::reveal::Revealed, UserMessage> {
     run(app, move |_, store| {
         store.reveal_path(Path::new(&path), &catalogue::reveal::SystemRevealer)
-    })
-    .await
-}
-
-// `exemplarId` et `expectedRevision` sont réservés aux clients ciblant un exemplaire
-// et/ou une révision précise ; les appelants JS actuels ne les renseignent pas.
-// Conserver leur résolution et leur validation pour ces usages du contrat.
-#[tauri::command]
-pub async fn catalogue_get_thumbnail(
-    app: tauri::AppHandle,
-    exemplar_id: Option<String>,
-    fiche_id: Option<String>,
-    expected_revision: Option<i64>,
-) -> Result<catalogue::thumbnails::Thumbnail, UserMessage> {
-    let admission = catalogue::thumbnails::Admission::acquire()?;
-    run(app, move |app, store| {
-        let _admission = admission;
-        let before = store.read_snapshot(|c| {
-            c.query_row("SELECT revision FROM catalogue", [], |r| r.get::<_, i64>(0))
-        })?;
-        let result = store.get_thumbnail(
-            exemplar_id.as_deref(),
-            fiche_id.as_deref(),
-            expected_revision,
-        );
-        let after = store.read_snapshot(|c| {
-            c.query_row("SELECT revision FROM catalogue", [], |r| r.get::<_, i64>(0))
-        })?;
-        if before != after {
-            if let Err(reason) = app.emit(
-                "catalogue-changed",
-                serde_json::json!({"catalogueRevision":after,"scope":"entries"}),
-            ) {
-                log::warn!("Catalogue event: {reason}");
-            }
-        }
-        result
     })
     .await
 }

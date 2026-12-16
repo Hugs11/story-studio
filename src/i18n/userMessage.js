@@ -150,7 +150,10 @@ export function presentUserMessage(error, { t = defaultTranslate, language = i18
   if (value instanceof Error && Object.hasOwn(graphMediaRefusalKeys, value.code)) return { message: t('common:error.fallback.unexpected'), technicalDetail: presentGraph({ key: graphMediaRefusalKeys[value.code] }), code: value.code, fallback: true };
   if (value?.presentationRef && (value.presentationRef.key?.startsWith('production:') || value.presentationRef.key?.startsWith('import:') || value.presentationRef.key?.startsWith('media:') || value.presentationRef.key?.startsWith('tree:') || value.presentationRef.key?.startsWith('examples:') || Array.isArray(value.presentationRef.parts) || Object.hasOwn(value.presentationRef, 'userMessage'))) return { message: presentStoredError(value.presentationRef, { t, language, development, warn, allowLegacyFrench }), technicalDetail: value.detail ?? '', code: value.code ?? null, fallback: storedErrorHasFallback(value.presentationRef, { t, language, development, warn, allowLegacyFrench }) };
   if (value?.key?.startsWith('import:')) return { message: presentStoredError(value, { t, language, development, warn, allowLegacyFrench }), technicalDetail: value.detail ?? '', code: value.code ?? null, fallback: storedErrorHasFallback(value, { t, language, development, warn, allowLegacyFrench }) };
-  if (typeof value?.key === 'string' && value.key.startsWith('home:')) return { message: translateHome(value.key, value.params), technicalDetail: '', code: null, fallback: false };
+  const homeMessage = value?.presentationRef ?? value;
+  if (typeof homeMessage?.key === 'string' && homeMessage.key.startsWith('home:')) {
+    return { message: translateHome(homeMessage.key, homeMessage.params), technicalDetail: value.detail ?? '', code: value.code ?? null, fallback: false };
+  }
   if (value?.presentationRef?.key?.startsWith('graph:')) return { message: presentGraph(value.presentationRef), technicalDetail: value.detail ?? '', code: null, fallback: false };
   if (value?.key?.startsWith('graph:')) return { message: presentGraph(value), technicalDetail: '', code: null, fallback: false };
   const envelope = rustMessageEnvelope(value);

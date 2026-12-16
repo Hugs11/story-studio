@@ -65,7 +65,7 @@ fn audio_story(names: &[&str]) -> serde_json::Value {
     })
 }
 
-fn audio_pack(dir: &Path, zip_name: &str, files: &[(&str, PathBuf)]) -> PathBuf {
+pub(super) fn audio_pack(dir: &Path, zip_name: &str, files: &[(&str, PathBuf)]) -> PathBuf {
     let names: Vec<&str> = files.iter().map(|(name, _)| *name).collect();
     let mut entries: Vec<(String, Vec<u8>)> = vec![
         (
@@ -170,6 +170,161 @@ fn fix_and_reanalyse(dir: &Path, zip: &Path) -> (ReportModel, ReportModel) {
     (before, after)
 }
 
+fn tone_with_transient(peak: f64) -> String {
+    // Four seconds at an accepted loudness, with a 6 ms transient.
+    format!("aevalsrc=(0.27+({peak}-0.27)*between(t\\,2\\,2.006))*sin(2*PI*1000*t):s=44100:d=4")
+}
+
+fn centered_stereo_pack(dir: &Path, name: &str, peak: f64, encoder: &[&str]) -> PathBuf {
+    let ffmpeg = get_ffmpeg_path().expect("Real FFmpeg required");
+    let clip = dir.join(name);
+    audio(
+        &ffmpeg,
+        &clip,
+        &[&tone_with_transient(peak)],
+        "[0:a]pan=stereo|c0=c0|c1=c0[out]",
+        encoder,
+    );
+    audio_pack(dir, "center.zip", &[(name, clip)])
+}
+
+#[test]
+fn automatic_correction_does_not_clip_centered_stereo_mp3() {
+    let dir = dir("center_mp3_peak");
+    let pack = centered_stereo_pack(
+        &dir,
+        "center.mp3",
+        0.89,
+        &["-c:a", "libmp3lame", "-q:a", "5"],
+    );
+    let (before, after) = fix_and_reanalyse(&dir, &pack);
+    let clipped = |report: &ReportModel| {
+        report
+            .issues
+            .iter()
+            .any(|issue| issue.code.as_deref() == Some(codes::CHECKER_AUDIO_CLIPPED))
+    };
+    let source = &before.audio_items[0];
+    let plan = audio::automatic_fix_plan(source, &before.issues);
+    assert!(plan.fix_format_or_channels && !plan.fix_loudness);
+    // Attente changée voulue (L5b) : la mesure rabat en (L+R)/2 comme l'encodage
+    // (avant : (L+R)/racine(2), -11 LUFS).
+    assert!((-15.0..=-13.5).contains(&source.integrated_lufs.unwrap()));
+    assert!(!clipped(&before));
+    let result = &after.audio_items[0];
+    let peak = result.true_peak_db.unwrap();
+    assert!(
+        peak <= -1.0 && !clipped(&after),
+        "Decoded peak {peak} dBTP\n{}",
+        describe(&after)
+    );
+    assert!((-20.0..=-10.0).contains(&result.integrated_lufs.unwrap()));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn automatic_correction_preserves_stereo_mp3_level_below_limiter_ceiling() {
+    let ffmpeg = get_ffmpeg_path().expect("Real FFmpeg required");
+    let dir = dir("center_mp3_below_ceiling");
+    let pack = centered_stereo_pack(
+        &dir,
+        "center.mp3",
+        0.40,
+        &["-c:a", "libmp3lame", "-q:a", "5"],
+    );
+    let (before, after) = fix_and_reanalyse(&dir, &pack);
+    let source = &before.audio_items[0];
+    let plan = audio::automatic_fix_plan(source, &before.issues);
+    assert!(plan.fix_format_or_channels && !plan.fix_loudness);
+    assert!(source.true_peak_db.unwrap() < -2.0);
+
+    // Reference graph and encoder options from the pre-C1 fix_audio_file,
+    // specialized to this fixture's two missing silences.
+    let reference = dir.join("before-c1.mp3");
+    let mut cmd = Command::new(ffmpeg);
+    apply_no_window(&mut cmd);
+    let output = cmd
+        .args(["-y", "-i"])
+        .arg(dir.join("center.mp3"))
+        .args([
+            "-vn",
+            "-map",
+            "0:a:0",
+            "-af",
+            "aresample=ochl=mono:rematrix_maxval=1.0,adelay=400,apad=pad_dur=0.4",
+        ])
+        .args(MP3)
+        .args(["-map_metadata", "-1", "-id3v2_version", "0"])
+        .arg(&reference)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let fixed_path = fs::read_dir(dir.join("out"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let fixed_audio = read_zip_entry_bytes(&fixed_path, &after.audio_items[0].file_path).unwrap();
+    assert!(
+        fixed_audio == fs::read(reference).unwrap(),
+        "MP3 bytes changed below the limiter ceiling"
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn automatic_correction_limits_hot_s16_stereo_with_the_device_downmix() {
+    let dir = dir("center_s16_peak");
+    let pack = centered_stereo_pack(&dir, "center.wav", 0.89, &["-c:a", "pcm_s16le"]);
+    let (before, after) = fix_and_reanalyse(&dir, &pack);
+    let plan = audio::automatic_fix_plan(&before.audio_items[0], &before.issues);
+    assert!(plan.fix_format_or_channels && !plan.fix_loudness);
+    let result = &after.audio_items[0];
+    assert!(result.true_peak_db.unwrap() <= -1.0, "{}", describe(&after));
+    // The pre-C1 integer downmix measured -14.3 LUFS on this fixture.
+    // Attente changée voulue (L5b) : le rabattement est (L+R)/2 partout, le corps du son
+    // garde donc le niveau du rabattement entier (avant : +3 dB en (L+R)/racine(2)).
+    let gain_vs_integer_downmix = result.integrated_lufs.unwrap() - (-14.3);
+    assert!(
+        (-0.3..=0.3).contains(&gain_vs_integer_downmix),
+        "{}",
+        describe(&after)
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn automatic_correction_limits_mono_mp3_when_only_silence_needs_rebuilding() {
+    let ffmpeg = get_ffmpeg_path().expect("Real FFmpeg required");
+    let dir = dir("mono_pic");
+    let clip = dir.join("mono.mp3");
+    audio(
+        &ffmpeg,
+        &clip,
+        &[&tone_with_transient(0.92)],
+        "[0:a]anull[out]",
+        &MP3,
+    );
+    let pack = audio_pack(&dir, "mono.zip", &[("mono.mp3", clip)]);
+    let (before, after) = fix_and_reanalyse(&dir, &pack);
+    let source = &before.audio_items[0];
+    let plan = audio::automatic_fix_plan(source, &before.issues);
+    assert!(!plan.fix_format_or_channels && !plan.fix_loudness);
+    assert!(plan.rebuild_leading_silence && plan.rebuild_trailing_silence);
+    assert!((-0.9..=-0.5).contains(&source.true_peak_db.unwrap()));
+    assert!(
+        (-2.2..=-1.8).contains(&after.audio_items[0].true_peak_db.unwrap()),
+        "{}",
+        describe(&after)
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
 /// Public reproduction: the shared budget-capped plan leaves this transient
 /// music below the window. Announce it before correction and allow another fix.
 #[test]
@@ -214,7 +369,7 @@ fn real_transient_music_announces_the_shared_plans_limit() {
             .count(),
         1
     );
-    let mut filters = vec!["aformat=channel_layouts=mono".to_string()];
+    let mut filters = vec!["aresample=ochl=mono:rematrix_maxval=1.0".to_string()];
     let action = crate::support::audio_norm::plan_loudness_fix(
         source.integrated_lufs.unwrap(),
         source.true_peak_db.unwrap(),
@@ -232,11 +387,20 @@ fn real_transient_music_announces_the_shared_plans_limit() {
         "{}",
         describe(&after)
     );
-    assert_eq!(after.corrections_available, 1, "{}", describe(&after));
-    assert!(after
+    // Attente changée volontairement : la sortie (-20,2 LUFS) ne serait rapprochée de la
+    // fenêtre que de moins de 0,5 LU par une nouvelle correction ; le volume est annoncé « déjà au
+    // mieux », sans correction automatique (avant : une re-correction restait proposée).
+    assert_eq!(after.corrections_available, 0, "{}", describe(&after));
+    let remaining = after
         .issues
         .iter()
-        .any(|issue| issue.code.as_deref() == Some(codes::CHECKER_AUDIO_VOLUME)));
+        .find(|issue| issue.code.as_deref() == Some(codes::CHECKER_AUDIO_VOLUME))
+        .expect("le volume reste annoncé");
+    assert!(!remaining.auto_fix_available);
+    assert!(remaining
+        .auto_fix_description
+        .as_deref()
+        .is_some_and(|text| text.contains(codes::CHECKER_VOLUME_ALREADY_AT_BEST)));
     let fixed_path = fs::read_dir(dir.join("out"))
         .unwrap()
         .next()
@@ -248,15 +412,16 @@ fn real_transient_music_announces_the_shared_plans_limit() {
     fs::write(&standalone, &bytes).unwrap();
     let (_, standalone_issues) =
         audio::analyze_audio_file(&ffmpeg, &standalone, "music.mp3", "Music", "story");
-    // No receipt or repeated-correction guard, including outside the ZIP.
-    assert!(standalone_issues
+    // No receipt or repeated-correction guard, including outside the ZIP: the rule is the
+    // same on the standalone file (no automatic correction, announced at best).
+    assert!(!standalone_issues
         .iter()
         .any(|issue| issue.auto_fix_available));
     assert_eq!(
         zip_entries(&fixed_path),
         vec!["assets/cover.png", "assets/music.mp3", "story.json",]
     );
-    // A metadata rewrite does not hide the remaining volume correction.
+    // A metadata rewrite changes nothing to the announcement.
     let metadata_copy = dir.join("metadata.zip");
     write_metadata_zip(
         &fixed_path,
@@ -266,7 +431,7 @@ fn real_transient_music_announces_the_shared_plans_limit() {
         &std::sync::atomic::AtomicBool::new(false),
     )
     .unwrap();
-    assert_eq!(analyze_pack(&metadata_copy).corrections_available, 1);
+    assert_eq!(analyze_pack(&metadata_copy).corrections_available, 0);
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -335,7 +500,7 @@ fn fixing_one_edge_of_a_short_noisy_clip_does_not_break_the_other_edge() {
         &ffmpeg,
         &clip,
         &[
-            "anoisesrc=d=5:c=white:a=0.003",
+            "anoisesrc=d=5:c=white:a=0.003:seed=1",
             "sine=frequency=440:duration=4",
         ],
         "[1:a]volume=6dB,adelay=200[s];[0:a][s]amix=inputs=2:normalize=0:duration=first[out]",
@@ -511,7 +676,7 @@ fn volume_correction_does_not_turn_accepted_edges_into_errors() {
     audio(
         &ffmpeg,
         &clip,
-        &["anoisesrc=d=10:c=pink:a=0.3"],
+        &["anoisesrc=d=10:c=pink:a=0.3:seed=1"],
         "[0:a]afade=t=in:d=2,afade=t=out:st=8:d=2[out]",
         &MP3,
     );
@@ -589,7 +754,7 @@ fn volume_description_only_adds_edges_that_become_short_after_gain() {
     audio(
         &ffmpeg,
         &clip,
-        &["anoisesrc=d=10:c=pink:a=0.3"],
+        &["anoisesrc=d=10:c=pink:a=0.3:seed=1"],
         "[0:a]afade=t=out:st=8:d=2[out]",
         &MP3,
     );
@@ -718,4 +883,86 @@ fn quiet_audio_with_truly_silent_edges_needs_no_edge_reconstruction() {
 #[test]
 fn loud_audio_needs_no_edge_reconstruction() {
     volume_correction_preserves_quiet_edges("6", false);
+}
+
+/// Vrai MP3 : trame MPEG-1 couche III (en-tête de synchronisation 0xFFFB/FFFA/FFF3...), après un
+/// éventuel ID3v2. Un conteneur WAV ou Ogg portant du MP3 est refusé.
+fn is_real_mp3(bytes: &[u8]) -> bool {
+    let mut at = 0;
+    if bytes.starts_with(b"ID3") && bytes.len() > 10 {
+        let size = bytes[6..10]
+            .iter()
+            .fold(0usize, |acc, b| (acc << 7) | (*b as usize & 0x7f));
+        at = 10 + size;
+    }
+    bytes.len() > at + 4
+        && bytes[at] == 0xFF
+        && bytes[at + 1] & 0xE0 == 0xE0
+        && (bytes[at + 1] >> 3) & 0x03 == 0x03
+        && (bytes[at + 1] >> 1) & 0x03 == 0x01
+}
+
+/// La correction audio réussit quel que soit le conteneur d'origine, et le membre écrit
+/// dans le pack corrigé est un vrai MP3 nommé en `.mp3`, référencé comme tel par le story.json.
+#[test]
+fn automatic_correction_writes_a_real_mp3_whatever_the_source_container() {
+    let ffmpeg = get_ffmpeg_path().expect("Real FFmpeg required");
+    let dir = dir("container_mp3");
+    let cases: [(&str, &[&str]); 6] = [
+        ("t.webm", &["-c:a", "libopus"]),
+        ("t.ogg", &["-c:a", "libvorbis"]),
+        ("t.flac", &["-c:a", "flac"]),
+        ("t.m4a", &["-c:a", "aac"]),
+        ("t.wav", &["-c:a", "pcm_s16le"]),
+        ("t.mp3", &MP3),
+    ];
+    for (name, codec) in cases {
+        let clip = dir.join(name);
+        audio(
+            &ffmpeg,
+            &clip,
+            &["sine=frequency=440:duration=3"],
+            "[0:a]volume=-12dB[out]",
+            codec,
+        );
+        let pack = audio_pack(&dir, &format!("{name}.zip"), &[(name, clip)]);
+        let out = dir.join(format!("out_{name}"));
+        fs::create_dir_all(&out).unwrap();
+        let fixed = create_fixed_pack_with_log(&pack, Some(&out), None, None, &|_| {})
+            .unwrap_or_else(|err| panic!("{name} : correction refusée : {err}"));
+        let fixed_zip = Path::new(&fixed.fixed_zip_path);
+        let entries = zip_entries(fixed_zip);
+        let mp3_entries: Vec<&String> = entries
+            .iter()
+            .filter(|entry| entry.starts_with("assets/") && entry.ends_with(".mp3"))
+            .collect();
+        assert_eq!(mp3_entries.len(), 1, "{name} : membres {entries:?}");
+        assert!(
+            !entries
+                .iter()
+                .any(|entry| entry.ends_with(name) && name != "t.mp3"),
+            "{name} : l'ancien membre est resté : {entries:?}"
+        );
+        let mut archive = ::zip::ZipArchive::new(fs::File::open(fixed_zip).unwrap()).unwrap();
+        let mut member = archive.by_name(mp3_entries[0]).unwrap();
+        let mut bytes = Vec::new();
+        std::io::Read::read_to_end(&mut member, &mut bytes).unwrap();
+        drop(member);
+        assert!(is_real_mp3(&bytes), "{name} : le membre n'est pas un MP3");
+        let mut story_text = String::new();
+        std::io::Read::read_to_string(&mut archive.by_name("story.json").unwrap(), &mut story_text)
+            .unwrap();
+        let short = mp3_entries[0].trim_start_matches("assets/");
+        assert!(
+            story_text.contains(&format!("\"audio\": \"{short}\"")),
+            "{name} : story.json ne référence pas {short} : {story_text}"
+        );
+        if !name.ends_with(".mp3") {
+            assert!(
+                !story_text.contains(&format!("\"audio\": \"{name}\"")),
+                "{name} : story.json référence encore l'ancien nom : {story_text}"
+            );
+        }
+    }
+    fs::remove_dir_all(dir).unwrap();
 }

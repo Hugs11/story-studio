@@ -3,20 +3,16 @@
 // (shim `save`) et le zip corrigé est relu (`readbackPack`). Annulation dès
 // la collecte : rien n'est écrit.
 import { copyFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { extname, join } from 'node:path';
 import { launchApp } from '../lib/launch.mjs';
 import { createRun } from '../lib/run-context.mjs';
 import { MODALS, clickButton, closeFunnel, goHome } from '../lib/actions.mjs';
 import { answerNext } from '../lib/dialogs.mjs';
-import { smallestArchive } from '../lib/corpus.mjs';
+import { archivesForRole } from '../lib/corpus.mjs';
 import { readbackPack, inventory, inventoryDiff } from '../lib/oracles.mjs';
 
-const EDITABLE_DIR = '01 - Editable';
-// Repli si le premier candidat (le plus petit d'« Editable ») ne propose
-// aucune correction automatique : cette catégorie est justement composée de
-// packs déjà repérés comme perfectibles, donc plus susceptibles d'exercer le
-// chemin d'écriture du zip corrigé.
-const FALLBACK_DIR = join('02 - Lecture seule', 'Triage', '01 - Candidat hierarchie simple');
+// Repli si le premier pack éditable ne propose aucune correction automatique :
+// rôle « checker-fix-candidate », qualifié dans le manifeste.
 
 // Dépose puis analyse une archive dans le funnel déjà ouvert (à la collecte).
 // Renvoie { reportVisible, canFix, primaryText }.
@@ -47,8 +43,8 @@ export async function run() {
   const { page, events } = app;
   const allFaults = [];
   try {
-    const source = smallestArchive(EDITABLE_DIR);
-    const zip = join(ctx.dir('entrées'), 'pack à vérifier.zip');
+    const source = archivesForRole('editable')[0];
+    const zip = join(ctx.dir('entrées'), `pack à vérifier${extname(source)}`);
     copyFileSync(source, zip);
     const outDir = ctx.dir('sortie');
 
@@ -70,10 +66,11 @@ export async function run() {
     let { canFix } = await analyzeCandidate(ctx, page, events, zip, 'candidat 1');
 
     // Repli : si ce candidat n'appelle aucune correction, en essayer un
-    // second pour exercer aussi l'écriture du zip corrigé et sa relecture.
+    // second qualifié pour une correction automatique, afin d'exercer aussi
+    // l'écriture du zip corrigé et sa relecture.
     if (!canFix) {
-      const fallbackSource = smallestArchive(FALLBACK_DIR);
-      const fallbackZip = join(ctx.dir('entrées'), 'pack à vérifier (2).zip');
+      const fallbackSource = archivesForRole('checker-fix-candidate')[0];
+      const fallbackZip = join(ctx.dir('entrées'), `pack à vérifier (2)${extname(fallbackSource)}`);
       copyFileSync(fallbackSource, fallbackZip);
       await closeFunnel(page);
       await goHome(page);

@@ -2073,11 +2073,7 @@ fn catalogue_import_reads_only_already_cached_project_cover() {
         .cover
         .is_none());
     let (project, _) = exemplar(&store, "project.mbah", None);
-    let expected = store
-        .get_thumbnail(Some(&project), None, None)
-        .unwrap()
-        .bytes
-        .unwrap();
+    let expected = store.exemplar_thumbnail(&project).unwrap().bytes.unwrap();
     let cached = snapshot(&f.0.join("cache/catalogue/thumbnails"));
     let mtimes: Vec<_> = cached
         .iter()
@@ -2120,6 +2116,7 @@ fn send_batch_item_survives_a_favourite_set_while_the_previous_item_is_copied() 
     let selection = [first, second].map(|exemplar_id| Selection {
         exemplar_id,
         expected_revision: revision,
+        replace: None,
     });
     let targets = resolve_selection(&store, &selection);
     // Item 1 of the batch: resolved, then copied to the Lunii (minutes).
@@ -2160,6 +2157,7 @@ fn send_batch_rejects_a_retired_exemplar_and_keeps_other_targets() {
         Selection {
             exemplar_id,
             expected_revision,
+            replace: None,
         }
     });
     let targets = resolve_selection(&store, &selection);
@@ -2197,6 +2195,7 @@ fn send_selection_rejects_an_initially_stale_revision_and_a_later_file_change() 
     let mut selection = [Selection {
         exemplar_id,
         expected_revision: expected_revision - 1,
+        replace: None,
     }];
     assert_eq!(
         resolve_selection(&store, &selection)[0]

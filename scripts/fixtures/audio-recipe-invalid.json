@@ -1,0 +1,78 @@
+{
+  "source sans métadonnées": {
+    "version": 1,
+    "sources": [
+      {
+        "path": "voix.wav"
+      }
+    ]
+  },
+  "durée fractionnaire": {
+    "version": 1,
+    "timelineRate": 44100,
+    "renderProfile": "v1",
+    "length": 1.5
+  },
+  "repères non croissants": {
+    "version": 1,
+    "timelineRate": 44100,
+    "renderProfile": "v1",
+    "length": 8,
+    "markers": [
+      3,
+      3
+    ]
+  },
+  "champ inconnu": {
+    "version": 1,
+    "timelineRate": 44100,
+    "renderProfile": "v1",
+    "length": 0,
+    "extra": true
+  },
+  "piste sans identifiant": {
+    "version": 1,
+    "timelineRate": 44100,
+    "renderProfile": "v1",
+    "length": 0,
+    "tracks": [
+      {}
+    ]
+  },
+  "version future": {
+    "version": 2,
+    "timelineRate": 44100,
+    "renderProfile": "v1",
+    "length": 0
+  },
+  "profil inconnu": {
+    "version": 1,
+    "timelineRate": 44100,
+    "renderProfile": "v2",
+    "length": 0
+  },
+  "bloc sans position": {
+    "version": 1,
+    "timelineRate": 44100,
+    "renderProfile": "v1",
+    "length": 0,
+    "tracks": [
+      {
+        "id": "piste",
+        "blocks": [
+          {
+            "id": "bloc",
+            "sourceId": "a",
+            "in": 0,
+            "out": 1
+          }
+        ]
+      }
+    ]
+  },
+  "taux de ligne de temps absent": {
+    "version": 1,
+    "renderProfile": "v1",
+    "length": 0
+  }
+}

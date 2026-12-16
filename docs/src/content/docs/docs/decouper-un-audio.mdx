@@ -1,61 +1,24 @@
 ---
-title: Découper un audio
-description: Transformer un enregistrement long en plusieurs extraits réutilisables.
+title: Créer des extraits
+description: Isoler plusieurs récits dans une seule prise avec l’atelier audio.
 ---
 
-L’outil **Découper un audio** crée plusieurs fichiers à partir d’une seule source. Il est utile après un
-long enregistrement contenant plusieurs Histoires, chapitres ou prises que tu veux conserver
-séparément, ou lorsque tu veux extraire l’introduction d’une Histoire pour l’utiliser, par exemple,
-comme **Audio de sélection**.
+Si tu as enregistré plusieurs histoires à la suite, crée un son par récit sans modifier la prise complète.
 
-![Découpe d’un enregistrement en plusieurs extraits préparés](/story-studio/assets/screenshots/Audio-decoupe-light.png)
+## Isoler le premier récit
 
-## Ouvrir l’outil
+1. Dans **Médias**, ouvre le menu du son et choisis **Créer des extraits…**.
+2. Dans **Source**, place le curseur avant la première phrase et marque l’**Entrée** avec la touche I.
+3. Place le curseur après la dernière phrase et marque la **Sortie** avec la touche O.
+4. Clique sur **Écouter la plage**. Si un mot est coupé, déplace le curseur et redéfinis la marque correspondante.
+5. Clique sur **Créer un extrait**, donne-lui un nom, puis confirme avec **Créer l’extrait**.
 
-Dans le catalogue **Médias**, ouvre l’aperçu d’un fichier audio puis choisis
-**Découper un audio**.
+## Réutiliser les extraits
 
-Tu peux aussi faire un clic droit sur une Histoire dans l’**Arbre** ou le **Diagramme**, puis choisir
-**Découper l’audio dans Médias…**. L’outil utilise alors l’audio **Histoire complète** comme source,
-mais **l’Histoire n’est pas modifiée automatiquement**.
+Chaque extrait apparaît dans la médiathèque. L’atelier reste ouvert pour que tu puisses marquer le récit suivant.
+Quand tu as terminé, glisse chaque extrait dans le champ audio de l’histoire correspondante.
 
-La source reste inchangée : la découpe crée de nouveaux fichiers.
-
-## Préparer les extraits
-
-La zone bleue de la forme d’onde représente le passage sélectionné.
-
-1. Place le début et la fin autour du premier passage à conserver.
-2. Utilise **Prévisualiser** pour vérifier la sélection.
-3. Clique sur **Ajouter l’extrait**.
-4. Modifie son nom dans la liste si nécessaire.
-5. Recommence pour les autres passages.
-
-Chaque extrait mémorise ses propres points d’entrée et de sortie. Les plages peuvent se suivre,
-être éloignées ou même se chevaucher.
-
-Pour ajuster précisément une limite, tu peux utiliser **I** et **O**, les flèches **← / →** pour
-avancer ou reculer de 50 ms, ainsi que le zoom. Chaque extrait ajouté peut ensuite être
-prévisualisé ou retiré avant la génération.
-
-## Générer les fichiers
-
-Lorsque la liste est prête, clique sur **Générer**.
-
-Story Studio crée chaque extrait au format **FLAC** dans `fichiers-importes/<dossier du projet>/` de l’**emplacement de
-travail**, puis l’ajoute au catalogue **Médias**. Les tags présents sur la source sont recopiés et
-le tag **découpe** est ajouté automatiquement.
-
-Les nouveaux fichiers ne sont affectés à aucune Histoire. Fais-les ensuite glisser depuis
-**Médias** vers les champs souhaités.
-
-## Découpe ou Éditeur audio ?
-
-| Besoin | Outil |
-|---|---|
-| garder un seul résultat après avoir retiré ou corrigé un passage | [Éditeur audio](/story-studio/docs/editeur-audio/) |
-| produire plusieurs fichiers depuis une même source | **Découper un audio** |
-| réunir plusieurs fichiers dans un seul audio | [Assembler des audios](/story-studio/docs/assembler-des-audios/) |
+Pour ajouter une ambiance ou corriger un passage, poursuis dans l’[atelier audio](/story-studio/docs/editeur-audio/).
 
 [Retrouver les extraits dans Médias](/story-studio/docs/gestionnaire-de-medias/)
 

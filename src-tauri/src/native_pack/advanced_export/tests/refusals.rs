@@ -281,6 +281,7 @@ fn a_cancelled_export_publishes_nothing() {
         None,
         &|_| {},
         &|| true,
+        &crate::native_pack::assets::sound_facts::test_context(),
     )
     .expect_err("annulation demandée");
     assert_eq!(error, AdvancedExportError::ExportCancelled);
@@ -386,6 +387,7 @@ fn a_cancellation_at_the_transfer_entry_stays_typed() {
         None,
         &|message| cancel.watch(message),
         &|| cancel.cancelled(),
+        &crate::native_pack::assets::sound_facts::test_context(),
     )
     .expect_err("annulation à l'entrée du transfert");
 
@@ -426,6 +428,7 @@ fn a_cancellation_during_the_copy_stays_typed_and_leaves_nothing() {
         None,
         &|message| cancel.watch(message),
         &|| cancel.cancelled(),
+        &crate::native_pack::assets::sound_facts::test_context(),
         workspace_root.clone(),
     )
     .expect_err("annulation pendant la copie");
@@ -482,6 +485,7 @@ fn a_real_write_failure_during_publication_is_not_reported_as_a_cancellation() {
             }
         },
         &|| false,
+        &crate::native_pack::assets::sound_facts::test_context(),
     )
     .expect_err("panne d'écriture pendant la publication");
 

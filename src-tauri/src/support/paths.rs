@@ -30,6 +30,16 @@ pub(crate) fn without_verbatim_prefix(path: PathBuf) -> PathBuf {
     path
 }
 
+/// Forme canonique d'un chemin existant (liens résolus, casse du disque), ou le chemin tel
+/// quel s'il ne se résout pas ; sans préfixe verbatim Windows dans les deux cas. Deux chemins
+/// qui désignent le même fichier par des liens différents (macOS : /var → /private/var) se
+/// comparent alors égaux, comme les dossiers que la validation des projets range sous forme
+/// canonique. Un chemin absent du disque est rendu tel quel : la comparaison ne vaut donc que
+/// pour des chemins existants.
+pub(crate) fn canonical_or_unchanged(path: PathBuf) -> PathBuf {
+    without_verbatim_prefix(std::fs::canonicalize(&path).unwrap_or(path))
+}
+
 /// Fixtures must not inherit system TEMP aliases (macOS /var, Windows 8.3
 /// names or junctions), including when exercising ancestor link guards.
 #[cfg(test)]

@@ -4,7 +4,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { SharedAudioPlayer } from '../src/utils/audioPlayer.js';
+import { SharedAudioPlayer } from '../src/bench/audioPlayer.js';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -100,7 +100,7 @@ test('pause cancels playback requested while decoding', async () => {
   player.destroy();
 });
 
-test('application playback stays on the shared WebAudio player', async () => {
+test('application playback has no HTML audio or WebAudio fallback; probe stays isolated', async () => {
   const files = await sourceFiles(path.join(projectRoot, 'src'));
   const offenders = [];
 
@@ -108,6 +108,11 @@ test('application playback stays on the shared WebAudio player', async () => {
     const source = await readFile(file, 'utf8');
     if (/\bnew\s+Audio\s*\(|<audio\b/i.test(source)) {
       offenders.push(path.relative(projectRoot, file));
+    }
+    if (!file.includes(`${path.sep}bench${path.sep}`)) {
+      assert.doesNotMatch(source, /new\s+(?:AudioContext|AudioContextClass|webkitAudioContext)\s*\(/, file);
+      assert.doesNotMatch(source, /import\s+\{[^}]*\b(?:createAudioPlayer|installAudioContextUnlock)\b/, file);
+      assert.doesNotMatch(source, /import\s+.*from\s+['"][^'"]*bench\//, file);
     }
   }));
 

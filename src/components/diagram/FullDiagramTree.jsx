@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom';
 import { findParentMenuId, findEntryById } from '../../store/projectModel';
 import { KEYS, read, write } from '../../store/persistentSettings';
 import { useProjectActions } from '../../store/ProjectActionsContext';
+import { useStoryMerge } from '../../hooks/useStoryMerge.js';
+import { StoryMergeNotice } from '../common/StoryMergeNotice.jsx';
 import { findShortcutAction, getCurrentShortcuts } from '../../store/keyboardShortcuts';
 import { surfaceShortcutsSuspended } from '../../utils/shortcutTarget';
 import { useShortcutLabels } from '../../store/ShortcutLabelsContext';
@@ -105,6 +107,7 @@ export function CompleteDiagramTree({
     onRemoveEndNode,
     onOpenMediaAudioTool,
   } = useProjectActions();
+  const { merge: onMergeStories, running: mergeRunning } = useStoryMerge({ project });
   const [showReturns, setShowReturns] = useState(() => read(KEYS.FLOW_DIAGRAM_SHOW_RETURNS, { defaultValue: 'true' }) !== 'false');
   const [hoveredNavigationEdgeId, setHoveredNavigationEdgeId] = useState(null);
   const [pinnedNavigationEdgeId, setPinnedNavigationEdgeId] = useState(null);
@@ -596,6 +599,8 @@ export function CompleteDiagramTree({
       onAddEndNode,
       onRemoveEndNode,
       onOpenMediaAudioTool,
+      onMergeStories,
+      mergeRunning,
       getTopLevelSelected,
       handleCopy,
       handleCut,
@@ -621,6 +626,7 @@ export function CompleteDiagramTree({
   return (
     <div className="fd-complete-shell">
       {controlsHost ? createPortal(viewControls, controlsHost) : null}
+      <StoryMergeNotice />
       <div
         ref={containerRef}
         className={`fd-complete-stage ${isPanning ? 'is-panning' : ''}`}

@@ -25,7 +25,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
-        Arc, Condvar, Mutex,
+        Arc, Condvar, Mutex, Weak,
     },
     time::Duration,
 };
@@ -57,6 +57,7 @@ struct Entry {
     cancel: Arc<AtomicBool>,
     readers: usize,
     ready: Option<Ready>,
+    stream_stops: Vec<Weak<dyn Fn() + Send + Sync>>,
 }
 
 #[derive(Default)]
@@ -184,6 +185,7 @@ impl Registry {
                     cancel: Arc::clone(&cancel),
                     readers: 0,
                     ready: None,
+                    stream_stops: Vec::new(),
                 },
             );
             (others, cancel)
@@ -259,6 +261,19 @@ impl Registry {
 
     /// Bytes and media type of one media of a ready consultation.
     pub fn read(&self, token: &str, media_id: &str) -> Result<(Vec<u8>, &'static str)> {
+        self.with_media(token, media_id, None, |media| {
+            media.read().map(|bytes| (bytes, media.mime()))
+        })
+    }
+
+    /// Keeps the consultation resources alive during a streaming media read.
+    pub(crate) fn with_media<T>(
+        &self,
+        token: &str,
+        media_id: &str,
+        on_close: Option<Arc<dyn Fn() + Send + Sync>>,
+        read: impl FnOnce(&Media) -> Result<T>,
+    ) -> Result<T> {
         let (media, pinned, expected) = {
             let mut state = self.state.lock().map_err(lock_error)?;
             let entry = state.live.get_mut(token).ok_or_else(expired)?;
@@ -268,12 +283,16 @@ impl Registry {
             let ready = entry.ready.as_ref().ok_or_else(expired)?;
             let media = ready.media.get(media_id).cloned().ok_or_else(expired)?;
             let found = (media, ready.pinned.clone(), ready.token.clone());
+            if let Some(stop) = on_close.as_ref() {
+                entry.stream_stops.retain(|stop| stop.strong_count() > 0);
+                entry.stream_stops.push(Arc::downgrade(stop));
+            }
             entry.readers += 1;
             found
         };
         let unchanged = current_token(&pinned, self.timeout).as_deref() == Some(expected.as_str());
         let result = if unchanged {
-            media.read().map(|bytes| (bytes, media.mime()))
+            read(&media)
         } else {
             Err(expired())
         };
@@ -294,10 +313,22 @@ impl Registry {
     pub fn close(&self, token: &str) -> Closed {
         let retry = match self.state.lock() {
             Ok(mut state) => {
+                let mut stops = Vec::new();
                 if let Some(entry) = state.live.get_mut(token) {
                     entry.cancel.store(true, Ordering::Relaxed);
                     entry.status = Status::Closing;
+                    stops.extend(entry.stream_stops.iter().filter_map(Weak::upgrade));
                 }
+                // A stream can be blocked writing to ffmpeg. Stop it without the
+                // registry lock: its reader must reacquire that lock to leave.
+                drop(state);
+                for stop in stops {
+                    stop();
+                }
+                let state = match self.state.lock() {
+                    Ok(state) => state,
+                    Err(poisoned) => poisoned.into_inner(),
+                };
                 let mut state = match self.idle.wait_while(state, |state| {
                     state.live.get(token).is_some_and(|entry| entry.readers > 0)
                 }) {

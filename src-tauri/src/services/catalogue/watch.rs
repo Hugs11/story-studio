@@ -15,9 +15,11 @@
 mod batch;
 mod volume;
 
+#[cfg(test)]
+use super::refresh::ActivitySnapshot;
 use super::{
     probe,
-    refresh::{resolve_existing, ActivitySnapshot, Change, Root},
+    refresh::{resolve_existing, Change, Root},
     sources::Exclusions,
     store::Store,
     writes::{Notice, Registry, Verdict},
@@ -126,8 +128,10 @@ pub struct SourceWatch {
     pub last_reconciled_at: Option<u64>,
 }
 
+/// Sonde de test du veilleur actif.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg(test)]
 pub struct WatchStatus {
     pub running: bool,
     pub sources: Vec<SourceWatch>,
@@ -156,7 +160,11 @@ struct Watched {
 pub struct Service {
     sender: Sender<Input>,
     worker: Option<JoinHandle<()>>,
+    // Sonde de test du veilleur actif.
+    #[cfg(test)]
     status: Arc<Mutex<Vec<SourceWatch>>>,
+    // Sonde de test du veilleur actif.
+    #[cfg(test)]
     store: Arc<Store>,
     stopped: Arc<AtomicBool>,
 }
@@ -207,7 +215,9 @@ impl Service {
         Ok(Self {
             sender,
             worker: Some(worker),
+            #[cfg(test)]
             status,
+            #[cfg(test)]
             store,
             stopped,
         })
@@ -224,6 +234,8 @@ impl Service {
         let _ = self.sender.send(Input::Wake);
     }
 
+    /// Sonde de test du veilleur actif.
+    #[cfg(test)]
     pub fn status(&self) -> WatchStatus {
         WatchStatus {
             running: !self.stopped.load(Ordering::Relaxed),

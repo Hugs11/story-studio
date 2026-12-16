@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createDraft, draftChanges, draftReducer, mergeDraft, dirtyDraft, validateDraft, protectDraft } from '../src/store/catalogue/metadataDraft.js';
 import { cardModel, fieldId } from '../src/store/catalogue/cardModel.js';
-import { compareExemplars } from '../src/store/catalogue/compareExemplars.js';
 import { LANGUAGE_OPTIONS, validLanguage } from '../src/store/catalogue/languageOptions.js';
 import { createCatalogueDataApi, REVISION_CONFLICT } from '../src/store/catalogue/catalogueDataApi.js';
 import { normalizeEntry } from '../src/store/catalogue/entryModel.js';
@@ -57,11 +56,7 @@ test('localized drafts do not replace another language', () => {
   assert.deepEqual(validateDraft(resolved), {});
   assert.deepEqual(draftChanges(resolved), []);
 });
-test('comparison marks differences and keeps ages inside their exemplar', () => {
-  const copies = [{ fields: { ageMin: { value: 3, validity: 'valid', presence: 'present' } } }, { fields: { ageMax: { value: 8, validity: 'valid', presence: 'present' } } }];
-  const rows = compareExemplars(copies); assert.ok(rows.find(r => r.field === 'ageMin').different);
-  assert.equal(rows.find(r => r.field === 'ageMin').cells[1], null); assert.equal(rows.find(r => r.field === 'ageMax').cells[0], null);
-});
+
 test('display model covers origins, unavailable reference and prefix conflict', () => {
   for (const origin of ['correction', 'reference', 'filename', 'cleared', 'none']) {
     const card = structuredClone(fixture); card.fields[1].effective = { value: null, origin }; card.reference.state = 'unavailable'; card.fields[1].derived = { filename: '3+Titre.zip', conflict: [{ filename: '7+Titre.zip', value: 7 }] };
@@ -98,16 +93,6 @@ test('abandon protection keeps drafts on cancel or failed save and covers simula
  assert.equal(await protectDraft(draft, { busy: true }), false);
 });
 
-test('comparison preserves simultaneous language candidates and their diagnostics', () => {
- const localized = (language, value, validity = 'valid', presence = 'present') => ({ field: 'description', language, value, validity, presence, diagnostic: language });
- const fr = fieldId({ field: 'description', language: 'fr' });
- const it = fieldId({ field: 'description', language: 'it' });
- const rows = compareExemplars([{ fields: { description: localized('', null, 'unknown', 'absent'), [fr]: localized('fr', 'Bonjour'), [it]: localized('it', 42, 'invalid') } }, { fields: { [fr]: localized('fr', 'Salut'), [it]: localized('it', 'Ciao') } }]);
- assert.equal(rows.find(r => r.id === fr).different, true);
- assert.equal(rows.find(r => r.id === fr).cells[0].value, 'Bonjour');
- assert.equal(rows.find(r => r.id === it).cells[0].diagnostic, 'it');
- assert.equal(rows.find(r => r.id === it).different, true);
-});
 test('reference change during editing preserves correction and exposes effective server value', () => {
  const draft = edit(createDraft(fixture), 'title', { state: 'defined', value: 'Ours' });
  const fresh = structuredClone(fixture);

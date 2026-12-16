@@ -46,7 +46,7 @@ export async function reopenRecipePack(page, ctx, events, projectType, { catalog
     await page.locator('#catalogue-fiche-panel').getByRole('button', { name: 'Ouvrir dans l’éditeur', exact: true }).click();
     const chooser = page.getByRole('button', { name: projectType === 'simple' ? 'Éditeur simplifié' : 'Éditeur par menus', exact: true });
     if (await chooser.waitFor({ timeout: 15_000 }).then(() => true, () => false)) await chooser.click();
-    await page.getByRole('button', { name: /Générer le pack/ }).first().waitFor({ timeout: 120_000 });
+    await page.locator('[data-toolbar-id="generate"]').waitFor({ timeout: 120_000 });
     await modalWithText(page, 'Modifier un pack').first().waitFor({ state: 'hidden', timeout: 120_000 });
   } else {
     await importPack(page, generated.zip, { editor: 'menus' });

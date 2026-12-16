@@ -30,13 +30,16 @@ class Element extends Node {
 class Document extends Node {
   constructor() { super(9, '#document', null); this.ownerDocument = this; this.documentElement = new Element('html', this); this.body = new Element('body', this); this.appendChild(this.documentElement); this.documentElement.appendChild(this.body); this.activeElement = this.body; }
   createElement(name) { return new Element(name, this); }
+  querySelectorAll(selector) { return this.body.querySelectorAll(selector); }
   createElementNS(_namespace, name) { return new Element(name, this); }
   createTextNode(text) { const node = new Node(3, '#text', this); node.nodeValue = String(text); return node; }
 }
 export function installMountedDom() {
-  const previous = { document: globalThis.document, window: globalThis.window, HTMLElement: globalThis.HTMLElement, Node: globalThis.Node, IS_REACT_ACT_ENVIRONMENT: globalThis.IS_REACT_ACT_ENVIRONMENT };
+  const previous = { document: globalThis.document, window: globalThis.window, HTMLElement: globalThis.HTMLElement, Node: globalThis.Node, MutationObserver: globalThis.MutationObserver, ResizeObserver: globalThis.ResizeObserver, IS_REACT_ACT_ENVIRONMENT: globalThis.IS_REACT_ACT_ENVIRONMENT };
   const document = new Document(); const window = { document, Node, setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, HTMLElement: Element, HTMLIFrameElement: class extends Element {}, addEventListener() {}, removeEventListener() {}, getComputedStyle() { return {}; } }; document.defaultView = window;
   globalThis.document = document; globalThis.window = window; globalThis.HTMLElement = Element; globalThis.Node = Node; globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  globalThis.MutationObserver ??= class { observe() {} disconnect() {} };
+  globalThis.ResizeObserver ??= class { observe() {} disconnect() {} };
   return { document, restore() { for (const [key, value] of Object.entries(previous)) if (value === undefined) delete globalThis[key]; else globalThis[key] = value; } };
 }
 export function click(node) { node.dispatchEvent({ type: 'click', button: 0, bubbles: true, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() { this.cancelBubble = true; } }); }

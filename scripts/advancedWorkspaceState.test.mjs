@@ -462,6 +462,66 @@ test('OK sans destination se répare en une fin, Accueil activé', () => {
   });
 });
 
+test('une entrée seule devient une fin sans activer Accueil', () => {
+  const entry = stage('entree-unique', { squareOne: presence(true) });
+  const view = { ...sampleView(), stages: [entry], actions: [], edges: [] };
+  const [resolution] = resolutionsForDiagnostic({
+    diagnostic: diagnosticView({
+      code: 'OK_WITHOUT_USABLE_DESTINATION',
+      nodePath: entry.path,
+      resolutions: ['make-ending'],
+    }),
+    view,
+    index: buildGraphIndex(view),
+  });
+  assert.equal(resolution.label, 'En faire une fin');
+  assert.deepEqual(resolution.gesture, {
+    gesture: 'set-stage-controls',
+    stageUuid: 'entree-unique',
+    update: { form: 'members', members: {
+      ok: { form: 'set', value: false },
+      autoplay: { form: 'set', value: false },
+      home: { form: 'set', value: false },
+    } },
+  });
+});
+
+test('une entrée avec Accueil explicite vers Écran 2 conserve Accueil en devenant une fin', () => {
+  const entry = stage('entry', {
+    squareOne: presence(true),
+    controls: { ok: presence(true), autoplay: presence(false), home: presence(true) },
+    homeTransition: {
+      presence: 'value',
+      actionId: 'suite',
+      actionPath: '/actionNodes/@id=suite#0',
+      selection: { kind: 'fixed', index: 0 },
+      withinBounds: true,
+      selectedOptionId: '/actionNodes/@id=suite#0/options#0',
+      resolvedStagePath: '/stageNodes/@uuid=ecran-2#0',
+    },
+  });
+  const view = { ...sampleView(), stages: [entry, stage('ecran-2')] };
+  const [resolution] = resolutionsForDiagnostic({
+    diagnostic: diagnosticView({
+      code: 'OK_WITHOUT_USABLE_DESTINATION',
+      nodePath: entry.path,
+      resolutions: ['make-ending'],
+    }),
+    view,
+    index: buildGraphIndex(view),
+  });
+  assert.equal(resolution.label, 'En faire une fin');
+  assert.deepEqual(resolution.gesture, {
+    gesture: 'set-stage-controls',
+    stageUuid: 'entry',
+    update: { form: 'members', members: {
+      ok: { form: 'set', value: false },
+      autoplay: { form: 'set', value: false },
+      home: { form: 'set', value: true },
+    } },
+  });
+});
+
 test('un Écran sans sortie se répare en activant Accueil', () => {
   const view = sampleView();
   const index = buildGraphIndex(view);

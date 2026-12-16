@@ -19,7 +19,8 @@ import { isAdvancedProject } from '../store/projectModel/envelope.js';
  * connaître ses normalisations historiques et la résolution de ses chemins de
  * médias, repli sur l'espace de travail compris), hors de tout store. Projet
  * par menus : mis dans la forme que lit le générateur. Projet graphe : ses
- * liaisons de médias résolues, le graphe étant relu par le moteur. Rien n'est
+ * liaisons de médias résolues et ses champs de nommage pour le titre livré,
+ * le graphe étant relu par le moteur. Rien n'est
  * écrit, aucune session ni identité n'est créée : le résultat ne sert qu'à la
  * projection d'écoute, et le moteur ne sert que les fichiers du dossier du
  * projet, de l'espace de travail, ou nommés par le fichier projet lui-même
@@ -28,7 +29,7 @@ import { isAdvancedProject } from '../store/projectModel/envelope.js';
 async function readCatalogueProject(path) {
   const { data } = await loadProjectFromPath(path);
   return JSON.stringify(isAdvancedProject(data)
-    ? { authoring: { mediaBindings: readMediaBindings(data) } }
+    ? { packMetadata: data.packMetadata, authoring: { mediaBindings: readMediaBindings(data) } }
     : projectToRustExport(data));
 }
 
@@ -91,6 +92,7 @@ export function useCatalogueConsultation({ api, active = true, readProject = rea
         return;
       }
       const media = createConsultationMediaLoader({
+        consultationId: token,
         mediaTypes: handle.mediaTypes,
         readAsset: ({ mediaId }) => api.readConsultationAsset({ consultationId: token, mediaId }),
         onFailure: (error) => {
@@ -98,7 +100,8 @@ export function useCatalogueConsultation({ api, active = true, readProject = rea
         },
       });
       loader.current = media;
-      dispatch({ type: 'prepared', token, handle: { ...handle, flatGraph: consultationFlatGraph(handle), media } });
+      const project = handle.kind === 'document' && projectJson ? JSON.parse(projectJson) : null;
+      dispatch({ type: 'prepared', token, handle: { ...handle, flatGraph: consultationFlatGraph(handle, project), media } });
     } catch (error) {
       if (current.current === token) dispatch({ type: 'failed', token, error });
     }

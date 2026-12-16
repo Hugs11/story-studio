@@ -39,6 +39,7 @@ fn nist_sp800_38a_f2_1_four_block_cbc() {
         key: hex("2b7e151628aed2a6abf7158809cf4f3c").try_into().unwrap(),
         iv: hex("000102030405060708090a0b0c0d0e0f").try_into().unwrap(),
         bt: [0; 32],
+        v2_device_key: None,
     };
     let plain = hex(concat!(
         "6bc1bee22e409f96e93d7e117393172a",
@@ -135,6 +136,8 @@ fn staged_story_preserves_clear_files_bt_and_source_and_refuses_replacement() {
         fs::write(src.0.join(name), [3; 17]).unwrap();
     }
     let plain = PlainStory {
+        input: None,
+        notices: Vec::new(),
         path: src.0.clone(),
         uuid: uuid::Uuid::new_v4(),
         total_bytes: 119,
@@ -303,6 +306,8 @@ fn cancellation_during_copy_removes_staging_and_keeps_source() {
     let bytes = vec![42; 200_000];
     fs::write(source.0.join("ni"), &bytes).unwrap();
     let plain = PlainStory {
+        input: None,
+        notices: Vec::new(),
         path: source.0.clone(),
         uuid: uuid::Uuid::new_v4(),
         total_bytes: bytes.len() as u64,

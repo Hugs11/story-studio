@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { HISTORY_TYPE, historyAction } from '../store/historyActions.js';
 
 // Grappe « mutations projet » extraite d'AppContent : wrappers fins qui
 // adaptent les mutations du store à la signature attendue par les
@@ -21,6 +22,13 @@ export function useProjectMutations({ store }) {
       const historyGroup = nameFields.length === 1 && metadataIsName
         ? `name:root:${rootName !== undefined ? 'rootName' : endNodeName !== undefined ? 'endNodeName' : 'projectName'}`
         : null;
+      const singleName = nameFields.length === 1 && metadataIsName;
+      let action = historyAction(packMetadata !== undefined && nameFields.length === 0 ? HISTORY_TYPE.PACK_METADATA : HISTORY_TYPE.PROJECT_UPDATE);
+      if (singleName) {
+        if (rootName !== undefined) action = historyAction(HISTORY_TYPE.ROOT_RENAME, { name: rootName });
+        else if (endNodeName !== undefined) action = historyAction(HISTORY_TYPE.END_RENAME, { name: endNodeName });
+        else action = historyAction(HISTORY_TYPE.PROJECT_RENAME, { name: nextProjectName });
+      }
       store.setProject(p => ({
         ...p,
         ...(nextProjectName !== undefined ? { projectName: nextProjectName } : {}),
@@ -29,7 +37,7 @@ export function useProjectMutations({ store }) {
         ...(packMetadata !== undefined
           ? { packMetadata: { ...(p.packMetadata ?? {}), ...packMetadata } }
           : {}),
-      }), { historyGroup });
+      }), { historyGroup, action });
     }
   }, [store.setProject]);
 

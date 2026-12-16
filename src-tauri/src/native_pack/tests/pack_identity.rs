@@ -432,6 +432,7 @@ fn official_libre_for_project_then_generate_with_identity_preserves_identity() {
         &|_| {},
         &|| false,
         &identity,
+        &crate::support::audio_norm::analysis::AnalysisContext::for_tests(),
     )
     .unwrap();
     let mut zip = zip::ZipArchive::new(std::fs::File::open(result.zip_path).unwrap()).unwrap();

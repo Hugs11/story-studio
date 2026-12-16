@@ -24,7 +24,7 @@ const files = [
   ...['ContextMenu.jsx', 'TreeDisplayPopover.jsx', 'TreeDragOverlay.jsx', 'TreeNode.jsx', 'TreePanel.jsx', 'TreeSearchBar.jsx', 'treeContextMenuActions.jsx', 'useTreeNavigationBadges.js'].map(f => 'src/components/TreePanel/' + f),
   ...['NodeColorFilterChips.jsx', 'NodeColorPicker.jsx', 'nodeColorFilter.js', 'refDisplay.js', 'treeNavigationBadges.js'].map(f => 'src/components/tree/' + f),
   ...['DiagramPanel.jsx', 'FullDiagramNode.jsx', 'FullDiagramTree.jsx', 'flowDiagramLayout.js', 'fullDiagramFocus.js'].map(f => 'src/components/diagram/' + f),
-  ...['DiagramLegend.jsx', 'DiagramSearch.jsx', 'DiagramViewToggles.jsx', 'DiagramZoomControls.jsx', 'StructureDiagramLayer.jsx', 'StructureFocusBar.jsx', 'StructureLevelSummaryNode.jsx', 'diagramContextMenu.jsx', 'diagramSearchFilter.js', 'diagramSelection.js', 'localEndStepPresentation.js', 'navigationPresentation.js', 'storyGroupLayout.js', 'structureLevelLayout.js', 'structurePresentation.js'].map(f => 'src/components/diagram/diagram/' + f),
+  ...['DiagramLegend.jsx', 'DiagramSearch.jsx', 'DiagramViewToggles.jsx', 'DiagramZoomControls.jsx', 'StructureDiagramLayer.jsx', 'StructureFocusBar.jsx', 'StructureLevelSummaryNode.jsx', 'diagramContextMenu.jsx', 'diagramSearchFilter.js', 'diagramSelection.js', 'localEndStepPresentation.js', 'navigationPresentation.js', 'structureLevelLayout.js', 'structurePresentation.js'].map(f => 'src/components/diagram/diagram/' + f),
   'src/store/projectModel/menuDepth.js', 'src/store/generatedNavigation.js',
 ];
 const originalSources = new Map(Object.entries(fixture.sources));
@@ -44,7 +44,7 @@ const textValues = html => [...html.matchAll(/>([^<>]+)</g)].map(m => m[1])
   .map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
 // Fichiers de la BASE retirés depuis avec l'ancien nœud Lien : la BASE les importe
 // encore, ils sont donc servis depuis le fixture pour le seul rendu de référence.
-const removedSinceBase = files.filter(f => !existsSync(f));
+const removedSinceBase = [...originalSources.keys()].filter(f => !existsSync(f));
 async function serverFor(base = false) {
   return createServer({ configFile: false, plugins: [{ name: 'base-and-state-fixtures', enforce: 'pre', resolveId(source, importer) {
     if (!base || !importer || !source.startsWith('.')) return null;
@@ -99,6 +99,14 @@ const cases = [
   ...[1, 2].map(count => ['CompleteDiagramTree', { project: { ...project, rootEntries: [{ ...story, afterPlaybackSequence: Array.from({ length: count }, (_, i) => ({ id: 'step' + i, okTarget: 'story:s2' })) }, { id: 's2', type: 'story', name: '_AUTHOR_TARGET_' }] }, selectedId: 's', selectedIds: new Set(['s']) }]),
   ['CompleteDiagramTree', { project: { ...project, rootEntries: [{ ...story, afterPlaybackPromptAudio: '/_AUTHOR_AUDIO_', afterPlaybackPromptOkTarget: 'story:s2' }, { id: 's2', type: 'story', name: '_AUTHOR_TARGET_' }] }, selectedId: 's', selectedIds: new Set(['s']) }],
 
+];
+
+// Attente changée volontairement : le geste « Découper l’audio dans Médias… » ouvre désormais
+// l'atelier audio et porte le libellé `workshop:entry.extracts`. La source BASE garde l'ancien texte.
+// C2 : sans callback de fusion, l'assemblage ne promet plus un remplacement.
+const WORKSHOP_ENTRY_REPLACEMENT = [
+  ['Découper l’audio dans Médias…', 'Créer des extraits…'],
+  ['Assembler et remplacer les histoires…', 'Assembler 2 audios…'],
 ];
 
 test('FR des surfaces arbre/diagramme contre git show BASE ; pseudo réellement rendu avec attributs accessibles', async () => {
@@ -164,7 +172,7 @@ test('FR des surfaces arbre/diagramme contre git show BASE ; pseudo réellement 
         await i18next.changeLanguage('fr');
         const html = renderToStaticMarkup(wrap(current.ContextMenu, { x: 0, y: 0, actions: build(props) }, current));
         const old = renderToStaticMarkup(wrap(original.ContextMenu, { x: 0, y: 0, actions: oldBuild(props) }, original));
-        assert.deepEqual(textValues(html), applyFrenchSourceCorrectionsDeep(textValues(old), FRENCH_TREE_REPLACEMENTS), `menu FR ${nodeType}/${multi}`);
+        assert.deepEqual(textValues(html), applyFrenchSourceCorrectionsDeep(textValues(old), [...FRENCH_TREE_REPLACEMENTS, ...WORKSHOP_ENTRY_REPLACEMENT]), `menu FR ${nodeType}/${multi}`);
         await i18next.changeLanguage('pseudo');
         const pseudo = renderToStaticMarkup(wrap(current.ContextMenu, { x: 0, y: 0, actions: build(props) }, current));
         for (const value of textValues(pseudo)) if (/\p{L}/u.test(value) && !value.includes('_AUTHOR_') && !/^#[0-9a-f]{6}$/i.test(value)) assert.ok(value.includes('['), `menu hors pseudo ${nodeType}/${multi}: ${value}`);
@@ -488,28 +496,22 @@ test('unité du groupe replié réellement rendue : FR historique et accord EN/I
   } finally { await server.close(); }
 });
 
-test('vrai dialogue de refus ouvert : profondeur et collage, codes/paramètres, FR → EN → IT sans dirty/undo', async () => {
+test('notification de refus ouverte : profondeur et collage, codes/paramètres, FR → EN → IT sans dirty/undo', async () => {
   const dom = installMountedDom(); const server = await serverFor();
+  dom.document.getElementById = id => dom.document.body.querySelector(`#${id}`);
   const host = dom.document.createElement('div'); dom.document.body.appendChild(host); const root = createRoot(host);
   try {
     const { initializeI18n } = await server.ssrLoadModule('/src/i18n/index.js'); const engine = initializeI18n('fr');
     const { useProjectStore } = await server.ssrLoadModule('/src/store/projectStore.js');
-    const { ErrorDialogProvider, useErrorDialog } = await server.ssrLoadModule('/src/components/common/Dialog.jsx');
+    const { useMenuMutationNotice } = await server.ssrLoadModule('/src/hooks/useMenuMutationNotice.js');
     const depth = await server.ssrLoadModule('/src/store/projectModel/menuDepth.js');
     const { makeDepthProject } = await server.ssrLoadModule('/scripts/fixtures/projectDepthFixtures.js');
-    let store; const refusals = [];
+    let store;
     function Mounted() {
       store = useProjectStore();
-      const { showErrorDialog } = useErrorDialog();
-      React.useEffect(() => {
-        if (!store.mutationError) return;
-        refusals.push(store.mutationError);
-        showErrorDialog(depth.getMenuMutationDialog(store.mutationError));
-        store.clearMutationError();
-      }, [showErrorDialog, store.clearMutationError, store.mutationError]);
-      return null;
+      return useMenuMutationNotice(store);
     }
-    await act(async () => { root.render(React.createElement(I18nextProvider, { i18n: engine }, React.createElement(ErrorDialogProvider, null, React.createElement(Mounted)))); });
+    await act(async () => { root.render(React.createElement(I18nextProvider, { i18n: engine }, React.createElement(Mounted))); });
     for (const kind of ['depth', 'cycle']) {
       await act(async () => { await engine.changeLanguage('fr'); store.loadProject(makeDepthProject(kind === 'depth' ? depth.MAX_MENU_DEPTH : 3)); store.markPristine(); });
       const before = JSON.stringify(store.readProject()), history = store.readHistoryMark(), pristine = store.isPristine();
@@ -518,8 +520,7 @@ test('vrai dialogue de refus ouvert : profondeur et collage, codes/paramètres, 
         if (kind === 'depth') { assert.equal(store.addMenu('folder-' + depth.MAX_MENU_DEPTH), null); }
         else rejection = store.cutPasteEntriesToMenu(['folder-1'], 'folder-2');
       });
-      assert.equal(store.mutationError, null, 'l’erreur a été consommée, seules les références restent dans la demande de dialogue');
-      const refusal = refusals.at(-1);
+      const refusal = store.mutationError;
       assert.equal(refusal.code, kind === 'depth' ? 'VALIDATION_MENU_DEPTH_LIMIT' : 'menu_cycle');
       if (kind === 'depth') {
         assert.deepEqual(refusal.messageRef, { key: 'tree:depth.limit.reached', params: { maxDepth: depth.MAX_MENU_DEPTH } });
@@ -532,7 +533,14 @@ test('vrai dialogue de refus ouvert : profondeur et collage, codes/paramètres, 
         assert.deepEqual(rejection.titleRef, { key: 'tree:depth.paste.title' });
         assert.deepEqual(rejection.messageRef, { key: 'tree:depth.paste.message' });
       }
-      const dialog = dom.document.body.querySelector('.dialog-panel'); assert.ok(dialog);
+      const toastSelector = '.notification-toast--warning';
+      const toast = dom.document.body.querySelector(toastSelector); assert.ok(toast);
+      assert.equal(dom.document.body.querySelector('.dialog-panel'), null);
+      if (kind === 'depth') {
+        await act(async () => { assert.equal(store.addMenu('folder-' + depth.MAX_MENU_DEPTH), null); });
+        assert.equal(dom.document.body.querySelectorAll(toastSelector).length, 1);
+        assert.equal(dom.document.body.querySelector(toastSelector), toast);
+      }
       const texts = kind === 'depth' ? [
         ['fr', 'Limite d’imbrication', `Limite de ${depth.MAX_MENU_DEPTH} Dossiers imbriqués atteinte.`],
         ['en', 'Nesting limit', `You’ve reached the limit of ${depth.MAX_MENU_DEPTH} nested folders.`],
@@ -544,14 +552,19 @@ test('vrai dialogue de refus ouvert : profondeur et collage, codes/paramètres, 
       ];
       for (const [language, title, message] of texts) {
         await act(async () => { await engine.changeLanguage(language); });
-        assert.equal(dom.document.body.querySelector('.dialog-panel'), dialog);
-        assert.equal(dialog.querySelector('h2').textContent, title); assert.equal(dialog.querySelector('.dialog-message').textContent, message);
-        assert.doesNotMatch(dialog.textContent, /tree:|\[object Object\]|{{/);
+        assert.equal(dom.document.body.querySelector(toastSelector), toast);
+        assert.equal(toast.querySelector('strong').textContent, title); assert.equal(toast.querySelector('.notification-toast__detail').textContent, message);
+        assert.doesNotMatch(toast.textContent, /tree:|\[object Object\]|{{/);
         assert.equal(JSON.stringify(store.readProject()), before); assert.equal(store.readHistoryMark(), history); assert.equal(store.isPristine(), pristine);
       }
       // Le retour legacy contient encore sa phrase FR, mais le présentateur transporte la référence intacte.
-      if (kind === 'cycle') assert.equal(depth.getMenuMutationDialog(rejection).message, rejection.messageRef);
-      await act(async () => { click(dialog.querySelector('.dialog-actions').querySelector('button')); });
+      if (kind === 'cycle') assert.equal(depth.getMenuMutationMessage(rejection).message, rejection.messageRef);
+      if (kind === 'depth') {
+        await act(async () => { store.updateProjectName('Après le refus'); });
+      } else {
+        await act(async () => { click(toast.querySelector('.notification-toast__close')); });
+      }
+      assert.equal(dom.document.body.querySelector(toastSelector), null);
     }
   } finally { await act(async () => root.unmount()); await server.close(); dom.restore(); }
 });

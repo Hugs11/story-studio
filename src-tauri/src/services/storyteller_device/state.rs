@@ -10,6 +10,17 @@ pub(super) struct State {
     pub hidden: Vec<Hidden>,
     #[serde(default)]
     pub sent: std::collections::BTreeMap<String, u64>,
+    // Keep individual future records opaque: they must not invalidate device
+    // memory (name/visibility/sent-at) or be lost on an unrelated gesture.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub versions: std::collections::BTreeMap<String, serde_json::Value>,
+    /// Custom names are kept during replacement, including on another computer.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub custom_names: std::collections::BTreeMap<String, String>,
+    /// Story UUID -> catalogue UUID -> last observed catalogue title.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub catalogue_titles:
+        std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>>,
     /// D42: stories removed by an explicit gesture whose folder may survive an
     /// interrupted deletion. Such a folder is never a « damaged list » cause.
     /// Kept only while its folder is still in .content outside the list.
@@ -36,7 +47,17 @@ struct Record {
     state: State,
 }
 const MAX: u64 = 1024 * 1024;
+#[cfg(test)]
+thread_local! {
+    /// Test injection: the next N reads of device.json fail with an IO error.
+    pub(super) static FAIL_DEVICE_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
 fn load_record(root: &Path, name: &str) -> Result<State> {
+    #[cfg(test)]
+    if name == "device.json" && FAIL_DEVICE_READS.with(|n| n.replace(n.get().saturating_sub(1))) > 0
+    {
+        return Err(Error::Io);
+    }
     let read = || -> Result<State> {
         safe(&root.join(cards::DIRECTORY), true)?;
         let path = root.join(cards::DIRECTORY).join(name);
@@ -61,11 +82,33 @@ fn load_record(root: &Path, name: &str) -> Result<State> {
     };
     read()
 }
+/// Tolerant read for inventory and display: any failure is an empty memory.
 pub(super) fn load(root: &Path) -> State {
-    let mut state = load_record(root, "device.json").unwrap_or_default();
+    let state = load_record(root, "device.json").unwrap_or_default();
+    with_intent(state, load_record(root, "visibility.json").ok())
+}
+/// Strict read for a mutation that rewrites the memory: an IO error refuses the
+/// gesture instead of republishing a memory rebuilt from nothing. Absent or
+/// unreadable bytes keep their tolerant meaning (`save_record` sets them aside).
+pub(super) fn load_strict(root: &Path) -> Result<State> {
+    let record = |name: &str| -> Result<Option<State>> {
+        match load_record(root, name) {
+            Ok(state) => Ok(Some(state)),
+            Err(error @ (Error::Io | Error::Disconnected))
+                if root.join(cards::DIRECTORY).join(name).try_exists()? =>
+            {
+                Err(error)
+            }
+            Err(_) => Ok(None),
+        }
+    };
+    let state = record("device.json")?.unwrap_or_default();
+    Ok(with_intent(state, record("visibility.json")?))
+}
+fn with_intent(mut state: State, intent: Option<State>) -> State {
     // A separate intent preserves the UUID across a cut after .pi publication.
     // It is never treated as authoritative over the current playlist.
-    if let Ok(intent) = load_record(root, "visibility.json") {
+    if let Some(intent) = intent {
         for h in intent.hidden {
             if let Some(saved) = state.hidden.iter_mut().find(|v| v.uuid == h.uuid) {
                 // The explicit intent is newer than durable device memory;
@@ -174,7 +217,7 @@ pub(super) fn parked_path(root: &Path, id: Uuid) -> PathBuf {
 }
 /// Authoritative copy of a story. Once its Hide completed, the parked copy wins:
 /// a later folder of the same name in .content is an orphan, never a source.
-fn path_for(root: &Path, id: Uuid, entry: Option<&Hidden>) -> PathBuf {
+pub(super) fn path_for(root: &Path, id: Uuid, entry: Option<&Hidden>) -> PathBuf {
     let parked = parked_path(root, id);
     let content = root.join(".content").join(folder(id));
     if entry.is_some_and(|h| !h.external && !h.hiding) && safe(&parked, true).is_ok() {
@@ -189,7 +232,13 @@ fn path_for(root: &Path, id: Uuid, entry: Option<&Hidden>) -> PathBuf {
 /// .pi always wins. Accept legacy/in-flight folders still in .content so they
 /// remain actionable after a cut; the next writing gesture finishes their move.
 pub(super) fn normalized(root: &Path, visible: &[Uuid]) -> State {
-    let mut state = load(root);
+    normalize(root, visible, load(root))
+}
+/// Same projection from the strict read: for mutations that rewrite memory.
+pub(super) fn normalized_strict(root: &Path, visible: &[Uuid]) -> Result<State> {
+    Ok(normalize(root, visible, load_strict(root)?))
+}
+fn normalize(root: &Path, visible: &[Uuid], mut state: State) -> State {
     if let Ok(ids) = read::playlist_file(&root.join(".pi.hidden")) {
         for id in ids {
             if !state.hidden.iter().any(|h| h.uuid == id.to_string()) {
@@ -207,7 +256,10 @@ pub(super) fn normalized(root: &Path, visible: &[Uuid]) -> State {
         let Ok(id) = Uuid::parse_str(&h.uuid) else {
             return false;
         };
-        if visible.contains(&id) || safe(&path_for(root, id, Some(h)), true).is_err() {
+        if visible.contains(&id)
+            || (safe(&path_for(root, id, Some(h)), true).is_err()
+                && !replacement::pending(root).is_ok_and(|ids| ids.contains(&id)))
+        {
             return false;
         }
         if !h.folder.is_empty() && h.folder != folder(id) {
@@ -264,6 +316,12 @@ pub(super) fn merge_inventory(
                 let directory = safe(&entry.path(), true).is_ok();
                 // A stray file under our name is ours to offer for deletion.
                 let file = valid_folder(&name) && safe(&entry.path(), false).is_ok();
+                if replacement::quarantined(&name)
+                    || (install_temporary(&name)
+                        && replacement::pending(root).is_ok_and(|ids| !ids.is_empty()))
+                {
+                    continue;
+                }
                 if (valid_folder(&name) || install_temporary(&name))
                     && (directory || file)
                     && !state.hidden.iter().any(|h| {
@@ -482,6 +540,15 @@ impl Device {
                         }
                     }
                 }
+                // Commit only identities still in the authoritative visible/hidden inventory.
+                // Covers explicit removal, playlist repair/restore and orphan deletion.
+                let present = |id: &String| {
+                    visible.iter().any(|uuid| uuid.to_string() == *id)
+                        || state.hidden.iter().any(|hidden| hidden.uuid == *id)
+                };
+                state.versions.retain(|id, _| present(id));
+                state.catalogue_titles.retain(|id, _| present(id));
+                state.custom_names.retain(|id, _| present(id));
                 // A pending Hide stays durable in device.json (hiding flag), so
                 // the recovery intent is no longer needed even if parking failed.
                 let target = self.root.join(cards::DIRECTORY).join("device.json");
@@ -540,13 +607,11 @@ impl Device {
         if platform::sync_volume(&self.root).is_err() {
             durability_warning();
         }
-        if let Some(previous) = previous {
-            if fs::remove_dir_all(previous).is_err() {
-                cleanup_warning();
-            }
-            if platform::sync_volume(parked).is_err() {
-                durability_warning();
-            }
+        if previous.is_some() {
+            // Source and destination both survived a pending Hide: an
+            // interrupted FAT move may have left two names on the same
+            // clusters. Never unlink the old parked name; it stays in place.
+            cleanup_warning();
         }
         Ok(())
     }
@@ -604,8 +669,20 @@ pub(super) fn unrelated_parking<T>(result: Result<T>) -> Result<()> {
 }
 impl Device {
     pub(crate) fn name(&self) -> Result<String> {
-        if let Some(name) = load(&self.root).name {
-            return Ok(name);
+        match load_record(&self.root, "device.json") {
+            Ok(State {
+                name: Some(name), ..
+            }) => return Ok(name),
+            Err(error)
+                if self
+                    .root
+                    .join(cards::DIRECTORY)
+                    .join("device.json")
+                    .exists() =>
+            {
+                log::warn!("Cannot read device.json for device name: {error:?}");
+            }
+            _ => {}
         }
         let md = read::metadata(&self.root)?;
         let serial = md.serial().unwrap_or("");
@@ -615,6 +692,9 @@ impl Device {
         let _guard = platform::access_guard();
         let mutation = writes::mutation(&self.root);
         let _lock = mutation.lock().map_err(|_| Error::Io)?;
+        if !replacement::pending(&self.root)?.is_empty() {
+            return Err(Error::ReplacementPending);
+        }
         let _operation = self.backup_scope();
         if name.trim().is_empty() || name.chars().count() > 80 || name.chars().any(char::is_control)
         {
@@ -630,7 +710,7 @@ impl Device {
         self.backup(metadata.serial().ok_or(Error::InvalidMetadata)?)
             .map_err(|_| Error::BackupFailed)?;
         let visible = read::playlist(&self.root)?;
-        let mut state = normalized(&self.root, &visible);
+        let mut state = normalized_strict(&self.root, &visible)?;
         state.name = Some(name.trim().into());
         let result = unrelated_parking(self.transition(visible, state, Phase::Commit, &metadata));
         let durable = self.sync_volume();
@@ -639,11 +719,29 @@ impl Device {
     pub(crate) fn sent_at(&self, id: Uuid) -> Option<u64> {
         load(&self.root).sent.get(&id.to_string()).copied()
     }
+    #[cfg(test)]
     pub(crate) fn mark_sent(&self, id: Uuid) -> Result<()> {
+        self.mark_sent_version(id, None)
+    }
+    pub(crate) fn mark_sent_version(
+        &self,
+        id: Uuid,
+        version: Option<version::Version>,
+    ) -> Result<()> {
         let _guard = platform::access_guard();
         let mutation = writes::mutation(&self.root);
         let _lock = mutation.lock().map_err(|_| Error::Io)?;
+        if !replacement::pending(&self.root)?.is_empty() {
+            return Err(Error::ReplacementPending);
+        }
         let _operation = self.backup_scope();
+        self.mark_sent_version_locked(id, version)
+    }
+    pub(super) fn mark_sent_version_locked(
+        &self,
+        id: Uuid,
+        version: Option<version::Version>,
+    ) -> Result<()> {
         if !NativeVolumes.writable(&self.root)? {
             return Err(Error::ReadOnly);
         }
@@ -654,7 +752,15 @@ impl Device {
         self.backup(metadata.serial().ok_or(Error::InvalidMetadata)?)
             .map_err(|_| Error::BackupFailed)?;
         let visible = read::playlist(&self.root)?;
-        let mut state = normalized(&self.root, &visible);
+        let mut state = normalized_strict(&self.root, &visible)?;
+        if let Some(version) = version {
+            state.versions.insert(
+                id.to_string(),
+                serde_json::to_value(version).map_err(|_| Error::Io)?,
+            );
+        } else {
+            state.versions.remove(&id.to_string());
+        }
         state.sent.insert(
             id.to_string(),
             std::time::SystemTime::now()
@@ -686,4 +792,8 @@ pub(super) fn durability_warning() {
 /// D42: copies set aside could not be determined; the rotation kept everything.
 pub(super) fn rotation_warning() {
     log::warn!(target: "storyteller_device", "Backup rotation skipped: copies set aside unknown");
+}
+
+pub(super) fn log_mirror_fingerprint_unavailable() {
+    log::warn!(target: "storyteller_device", "Mirror payload fingerprint unavailable");
 }

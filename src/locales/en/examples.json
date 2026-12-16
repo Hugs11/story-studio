@@ -357,5 +357,6 @@
   "train.exit.stage": "Head back to the depot.",
   "train.exit.farewell": "The train rolls gently back to the depot. Thanks for the ride! Press OK to go back to the stations.",
   "train.exit.action": "Head back to the depot after the trip",
-  "train.wheel.choose": "Choose one of the ten stations or head back to the depot"
+  "train.wheel.choose": "Choose one of the ten stations or head back to the depot",
+  "error.paste.identifiers": "Pasting did not return the identifiers of the created nodes."
 }

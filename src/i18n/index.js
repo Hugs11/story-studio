@@ -28,6 +28,9 @@ import itTree from "../locales/it/tree.json";
 import frCatalogue from '../locales/fr/catalogue.json';
 import enCatalogue from '../locales/en/catalogue.json';
 import itCatalogue from '../locales/it/catalogue.json';
+import frWorkshop from '../locales/fr/workshop.json';
+import enWorkshop from '../locales/en/workshop.json';
+import itWorkshop from '../locales/it/workshop.json';
 import itHome from '../locales/it/home.json';
 import enHome from '../locales/en/home.json';
 import frHome from '../locales/fr/home.json';
@@ -50,9 +53,9 @@ import { updateDocumentLanguage } from './language.js';
 
 export function initializeI18n(language) {
   const resources = {
-    fr: { examples: frExamples, help: frHelp, checker: frChecker, production: frProduction, ai: frAi, media: frMedia, import: frImport, native: frNative, common: frCommon, settings: frSettings, rust: frRust, graph: frGraph, home: frHome, tree: frTree, catalogue: frCatalogue },
-    en: { examples: enExamples, help: enHelp, checker: enChecker, production: enProduction, ai: enAi, media: enMedia, import: enImport, native: enNative, common: enCommon, settings: enSettings, rust: enRust, graph: enGraph, home: enHome, tree: enTree, catalogue: enCatalogue },
-    it: { examples: itExamples, help: itHelp, checker: itChecker, production: itProduction, ai: itAi, media: itMedia, import: itImport, native: itNative, common: itCommon, settings: itSettings, rust: itRust, graph: itGraph, home: itHome, tree: itTree, catalogue: itCatalogue },
+    fr: { examples: frExamples, help: frHelp, checker: frChecker, production: frProduction, ai: frAi, media: frMedia, import: frImport, native: frNative, common: frCommon, settings: frSettings, rust: frRust, graph: frGraph, home: frHome, tree: frTree, catalogue: frCatalogue, workshop: frWorkshop },
+    en: { examples: enExamples, help: enHelp, checker: enChecker, production: enProduction, ai: enAi, media: enMedia, import: enImport, native: enNative, common: enCommon, settings: enSettings, rust: enRust, graph: enGraph, home: enHome, tree: enTree, catalogue: enCatalogue, workshop: enWorkshop },
+    it: { examples: itExamples, help: itHelp, checker: itChecker, production: itProduction, ai: itAi, media: itMedia, import: itImport, native: itNative, common: itCommon, settings: itSettings, rust: itRust, graph: itGraph, home: itHome, tree: itTree, catalogue: itCatalogue, workshop: itWorkshop },
   };
   if (import.meta.env.DEV) resources.pseudo = pseudoResources(resources.fr);
   i18n.on('languageChanged', updateDocumentLanguage);

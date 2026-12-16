@@ -197,6 +197,7 @@ pub(crate) fn project_story_for_simulation(
         // place d'un média absent au lieu de refuser. La production ne le pose
         // jamais, et son résultat est donc inchangé.
         for_simulation: true,
+        executor_outputs: crate::native_pack::ExecutorOutputs::none(),
     };
 
     let mut builder = super::builder::StoryBuilder::new(&report);
@@ -362,6 +363,7 @@ mod tests {
             notes: Vec::new(),
             warnings: Vec::new(),
             for_simulation: false,
+            executor_outputs: crate::native_pack::ExecutorOutputs::none(),
         };
         let refusal = StoryBuilder::new(&report)
             .build()

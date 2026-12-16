@@ -5,7 +5,7 @@ import { AudioField } from './AudioField';
 import { ImageField } from './ImageField';
 import { TextImagePromptModal } from '../TextImageGenerator/TextImagePromptModal';
 import { useProjectContext } from '../../store/ProjectContext';
-import { basename } from '../../utils/fileUtils';
+import { createStoryAudioUpdate, createEntryMediaUpdate } from '../../store/mediaFieldUpdates.js';
 import {
   NAV_TARGET_NEXT_STORY,
   decodeNavigationMenuId,
@@ -29,12 +29,13 @@ import {
 } from '../../store/storyTitleStage';
 import './EditorPanel.css';
 
-// Noms automatiques déjà persistés : reconnaissance stable, sans consulter le catalogue.
-// eslint-disable-next-line i18next/no-literal-string -- noms de création FR/EN/IT conservés comme données historiques
-const AUTOMATIC_STORY_NAMES = new Set(['Nouvelle histoire', 'New story', 'Nuova storia']);
-function isAutomaticStoryName(name) {
-  return !name || AUTOMATIC_STORY_NAMES.has(name);
-}
+import { audioReplaceAction } from '../../store/audioProjectActions.js';
+
+/** Options de mise à jour : depuis l'atelier (Valider), l'étape d'historique dit « remplacement du … de X ». */
+const workshopStep = (meta, field, name) => {
+  const action = meta?.fromWorkshop ? audioReplaceAction(field, name) : null;
+  return action ? { action } : undefined;
+};
 
 // ─── Navigation helpers (used for computed props only) ────────────────────────
 
@@ -132,17 +133,9 @@ export const StoryEditor = memo(function StoryEditor({
     });
   }
 
-  async function handleStoryAudioPick(path) {
-    const autoName = basename(path)
-      .replace(/\.(mp3|ogg|wav|m4a|webm)$/i, '')
-      .replace(/[-_]/g, ' ')
-      .trim();
-    const embeddedImage = await onExtractAudioEmbeddedImage?.(path);
-    onUpdate({
-      audio: path,
-      ...(isAutomaticStoryName(node.name) ? { name: autoName } : {}),
-      ...(!node.itemImage && embeddedImage ? { itemImage: embeddedImage } : {}),
-    });
+  async function handleStoryAudioPick(path, meta) {
+    onUpdate(await createStoryAudioUpdate(node, path, onExtractAudioEmbeddedImage),
+      node.id, workshopStep(meta, 'audio', node.name));
   }
 
   return (
@@ -181,7 +174,7 @@ export const StoryEditor = memo(function StoryEditor({
                   title: t("tree:story.image.generateHint"),
                 },
               ]}
-              onPick={(f) => onUpdate({ itemImage: f, autoGenerateImage: false })}
+              onPick={(f) => onUpdate(createEntryMediaUpdate('itemImage', f))}
               onClear={() => onUpdate({ itemImage: null, autoGenerateImage: false })}
             />
           </div>
@@ -204,7 +197,7 @@ export const StoryEditor = memo(function StoryEditor({
                 // eslint-disable-next-line i18next/no-literal-string -- repli technique du nom de fichier audio, pas un libellé UI
                 ttsFilenameHint={`selection-${node.name || 'histoire'}`}
                 xttsTarget={{ kind: 'story', entryId: node.id, field: 'itemAudio' }}
-                onPick={(f) => onUpdate(createStorySelectionAudioUpdate(f))}
+                onPick={(f, meta) => onUpdate(createStorySelectionAudioUpdate(f), node.id, workshopStep(meta, 'itemAudio', node.name))}
                 onClear={() => onUpdate(createStorySelectionAudioUpdate(null))}
               />
               <AudioField

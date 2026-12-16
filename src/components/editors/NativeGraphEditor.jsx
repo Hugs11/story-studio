@@ -9,6 +9,7 @@ const CONTROL_LABELS = {"wheel": "tree:nativeGraph.control.wheel", "autoplay": "
 import { Toggle } from '../common/Toggle';
 import { basename } from '../../utils/fileUtils';
 import { optionSelectionCandidates, parseOptionSelection } from '../../store/optionSelection.js';
+import { AUDIO_EXTENSION_SUFFIX } from '../../utils/mediaFormats';
 
 function cloneGraph(graph) {
   return structuredClone(graph);
@@ -31,7 +32,7 @@ function stageLabel(stage, index) {
   const audio = basename(stage?.audio);
   const suffix = stageId(stage).slice(0, 8);
   if (name && name !== 'Stage title') return name;
-  if (audio) return audio.replace(/\.(mp3|ogg|wav|m4a)$/i, '');
+  if (audio) return audio.replace(AUDIO_EXTENSION_SUFFIX, '');
   return t("tree:nativeGraph.stage.name", { kind: stageKind(stage), number: index + 1, suffix: suffix ? ` · ${suffix}` : "" });
 }
 

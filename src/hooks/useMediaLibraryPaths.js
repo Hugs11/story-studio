@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { pathKey } from '../utils/fileUtils';
+import { renameMedia } from '../store/renameMedia.js';
+import { playbackArbiter } from '../audio/playbackArbiter.js';
+import { getNativeTransport } from '../audio/nativeTransport.js';
+import { walkProjectMediaReferences } from '../store/projectModel/index.js';
+import { audioClipboard, imageClipboard } from '../store/fieldClipboard.js';
+import { audioRecipePaths, hasOpaqueAudioRecipes } from '../store/audioRecipes.js';
 import {
   collectMediaLibrary,
   executeMediaDeletion,
@@ -47,15 +53,25 @@ export function useMediaLibraryPaths({
   const handleDeleteMedia = useCallback(async (item, { deleteFromDisk = false } = {}) => {
     if (!item?.path) return { removed: false, diskDeleted: false, diskError: null };
     const key = pathKey(item.path);
+    const recipes = store.readAudioRecipes?.();
+    const recipePaths = audioRecipePaths(recipes);
+    // Un retrait du catalogue n'efface aucun fichier : seule la suppression disque
+    // est refusée, quand une recette que ce build ne sait pas lire peut dépendre du fichier.
+    if (deleteFromDisk && hasOpaqueAudioRecipes(recipes)) {
+      // Visible : la médiathèque annonce que ce média est retenu par un montage.
+      return { removed: false, blocked: true, diskDeleted: false, diskError: null };
+    }
     const liveLibrary = collectMediaLibrary({
       project: store.project,
       sdJobs: sdStore.jobs,
       xttsJobs: xttsStore.jobs,
       extraPaths: mediaLibraryPathsRef.current,
+      audioRecipes: recipes,
     });
     const liveItem = liveLibrary.find((media) => pathKey(media.path) === key) ?? item;
     const preservePaths = liveLibrary
       .map((media) => media.path)
+      .concat(recipePaths)
       .filter((path) => pathKey(path) !== key);
 
     return executeMediaDeletion({
@@ -87,6 +103,43 @@ export function useMediaLibraryPaths({
     });
   }, [sdStore, store, workspaceDirRef, xttsStore]);
 
+  const handleRenameMedia = (path, name) => renameMedia({
+    path, name, store,
+    validateName: (path, name) => invoke('validate_media_rename_name', { path, name }),
+    releaseAudio: async () => {
+      await playbackArbiter.stopAll();
+      await getNativeTransport().releaseAll();
+    },
+    renameDisk: (path, name) => invoke('rename_media_file', { path, name, relatedPaths: [
+      ...mediaLibraryPathsRef.current,
+      ...[...walkProjectMediaReferences(store.readProject())].map((ref) => ref.path),
+      ...audioRecipePaths(store.readAudioRecipes()),
+    ] }),
+    readLibrary: () => mediaLibraryPathsRef.current,
+    publishLibrary: (paths) => {
+      mediaLibraryPathsRef.current = paths;
+      setMediaLibraryPaths(paths);
+      mediaCatalogChangedRef?.current?.();
+    },
+    relocateJobs: (replacements) => {
+      const remap = (path) => replacements.get(pathKey(path)) ?? path;
+      for (const clipboard of [audioClipboard, imageClipboard]) {
+        const entry = clipboard.getEntry();
+        if (entry?.paths.some((path) => replacements.has(pathKey(path)))) clipboard.set(entry.paths.map(remap), entry);
+      }
+      for (const job of sdStore.jobs) {
+        if (job.resultPaths?.some((path) => replacements.has(pathKey(path)))) {
+          sdStore.updateJob(job.id, { resultPaths: job.resultPaths.map(remap) });
+        }
+      }
+      for (const job of xttsStore.jobs) {
+        if (job.resultPath && replacements.has(pathKey(job.resultPath))) {
+          xttsStore.updateJob(job.id, { resultPath: remap(job.resultPath) });
+        }
+      }
+    },
+  });
+
   return {
     mediaLibraryPaths,
     mediaLibraryPathsRef,
@@ -94,5 +147,6 @@ export function useMediaLibraryPaths({
     addPathsToMediaLibrary,
     handleMediaCreated,
     handleDeleteMedia,
+    handleRenameMedia,
   };
 }

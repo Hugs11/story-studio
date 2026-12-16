@@ -17,4 +17,6 @@ export const MIME = {
   flac: 'audio/flac',
   m4a: 'audio/mp4',
   webm: 'audio/webm',
+  aac: 'audio/aac',
+  opus: 'audio/ogg',
 };

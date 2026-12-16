@@ -36,7 +36,7 @@ async function setWindowSize(page, width, height) {
   return page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
 }
 
-async function graphPath(page, name) {
+export async function graphPath(page, name) {
   const item = graphNodeListItem(page, name, 'stage');
   await item.waitFor({ timeout: 15_000 });
   const id = await item.getAttribute('id');
@@ -45,7 +45,7 @@ async function graphPath(page, name) {
   return decodeURIComponent(id.slice(prefix.length));
 }
 
-async function selectTwoStages(page, leftPath, rightPath) {
+export async function selectTwoStages(page, leftPath, rightPath) {
   await page.keyboard.press('0');
   await page.waitForTimeout(400);
   // La liste sélectionne sans ambiguïté le premier Écran. Le canvas ne sert

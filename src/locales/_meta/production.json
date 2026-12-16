@@ -1120,5 +1120,38 @@
       "sourceHash": "0f9aa1c4ed61",
       "status": "ai-reviewed"
     }
+  },
+  "save.error.noProject": {
+    "context": "Refus de sauvegarde sans projet valide : fichier existant conservé.",
+    "en": {
+      "sourceHash": "4876127a9c3c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4876127a9c3c",
+      "status": "ai-reviewed"
+    }
+  },
+  "queue.folder.missing": {
+    "context": "production:queue.folder.missing : File de rendu, refus local sous Ouvrir le dossier, visible jusqu'au geste suivant. {{folder}} : chemin complet du dossier. Absence du dossier confirmee.",
+    "en": {
+      "sourceHash": "b14d97083b22",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b14d97083b22",
+      "status": "ai-reviewed"
+    }
+  },
+  "queue.folder.failed": {
+    "context": "production:queue.folder.failed : File de rendu, refus local sous Ouvrir le dossier, visible jusqu'au geste suivant. {{folder}} : chemin complet du dossier. Autre echec ou existence non verifiable, sans erreur technique brute.",
+    "en": {
+      "sourceHash": "eaae9117c7b0",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "eaae9117c7b0",
+      "status": "ai-reviewed"
+    }
   }
 }

@@ -43,9 +43,9 @@ export function useCatalogueSendUi({ lunii, targets }) {
         const present = presenceOn(device, card);
         const asked = [card];
         const blocked = dropRefusal(asked, devices);
-        const detail = present ? (present.position == null ? t('catalogue:lunii.alreadyHidden', { name: name(device) }) : t('catalogue:lunii.alreadyAt', { name: name(device), position: present.position })) : code ? reasonText(code) : blocked ? blockedText(blocked) : null;
-        return { key: `luniiSend:${device.id}`, exemplar: null, deviceId: device.id, label: open.length > 1 ? t('catalogue:lunii.sendTo', { name: name(device) }) : t('catalogue:lunii.sendSelection'), detail,
-          action: { id: 'luniiSend', labelKey: 'catalogue:lunii.sendSelection', enabled: !code && !present && !blocked, reasonText: detail, reasonKey: blocked?.kind === 'unavailable' ? 'catalogue:reason.action.fileUnavailable' : 'catalogue:lunii.officialReason', hint: null, choice: false } };
+        const detail = code ? reasonText(code) : blocked ? blockedText(blocked) : present ? (present.position == null ? t('catalogue:lunii.replacement.updateHidden') : t('catalogue:lunii.replacement.updateAt', { position: present.position })) : null;
+        return { key: `luniiSend:${device.id}`, exemplar: null, deviceId: device.id, label: present ? t('catalogue:lunii.replacement.updateTo', { name: name(device) }) : open.length > 1 ? t('catalogue:lunii.sendTo', { name: name(device) }) : t('catalogue:lunii.sendSelection'), detail,
+          action: { id: 'luniiSend', ...(present ? { labelKey: 'catalogue:lunii.replacement.update' } : { labelKey: 'catalogue:lunii.sendSelection' }), enabled: !code && !blocked, reasonText: detail, reasonKey: blocked?.kind === 'unavailable' ? 'catalogue:reason.action.fileUnavailable' : 'catalogue:lunii.officialReason', hint: null, choice: false } };
       });
       return [...entries, ...extra];
     },

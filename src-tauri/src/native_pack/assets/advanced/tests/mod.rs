@@ -11,15 +11,29 @@
 //! s'exécutent quand l'outil est résolu, et le disent quand il ne l'est pas —
 //! ils ne se déclarent jamais verts sans avoir tourné.
 
+mod analysis_parity;
+mod analysis_plan;
 mod calibration;
 mod cancellation;
 mod conversion;
+mod device_profile;
+mod e48_perf;
 mod inventory;
 mod long_audio;
 mod loudness_parity;
+mod menus_flow;
+mod menus_law;
+mod menus_pack;
+mod mono_fold;
+mod mono_notice;
 mod naming;
 mod oracle;
+mod ordinary_law;
+mod pack_audio;
+mod pack_frames;
+mod short_sounds;
 mod throughput;
+mod trust;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -311,6 +325,7 @@ pub(super) fn prepare(
         bindings,
         &scratch.workspace(),
         ffmpeg,
+        &crate::native_pack::assets::sound_facts::test_context(),
         &AdvancedAudioOptions::default(),
     )
 }
@@ -351,3 +366,5 @@ fn advanced_audio_labels_match_shared_fixture() {
         }
     }
 }
+
+mod e47_reference;

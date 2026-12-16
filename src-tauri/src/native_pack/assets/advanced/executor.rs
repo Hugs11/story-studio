@@ -25,13 +25,21 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
 
+use crate::support::tool_run::{
+    run, LaunchCounter, StderrPolicy, StdoutPolicy, ToolInvocation, ToolLimits, ToolOutcome,
+    MEASUREMENT_STDERR_LIMIT,
+};
+
 use super::super::audio::{copy_mp3_without_id3, mp3_encode_args};
 use super::super::image::ensure_image_320x240;
 use super::super::parallel::try_map_parallel;
 use super::digest::sha256_file;
 use super::plan::{ConversionPlan, ConversionTask, PlanFailure};
-use super::probe::{classify, run_tool, StdoutHandling, ToolOperation};
+use super::probe::{classify, InvocationOutcome, ToolOperation};
 use super::workspace::{AdvancedWorkspace, WorkspaceError};
+
+pub(crate) mod cache;
+use cache::Mp3Cache;
 
 /// Ce qui peut arrêter une exécution, dans les trois familles de refus de la préparation.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,6 +51,8 @@ pub(crate) enum ExecutionFailure {
     /// `media-oracle` : adresse occupée par un contenu étranger, tâche non
     /// terminée.
     Oracle(String),
+    /// L'export est annulé : l'outil est tué et récupéré, rien n'est publié.
+    Cancelled,
 }
 
 impl From<WorkspaceError> for ExecutionFailure {
@@ -74,6 +84,8 @@ pub(crate) struct TaskExecutor<'a> {
     workspace: &'a AdvancedWorkspace,
     ffmpeg: &'a Path,
     deadline: Duration,
+    /// Signal d'annulation de l'export, lu pendant l'encodage.
+    cancel: Option<&'a (dyn Fn() -> bool + Sync)>,
     /// Les clés de tâche **revendiquées** par cette préparation.
     ///
     /// Le mémo était un `HashSet` simple tant que les tâches s'exécutaient une
@@ -83,6 +95,9 @@ pub(crate) struct TaskExecutor<'a> {
     /// constaté après : deux exécutions concurrentes de la même clé écriraient
     /// sinon le même fichier temporaire.
     claimed: Mutex<HashSet<String>>,
+    /// Compteur de lancements de cet exécuteur (observé par les tests).
+    launches: LaunchCounter,
+    cache: Option<Mp3Cache>,
 }
 
 impl<'a> TaskExecutor<'a> {
@@ -95,8 +110,23 @@ impl<'a> TaskExecutor<'a> {
             workspace,
             ffmpeg,
             deadline,
+            cancel: None,
             claimed: Mutex::new(HashSet::new()),
+            #[cfg(test)]
+            launches: cache::TEST_LAUNCHES
+                .with(|counter| counter.borrow().clone())
+                .unwrap_or_default(),
+            #[cfg(not(test))]
+            launches: LaunchCounter::new(),
+            cache: Mp3Cache::configured(),
         }
+    }
+
+    /// Le signal d'annulation de l'export : un encodage en cours est tué dès qu'il
+    /// est levé, son temporaire effacé, rien n'est publié.
+    pub(crate) fn with_cancel(mut self, cancel: Option<&'a (dyn Fn() -> bool + Sync)>) -> Self {
+        self.cancel = cancel;
+        self
     }
 
     /// Exécute **une** tâche décrite par **un** descripteur.
@@ -178,8 +208,27 @@ impl<'a> TaskExecutor<'a> {
         }
         let _ = fs::remove_file(pending);
 
+        if self.cancel.is_some_and(|cancel| cancel()) {
+            return Err(ExecutionFailure::Cancelled);
+        }
+        let cached = self
+            .cache
+            .as_ref()
+            .and_then(|cache| cache.key(task, self.ffmpeg).map(|key| (cache, key)));
+        if let Some(bytes) = cached.as_ref().and_then(|(cache, key)| cache.load(key)) {
+            // load a revérifié le SHA-256 avant cette écriture. Le registre et
+            // le staging reliront ensuite la sortie comme toute sortie froide.
+            fs::write(pending, bytes).map_err(|error| write_error(pending, &error))?;
+            if self.cancel.is_some_and(|cancel| cancel()) {
+                let _ = fs::remove_file(pending);
+                return Err(ExecutionFailure::Cancelled);
+            }
+            fs::rename(pending, output).map_err(|error| write_error(output, &error))?;
+            return Ok(());
+        }
+
         match task.plan() {
-            ConversionPlan::AudioVerbatim => {
+            ConversionPlan::AudioVerbatim { .. } => {
                 copy_mp3_without_id3(input, pending)
                     .map_err(|error| write_error(pending, &error))?;
             }
@@ -187,19 +236,42 @@ impl<'a> TaskExecutor<'a> {
                 fs::copy(input, pending).map_err(|error| write_error(pending, &error))?;
             }
             ConversionPlan::AudioEncode { filters, .. } => {
-                let run = run_tool(
-                    self.ffmpeg,
-                    &mp3_encode_args(input, pending, filters),
-                    self.deadline,
-                    StdoutHandling::Discard,
+                let report = run(
+                    &ToolInvocation {
+                        program: self.ffmpeg.to_path_buf(),
+                        args: mp3_encode_args(input, pending, filters),
+                    },
+                    &ToolLimits {
+                        deadline: self.deadline,
+                        stderr: StderrPolicy::Bounded {
+                            max_bytes: MEASUREMENT_STDERR_LIMIT,
+                        },
+                        stdout: StdoutPolicy::Discard,
+                        on_first_output: None,
+                    },
+                    &|| self.cancel.is_some_and(|cancel| cancel()),
+                    &self.launches,
                 );
-                if let Some(cause) =
-                    classify(ToolOperation::Conversion, &run.outcome, run.produced_data())
-                {
+                if report.outcome == ToolOutcome::Cancelled {
+                    let _ = fs::remove_file(pending);
+                    return Err(ExecutionFailure::Cancelled);
+                }
+                let outcome = match report.outcome {
+                    ToolOutcome::Succeeded => InvocationOutcome::Succeeded,
+                    ToolOutcome::NotLaunched => InvocationOutcome::NotLaunched,
+                    ToolOutcome::Interrupted => InvocationOutcome::Interrupted,
+                    // Échec ordinaire, sortie démesurée ou panne interne : un
+                    // encodage qui n'a pas abouti, jamais un fait sur le média.
+                    ToolOutcome::Failed
+                    | ToolOutcome::OutputLimit
+                    | ToolOutcome::Internal
+                    | ToolOutcome::Cancelled => InvocationOutcome::Failed,
+                };
+                if let Some(cause) = classify(ToolOperation::Conversion, &outcome, false) {
                     let _ = fs::remove_file(pending);
                     return Err(ExecutionFailure::Media(PlanFailure {
                         cause,
-                        detail: run.detail(),
+                        detail: detail_of(&report.stderr),
                     }));
                 }
             }
@@ -234,9 +306,26 @@ impl<'a> TaskExecutor<'a> {
                     .into_transport(),
             ));
         }
+        if self.cancel.is_some_and(|cancel| cancel()) {
+            let _ = fs::remove_file(pending);
+            return Err(ExecutionFailure::Cancelled);
+        }
         fs::rename(pending, output).map_err(|error| write_error(output, &error))?;
+        if let Some((cache, key)) = cached {
+            cache.store(&key, output);
+        }
         Ok(())
     }
+}
+
+/// Queue de `stderr` reprise dans le détail d'un refus d'encodage.
+fn detail_of(stderr: &str) -> String {
+    const TAIL_BYTES: usize = 2048;
+    let wanted = stderr.len().saturating_sub(TAIL_BYTES);
+    let start = (wanted..=stderr.len())
+        .find(|index| stderr.is_char_boundary(*index))
+        .unwrap_or(stderr.len());
+    stderr[start..].trim().to_string()
 }
 
 /// Ce que le registre porte pour une tâche, **relu à son adresse**.

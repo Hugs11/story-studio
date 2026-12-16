@@ -1131,20 +1131,14 @@ fn compl3_empty_mount_does_not_prove_cover_unreadable_and_remount_reads_it() {
         let parked = f.root.join("parked");
         fs::rename(&f.source, &parked).unwrap();
         assert!(f.source.parent().unwrap().is_dir());
-        assert_eq!(
-            f.store.get_thumbnail(None, Some(id), None).unwrap().state,
-            "busy"
-        );
+        assert_eq!(f.store.fiche_thumbnail(id).unwrap().state, "busy");
         assert_eq!(f.store.get_card(id).unwrap(), before);
         f.store.read(|c| {
             assert_eq!(c.query_row("SELECT count(*) FROM cache.extracted_value WHERE candidate_key LIKE '@unreadable:%'", [], |r| r.get::<_, i64>(0))?, 0);
             Ok(())
         }).unwrap();
         fs::rename(parked, &f.source).unwrap();
-        assert_eq!(
-            f.store.get_thumbnail(None, Some(id), None).unwrap().state,
-            "ready"
-        );
+        assert_eq!(f.store.fiche_thumbnail(id).unwrap().state, "ready");
     }
 }
 

@@ -138,7 +138,7 @@ test('frontières corrigées : refus de funnel et dialogue avec détails replié
         assert.doesNotMatch(html, /Ce pack n’a pas pu être ouvert|home:|\[object Object\]/);
         if (language === 'pseudo') assert.ok(text(html).includes('['));
       }
-      const html = s.render(Dialog, { dialog });
+      const html = s.render(Dialog, { entry: { id: 1, dialog } });
       assert.match(html, /<details><summary>.*?<\/summary><pre>OS_ACCESS_DENIED<\/pre><\/details>/);
       assert.doesNotMatch(html, /<details open|\[object Object\]|FILES_SESSION_FOLDER_CREATE_FAILED/);
       assert.equal((html.match(/OS_ACCESS_DENIED/g) ?? []).length, 1);

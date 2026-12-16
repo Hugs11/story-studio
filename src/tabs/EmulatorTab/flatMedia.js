@@ -6,38 +6,28 @@
 // choix du média appartient au graphe, et il est le même quelle que soit la
 // source.
 
-import { invoke } from '@tauri-apps/api/core';
-
 import { MEDIA_FROM_CONSULTATION, MEDIA_FROM_PACK, mediaRequestKey } from './flatGraph.js';
-import { createAudioPlayer } from '../../utils/audioPlayer';
-import { createUrlCache, getLocalUrl, getZipAssetUrl, MIME } from './useUrlCache';
+import { createRoutedAudioPlayer, USAGE_SIMULATOR } from '../../audio/transportRouting.js';
+import { createUrlCache, getLocalUrl, getZipAssetUrl } from './useUrlCache';
 
 export async function loadFlatMedia(request) {
-  if (request.kind === MEDIA_FROM_PACK) {
-    const bytes = await invoke('get_pack_asset', {
-      zipPath: request.zipPath,
-      assetName: request.assetName,
-    });
-    return { kind: MEDIA_FROM_PACK, assetName: request.assetName, bytes };
-  }
-  // Un fichier introuvable rend `null` plutôt que de jeter : c'est l'état d'un
-  // média que l'auteur a déplacé, et il se joue en silence sans interrompre
-  // l'écoute. Le bandeau l'a déjà annoncé, compté depuis la vue.
-  return { kind: request.kind, url: await getLocalUrl(request.path) };
+  // L'ouverture et les erreurs appartiennent au transport natif, au geste Play.
+  return request;
 }
 
-export function createFlatAudio(loaded) {
+export function createFlatAudio(loaded, options) {
+  if (!loaded) return null;
   if (loaded.kind === MEDIA_FROM_CONSULTATION) {
-    if (!loaded.bytes) return null;
-    const blob = new Blob([loaded.bytes], { type: loaded.mime || 'audio/mpeg' });
-    return createAudioPlayer(URL.createObjectURL(blob), { revokeSourceOnDestroy: true });
+    return createRoutedAudioPlayer(USAGE_SIMULATOR, {
+      entry: { consultation: loaded.consultationId, media: loaded.mediaId },
+    }, options);
   }
   if (loaded.kind !== MEDIA_FROM_PACK) {
-    return loaded.url ? createAudioPlayer(loaded.url) : null;
+    return loaded.path ? createRoutedAudioPlayer(USAGE_SIMULATOR, { path: loaded.path }, options) : null;
   }
-  const ext = String(loaded.assetName).split('.').pop().toLowerCase();
-  const blob = new Blob([new Uint8Array(loaded.bytes)], { type: MIME[ext] || 'audio/mpeg' });
-  return createAudioPlayer(URL.createObjectURL(blob), { revokeSourceOnDestroy: true });
+  return createRoutedAudioPlayer(USAGE_SIMULATOR, {
+    entry: { zip: loaded.zipPath, asset: loaded.assetName },
+  }, options);
 }
 
 // Les object URLs d'image restent détenues par `useUrlCache`, qui les révoque à
@@ -49,17 +39,17 @@ export function loadFlatImageUrl(request) {
 }
 
 /**
- * Le transport d'une consultation du catalogue : les octets sont lus par
- * `readAsset` (commande du moteur, aucun chemin), le type vient de la table
- * publiée avec la consultation. Les URL d'image appartiennent à ce chargeur
- * seul et sont révoquées par `dispose`, sans toucher au cache partagé.
+ * Audio : ouverture native par identifiants opaques. Images : octets lus par
+ * `readAsset`, type publié avec la consultation. Le lecteur et les URL d'image
+ * appartiennent à ce chargeur et sont libérés par `dispose`.
  *
- * Un refus (consultation expirée, fichier changé) rend `null` — l'Écran se joue
- * en silence — et prévient `onFailure`, qui propose de relancer.
+ * Un refus d'image rend `null` ; un refus audio publie `error`. Les deux
+ * préviennent `onFailure`, qui propose de relancer une consultation expirée.
  */
-export function createConsultationMediaLoader({ mediaTypes = {}, readAsset, onFailure = () => {} }) {
+export function createConsultationMediaLoader({ consultationId, mediaTypes = {}, readAsset, onFailure = () => {} }) {
   const cache = createUrlCache();
   let disposed = false;
+  let audio = null;
   const typeOf = (request) => (Object.hasOwn(mediaTypes, request.mediaId) ? mediaTypes[request.mediaId] : 'application/octet-stream');
   async function bytes(request) {
     if (disposed) return null;
@@ -72,7 +62,14 @@ export function createConsultationMediaLoader({ mediaTypes = {}, readAsset, onFa
   }
   return {
     async loadAudio(request) {
-      return { kind: MEDIA_FROM_CONSULTATION, mime: typeOf(request), bytes: await bytes(request) };
+      return disposed ? null : { ...request, consultationId: consultationId ?? request.consultationId };
+    },
+    createAudio(loaded, options) {
+      if (disposed) return null;
+      audio?.destroy();
+      audio = createFlatAudio(loaded, options);
+      audio?.addEventListener('error', (event) => { if (!disposed) onFailure(event.error); });
+      return audio;
     },
     async loadImageUrl(request) {
       const key = mediaRequestKey(request);
@@ -84,6 +81,8 @@ export function createConsultationMediaLoader({ mediaTypes = {}, readAsset, onFa
     },
     dispose() {
       disposed = true;
+      audio?.destroy();
+      audio = null;
       cache.revokeAll();
     },
   };

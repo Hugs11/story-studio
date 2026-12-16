@@ -227,14 +227,6 @@ pub fn sources_changed(app: &AppHandle) {
     }
 }
 
-pub fn watch_status(app: &AppHandle) -> Option<watch::WatchStatus> {
-    app.state::<CatalogueState>()
-        .watch
-        .lock()
-        .ok()
-        .and_then(|slot| slot.as_ref().map(watch::Service::status))
-}
-
 /// Forwards operation snapshots; a terminal snapshot that changed the index
 /// (cancelled scans included) also invalidates the entry views.
 pub fn operation_sink(handle: tauri::AppHandle) -> super::scan::Sink {

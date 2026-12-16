@@ -1,0 +1,331 @@
+{
+  "raison": "pastille et vérificateur : l'octet des sons corrigés change toujours ; le reste est permis sans être exigé",
+  "ecarts": [
+    {
+      "input": "t:*",
+      "route": "verificateur",
+      "role": "corriger",
+      "field": "members",
+      "raison": "octets des sons corrigés par le vérificateur"
+    },
+    {
+      "input": "t:*",
+      "route": "verificateur",
+      "role": "corriger-tout",
+      "field": "members",
+      "raison": "octets des sons corrigés par le vérificateur"
+    },
+    {
+      "input": "t:*",
+      "route": "verificateur",
+      "role": "corriger",
+      "field": "measures",
+      "facultatif": true,
+      "raison": "sons corrigés et comptes de la correction ; le conteneur du fichier corrigé ne dépend plus de l'extension d'origine (défaut actuel : mod.rs, safe_temp_name), donc les refus CHECKER_AUDIO_CORRECTION_FAILED sur aac, opus, flac, flux multiple et sons réels non MP3 disparaissent"
+    },
+    {
+      "input": "t:*",
+      "route": "verificateur",
+      "role": "corriger",
+      "field": "outcome",
+      "facultatif": true,
+      "raison": "sons corrigés et comptes de la correction ; le conteneur du fichier corrigé ne dépend plus de l'extension d'origine (défaut actuel : mod.rs, safe_temp_name), donc les refus CHECKER_AUDIO_CORRECTION_FAILED sur aac, opus, flac, flux multiple et sons réels non MP3 disparaissent"
+    },
+    {
+      "input": "t:*",
+      "route": "verificateur",
+      "role": "corriger",
+      "field": "refusal",
+      "facultatif": true,
+      "raison": "sons corrigés et comptes de la correction ; le conteneur du fichier corrigé ne dépend plus de l'extension d'origine (défaut actuel : mod.rs, safe_temp_name), donc les refus CHECKER_AUDIO_CORRECTION_FAILED sur aac, opus, flac, flux multiple et sons réels non MP3 disparaissent"
+    },
+    {
+      "input": "c:*",
+      "route": "verificateur",
+      "role": "corriger",
+      "field": "members",
+      "facultatif": true,
+      "raison": "sons corrigés et comptes de la correction ; le conteneur du fichier corrigé ne dépend plus de l'extension d'origine (défaut actuel : mod.rs, safe_temp_name), donc les refus CHECKER_AUDIO_CORRECTION_FAILED sur aac, opus, flac, flux multiple et sons réels non MP3 disparaissent"
+    },
+    {
+      "input": "c:*",
+      "route": "verificateur",
+      "role": "corriger",
+      "field": "measures",
+      "facultatif": true,
+      "raison": "sons corrigés et comptes de la correction ; le conteneur du fichier corrigé ne dépend plus de l'extension d'origine (défaut actuel : mod.rs, safe_temp_name), donc les refus CHECKER_AUDIO_CORRECTION_FAILED sur aac, opus, flac, flux multiple et sons réels non MP3 disparaissent"
+    },
+    {
+      "input": "c:*",
+      "route": "verificateur",
+      "role": "corriger",
+      "field": "outcome",
+      "facultatif": true,
+      "raison": "sons corrigés et comptes de la correction ; le conteneur du fichier corrigé ne dépend plus de l'extension d'origine (défaut actuel : mod.rs, safe_temp_name), donc les refus CHECKER_AUDIO_CORRECTION_FAILED sur aac, opus, flac, flux multiple et sons réels non MP3 disparaissent"
+    },
+    {
+      "input": "c:*",
+      "route": "verificateur",
+      "role": "corriger",
+      "field": "refusal",
+      "facultatif": true,
+      "raison": "sons corrigés et comptes de la correction ; le conteneur du fichier corrigé ne dépend plus de l'extension d'origine (défaut actuel : mod.rs, safe_temp_name), donc les refus CHECKER_AUDIO_CORRECTION_FAILED sur aac, opus, flac, flux multiple et sons réels non MP3 disparaissent"
+    },
+    {
+      "input": "k:*",
+      "route": "verificateur",
+      "role": "corriger",
+      "field": "members",
+      "facultatif": true,
+      "raison": "sons corrigés et comptes de la correction ; le conteneur du fichier corrigé ne dépend plus de l'extension d'origine (défaut actuel : mod.rs, safe_temp_name), donc les refus CHECKER_AUDIO_CORRECTION_FAILED sur aac, opus, flac, flux multiple et sons réels non MP3 disparaissent"
+    },
+    {
+      "input": "k:*",
+      "route": "verificateur",
+      "role": "corriger",
+      "field": "measures",
+      "facultatif": true,
+      "raison": "sons corrigés et comptes de la correction ; le conteneur du fichier corrigé ne dépend plus de l'extension d'origine (défaut actuel : mod.rs, safe_temp_name), donc les refus CHECKER_AUDIO_CORRECTION_FAILED sur aac, opus, flac, flux multiple et sons réels non MP3 disparaissent"
+    },
+    {
+      "input": "k:*",
+      "route": "verificateur",
+      "role": "corriger",
+      "field": "outcome",
+      "facultatif": true,
+      "raison": "sons corrigés et comptes de la correction ; le conteneur du fichier corrigé ne dépend plus de l'extension d'origine (défaut actuel : mod.rs, safe_temp_name), donc les refus CHECKER_AUDIO_CORRECTION_FAILED sur aac, opus, flac, flux multiple et sons réels non MP3 disparaissent"
+    },
+    {
+      "input": "k:*",
+      "route": "verificateur",
+      "role": "corriger",
+      "field": "refusal",
+      "facultatif": true,
+      "raison": "sons corrigés et comptes de la correction ; le conteneur du fichier corrigé ne dépend plus de l'extension d'origine (défaut actuel : mod.rs, safe_temp_name), donc les refus CHECKER_AUDIO_CORRECTION_FAILED sur aac, opus, flac, flux multiple et sons réels non MP3 disparaissent"
+    },
+    {
+      "input": "t:*",
+      "route": "verificateur",
+      "role": "corriger-tout",
+      "field": "members",
+      "facultatif": true,
+      "raison": "sons corrigés et comptes de la correction ; le conteneur du fichier corrigé ne dépend plus de l'extension d'origine (défaut actuel : mod.rs, safe_temp_name), donc les refus CHECKER_AUDIO_CORRECTION_FAILED sur aac, opus, flac, flux multiple et sons réels non MP3 disparaissent"
+    },
+    {
+      "input": "t:*",
+      "route": "verificateur",
+      "role": "corriger-tout",
+      "field": "measures",
+      "facultatif": true,
+      "raison": "sons corrigés et comptes de la correction ; le conteneur du fichier corrigé ne dépend plus de l'extension d'origine (défaut actuel : mod.rs, safe_temp_name), donc les refus CHECKER_AUDIO_CORRECTION_FAILED sur aac, opus, flac, flux multiple et sons réels non MP3 disparaissent"
+    },
+    {
+      "input": "t:*",
+      "route": "verificateur",
+      "role": "corriger-tout",
+      "field": "outcome",
+      "facultatif": true,
+      "raison": "sons corrigés et comptes de la correction ; le conteneur du fichier corrigé ne dépend plus de l'extension d'origine (défaut actuel : mod.rs, safe_temp_name), donc les refus CHECKER_AUDIO_CORRECTION_FAILED sur aac, opus, flac, flux multiple et sons réels non MP3 disparaissent"
+    },
+    {
+      "input": "t:*",
+      "route": "verificateur",
+      "role": "corriger-tout",
+      "field": "refusal",
+      "facultatif": true,
+      "raison": "sons corrigés et comptes de la correction ; le conteneur du fichier corrigé ne dépend plus de l'extension d'origine (défaut actuel : mod.rs, safe_temp_name), donc les refus CHECKER_AUDIO_CORRECTION_FAILED sur aac, opus, flac, flux multiple et sons réels non MP3 disparaissent"
+    },
+    {
+      "input": "c:*",
+      "route": "verificateur",
+      "role": "corriger-tout",
+      "field": "members",
+      "facultatif": true,
+      "raison": "sons corrigés et comptes de la correction ; le conteneur du fichier corrigé ne dépend plus de l'extension d'origine (défaut actuel : mod.rs, safe_temp_name), donc les refus CHECKER_AUDIO_CORRECTION_FAILED sur aac, opus, flac, flux multiple et sons réels non MP3 disparaissent"
+    },
+    {
+      "input": "c:*",
+      "route": "verificateur",
+      "role": "corriger-tout",
+      "field": "measures",
+      "facultatif": true,
+      "raison": "sons corrigés et comptes de la correction ; le conteneur du fichier corrigé ne dépend plus de l'extension d'origine (défaut actuel : mod.rs, safe_temp_name), donc les refus CHECKER_AUDIO_CORRECTION_FAILED sur aac, opus, flac, flux multiple et sons réels non MP3 disparaissent"
+    },
+    {
+      "input": "c:*",
+      "route": "verificateur",
+      "role": "corriger-tout",
+      "field": "outcome",
+      "facultatif": true,
+      "raison": "sons corrigés et comptes de la correction ; le conteneur du fichier corrigé ne dépend plus de l'extension d'origine (défaut actuel : mod.rs, safe_temp_name), donc les refus CHECKER_AUDIO_CORRECTION_FAILED sur aac, opus, flac, flux multiple et sons réels non MP3 disparaissent"
+    },
+    {
+      "input": "c:*",
+      "route": "verificateur",
+      "role": "corriger-tout",
+      "field": "refusal",
+      "facultatif": true,
+      "raison": "sons corrigés et comptes de la correction ; le conteneur du fichier corrigé ne dépend plus de l'extension d'origine (défaut actuel : mod.rs, safe_temp_name), donc les refus CHECKER_AUDIO_CORRECTION_FAILED sur aac, opus, flac, flux multiple et sons réels non MP3 disparaissent"
+    },
+    {
+      "input": "k:*",
+      "route": "verificateur",
+      "role": "corriger-tout",
+      "field": "members",
+      "facultatif": true,
+      "raison": "sons corrigés et comptes de la correction ; le conteneur du fichier corrigé ne dépend plus de l'extension d'origine (défaut actuel : mod.rs, safe_temp_name), donc les refus CHECKER_AUDIO_CORRECTION_FAILED sur aac, opus, flac, flux multiple et sons réels non MP3 disparaissent"
+    },
+    {
+      "input": "k:*",
+      "route": "verificateur",
+      "role": "corriger-tout",
+      "field": "measures",
+      "facultatif": true,
+      "raison": "sons corrigés et comptes de la correction ; le conteneur du fichier corrigé ne dépend plus de l'extension d'origine (défaut actuel : mod.rs, safe_temp_name), donc les refus CHECKER_AUDIO_CORRECTION_FAILED sur aac, opus, flac, flux multiple et sons réels non MP3 disparaissent"
+    },
+    {
+      "input": "k:*",
+      "route": "verificateur",
+      "role": "corriger-tout",
+      "field": "outcome",
+      "facultatif": true,
+      "raison": "sons corrigés et comptes de la correction ; le conteneur du fichier corrigé ne dépend plus de l'extension d'origine (défaut actuel : mod.rs, safe_temp_name), donc les refus CHECKER_AUDIO_CORRECTION_FAILED sur aac, opus, flac, flux multiple et sons réels non MP3 disparaissent"
+    },
+    {
+      "input": "k:*",
+      "route": "verificateur",
+      "role": "corriger-tout",
+      "field": "refusal",
+      "facultatif": true,
+      "raison": "sons corrigés et comptes de la correction ; le conteneur du fichier corrigé ne dépend plus de l'extension d'origine (défaut actuel : mod.rs, safe_temp_name), donc les refus CHECKER_AUDIO_CORRECTION_FAILED sur aac, opus, flac, flux multiple et sons réels non MP3 disparaissent"
+    },
+    {
+      "input": "*",
+      "route": "verificateur",
+      "role": "analyse",
+      "field": "measures.audioItems",
+      "facultatif": true,
+      "raison": "prévision des sons corrigés (écart de durée prévue jusqu'à 70 ms, à borner par un test dédié) ; son « au mieux » : la correction automatique devient facultative"
+    },
+    {
+      "input": "*",
+      "route": "verificateur",
+      "role": "analyse",
+      "field": "measures.audioSummary",
+      "facultatif": true,
+      "raison": "prévision des sons corrigés (écart de durée prévue jusqu'à 70 ms, à borner par un test dédié) ; son « au mieux » : la correction automatique devient facultative"
+    },
+    {
+      "input": "*",
+      "route": "verificateur",
+      "role": "analyse",
+      "field": "measures.issues",
+      "facultatif": true,
+      "raison": "prévision des sons corrigés (écart de durée prévue jusqu'à 70 ms, à borner par un test dédié) ; son « au mieux » : la correction automatique devient facultative"
+    },
+    {
+      "input": "*",
+      "route": "verificateur",
+      "role": "analyse",
+      "field": "measures.summary",
+      "facultatif": true,
+      "raison": "prévision des sons corrigés (écart de durée prévue jusqu'à 70 ms, à borner par un test dédié) ; son « au mieux » : la correction automatique devient facultative"
+    },
+    {
+      "input": "*",
+      "route": "verificateur",
+      "role": "analyse",
+      "field": "measures.verdict",
+      "facultatif": true,
+      "raison": "prévision des sons corrigés (écart de durée prévue jusqu'à 70 ms, à borner par un test dédié) ; son « au mieux » : la correction automatique devient facultative"
+    },
+    {
+      "input": "*",
+      "route": "verificateur",
+      "role": "analyse",
+      "field": "measures.correctionsAvailable",
+      "facultatif": true,
+      "raison": "prévision des sons corrigés (écart de durée prévue jusqu'à 70 ms, à borner par un test dédié) ; son « au mieux » : la correction automatique devient facultative"
+    },
+    {
+      "input": "*",
+      "route": "verificateur",
+      "role": "analyse",
+      "field": "measures.optionalCorrectionsAvailable",
+      "facultatif": true,
+      "raison": "prévision des sons corrigés (écart de durée prévue jusqu'à 70 ms, à borner par un test dédié) ; son « au mieux » : la correction automatique devient facultative"
+    },
+    {
+      "input": "t:empty-0b",
+      "route": "pastille",
+      "field": "outcome",
+      "facultatif": true,
+      "condition": "seulement si la capture montre une différence avec l'avis jaune décidé",
+      "raison": "pastille d'un son illisible : refus remplacé par l'avis jaune"
+    },
+    {
+      "input": "t:empty-0b",
+      "route": "pastille",
+      "field": "refusal",
+      "facultatif": true,
+      "condition": "seulement si la capture montre une différence avec l'avis jaune décidé",
+      "raison": "pastille d'un son illisible : refus remplacé par l'avis jaune"
+    },
+    {
+      "input": "t:empty-0b",
+      "route": "pastille",
+      "field": "measures",
+      "facultatif": true,
+      "condition": "seulement si la capture montre une différence avec l'avis jaune décidé",
+      "raison": "pastille d'un son illisible : refus remplacé par l'avis jaune"
+    },
+    {
+      "input": "t:random-bytes",
+      "route": "pastille",
+      "field": "outcome",
+      "facultatif": true,
+      "condition": "seulement si la capture montre une différence avec l'avis jaune décidé",
+      "raison": "pastille d'un son illisible : refus remplacé par l'avis jaune"
+    },
+    {
+      "input": "t:random-bytes",
+      "route": "pastille",
+      "field": "refusal",
+      "facultatif": true,
+      "condition": "seulement si la capture montre une différence avec l'avis jaune décidé",
+      "raison": "pastille d'un son illisible : refus remplacé par l'avis jaune"
+    },
+    {
+      "input": "t:random-bytes",
+      "route": "pastille",
+      "field": "measures",
+      "facultatif": true,
+      "condition": "seulement si la capture montre une différence avec l'avis jaune décidé",
+      "raison": "pastille d'un son illisible : refus remplacé par l'avis jaune"
+    },
+    {
+      "input": "t:truncated-header",
+      "route": "pastille",
+      "field": "outcome",
+      "facultatif": true,
+      "condition": "seulement si la capture montre une différence avec l'avis jaune décidé",
+      "raison": "pastille d'un son illisible : refus remplacé par l'avis jaune"
+    },
+    {
+      "input": "t:truncated-header",
+      "route": "pastille",
+      "field": "refusal",
+      "facultatif": true,
+      "condition": "seulement si la capture montre une différence avec l'avis jaune décidé",
+      "raison": "pastille d'un son illisible : refus remplacé par l'avis jaune"
+    },
+    {
+      "input": "t:truncated-header",
+      "route": "pastille",
+      "field": "measures",
+      "facultatif": true,
+      "condition": "seulement si la capture montre une différence avec l'avis jaune décidé",
+      "raison": "pastille d'un son illisible : refus remplacé par l'avis jaune"
+    }
+  ]
+}

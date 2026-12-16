@@ -20,6 +20,10 @@ export const ProjectContext = createContext({
   onUpdateXttsSettings: null,
   onQueueXttsGenerate: async () => null,
   onMediaCreated: null,
+  readWorkEpoch: null,
+  addAudioRecipe: () => {},
+  readAudioRecipes: () => ({}),
+  readMediaLibrary: () => ({ items: [], mediaTags: {} }),
 });
 
 export const useProjectContext = () => useContext(ProjectContext);

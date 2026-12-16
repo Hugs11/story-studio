@@ -1,27 +1,33 @@
 import { useTranslation, Trans } from 'react-i18next';
 import { useProjectMediaDirectory } from '../../hooks/useProjectMediaDirectory';
 import { lazy, Suspense, useRef, useState, useEffect } from 'react';
-import { revealItemInDir } from '@tauri-apps/plugin-opener';
+import { invoke } from '@tauri-apps/api/core';
+import { revealOrNotify } from '../../utils/openOrNotify.js';
 import { audioClipboard } from '../../store/fieldClipboard';
 import { useMediaTransfer } from '../../store/MediaTransferContext';
 import { pickAudio } from '../../hooks/useFileDialog';
-import { useLocalFile } from '../../hooks/useLocalFile';
+import { useFileRevision } from '../../hooks/useFileRevision';
 import { useMediaMetadata } from '../../hooks/useMediaMetadata';
-import { notifyFileChanged } from '../../store/fileMetadataCache';
+import { FILE_CHANGED_EVENT, notifyFileChanged } from '../../store/fileMetadataCache';
 import { useProjectContext } from '../../store/ProjectContext';
 import { readPackAudioProcessing } from '../../config/audioProcessing';
 import { isTtsAvailable } from '../../store/xttsSettings';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { basename, pathKey, stripWindowsLongPathPrefix } from '../../utils/fileUtils';
-import { createAudioPlayer, disposeAudioPlayerRef } from '../../utils/audioPlayer';
+import { disposeAudioPlayerRef } from '../../utils/audioPlayer';
+import { createNativeAudioPlayer } from '../../audio/nativeAudioPlayer';
+import { getNativeTransport } from '../../audio/nativeTransport';
+import { playbackArbiter } from '../../audio/playbackArbiter';
+import { presentUserMessage } from '../../i18n/userMessage';
 import { useAudioLevelNotice } from '../../hooks/useAudioLevelNotice';
 import { audioLevelMark, generationLevelLabel } from '../../store/audioLevelNotice';
 import { AudioLevelMark } from './AudioLevelMark';
+import { fieldOriginKind } from '../AudioWorkshop/fieldMontage.js';
+import { formatTotalDuration } from '../MediaExplorer/durationLabel.js';
 import { RecordModal } from '../RecordModal/RecordModal';
-// reason: lazy() pour sortir wavesurfer.js (~18 KB gz) + AudioEditorModal du
-// chunk partage. Charge uniquement quand l'utilisateur ouvre l'editeur audio.
-const AudioEditorModal = lazy(() => import('../AudioEditorModal/AudioEditorModal')
-  .then((m) => ({ default: m.AudioEditorModal })));
+// Atelier audio : chargé seulement à l'ouverture (« Éditer l'audio »).
+const AudioWorkshop = lazy(() => import('../AudioWorkshop/AudioWorkshop')
+  .then((m) => ({ default: m.AudioWorkshop })));
 import { GenerateVoiceModal } from '../GenerateVoiceModal/GenerateVoiceModal';
 import { Mic, Copy, Scissors, FolderOpen, FolderInput, ClipboardPaste, Play, Speech } from '../icons/LucideLocal';
 import { Tooltip } from '../common/Tooltip';
@@ -30,7 +36,6 @@ import { ContextMenu } from '../TreePanel/ContextMenu';
 
 const WAVE_HEIGHTS = [6, 10, 14, 10, 16, 12, 8, 14, 10, 6, 12, 8, 14, 10, 16, 8, 12, 6, 10, 14];
 const FILLED_WAVE_HEIGHTS = Array.from({ length: 96 }, (_, index) => WAVE_HEIGHTS[index % WAVE_HEIGHTS.length]);
-let activeAudioFieldStop = null;
 
 function formatAudioTime(value) {
   // eslint-disable-next-line i18next/no-literal-string -- format technique de durée mm:ss
@@ -41,10 +46,12 @@ function formatAudioTime(value) {
   return `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-function formatAudioDuration(value) {
-  // eslint-disable-next-line i18next/no-literal-string -- format technique de durée inconnue
-  if (!Number.isFinite(value) || value <= 0) return '—:—';
-  return formatAudioTime(value);
+const formatAudioDuration = formatTotalDuration;
+
+function PlayError({ error }) {
+  const presented = presentUserMessage(error);
+  if (!presented.message) return null;
+  return <div className="info-box warn audio-field-error" role="alert" data-error-code={presented.code ?? undefined}>{presented.message}</div>;
 }
 
 export function AudioField({
@@ -80,6 +87,7 @@ export function AudioField({
     onUpdateXttsSettings,
     onQueueXttsGenerate,
     onMediaCreated,
+    isAudioShared,
   } = useProjectContext();
   const [showRecord, setShowRecord] = useState(false);
   const [showTts, setShowTts] = useState(false);
@@ -87,11 +95,14 @@ export function AudioField({
   const [savingGeneratedAudio, setSavingGeneratedAudio] = useState(false);
   const [generatedAudioSavePath, setGeneratedAudioSavePath] = useState(null);
   const [pendingGeneratedSource, setPendingGeneratedSource] = useState(null);
-  const [showAudioEditor, setShowAudioEditor] = useState(false);
+
+  const [showWorkshop, setShowWorkshop] = useState(false);
   const [ctxMenu, setCtxMenu] = useState(null);
+  const [originalAvailable, setOriginalAvailable] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [playError, setPlayError] = useState(null);
   const audioRef = useRef(null);
   const dropWrapRef = useRef(null);
   const { getMeta, markForProbe } = useMediaMetadata();
@@ -100,8 +111,8 @@ export function AudioField({
   const fileAvailable = !!file && pathAudit[file] !== false;
   const ttsAvailable = isTtsAvailable(xttsSettings);
   const showFilledState = !!file && fileAvailable;
-  const audioUrl = useLocalFile(showFilledState ? file : null);
-  const levelNotice = useAudioLevelNotice(showFilledState ? file : null, dropWrapRef, { version: audioUrl });
+  const nativeRevision = useFileRevision(showFilledState ? file : null);
+  const levelNotice = useAudioLevelNotice(showFilledState ? file : null, dropWrapRef, { version: nativeRevision });
   const levelMark = audioLevelMark(levelNotice, readPackAudioProcessing(globalOptions).harmonizeLoudness);
   const tooltipText = description || displayPath || '';
   const progressRatio = duration > 0 ? Math.max(0, Math.min(1, currentTime / duration)) : 0;
@@ -117,7 +128,33 @@ export function AudioField({
     disposeAudioPlayerRef(audioRef);
     setCurrentTime(0);
     setDuration(0);
+    setPlayError(null);
   }, [file]);
+
+  // Fichier retouché en place : la session du moteur est périmée, la suivante rouvre le fichier.
+  useEffect(() => {
+    if (!file) return undefined;
+    function handleChanged(event) {
+      if (pathKey(event?.detail?.path ?? '') !== pathKey(file)) return;
+      stopPlayback(true);
+      disposeAudioPlayerRef(audioRef);
+      setPlayError(null);
+    }
+    window.addEventListener(FILE_CHANGED_EVENT, handleChanged);
+    return () => window.removeEventListener(FILE_CHANGED_EVENT, handleChanged);
+  }, [file]);
+
+  // Retouche externe (révision changée, même chemin) : la session ouverte sur l'ancien contenu est périmée.
+  const seenRevision = useRef({ file: null, revision: null });
+  useEffect(() => {
+    if (!file || nativeRevision === null) return;
+    const seen = seenRevision.current;
+    seenRevision.current = { file, revision: nativeRevision };
+    if (seen.file !== file || seen.revision === nativeRevision) return;
+    stopPlayback(true);
+    disposeAudioPlayerRef(audioRef);
+    setPlayError(null);
+  }, [file, nativeRevision]);
 
   useEffect(() => {
     if (!showFilledState || !file) return undefined;
@@ -162,9 +199,24 @@ export function AudioField({
     return true;
   }
 
+  // Le son (de ce champ ou d'un autre) s'arrête, effectivement, avant la prise du micro ou l'éditeur audio.
+  function afterPlaybackStopped(next) {
+    // La pause de ce champ est attendue aussi : `pause()` le retire de l'arbitre dès l'appel.
+    const own = audioRef.current?.pause?.();
+    const others = playbackArbiter.stopAll();
+    stopPlayback(true);
+    const waits = [own, others].filter((wait) => wait && typeof wait.then === 'function');
+    if (waits.length) void Promise.all(waits.map((wait) => wait.catch(() => {}))).then(next);
+    else next();
+  }
+
+  function openRecorder() {
+    afterPlaybackStopped(() => setShowRecord(true));
+  }
+
   function handleMic() {
     if (!ensureProjectSavedForGeneratedAudio('record')) return;
-    setShowRecord(true);
+    openRecorder();
   }
 
   function handleTts() {
@@ -179,7 +231,7 @@ export function AudioField({
     if (path) {
       setShowNoSaveWarning(false);
       setGeneratedAudioSavePath(path);
-      if (pendingGeneratedSource === 'record') setShowRecord(true);
+      if (pendingGeneratedSource === 'record') openRecorder();
       if (pendingGeneratedSource === 'tts') setShowTts(true);
       setPendingGeneratedSource(null);
     }
@@ -212,20 +264,29 @@ export function AudioField({
     }
     setIsPlaying(false);
     if (reset) setCurrentTime(0);
-    if (activeAudioFieldStop === stopPlayback) activeAudioFieldStop = null;
   }
 
   function ensureAudioElement() {
-    if (!audioUrl) return null;
+    const source = file;
+    if (!source) return null;
     const audio = audioRef.current;
-    if (audio && audio.src === audioUrl) return audio;
+    if (audio && audio.src === source) return audio;
 
     if (audio) disposeAudioPlayerRef(audioRef);
-    const nextAudio = createAudioPlayer(audioUrl);
+    const knownDuration = Number(probedDuration);
+    const nextAudio = createNativeAudioPlayer(file, { durationSeconds: knownDuration > 0 ? knownDuration : null });
     // eslint-disable-next-line i18next/no-literal-string -- enum HTMLMediaElement
     nextAudio.preload = 'metadata';
-    nextAudio.addEventListener('loadedmetadata', () => {
-      setDuration(Number.isFinite(nextAudio.duration) ? nextAudio.duration : 0);
+    const syncDuration = () => {
+      if (Number.isFinite(nextAudio.duration)) setDuration(nextAudio.duration);
+    };
+    nextAudio.addEventListener('loadedmetadata', syncDuration);
+    nextAudio.addEventListener('durationchange', syncDuration);
+    // `play()` natif ne rejette jamais : l'erreur typée du moteur arrive par l'événement, une fois par transition.
+    nextAudio.addEventListener('error', (event) => {
+      if (audioRef.current !== nextAudio) return;
+      setIsPlaying(false);
+      if (event.error ?? nextAudio.error) setPlayError(event.error ?? nextAudio.error);
     });
     nextAudio.addEventListener('timeupdate', () => {
       setCurrentTime(nextAudio.currentTime || 0);
@@ -234,7 +295,6 @@ export function AudioField({
       nextAudio.currentTime = 0;
       setCurrentTime(Number.isFinite(nextAudio.duration) ? nextAudio.duration : 0);
       setIsPlaying(false);
-      if (activeAudioFieldStop === stopPlayback) activeAudioFieldStop = null;
       window.setTimeout(() => {
         if (audioRef.current === nextAudio && !nextAudio.paused) return;
         if (audioRef.current === nextAudio) setCurrentTime(0);
@@ -246,6 +306,11 @@ export function AudioField({
     return nextAudio;
   }
 
+  // Préouvre la sortie au survol / focus du ▶ : le Play ne paie plus l'ouverture du périphérique.
+  function warmOutput() {
+    if (!isPlaying) getNativeTransport().warm();
+  }
+
   async function handlePlay(e) {
     e.stopPropagation();
     const audio = ensureAudioElement();
@@ -254,8 +319,7 @@ export function AudioField({
       stopPlayback();
       return;
     }
-    if (activeAudioFieldStop && activeAudioFieldStop !== stopPlayback) activeAudioFieldStop();
-    activeAudioFieldStop = stopPlayback;
+    setPlayError(null);
     try {
       await audio.play();
     } catch {
@@ -289,12 +353,37 @@ export function AudioField({
     return () => el.removeEventListener('media-drop', onMediaDrop);
   }, []);
 
+  function restoreOriginal() {
+    afterPlaybackStopped(async () => {
+      setPlayError(null);
+      try {
+        const result = await invoke('restore_audio_original', {
+          inputPath: file, preserveInput: isAudioShared?.(file) ?? false, savePath, workspaceDir,
+        });
+        notifyFileChanged(result.output_path);
+        await onPick?.(result.output_path, { fromWorkshop: true });
+        onMediaCreated?.(result.output_path);
+      } catch (error) { setPlayError(error); }
+    });
+  }
+
   function handleContextMenu(e) {
     if (!file && !audioClipboard.get() && !onPick) return;
     e.preventDefault();
     e.stopPropagation();
+    setOriginalAvailable(false);
     setCtxMenu({ x: e.clientX, y: e.clientY });
   }
+
+  useEffect(() => {
+    setOriginalAvailable(false);
+    if (!ctxMenu || !file || !onPick) return undefined;
+    let cancelled = false;
+    invoke('audio_original_available', { inputPath: file, savePath, workspaceDir })
+      .then((available) => { if (!cancelled) setOriginalAvailable(available); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [ctxMenu, file, savePath, workspaceDir, onPick]);
 
   function pasteClipboardAudio() {
     const clip = audioClipboard.getEntry();
@@ -312,6 +401,10 @@ export function AudioField({
       <div
         ref={dropWrapRef}
         data-drop-kind="audio"
+        data-media-field={mediaTarget?.field}
+        data-media-entry={mediaTarget?.entryId || 'root'}
+        data-media-step={mediaTarget?.stepId}
+        data-media-scope={mediaTarget?.kind}
         onContextMenu={handleContextMenu}
       >
         {!showFilledState ? (
@@ -379,6 +472,8 @@ export function AudioField({
               <button
                 className="play-btn"
                 onClick={handlePlay}
+                onPointerEnter={warmOutput}
+                onFocus={warmOutput}
                 aria-label={isPlaying ? t("tree:audio.play.pause") : t("tree:audio.play.start")}
               >
                 {isPlaying
@@ -444,10 +539,7 @@ export function AudioField({
                 <Button
                   variant="icon"
                   size="sm"
-                  onClick={() => {
-                    stopPlayback(true);
-                    setShowAudioEditor(true);
-                  }}
+                  onClick={() => afterPlaybackStopped(() => setShowWorkshop(true))}
                   aria-label={t("tree:audio.edit.action")}
                 >
                   <Scissors className="audio-action-icon" strokeWidth={2} absoluteStrokeWidth />
@@ -457,6 +549,7 @@ export function AudioField({
           </div>
           </div>
         )}
+        {showFilledState && playError && <PlayError error={playError} />}
       </div>
 
       {/* Notice conversion webm activée automatiquement */}
@@ -495,34 +588,22 @@ export function AudioField({
         </div>
       )}
 
-      {/* Modal d'édition audio */}
-      {showAudioEditor && (
+      {/* Atelier audio */}
+      {showWorkshop && file && (
         <Suspense fallback={null}>
-          <AudioEditorModal
-            filePath={file}
-            savePath={savePath}
-            workspaceDir={workspaceDir}
-            onConfirm={(result) => {
-              stopPlayback(true);
-              setShowAudioEditor(false);
-              const outputPath = typeof result === 'string' ? result : result?.output_path;
-              const originalPath = typeof result === 'object' ? result?.original_path : null;
-              const pathChanged = typeof result === 'object' ? !!result?.path_changed : outputPath !== file;
-              if (originalPath && (!outputPath || pathKey(originalPath) !== pathKey(outputPath))) {
-                onMediaCreated?.(originalPath);
-              }
-              if (outputPath && outputPath !== file) {
-                if (onPick) void onPick(outputPath);
-                onMediaCreated?.(outputPath);
-                if (pathChanged && file) onMediaCreated?.(file);
-              } else if (outputPath) {
-                // Édition en place (format de travail FLAC/WAV) : même chemin,
-                // contenu modifié. useLocalFile est mémoïsé sur le chemin et ne se
-                // rafraîchit pas seul -> on force une relecture du fichier.
-                notifyFileChanged(outputPath);
-              }
+          <AudioWorkshop
+            field={{
+              file,
+              // L'issue du geste d'affectation est rendue : le graphe refuse sans lever (statut), l'atelier s'en sert.
+              onPick: async (path) => { stopPlayback(true); return onPick?.(path, { fromWorkshop: true }); },
+              origin: {
+                kind: fieldOriginKind(labelRef?.key),
+                name: generationLevelLabel(levelLabel, t, label || filename),
+                // Écran du graphe : « Associer à… » interdit exactement cet Écran (son nom n'est pas une identité).
+                ...(mediaTarget?.kind === 'advancedStage' ? { stageId: mediaTarget.stageId } : {}),
+              },
             }}
-            onCancel={() => setShowAudioEditor(false)}
+            onClose={() => setShowWorkshop(false)}
           />
         </Suspense>
       )}
@@ -564,10 +645,11 @@ export function AudioField({
             ...(file ? [
               // eslint-disable-next-line i18next/no-literal-string -- marqueur de séparateur du menu contextuel
               ...(onPick ? ['sep'] : []),
+              ...(onPick && originalAvailable ? [{ label: t('tree:audio.restore.action'), fn: restoreOriginal }] : []),
               { icon: <Copy />, label: t("tree:media.clipboard.copy"), fn: () => audioClipboard.set(file) },
               // eslint-disable-next-line i18next/no-literal-string -- enum du presse-papiers
               { icon: <Scissors />, label: t("tree:media.clipboard.cut"), fn: () => audioClipboard.set(file, { mode: 'cut', source: mediaTarget ?? { clear: onClear } }) },
-              { icon: <FolderOpen />, label: t("tree:media.file.reveal"), fn: () => revealItemInDir(file) },
+              { icon: <FolderOpen />, label: t("tree:media.file.reveal"), fn: () => revealOrNotify(file) },
             ] : []),
             ...(audioClipboard.get() && onPick ? [
               {

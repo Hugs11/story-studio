@@ -22,9 +22,12 @@ import { documentBlockage } from '../src/store/production/advancedProduction.js'
 import { readsAsCancellation, freeJobOutcome } from '../src/store/production/renderQueueWork.js';
 
 const resources = { fr: { production: fr }, en: { production: en }, it: { production: it } };
-// Textes ajoutés après BASE pour la vérification disque indéterminée. Ils sont
+// Textes ajoutés après BASE pour les refus de vérification et d'ouverture. Ils sont
 // ancrés explicitement ici ; la fixture d'équivalence historique reste intacte.
-const FILE_VERIFICATION_COPY = {
+const POST_BASE_COPY = {
+  'queue.folder.missing': 'Le dossier n’existe plus : {{folder}}',
+  'queue.folder.failed': 'Impossible d’ouvrir le dossier : {{folder}}. Réessaie ou ouvre-le depuis ton gestionnaire de fichiers.',
+  'save.error.noProject': 'Enregistrement refusé : aucun projet valide n’est ouvert. Le fichier existant a été conservé.',
   'refusal.verification.title': 'Vérification impossible',
   'refusal.verification.message': 'La présence de certains médias n’a pas pu être vérifiée. Rien n’a été généré. Réessayez.',
 };
@@ -40,6 +43,7 @@ async function server(original = false) {
   return createServer({ configFile: false, plugins: [{ name: 'production-fixture', enforce: 'pre', transform(code, id) {
     const file = id.slice(id.indexOf('/src/') + 1);
     if (original && sources[file]) code = sources[file];
+    if (!original && id.endsWith('/hooks/usePackGeneration.js')) code = code.replace('const [generationRefusal, setGenerationRefusal] = useProjectScopedState(store.workEpochRef);', 'const [generationRefusal, setRefusal] = useProjectScopedState(store.workEpochRef); const setGenerationRefusal = value => { __refusal = value; setRefusal(value); };') + '\nexport let __refusal;';
     if (id.endsWith('/RenderQueuePanel/RenderQueuePanel.jsx')) code += '\nexport { JobCard };';
     if (id.endsWith('/common/AppModalPortal.jsx')) return 'import {createElement} from "react"; export function AppModalPortal({children}) {return createElement("div",null,children);}';
     return code;
@@ -61,8 +65,8 @@ test('Production : catalogue, source indépendante, mutation FR détectée et ex
       if (!['native.title.qualified', 'report.measurement.gain'].includes(key)) assert.notEqual(resources[lng].production[key], text, `${lng}:${key}`);
     }
     if (interpolated.has(key) || /_(one|many|other)$/.test(key)) continue;
-    if (Object.hasOwn(FILE_VERIFICATION_COPY, key)) {
-      assert.equal(text, FILE_VERIFICATION_COPY[key]);
+    if (Object.hasOwn(POST_BASE_COPY, key)) {
+      assert.equal(text, POST_BASE_COPY[key]);
       continue;
     }
     assert.ok(source.includes(text) || source.includes(text.replaceAll("'", "\\'")), `${key}: absent de git show BASE`);
@@ -201,7 +205,7 @@ test('Production : refus IPC typés et rejet sans valeur restent des refus dans 
   } finally { await current.close(); await original.close(); }
 });
 
-test('Production : vrais dialogues de garde génération, refus listés sans JSON et traduction à chaud', async () => {
+test('Production : gardes génération en notification (ancien dialogue de référence), refus listés sans JSON et traduction à chaud', async () => {
   const current = await server(); const original = await server(true);
   try {
     const { initializeI18n } = await current.ssrLoadModule('/src/i18n/index.js'); const engine = initializeI18n('fr');
@@ -215,7 +219,7 @@ test('Production : vrais dialogues de garde génération, refus listés sans JSO
         return null;
       }
       renderToStaticMarkup(React.createElement(I18nextProvider, { i18n: engine }, React.createElement(Capture)));
-      await api.handleGenerate(null, { skipMetadata: true }); return captured;
+      await api.handleGenerate(null, { skipMetadata: true }); return module.__refusal ?? captured;
     }
     for (const pending of [true, false]) {
       await engine.changeLanguage('fr');

@@ -13,6 +13,7 @@ export function DiagnosticSection({
 }) {
   const { t } = useTranslation('settings');
   const [copiedLogPath, setCopiedLogPath] = useState(null);
+  const [copyFailed, setCopyFailed] = useState(false);
   const [resolvedLogPath, setResolvedLogPath] = useState('');
 
   useEffect(() => {
@@ -26,7 +27,9 @@ export function DiagnosticSection({
 
   async function handleCopyLogPathClick() {
     if (!onCopyLogPath) return;
-    const file = await onCopyLogPath();
+    let file = null;
+    setCopyFailed(false);
+    try { file = await onCopyLogPath(); } catch { setCopyFailed(true); return; }
     if (file) {
       setCopiedLogPath(file);
       setTimeout(() => setCopiedLogPath(null), 2200);
@@ -54,6 +57,9 @@ export function DiagnosticSection({
             )}
             {copiedLogPath ? (
               <span style={{ color: 'var(--accent-2-text)', marginLeft: 6 }}>{t('settings:diagnostic.copied.badge')}</span>
+            ) : null}
+            {copyFailed ? (
+              <span className="diagnostic-copy-failed" role="status">{t('settings:diagnostic.copy.failed')}</span>
             ) : null}
           </div>
         </div>

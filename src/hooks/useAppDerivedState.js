@@ -123,6 +123,7 @@ export function useAppDerivedState({
     project: store.project,
     mediaLibraryPaths,
     mediaTags: store.mediaTags,
+    audioRecipes: store.audioRecipes,
     savedSnapshot: savedSnapshotRef.current,
     pristine: store.isPristine(),
   });

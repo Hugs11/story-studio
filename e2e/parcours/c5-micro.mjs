@@ -6,19 +6,18 @@
 // créé ; histoire dans l'arbre côté menus), est-il lisible par FFmpeg (durée
 // > 0), et reste-t-il résolu après fermeture propre + relance + réouverture ?
 //
-// Autonome, sans clic : la config e2e (`src-tauri/tauri.e2e.conf.json`) passe
-// à la WebView2 `--use-fake-ui-for-media-stream` (la demande d'accès micro est
-// acceptée sans boîte native) et `--use-fake-device-for-media-stream` (micro
-// factice, bip). Ces arguments n'existent que dans l'app e2e. La vraie boîte
-// d'autorisation Windows n'est donc PAS exercée ici : elle se vérifie à la main
-// dans la recette.
+// Autonome, sans clic : la capture est native (cpal), pas dans la WebView. Le binaire
+// e2e (identifiant `….e2e`, `src-tauri/tauri.e2e.conf.json`) remplace le micro par une
+// source synthétique (bip 440 Hz) ; elle n'existe dans aucun paquet livré. La vraie
+// boîte d'autorisation du système n'est donc PAS exercée ici : elle se vérifie à la
+// main dans la recette. La prise est un FLAC 16 bits mono (et non plus un WebM).
 //
 // `node e2e/run.mjs c5-micro allow`  : cas 1-4, un seul profil (fresh la
 //   première fois seulement). Sans autorisation sous 20 s : échec.
 // `node e2e/run.mjs c5-micro refuse` : contre-épreuve, profil NEUF
-//   (fresh:true) ; le refus est simulé (`getUserMedia` rejeté en
-//   NotAllowedError), car l'acceptation automatique ne se laisse pas
-//   contredire par CDP. Il vérifie la réaction de l'app, pas la boîte native.
+//   (fresh:true) ; le refus est demandé à la source native du binaire e2e par
+//   `SS_E2E_MICROPHONE=denied` (posée avant le lancement). Il vérifie la réaction
+//   de l'app, pas la boîte native.
 //
 // Le geste « Éditeur simplifié » n'est pas couvert : `canRecord` y vaut
 // `canImportStories`, faux pour un projet mono-histoire
@@ -48,7 +47,9 @@ function sessionsDir() {
 // relever.
 function findRecordedFile(diff, expectedName) {
   const needle = expectedName?.toLowerCase();
-  return diff.added.find((p) => p.toLowerCase().includes('enregistrements')
+  // Les fichiers de travail de la prise (`.prise-*.ssrec`, `.prise-*.flac.part`) ne sont pas la livraison.
+  return diff.added.find((p) => !p.split(/[\\/]/).pop().startsWith('.prise-')
+    && p.toLowerCase().includes('enregistrements')
     && (!needle || p.toLowerCase().includes(needle)));
 }
 
@@ -73,6 +74,8 @@ async function checkLanded(ctx, label, snapshots, fileName) {
       ctx.check(`${label} fichier produit trouvé dans « ${name} » (inventoryDiff)`, true, { root: dir, added: diff.added });
       ctx.check(`${label} lisible par FFmpeg`, probe.readable, probe);
       ctx.check(`${label} durée > 0`, (probe.durationSec ?? 0) > 0, probe);
+      // Changement voulu : la prise est un FLAC (le moteur natif l'écrit), plus un WebM.
+      ctx.check(`${label} fichier au format FLAC (.flac)`, abs.toLowerCase().endsWith('.flac'), { abs });
       return { landedIn: name, path: abs, probe };
     }
   }
@@ -81,6 +84,8 @@ async function checkLanded(ctx, label, snapshots, fileName) {
 }
 
 async function runAllow() {
+  // Source synthétique acceptée : aucun refus demandé au binaire e2e.
+  delete process.env.SS_E2E_MICROPHONE;
   const ctx = createRun('c5-micro-allow');
   const workspaceDir = ctx.dir('workspace'); // workspace configuré : reçoit les prises d'un projet enregistré
   const allFaults = [];
@@ -275,23 +280,23 @@ async function runAllow() {
 }
 
 // Contre-épreuve : profil NEUF (fresh:true) pour être certain qu'aucune
-// autorisation n'a déjà été accordée, puis refus simulé côté API.
+// autorisation n'a déjà été accordée, puis refus demandé à la source native.
 async function runRefuse() {
   const ctx = createRun('c5-micro-refuse');
   const workspaceDir = ctx.dir('workspace');
   const check = (msg, ok, detail) => ctx.check(msg, ok, detail);
-  const app = await launchApp({ runDir: ctx.runDir, fresh: true, workspaceDir });
+  // Le refus est posé à la frontière native : le binaire e2e (et lui seul) lit cette
+  // variable à son démarrage et remplace le micro par une source qui refuse l'accès,
+  // comme le fait le système quand l'utilisateur clique « Refuser ».
+  process.env.SS_E2E_MICROPHONE = 'denied';
+  let app;
+  try {
+    app = await launchApp({ runDir: ctx.runDir, fresh: true, workspaceDir });
+  } finally {
+    delete process.env.SS_E2E_MICROPHONE;
+  }
   const { page, events } = app;
   try {
-    // L'argument d'acceptation automatique l'emporte sur `Browser.setPermission`
-    // (essayé : la demande reste accordée). Le refus est donc simulé au niveau
-    // de l'API : `getUserMedia` rejette comme le fait WebView2 quand
-    // l'utilisateur clique « Refuser » (NotAllowedError).
-    await page.evaluate(() => {
-      navigator.mediaDevices.getUserMedia = () => Promise.reject(
-        new DOMException('Permission denied', 'NotAllowedError'),
-      );
-    });
     await newProject(page, 'advanced');
     await waitForGraphReady(page);
     await ctx.shot(page, '01-avant-refus');

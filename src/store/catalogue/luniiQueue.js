@@ -1,5 +1,18 @@
 // Session-only queues: reports outlive device cards and screen subscriptions.
 const sessions = new WeakMap();
+export function subscribeLuniiQueue(api, listener) {
+  const session = luniiQueueSession(api);
+  let previous = session.entries;
+  const onChange = () => {
+    const current = session.entries;
+    const before = previous;
+    previous = current;
+    listener(before, current);
+  };
+  session.listeners.add(onChange);
+  return () => session.listeners.delete(onChange);
+}
+
 export function luniiQueueSession(key) {
   if (!sessions.has(key)) sessions.set(key, { entries: {}, listeners: new Set() });
   return sessions.get(key);

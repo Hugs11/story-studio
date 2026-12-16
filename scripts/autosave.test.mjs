@@ -49,7 +49,8 @@ test('a completed save only resynchronizes the exact input still current in memo
 test('un chemin existant ne peut pas être écrasé par un état sans projet ouvert', () => {
   assert.throws(
     () => assertProjectCanSaveInPlace({ projectType: null, rootEntries: [] }, 'D:/projets/valide.mbah'),
-    /fichier existant a été conservé/,
+    (error) => error.message === 'SAVE_NO_OPEN_PROJECT'
+      && error.presentationRef.key === 'production:save.error.noProject',
   );
   assert.doesNotThrow(() => assertProjectCanSaveInPlace({ projectType: 'pack' }, 'D:/projets/valide.mbah'));
   assert.doesNotThrow(() => assertProjectCanSaveInPlace({ projectType: null }, null));

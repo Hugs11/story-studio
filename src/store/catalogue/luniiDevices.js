@@ -1,5 +1,6 @@
 import { createLuniiQueue, luniiQueueSession } from './luniiQueue.js';
 import { queueSendInterruption, sendReport, sendTerminal } from './luniiSend.js';
+import { verifiedTransferCount } from './luniiTransferOutcome.js';
 import { KEYS, read, write } from '../persistentSettings.js';
 import { generateConventionName } from '../../utils/packConvention.js';
 import { cardTitle } from './entryModel.js';
@@ -59,6 +60,9 @@ export function createLuniiDevices(api, settings = { read, write }, timers = glo
   let stopListening;
   let stopCatalogueListening;
   let watchSession;
+  // The session keeps watching after the screen closes; only the Catalogue
+  // owns automatic card synchronization. Editor discovery and mounting only read.
+  let catalogueActive = false;
   const ejecting = new Set();
   // Ejections asked while writes run: done once the queue is empty and the engine let the Lunii go.
   const ejectWaits = new Set();
@@ -89,14 +93,16 @@ export function createLuniiDevices(api, settings = { read, write }, timers = glo
     const token = {};
     requests.set(id, token);
     supersede(id);
-    update(id, { state: 'opening' });
+    update(id, { state: 'opening', mounting: open });
     try {
-      const detail = await api[open ? 'open' : 'inspect'](id);
-      if (!stopped && requests.get(id) === token) { update(id, { ...detail, inspected: true }); if (!state.mutationError) publish({ error: null }); }
+      const readOnly = !catalogueActive;
+      const detail = await api[open ? 'open' : 'inspect'](id, { readOnly });
+      if (!stopped && requests.get(id) === token) { update(id, { ...detail, inspected: true, catalogueInspected: !readOnly }); if (!state.mutationError) publish({ error: null }); }
     } catch (error) {
       if (!stopped && requests.get(id) === token) {
         update(id, { state: open ? 'detected' : 'readOnly', inspected: false });
         publish({ error });
+        return { error };
       }
     } finally { if (requests.get(id) === token) requests.delete(id); flushReread(id); void settleEject(id); }
   }
@@ -154,14 +160,15 @@ export function createLuniiDevices(api, settings = { read, write }, timers = glo
       if (['disconnected', 'ejected'].includes(summary.state) && old?.state !== summary.state) { queue.disconnect(summary.id); ejectWaits.delete(summary.id); }
       if (departures.has(summary.id)) { timers.clearTimeout(departures.get(summary.id)); departures.delete(summary.id); }
       const fresh = !old || old.state === 'disconnected';
-      const coldRead = summary.state === 'ready' && !summary.busy && (fresh || (!old.inspected && old.state !== 'opening') || old.busy || old.state === 'detected' || old.state === 'ejected');
+      // A passive editor read must not consume the Catalogue's first card sync.
+      const coldRead = summary.state === 'ready' && !summary.busy && (fresh || (!old.inspected && old.state !== 'opening') || (catalogueActive && !old.catalogueInspected && old.state !== 'opening') || old.busy || old.state === 'detected' || old.state === 'ejected');
       // D43: an official cover was kept since the last read; reread without hiding the list.
       const coversRead = !coldRead && summary.state === 'ready' && !summary.busy && !!old?.inspected && summary.covers !== undefined && old.covers !== undefined && summary.covers !== old.covers;
       const needsRead = coldRead || coversRead;
       // A cover kept while the first read is still running: read again once it ends.
       if (!coldRead && !coversRead && summary.state === 'ready' && !summary.busy && summary.covers !== undefined && old?.covers !== undefined && summary.covers !== old.covers && (requests.has(summary.id) || writing.has(summary.id) || ejecting.has(summary.id))) rereads.add(summary.id);
       if (needsRead && !ejecting.has(summary.id) && !writing.has(summary.id)) { refresh.push(summary.id); if (coversRead) quiet.add(summary.id); }
-      return { stories: [], orphans: [], banner: [], ...old, ...summary, ejectPending: ejectWaits.has(summary.id), busy: summary.busy || ejecting.has(summary.id) || writing.has(summary.id), state: summary.state === 'ready' && old && (!coldRead || ejecting.has(summary.id) || writing.has(summary.id)) ? old.state : summary.state };
+      return { stories: [], orphans: [], banner: [], ...old, ...summary, ejectPending: ejectWaits.has(summary.id), busy: summary.busy || ejecting.has(summary.id) || writing.has(summary.id), state: requests.has(summary.id) && summary.state === 'detected' ? 'opening' : summary.state === 'ready' && old && (!coldRead || ejecting.has(summary.id) || writing.has(summary.id)) ? old.state : summary.state };
     });
     for (const old of previous.filter(d => !ids.has(d.id))) {
       requests.delete(old.id);
@@ -191,7 +198,7 @@ export function createLuniiDevices(api, settings = { read, write }, timers = glo
     if (!next.some(d => d.id === state.activeLuniiId)) selectDevice(next[0]?.id ?? null);
     const added = previous.length ? next.find(d => !previous.some(p => p.id === d.id)) : null;
     if (added) selectDevice(added.id);
-    if (!next.some(d => d.id === state.activeLuniiId && ['ready', 'readOnly', 'damaged'].includes(d.state)) && state.selection.side === 'lunii') publish({ selection: sideSelection('lunii', []) });
+    if (!next.some(d => d.id === state.activeLuniiId && ['ready', 'readOnly', 'damaged', 'replacementPending'].includes(d.state)) && state.selection.side === 'lunii') publish({ selection: sideSelection('lunii', []) });
     for (const id of refresh) void (quiet.has(id) ? quietInspect(id) : inspect(id));
   }
   async function poll() {
@@ -297,7 +304,7 @@ export function createLuniiDevices(api, settings = { read, write }, timers = glo
       const showingKey = method === 'hide' && args[1] === false ? args[0] : null;
       update(id, { busy: true, sending: method === 'send', pendingKeys: entry.keys });
       publish({ conflictKey: null, conflictDeviceId: null });
-      let result, failure;
+      let result, failure, transferCount;
       let reportOnly = false;
       try {
         if (method === 'send') result = await bounded(id, payload.run(state.luniiDevices.find(device => device.id === id), entry.id));
@@ -306,6 +313,8 @@ export function createLuniiDevices(api, settings = { read, write }, timers = glo
           rememberRepatriationTitle(requestId, entry.title || null);
           const workspace = await payload.workspace;
           result = await bounded(id, api.repatriate(id, entry.keys[0], requestId, workspace, payload.archiveName));
+          // Its engine bilan is then told by the queue report only (one bilan per failed repatriation).
+          if (result?.operationId) entry.operationId = result.operationId;
         } else if (method === 'reorder' && !Array.isArray(args[0])) {
           const device = state.luniiDevices.find(device => device.id === id);
           const { rowKey, index, delta } = args[0];
@@ -315,8 +324,11 @@ export function createLuniiDevices(api, settings = { read, write }, timers = glo
           result = await bounded(id, api.reorder(id, order));
         } else if (method === 'orphan') result = await bounded(id, api.orphan(args[0]));
         else result = await bounded(id, api[method](id, ...(method === 'remove' ? [entry.keys] : args)),
-          LUNII_COMMAND_LIMIT_MS + (PER_STORY_COMMANDS.includes(method) ? entry.keys.length * LUNII_COMMAND_PER_STORY_MS : 0));
+          ['resumeReplacement', 'releaseQuarantines'].includes(method) ? LUNII_OPERATION_SILENCE_MS
+            : LUNII_COMMAND_LIMIT_MS + (PER_STORY_COMMANDS.includes(method) ? entry.keys.length * LUNII_COMMAND_PER_STORY_MS : 0));
         const snapshot = await waitOperation(id, method === 'send' ? result?.receipt : result, payload.snapshot);
+        transferCount = verifiedTransferCount(method, snapshot, result?.context);
+        if (method === 'send' && snapshot) entry.updatedCount = snapshot.result?.stories?.filter(item => item.step === 'updated').length ?? 0;
         if (snapshot) {
           if (method === 'send' && result?.context?.queueEntryId === entry.id) {
             const interrupted = queueSendInterruption(result.context, snapshot);
@@ -325,15 +337,23 @@ export function createLuniiDevices(api, settings = { read, write }, timers = glo
           const items = snapshot.result?.stories ?? [];
           const broken = items.find(item => item.deviceFault === true);
           const failed = items.find(item => ['failed', 'refused', 'interrupted', 'notStarted'].includes(item.step));
-          if (broken || failed || ['failed', 'cancelled'].includes(snapshot.status)) {
+          if (broken || failed || (snapshot.status === 'failed' || (snapshot.status === 'cancelled' && !items.some(item => item.step === 'updated')))) {
             reportOnly = ['send', 'repatriate'].includes(method);
+            const culprit = broken ?? failed;
+            entry.failureReplacement = Boolean(culprit ? entry.items?.find(item => item.exemplarId === culprit.exemplarId)?.replacement : entry.items?.length === 1 && entry.items[0].replacement);
             throw { ...(broken?.reason ?? failed?.reason ?? snapshot.error ?? { code: 'STORYTELLER_WRITE_FAILED', params: {} }), deviceFault: !!broken || snapshot.error?.deviceFault === true };
           }
         }
         if (method !== 'send' && method !== 'repatriate' && result) acceptMutationDevice(id, result.device ?? result);
-        const repair = result?.outcomes?.find(o => o.status === 'repaired' || o.status === 'repairedNotDurable');
+        // A non-durable repair is reported by the write error below, without a success notice.
+        const repair = result?.outcomes?.find(o => o.status === 'repaired');
+        const freed = result?.outcomes?.find(o => o.status === 'quarantinesReleased');
+        if (freed?.deleted) publish({ notice: { key: freed.retained ? 'catalogue:lunii.quarantine.resultRetained' : 'catalogue:lunii.quarantine.result', params: { count: freed.deleted, retained: freed.retained } } });
+        if (freed && !freed.deleted) publish({ notice: { key: 'catalogue:lunii.quarantine.unchanged', params: {} } });
         if (repair) publish({ notice: { key: 'catalogue:lunii.repairResult', params: { kept: repair.kept, removed: repair.removed.length + (repair.truncated ? 1 : 0), orphans: result.device.orphans.length } } });
-        const warning = result?.outcomes?.some(o => !['complete', 'repaired'].includes(o.status));
+        // The queue report already carries the write error for this partial repair.
+        if (result?.outcomes?.some(o => o.status === 'repairedNotDurable')) reportOnly = true;
+        const warning = result?.outcomes?.some(o => !['complete', 'repaired', 'quarantinesReleased'].includes(o.status));
         if (warning) throw { code: method.startsWith('hide') ? 'STORYTELLER_STORY_PARKING_FAILED' : 'STORYTELLER_DEVICE_WRITE_FAILED', params: {} };
       } catch (error) { failure = error; }
       // Even a rejected command can have committed part of its write.
@@ -353,9 +373,13 @@ export function createLuniiDevices(api, settings = { read, write }, timers = glo
         const conflict = showingKey !== null && envelope.code === 'STORYTELLER_STORY_DUPLICATE' && envelope.params?.position == null;
         const current = state.luniiDevices.find(d => d.id === id);
         const key = conflict ? current?.orphans.find(o => !o.parked && o.key.toLowerCase() === showingKey.replaceAll('-', '').slice(-8).toLowerCase())?.key : null;
-        if (!reportOnly || failure.deviceFault) publish({ error, errorQueueEntryId: entry.sendInterruption ? entry.id : null, mutationError: true, conflictKey: key ?? null, conflictDeviceId: key ? id : null });
+        // A refused single replacement is told once, by the queue report.
+        if (!reportOnly || failure.deviceFault) publish({ error, errorQueueEntryId: entry.sendInterruption || (reportOnly && entry.failureReplacement && entry.items?.length === 1) ? entry.id : null, mutationError: true, conflictKey: key ?? null, conflictDeviceId: key ? id : null });
 
         throw failure;
+      }
+      if (transferCount && state.luniiDevices.some(device => device.id === id && !['disconnected', 'ejected'].includes(device.state))) {
+        entry.transferCount = transferCount;
       }
       return method === 'send' ? result?.context : result;
     },
@@ -426,6 +450,27 @@ export function createLuniiDevices(api, settings = { read, write }, timers = glo
     if (refusal) { publish({ error: { code: refusal, params: {} }, mutationError: true }); return null; }
     return queue.enqueue(id, { kind: 'send', deviceName: state.luniiDevices.find(d => d.id === id)?.name ?? null, ...context, run, settled, snapshot });
   }
+  // A read made outside the store (the mirror of a send) holds the engine reservation while it runs: an
+  // inventory taken meanwhile says `busy`, kept until the next poll, which then rereads the device. Before
+  // launching a send after such a read, read the inventory again and wait for that reread (bounded) instead
+  // of refusing on a stale flag. The queue's writes, an ejection and a reservation that lasts keep their refusal.
+  async function awaitReadRelease(id, sleep = pause) {
+    if (!api.list) return;
+    for (let attempt = 0; attempt < 40 && !stopped; attempt += 1) {
+      const device = state.luniiDevices.find(d => d.id === id);
+      if (!device || device.queueActive || writing.has(id) || ejecting.has(id)) return;
+      if (device.busy) {
+        let inventory;
+        try { inventory = await api.list(); } catch { return; }
+        if (stopped) return;
+        reconcile(inventory);
+        if (inventory.some(d => d.id === id && d.busy)) { await sleep(100); continue; }
+      }
+      const now = state.luniiDevices.find(d => d.id === id);
+      if (!requests.has(id) && now?.state !== 'opening') return;
+      await sleep(100);
+    }
+  }
   // A send holds the device like a write: no automatic read until it settles.
   function beginSend(id) {
     const device = state.luniiDevices.find(d => d.id === id);
@@ -459,7 +504,7 @@ export function createLuniiDevices(api, settings = { read, write }, timers = glo
     finally { writing.delete(id); update(id, { busy: false, sending: false }); flushReread(id); }
   }
   return {
-    mutate, beginSend, endSend, enqueueSend,
+    mutate, beginSend, endSend, enqueueSend, awaitReadRelease,
     cancel: id => queue.cancel(id), queued: () => queue.queued(), cancelQueued: deviceId => queue.cancelQueued(deviceId),
     ejectWhenIdle, cancelEjectWait: dropEjectWait,
     getQueueReport: () => queue.getSnapshot(),
@@ -470,6 +515,8 @@ export function createLuniiDevices(api, settings = { read, write }, timers = glo
     getSnapshot: () => state,
     subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener); },
     reconcile, poll, inspect, selectDevice,
+    setCatalogueActive(value) { catalogueActive = value; if (value) void poll(); },
+    isCatalogueActive: () => catalogueActive,
     select: (side, ids) => publish({ selection: sideSelection(side, ids) }),
     collapse: value => {
       if (value && state.luniiDevices.some(d => d.state === 'ejected' && d.gone)) {
@@ -496,10 +543,12 @@ export function createLuniiDevices(api, settings = { read, write }, timers = glo
 
 export function luniiWriteRefusal(device, method) {
   if (!device || ['disconnected', 'ejected'].includes(device.state)) return 'STORYTELLER_DEVICE_GONE';
+  if (method === 'releaseQuarantines' && device.busy) return 'STORYTELLER_DEVICE_BUSY';
   if ((device.busy && !device.queueActive) || device.state === 'opening') return 'STORYTELLER_DEVICE_BUSY';
   if (method === 'repatriateMany') return null;
   if (device.readOnlyReason === 'volume') return 'STORYTELLER_VOLUME_READ_ONLY';
   if (device.state === 'readOnly' || device.banner?.includes('readOnly')) return 'STORYTELLER_READ_ONLY';
+  if (device.replacementPending || device.state === 'replacementPending') return method === 'resumeReplacement' ? null : 'STORYTELLER_REPLACEMENT_PENDING';
   if (device.state === 'damaged' && method !== 'repair') return 'STORYTELLER_PLAYLIST_DAMAGED';
   if (!['ready', 'damaged'].includes(device.state)) return 'STORYTELLER_READ_ONLY';
   return null;
@@ -558,8 +607,8 @@ export function steppedKeys(stories, selected, delta) {
 }
 
 /**
- * Stories and orphans linked to a catalogue card carry the card's name (same function as the card),
- * so panel, banner, confirmations, queue and bilan name them alike. A story the device does not
+ * Stories and orphans linked to a catalogue card that the device gives no name carry the card's name
+ * (same function as the card), so panel, banner, confirmations, queue and bilan name them alike. A story the device does not
  * know (`unknown`) keeps its own name: it stays nameable, and a renaming shows.
  */
 export function withCardTitles(devices, cards) {
@@ -568,9 +617,13 @@ export function withCardTitles(devices, cards) {
   const named = story => {
     const card = story.catalogueFicheId && story.kind !== 'unknown' ? byId.get(story.catalogueFicheId) : null;
     if (!card) return story;
-    // A card without a title leaves the device's own name: the same name everywhere.
+    // The name the device carries (read at each connection, whatever the profile) is the shown one:
+    // a catalogue rename reaches it through the synchronisation, never by masking a newer device name.
+    // An official story has no such trace: its device name comes from the local Lunii base, so the card's name wins.
+    if (story.kind !== 'official' && story.title?.trim()) return story;
+    // Without a device name, the card's: the same name everywhere. A card without a title leaves none.
     const title = cardTitle(card)?.trim();
-    return !title || title === story.title ? story : { ...story, title };
+    return title ? { ...story, title } : story;
   };
   return devices.map(device => ({ ...device, stories: (device.stories ?? []).map(named), orphans: (device.orphans ?? []).map(named) }));
 }

@@ -16,6 +16,8 @@ use std::time::Duration;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
+use crate::support::media_formats::audio_extension_for_mime;
+
 use crate::support::network::http_client;
 use crate::support::paths::path_for_frontend;
 
@@ -415,13 +417,7 @@ fn node_image(node: &roxmltree::Node) -> Option<String> {
 fn extension_for(content_type: Option<&str>, url: &reqwest::Url) -> String {
     if let Some(ct) = content_type {
         let mapped = match ct {
-            "audio/mpeg" | "audio/mp3" => Some("mp3"),
-            "audio/mp4" | "audio/x-m4a" | "audio/m4a" => Some("m4a"),
-            "audio/aac" => Some("aac"),
-            "audio/ogg" | "application/ogg" => Some("ogg"),
-            "audio/wav" | "audio/x-wav" | "audio/wave" => Some("wav"),
-            "audio/flac" | "audio/x-flac" => Some("flac"),
-            "audio/webm" | "video/webm" => Some("webm"),
+            _ if audio_extension_for_mime(ct).is_some() => audio_extension_for_mime(ct),
             "image/jpeg" => Some("jpg"),
             "image/png" => Some("png"),
             "image/webp" => Some("webp"),

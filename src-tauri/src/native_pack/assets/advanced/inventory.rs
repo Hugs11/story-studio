@@ -15,23 +15,25 @@
 
 use crate::support::user_message::{codes, UserMessage};
 use std::fs::{self, File};
-use std::io::{Read, Write};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
-use std::sync::atomic::AtomicBool;
-use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 
 use crate::native_pack::persistence::AdvancedMediaBinding;
+use crate::native_pack::ExecutorOutputs;
 use crate::native_pack::StoryDocument;
 use crate::services::project_files::validate_existing_file_path;
+use crate::support::audio_norm::analysis::Decodability;
 
+use super::super::audio::{id3v2_end, mpeg_audio_span};
 use super::super::parallel::partition_map_parallel;
+use super::super::sound_facts::{analyze_sound, FactsError, SoundSettings, SoundSource};
 use super::format::{
     detect_audio_container, image_format_label, parse_mpeg_frame_header, studio_image_extension,
     MpegFrameHeader,
 };
-use super::probe::{classify, decode_probe, ToolOperation};
+use super::plan::{facts_failure, rejection};
 use super::workspace::{AdvancedWorkspace, WorkspaceError};
 use super::{MediaCause, MediaKind, MediaUnavailable};
 
@@ -60,6 +62,9 @@ pub(crate) struct InventoriedMedia {
     pub(crate) mpeg_header: Option<MpegFrameHeader>,
     /// Dimensions et extension d'archive d'une image décodée.
     pub(crate) image_facts: Option<ImageFacts>,
+    /// Son écrit par l'exécuteur de cette génération (empreinte connue) dont les trames
+    /// tiennent sur la Lunii : inventorié sans analyse, et copié par le plan neutre.
+    pub(crate) from_executor: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -107,16 +112,31 @@ pub(crate) fn media_destinations(document: &StoryDocument) -> Vec<MediaDestinati
     destinations
 }
 
-/// Résout, copie et valide chaque référence du document.
+/// Résout, copie et valide chaque référence du document (contexte d'analyse
+/// neuf, réglages par défaut).
 #[cfg(test)]
 pub(crate) fn inventory_media(
     document: &StoryDocument,
     bindings: &[AdvancedMediaBinding],
     workspace: &AdvancedWorkspace,
     ffmpeg: &Path,
-    deadline: Duration,
+    deadline: std::time::Duration,
 ) -> Result<Vec<InventoriedMedia>, InventoryError> {
-    inventory_media_with_cancel(document, bindings, workspace, ffmpeg, deadline, None)
+    let ctx = crate::support::audio_norm::analysis::AnalysisContext::new(ffmpeg.to_path_buf());
+    let options = super::plan::AdvancedAudioOptions::default();
+    let sound = super::sound_settings(
+        &ctx,
+        &super::plan::AudioPlanOptions::ordinary(&options),
+        deadline,
+    );
+    inventory_media_with_cancel(
+        document,
+        bindings,
+        workspace,
+        &sound,
+        &ExecutorOutputs::none(),
+        &|| false,
+    )
 }
 
 /// On cancellation, no partial inventory is used: the preparation checks the
@@ -125,9 +145,9 @@ pub(crate) fn inventory_media_with_cancel(
     document: &StoryDocument,
     bindings: &[AdvancedMediaBinding],
     workspace: &AdvancedWorkspace,
-    ffmpeg: &Path,
-    deadline: Duration,
-    cancel: Option<&AtomicBool>,
+    sound: &SoundSettings<'_>,
+    outputs: &ExecutorOutputs,
+    cancel: &(dyn Fn() -> bool + Sync),
 ) -> Result<Vec<InventoriedMedia>, InventoryError> {
     let destinations = media_destinations(document);
     let mut ordered_refs: Vec<&str> = Vec::new();
@@ -161,7 +181,7 @@ pub(crate) fn inventory_media_with_cancel(
     // elle lit **son** fichier source et écrit **son** instantané, à une adresse
     // dérivée de son propre contenu. Deux références ne peuvent pas se gêner.
     let (snapshots, resolution_failures) = partition_map_parallel(&ordered_refs, |asset_ref| {
-        if super::is_cancelled(cancel) {
+        if cancel() {
             return Ok(None);
         }
         let kind = destinations
@@ -171,7 +191,7 @@ pub(crate) fn inventory_media_with_cancel(
             .expect("une référence vient d'une destination");
         resolve_and_snapshot(asset_ref, kind, bindings, workspace).map(Some)
     });
-    if super::is_cancelled(cancel) {
+    if cancel() {
         return Ok(Vec::new());
     }
     let snapshots: Vec<_> = snapshots.into_iter().flatten().collect();
@@ -204,12 +224,12 @@ pub(crate) fn inventory_media_with_cancel(
     // **décodant le média jusqu'au bout**. Une centaine de médias, c'est une
     // centaine de décodages — qui n'ont aucune raison de s'attendre.
     let (inventoried, invalid) = partition_map_parallel(&snapshots, |snapshot| {
-        if super::is_cancelled(cancel) {
+        if cancel() {
             return Ok(None);
         }
-        validate_snapshot(snapshot.clone(), workspace, ffmpeg, deadline).map(Some)
+        validate_snapshot(snapshot.clone(), workspace, sound, outputs, cancel)
     });
-    if super::is_cancelled(cancel) {
+    if cancel() {
         return Ok(Vec::new());
     }
     if !invalid.is_empty() {
@@ -348,7 +368,7 @@ fn resolve_and_snapshot(
     })
 }
 
-enum CopyFailure {
+pub(crate) enum CopyFailure {
     Read(String),
     Write(WorkspaceError),
 }
@@ -358,7 +378,10 @@ enum CopyFailure {
 /// Une lecture source refusée est un défaut du média (`read-denied`) ; une
 /// écriture locale qui échoue est une panne de notre espace de travail
 /// (`output-write`). Les deux ne doivent jamais être confondues.
-fn copy_and_hash(source: &Path, destination: &Path) -> Result<(String, u64), CopyFailure> {
+pub(crate) fn copy_and_hash(
+    source: &Path,
+    destination: &Path,
+) -> Result<(String, u64), CopyFailure> {
     let mut input = File::open(source).map_err(|error| CopyFailure::Read(error.to_string()))?;
     let mut output = File::create(destination).map_err(|error| {
         CopyFailure::Write(WorkspaceError {
@@ -397,9 +420,10 @@ fn copy_and_hash(source: &Path, destination: &Path) -> Result<(String, u64), Cop
 fn validate_snapshot(
     snapshot: SnapshotedMedia,
     workspace: &AdvancedWorkspace,
-    ffmpeg: &Path,
-    deadline: Duration,
-) -> Result<InventoriedMedia, MediaUnavailable> {
+    sound: &SoundSettings<'_>,
+    outputs: &ExecutorOutputs,
+    cancel: &(dyn Fn() -> bool + Sync),
+) -> Result<Option<InventoriedMedia>, MediaUnavailable> {
     let path = workspace.snapshot_path(&snapshot.snapshot_sha256);
     let refuse = |cause: MediaCause, detail: String| MediaUnavailable {
         asset_ref: snapshot.asset_ref.clone(),
@@ -417,20 +441,58 @@ fn validate_snapshot(
             let head = read_head(&path, 1024 * 1024)
                 .map_err(|error| refuse(MediaCause::ReadDenied, error.to_string()))?;
             let container = detect_audio_container(&head);
-            let mpeg_header = parse_mpeg_frame_header(&head);
+            // Même départ que la règle de copie (`mpeg_audio_span`) : un ID3v2 de tête qui dépasse
+            // la fenêtre lue (pochette) est sauté, il ne cache pas les trames.
+            let mpeg_header = mpeg_header_of(&path, &head);
 
-            let run = decode_probe(ffmpeg, &path, deadline);
-            if let Some(cause) =
-                classify(ToolOperation::Validation, &run.outcome, run.produced_data())
+            // Octets écrits par l'exécuteur de cette génération : le décodage de contrôle ne
+            // dirait rien de plus. La lecture des trames, elle, reste faite (prédicat). Une
+            // erreur de lecture ou un prédicat faux suit le chemin ordinaire.
+            if outputs.contains(&snapshot.snapshot_sha256)
+                && frames_fit_device(&path).unwrap_or(false)
             {
-                return Err(refuse(cause, run.detail()));
+                let detected_source_format = match mpeg_header {
+                    Some(header) => format!("{}/{}", container.label(), header.label()),
+                    None => container.label().to_string(),
+                };
+                return Ok(Some(InventoriedMedia {
+                    asset_ref: snapshot.asset_ref,
+                    kind: snapshot.kind,
+                    source_path: snapshot.source_path,
+                    source_bytes: snapshot.source_bytes,
+                    snapshot_sha256: snapshot.snapshot_sha256,
+                    detected_source_format,
+                    mpeg_header,
+                    image_facts: None,
+                    from_executor: true,
+                }));
+            }
+
+            // La décodabilité vient de la passe A de l'analyse, qui mesure en même
+            // temps ce que le plan lira (bords) : une seule lecture du son.
+            let source = SoundSource {
+                settings: sound,
+                snapshot: &path,
+                sha256_hex: &snapshot.snapshot_sha256,
+            };
+            let analysis = match analyze_sound(&source, cancel) {
+                Ok(analysis) => analysis,
+                Err(FactsError::Cancelled) => return Ok(None),
+                Err(error) => {
+                    let failure = facts_failure(error).expect("une erreur d'outil a une cause");
+                    return Err(refuse(failure.cause, failure.detail));
+                }
+            };
+            if let Decodability::Rejected { permissive } = &analysis.decodability {
+                let failure = rejection(permissive);
+                return Err(refuse(failure.cause, failure.detail));
             }
 
             let detected_source_format = match mpeg_header {
                 Some(header) => format!("{}/{}", container.label(), header.label()),
                 None => container.label().to_string(),
             };
-            Ok(InventoriedMedia {
+            Ok(Some(InventoriedMedia {
                 asset_ref: snapshot.asset_ref,
                 kind: snapshot.kind,
                 source_path: snapshot.source_path,
@@ -439,7 +501,8 @@ fn validate_snapshot(
                 detected_source_format,
                 mpeg_header,
                 image_facts: None,
-            })
+                from_executor: false,
+            }))
         }
         MediaKind::Image => {
             let bytes = fs::read(&path)
@@ -458,7 +521,7 @@ fn validate_snapshot(
                 ));
             }
             let detected_source_format = format.map(image_format_label).unwrap_or("unknown");
-            Ok(InventoriedMedia {
+            Ok(Some(InventoriedMedia {
                 asset_ref: snapshot.asset_ref,
                 kind: snapshot.kind,
                 source_path: snapshot.source_path,
@@ -471,13 +534,43 @@ fn validate_snapshot(
                     height,
                     studio_extension: format.and_then(studio_image_extension),
                 }),
-            })
+                from_executor: false,
+            }))
         }
     }
 }
 
+/// En-tête de la première trame MPEG d'un son, lu comme l'inventaire le fait : dans la
+/// fenêtre de tête `head`, sinon après un ID3v2 de tête qui la dépasse (pochette).
+fn mpeg_header_of(path: &Path, head: &[u8]) -> Option<MpegFrameHeader> {
+    parse_mpeg_frame_header(head).or_else(|| {
+        let from = u64::try_from(id3v2_end(head)?).ok()?;
+        (from > head.len() as u64)
+            .then(|| read_head_at(path, from, 1024 * 1024).ok())
+            .flatten()
+            .and_then(|window| parse_mpeg_frame_header(&window))
+    })
+}
+
+/// Les trames de ce son tiennent-elles sur la Lunii sans conversion ? Deux lectures pures,
+/// sans ffmpeg : un en-tête MPEG en tête (comme l'inventaire), et une zone de trames
+/// toutes MPEG-1 couche III mono 44,1 kHz (`mpeg_audio_span`, la règle de copie). Ne dit
+/// rien de la décodabilité : un MP3 abîmé aux en-têtes conformes passe ce prédicat.
+pub(crate) fn frames_fit_device(path: &Path) -> std::io::Result<bool> {
+    let head = read_head(path, 1024 * 1024)?;
+    if mpeg_header_of(path, &head).is_none() {
+        return Ok(false);
+    }
+    Ok(mpeg_audio_span(path)?.is_some_and(|span| !span.is_empty()))
+}
+
 fn read_head(path: &Path, max: usize) -> std::io::Result<Vec<u8>> {
+    read_head_at(path, 0, max)
+}
+
+fn read_head_at(path: &Path, from: u64, max: usize) -> std::io::Result<Vec<u8>> {
     let mut file = File::open(path)?;
+    file.seek(SeekFrom::Start(from))?;
     let mut buffer = vec![0_u8; max];
     let mut filled = 0;
     while filled < max {

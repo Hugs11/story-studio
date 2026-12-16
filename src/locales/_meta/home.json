@@ -2434,5 +2434,49 @@
       "sourceHash": "2a53791f1359",
       "status": "ai-reviewed"
     }
+  },
+  "packName.send.action": {
+    "context": "Fiche du pack ouverte au premier envoi depuis un éditeur : bouton principal, applique la fiche puis envoie l’histoire sur la Lunii (remplace « Appliquer & générer »). Même libellé que le bouton de la barre d’outils.",
+    "en": {
+      "sourceHash": "09a34a6dd5d0",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "09a34a6dd5d0",
+      "status": "ai-reviewed"
+    }
+  },
+  "packName.send.missingTitle": {
+    "context": "Infobulle du bouton « Envoyer sur la Lunii » de la fiche du pack quand le titre est vide (vidé s’il n’était qu’un nom par défaut) : le titre devient le nom sur la Lunii.",
+    "en": {
+      "sourceHash": "88abfec3f84e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "88abfec3f84e",
+      "status": "ai-reviewed"
+    }
+  },
+  "packName.send.blocked": {
+    "context": "Infobulle du bouton « Envoyer sur la Lunii » de la fiche du pack quand le projet a des erreurs bloquantes. Pendant de « packName.generate.blocked ».",
+    "en": {
+      "sourceHash": "0f7b495183eb",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0f7b495183eb",
+      "status": "ai-reviewed"
+    }
+  },
+  "packName.send.hint": {
+    "context": "Infobulle du bouton « Envoyer sur la Lunii » de la fiche du pack (premier envoi depuis un éditeur) quand il est disponible.",
+    "en": {
+      "sourceHash": "e31b11f3a8e2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e31b11f3a8e2",
+      "status": "ai-reviewed"
+    }
   }
 }

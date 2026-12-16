@@ -404,6 +404,16 @@
   color: #e05555;
 }
 
+.sd-audio-preview-error {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  color: #e05555;
+}
+
 .btn.sd-result-play,
 .btn.sd-row-action {
   width: 24px;

@@ -62,19 +62,6 @@ test('additive organization IPC lists and all mutations preserve their wire shap
  await assert.rejects(error.listTags(), err => err.code === 'CATALOG_NAME_DUPLICATE' && err.userMessage.params.existingId === 't');
 });
 
-test('combobox keyboard transitions: boundaries, empty list, Escape and explicit suggestion', async () => {
- const { tagInputKey } = await import('../src/store/catalogue/tagInputState.js');
- let state = { open: false, active: -1 };
- state = tagInputKey(state, 'ArrowDown', 2); assert.deepEqual(state, { open: true, active: 0, command: null });
- state = tagInputKey(state, 'ArrowDown', 2); assert.equal(state.active, 1);
- state = tagInputKey(state, 'ArrowDown', 2); assert.equal(state.active, 1);
- assert.equal(tagInputKey(state, 'Enter', 2).command, 'suggestion');
- state = tagInputKey(state, 'Escape', 2); assert.equal(state.open, false);
- assert.equal(tagInputKey(state, 'Enter', 2).command, 'submit');
- assert.equal(tagInputKey(state, 'ArrowDown', 0).active, -1);
- assert.equal(tagInputKey(state, 'Tab', 2), null);
-});
-
 test('current catalogue excludes unreferenced cards but retains disconnected covered exemplars', async () => {
  const { currentCatalogueCards } = await import('../src/store/catalogue/entryModel.js');
  const disconnected = normalizeEntry({ id: 'offline', favorite: true, exemplars: [{ id: 'copy', sourceIds: ['active-source'], availability: 'unavailable' }] });

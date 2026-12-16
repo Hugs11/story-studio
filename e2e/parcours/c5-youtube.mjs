@@ -123,7 +123,7 @@ export async function run() {
       const diff1 = inventoryDiff(sessionsBefore1, inventory(sessionsDir()));
       const produced1 = findProducedFiles(diff1, TITLE_NEEDLE);
       check('[cas1] fichier(s) produit(s) trouvé(s) sous la session temporaire (inventoryDiff)', produced1.length > 0, { diff: diff1 });
-      const audio1 = produced1.filter((p) => /\.(mp3|wav|m4a)$/i.test(p));
+      const audio1 = produced1.filter((p) => /\.(mp3|wav|flac|ogg|opus|m4a|aac|webm)$/i.test(p));
       for (const rel of audio1) {
         const probe = probeAudio(join(sessionsDir(), rel));
         check(`[cas1] lisible par FFmpeg (${rel})`, probe.readable, probe);
@@ -170,7 +170,7 @@ export async function run() {
       check('[cas2] projet enregistré : fichier produit dans l’emplacement de travail, rien à côté du .mbah', producedWorkspace.length > 0 && producedProjet.length === 0, { producedWorkspace, producedProjet });
       const landedRoot = producedWorkspace.length ? workspaceDir : projectDir2;
       const landedRel = producedWorkspace.length ? producedWorkspace : producedProjet;
-      for (const rel of landedRel.filter((p) => /\.(mp3|wav|m4a)$/i.test(p))) {
+      for (const rel of landedRel.filter((p) => /\.(mp3|wav|flac|ogg|opus|m4a|aac|webm)$/i.test(p))) {
         const probe = probeAudio(join(landedRoot, rel));
         check(`[cas2] lisible par FFmpeg (${rel})`, probe.readable, probe);
         check(`[cas2] durée > 0 (${rel})`, (probe.durationSec ?? 0) > 0, probe);

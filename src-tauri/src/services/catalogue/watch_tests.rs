@@ -1756,9 +1756,6 @@ fn converging_personal_corrections_never_overwrite_conflicting_values() {
         .unwrap()
         .to_owned();
     assert_eq!(pending_card["pendingConvergence"]["knownFicheId"], known);
-    assert!(!store
-        .resolve_identity_convergence(&exemplar, before_resolution.catalogue_revision)
-        .unwrap());
     f.scan(&store);
     assert_eq!(
         store.query_entries(200, None, false).unwrap().items.len(),
@@ -1844,36 +1841,6 @@ fn converging_personal_corrections_never_overwrite_conflicting_values() {
         2,
         "pending convergence survives restart and cache purge"
     );
-    // Explicit choice: keep the known card's correction on the surviving card.
-    store.write(|tx| {
-        tx.execute("UPDATE correction SET value_json='\"Autre correction\"' WHERE fiche_id=?1 AND field='title'",[legacy]).map_err(super::store::error)?;
-        Ok(())
-    }).unwrap();
-    let revision = store
-        .query_entries(200, None, false)
-        .unwrap()
-        .catalogue_revision;
-    assert!(store
-        .resolve_identity_convergence(&exemplar, revision)
-        .unwrap());
-    let after = store.query_entries(200, None, false).unwrap();
-    assert_eq!(after.items.len(), 1);
-    assert_eq!(after.items[0]["id"], legacy);
-    assert!(after.items[0]["pendingConvergence"].is_null());
-    assert!(after.catalogue_revision > revision);
-    store
-        .read(|c| {
-            assert_eq!(
-                c.query_row(
-                    "SELECT value_json FROM correction WHERE fiche_id=?1",
-                    [legacy],
-                    |r| r.get::<_, String>(0)
-                )?,
-                "\"Autre correction\""
-            );
-            Ok(())
-        })
-        .unwrap();
 }
 
 #[test]

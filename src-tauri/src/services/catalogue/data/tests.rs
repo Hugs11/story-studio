@@ -265,10 +265,7 @@ fn images_validation_publication_rollback_orphan_and_cleanup() {
     );
     let sha = stage["sha256"].as_str().unwrap();
     assert!(f.store.images_root().join(sha).is_file());
-    assert_eq!(
-        f.store.get_thumbnail(None, Some(&id), None).unwrap().state,
-        "ready"
-    );
+    assert_eq!(f.store.fiche_thumbnail(&id).unwrap().state, "ready");
     f.store
         .read(|c| {
             let file: String =
@@ -2486,7 +2483,7 @@ fn completed_cover_uses_readable_sibling_for_absent_missing_and_undecodable_refe
         sibling.observation.cover = Some(json!({"kind":"file","path":image}));
         f.publish(&[reference.clone(), sibling.clone()]);
         assert_eq!(
-            f.store.get_thumbnail(None, Some(&id), None).unwrap().state,
+            f.store.fiche_thumbnail(&id).unwrap().state,
             "ready",
             "{bad}"
         );
@@ -2511,16 +2508,13 @@ fn completed_cover_uses_readable_sibling_for_absent_missing_and_undecodable_refe
             .unwrap();
         f.publish(&[reference]);
         // The supplying exemplar is now missing: a completed value is not retained.
-        let _ = f.store.get_thumbnail(None, Some(&id), None).unwrap();
+        let _ = f.store.fiche_thumbnail(&id).unwrap();
         assert!(field(&f.store.get_card(&id).unwrap(), "cover")["effective"]["value"].is_null());
         // A new observation clears the negative readability evidence.
         let mut repaired = f.item("reference.mbah", Some("Reference"), None, 30);
         repaired.observation.cover = Some(json!({"kind":"file","path":image}));
         f.publish(&[repaired]);
-        assert_eq!(
-            f.store.get_thumbnail(None, Some(&id), None).unwrap().state,
-            "ready"
-        );
+        assert_eq!(f.store.fiche_thumbnail(&id).unwrap().state, "ready");
         assert_eq!(
             field(&f.store.get_card(&id).unwrap(), "cover")["effective"]["value"]["path"],
             json!(image)
@@ -2558,10 +2552,7 @@ fn compl2_unreadable_cover_survives_unchanged_rescan_without_publication() {
     let mut sibling = f.item("sibling.mbah", Some("Sibling"), None, 1);
     sibling.observation.cover = Some(json!({"kind":"file","path":image}));
     f.publish(&[reference.clone(), sibling.clone()]);
-    assert_eq!(
-        f.store.get_thumbnail(None, Some(&id), None).unwrap().state,
-        "ready"
-    );
+    assert_eq!(f.store.fiche_thumbnail(&id).unwrap().state, "ready");
     let before = f.store.get_card(&id).unwrap();
     let publication = f
         .store
@@ -2587,10 +2578,7 @@ fn compl2_unreadable_cover_survives_unchanged_rescan_without_publication() {
         publication.revision
     );
     assert_eq!(f.store.get_card(&id).unwrap(), before);
-    assert_eq!(
-        f.store.get_thumbnail(None, Some(&id), None).unwrap().state,
-        "ready"
-    );
+    assert_eq!(f.store.fiche_thumbnail(&id).unwrap().state, "ready");
     assert_eq!(f.store.get_card(&id).unwrap(), before);
 }
 
@@ -2628,7 +2616,7 @@ fn compl2_offline_or_unhealthy_source_never_marks_cover_unreadable() {
         }
         let before = f.store.get_card(&id).unwrap();
         assert_eq!(
-            f.store.get_thumbnail(Some(eid), None, None).unwrap().state,
+            f.store.exemplar_thumbnail(eid).unwrap().state,
             "busy",
             "{state}"
         );
@@ -3002,10 +2990,7 @@ fn retired_cover_reference_uses_surviving_covers_without_changing_metadata() {
             siblings.push(sibling);
         }
         f.publish(&[reference, siblings[0].clone(), siblings[1].clone()]);
-        assert_eq!(
-            f.store.get_thumbnail(None, Some(&id), None).unwrap().state,
-            "ready"
-        );
+        assert_eq!(f.store.fiche_thumbnail(&id).unwrap().state, "ready");
         // Same catalogue retirement as a completed file removal; metadata is retained.
         f.store
             .write(|tx| {
@@ -3036,15 +3021,12 @@ fn retired_cover_reference_uses_surviving_covers_without_changing_metadata() {
         assert_eq!(candidates.len(), if remaining_cover { 2 } else { 0 });
         for candidate in &candidates {
             assert_eq!(
-                f.store
-                    .get_thumbnail(Some(candidate), None, None)
-                    .unwrap()
-                    .state,
+                f.store.exemplar_thumbnail(candidate).unwrap().state,
                 "ready"
             );
         }
         assert_eq!(
-            f.store.get_thumbnail(None, Some(&id), None).unwrap().state,
+            f.store.fiche_thumbnail(&id).unwrap().state,
             if remaining_cover { "ready" } else { "absent" }
         );
         let after = f.store.get_card(&id).unwrap();
@@ -3052,10 +3034,7 @@ fn retired_cover_reference_uses_surviving_covers_without_changing_metadata() {
         assert_eq!(field(&after, "title")["effective"]["value"], "Reference");
         // An intentional cover removal still wins over all file covers.
         f.mutate(&id, json!([{"field":"cover","state":"cleared"}]));
-        assert_eq!(
-            f.store.get_thumbnail(None, Some(&id), None).unwrap().state,
-            "absent"
-        );
+        assert_eq!(f.store.fiche_thumbnail(&id).unwrap().state, "absent");
     }
 }
 
@@ -3080,16 +3059,10 @@ fn absent_thumbnail_candidate_does_not_hide_readable_sibling() {
         Ok(())
     }).unwrap();
     assert_eq!(
-        f.store
-            .get_thumbnail(Some(&reference_id), None, None)
-            .unwrap()
-            .state,
+        f.store.exemplar_thumbnail(&reference_id).unwrap().state,
         "absent"
     );
-    assert_eq!(
-        f.store.get_thumbnail(None, Some(&id), None).unwrap().state,
-        "ready"
-    );
+    assert_eq!(f.store.fiche_thumbnail(&id).unwrap().state, "ready");
 }
 
 fn listed_cover_signatures(f: &Fixture) -> std::collections::BTreeMap<String, String> {
@@ -3110,7 +3083,7 @@ fn listed_cover_signatures(f: &Fixture) -> std::collections::BTreeMap<String, St
 /// The fiche thumbnail must carry exactly the signature the list publishes
 /// for the same state: the front keys its cache with the listed one.
 fn served_thumbnail(f: &Fixture, id: &str) -> crate::services::catalogue::thumbnails::Thumbnail {
-    let thumbnail = f.store.get_thumbnail(None, Some(id), None).unwrap();
+    let thumbnail = f.store.fiche_thumbnail(id).unwrap();
     assert_eq!(
         thumbnail.signature.as_deref(),
         Some(listed_cover_signatures(f)[id].as_str()),
@@ -3507,10 +3480,7 @@ fn chosen_project_cover_precedes_archive_and_keeps_supplier_for_assembly() {
             archive_cover
         };
         assert_eq!(field_value(&f.store, &id, "cover"), expected);
-        assert_eq!(
-            f.store.get_thumbnail(None, Some(&id), None).unwrap().state,
-            "ready"
-        );
+        assert_eq!(f.store.fiche_thumbnail(&id).unwrap().state, "ready");
         assert_eq!(field_value(&f.store, &id, "cover"), expected);
         assert_eq!(f.store.get_card(&id).unwrap()["reference"], reference);
         f.store

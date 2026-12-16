@@ -1,6 +1,6 @@
 //! Read-only device acquisition. Only app-owned scratch and catalogue files
 //! are written; the existing FS reader and classifier interpret the graph.
-use super::{cipher::DeviceCipher, failure, Result, Scratch};
+use super::{cipher::StoryReader, failure, Result, Scratch};
 use crate::{
     services::{
         catalogue::{
@@ -205,7 +205,7 @@ fn layout(ni: Vec<u8>) -> Result<Layout> {
     })
 }
 fn index(
-    cipher: &DeviceCipher,
+    cipher: &StoryReader,
     root: &Path,
     story: &Path,
     name: &str,
@@ -231,7 +231,7 @@ fn decode(
     story: &Path,
     clear: &Path,
     layout: &Layout,
-    cipher: &DeviceCipher,
+    cipher: &StoryReader,
     cancel: &AtomicBool,
     notify: &mut impl FnMut(u8),
 ) -> Result<()> {
@@ -259,10 +259,8 @@ fn decode(
         fs::create_dir_all(clear.join(folder)).map_err(failure)?;
         for record in records.chunks_exact(12) {
             if record[3] != b'\\'
-                || !record[..3]
-                    .iter()
-                    .chain(&record[4..])
-                    .all(u8::is_ascii_hexdigit)
+                || !record[..3].iter().all(u8::is_ascii_hexdigit)
+                || !std::str::from_utf8(&record[4..]).is_ok_and(driver::valid_media_name)
             {
                 return Err(diagnostic(unreadable(), "media-record"));
             }
@@ -315,10 +313,9 @@ pub(crate) fn reconstruct(
     let ni = read(root, &story.join("ni"), 103_000_512, cancel)
         .map_err(|error| diagnostic(error, "read-node-index"))?;
     let layout = layout(ni).map_err(|error| diagnostic(error, "node-layout"))?;
-    let bt = read(root, &story.join("bt"), 32, cancel)
+    // A Lunii V2 needs no bt: its 64-byte bt is never read.
+    let candidates = StoryReader::candidates(root, || read(root, &story.join("bt"), 32, cancel))
         .map_err(|error| diagnostic(error, "read-story-key"))?;
-    let candidates = DeviceCipher::candidates(root, &bt)
-        .map_err(|error| diagnostic(UserMessage::from(error), "read-story-key"))?;
     let clear = parent.join(id.to_string());
     let mut last = unreadable();
     let mut diagnostics = Vec::new();

@@ -1,6 +1,6 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createServer } from 'vite';
+import { createServer } from './viteTestServer.mjs';
 import react from '@vitejs/plugin-react';
 import { sampleView } from './advancedViewFixtures.mjs';
 

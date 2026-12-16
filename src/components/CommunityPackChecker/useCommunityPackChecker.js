@@ -15,7 +15,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   formatDiagnosticJson,
   formatHtmlReport,
-  formatReadableReport,
   formatTechnicalLog,
   reportBaseName,
 } from './communityPackExports';
@@ -32,13 +31,6 @@ const EXPORTS = {
     filterKey: 'native:checker.report.html.filterLabel',
     extensions: ['html'],
     content: formatHtmlReport,
-  },
-  markdown: {
-    extension: 'md',
-    noticeKey: 'checker:export.notice.markdown',
-    filterKey: 'native:checker.report.markdown.filterLabel',
-    extensions: ['md'],
-    content: formatReadableReport,
   },
   log: {
     extension: 'txt',

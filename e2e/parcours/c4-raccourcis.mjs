@@ -9,7 +9,7 @@
 import { launchApp } from '../lib/launch.mjs';
 import { createRun } from '../lib/run-context.mjs';
 import { importPack } from '../lib/actions.mjs';
-import { smallestArchive } from '../lib/corpus.mjs';
+import { archivesForRole } from '../lib/corpus.mjs';
 
 // `{ id, keys }` — `keys` est ce que Playwright attend pour `page.keyboard.press`.
 // De la table commune (`keyboardShortcuts.js`) : combinaisons par défaut.
@@ -51,7 +51,7 @@ export async function run() {
   const rows = [];
   try {
     events.setStep('ouverture');
-    const archive = smallestArchive('01 - Editable');
+    const archive = archivesForRole('editable')[0];
     await importPack(page, archive, { editor: 'graphe' });
     await ctx.shot(page, 'a-editeur-ouvert');
     // Un nœud sélectionné pour les commandes qui l'exigent (copier, renommer,

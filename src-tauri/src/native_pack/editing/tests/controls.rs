@@ -110,6 +110,79 @@ fn a_stage_without_any_exit_is_repaired_by_enabling_home() {
 }
 
 #[test]
+fn entry_ending_js_resolution_clears_diagnostics_in_one_gesture() {
+    // Signal de c11 #32 : un seul Écran d'entrée avec OK sans destination.
+    let source = json!({
+        "format": "v1", "version": 1, "title": "Fin",
+        "stageNodes": [{
+            "uuid": ENTRY, "squareOne": true,
+            "controlSettings": controls(false, true, false, false, false)
+        }],
+        "actionNodes": []
+    });
+    check_entry_ending_js_resolution(source, false);
+}
+
+#[test]
+fn entry_ending_js_resolution_preserves_explicit_home_destination() {
+    let source = json!({
+        "format": "v1", "version": 1, "title": "Fin avec Accueil",
+        "stageNodes": [{
+            "uuid": ENTRY, "squareOne": true,
+            "controlSettings": controls(false, true, true, false, false),
+            "homeTransition": {"actionNode": "suite", "optionIndex": 0}
+        }, {
+            "uuid": TARGET, "name": "Écran 2", "squareOne": false,
+            "controlSettings": controls(false, false, true, false, false)
+        }],
+        "actionNodes": [{"id": "suite", "options": [TARGET]}]
+    });
+    check_entry_ending_js_resolution(source, true);
+}
+
+fn check_entry_ending_js_resolution(source: Value, explicit_home: bool) {
+    use std::io::{BufRead, BufReader, Write};
+    use std::process::{Command, Stdio};
+
+    let initial = initialize_advanced_document(decoded(&source), &mut fixed_uuids()).unwrap();
+    let view = crate::commands::project_codec::read_advanced_graph_view(initial.clone()).unwrap();
+    let mut child = Command::new("node")
+        .arg(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../scripts/diagnosticEndingTransport.mjs"),
+        )
+        .args(if explicit_home {
+            vec!["explicit-home"]
+        } else {
+            vec![]
+        })
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    writeln!(input, "{}", serde_json::to_string(&view).unwrap()).unwrap();
+    let mut output = BufReader::new(child.stdout.take().unwrap());
+    let mut line = String::new();
+    output.read_line(&mut line).unwrap();
+    let repaired = crate::commands::project_codec::apply_advanced_gesture(
+        initial,
+        vec![],
+        serde_json::from_str(&line).unwrap(),
+    )
+    .unwrap();
+    let assessment =
+        crate::commands::project_codec::assess_advanced_payload_readiness(repaired.payload.clone())
+            .unwrap();
+    assert!(!assessment.blocked);
+    let view = crate::commands::project_codec::read_advanced_graph_view(repaired.payload).unwrap();
+    writeln!(input, "{}", serde_json::to_string(&view).unwrap()).unwrap();
+    drop(input);
+    assert!(child.wait().unwrap().success());
+}
+
+#[test]
 fn unsafe_controls_remain_editable_and_block_readiness_until_repaired() {
     let mut source = source_document();
     source["stageNodes"][1]["controlSettings"]["home"] = json!(true);

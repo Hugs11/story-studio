@@ -1,4 +1,4 @@
-import { reportDisplayIssues, reportStructureOk, reportHasBlockingVerdict, isGraphEditorInformation, issueDisplayText, issueDisplaySeverity, issueRoleLabel, reportPresentationCounts } from './packCheckerIssueClassification.js';
+import { reportDisplayIssues, reportStructureOk, reportHasBlockingVerdict, isGraphEditorInformation, issueDisplayText, issueDisplaySeverity, issueSeverityLabel, issueRoleLabel, reportPresentationCounts } from './packCheckerIssueClassification.js';
 import { presentCheckerReport } from '../../i18n/checkerMessages.js';
 import { measuredIssueSummary, saturatedSummary, silenceSummaryParts, volumeSummary } from './packCheckerIssueClassification.js';
 import { getIntlLocale } from '../../i18n/language.js';
@@ -25,39 +25,7 @@ import {
   isAutomaticSilenceIssue,
   isAutomaticVolumeIssue,
   isOptionalSilenceIssue,
-  packCorrectionCounts,
 } from './packCheckerIssueClassification.js';
-
-// Tous les libellés sont résolus à l'export, dans la langue active au clic.
-function severityLabel(severity) {
-  switch (severity) {
-    case 'error':
-      return t('checker:severity.error.label');
-    case 'warning':
-      return t('checker:severity.warning.label');
-    case 'info':
-      return t('checker:severity.info.label');
-    case 'ok':
-      return t('checker:severity.ok.label');
-    default:
-      return severity || t('checker:severity.info.label');
-  }
-}
-
-function verdictLabel(verdict) {
-  switch (verdict) {
-    case 'valid':
-      return t('checker:verdict.conform.title');
-    case 'validWithWarnings':
-      return t('checker:report.verdict.warnings');
-    case 'needsFix':
-      return t('checker:report.verdict.needsFix');
-    case 'invalid':
-      return t('checker:report.verdict.invalid');
-    default:
-      return t('checker:report.pack.analyzed');
-  }
-}
 
 // Phrase du catalogue portant des balises <strong> nommées : tout est échappé,
 // puis seules ces balises sont rétablies.
@@ -385,7 +353,7 @@ function problemGroupHtml(group, open = false) {
               <span class="role">${escapeHtml(issueRoleLabel(record))}</span>
               <span class="mini-name" title="${escapeHtml(firstIssue.filePath || firstIssue.label)}">${escapeHtml(cleanLabel(firstIssue.label))}</span>
               <span class="mini-problem">${escapeHtml(recordProblemSummary(record))}</span>
-              <span class="mini-severity mini-severity--${escapeHtml(issueDisplaySeverity(firstIssue))}">${escapeHtml(severityLabel(issueDisplaySeverity(firstIssue)))}</span>
+              <span class="mini-severity mini-severity--${escapeHtml(issueDisplaySeverity(firstIssue))}">${escapeHtml(issueSeverityLabel(firstIssue, t))}</span>
             </summary>
             ${recordDetailHtml(record)}
           </details>`;
@@ -1136,102 +1104,4 @@ export function formatHtmlReport(report) {
   </main>
 </body>
 </html>`;
-}
-
-export function formatReadableReport(report) {
-  report = presentCheckerReport(report);
-  if (!report) return '';
-  const lines = [];
-  const yesNo = (value) => (value ? t('checker:markdown.value.yes') : t('checker:markdown.value.no'));
-  lines.push(`# ${t('checker:markdown.title')}`);
-  lines.push('');
-  lines.push(t('checker:markdown.pack.analyzed', { name: String(report.packName) }));
-  lines.push(t('checker:markdown.verdict.line', { verdict: verdictLabel(report.verdict) }));
-  lines.push('');
-  lines.push(`- ${t('checker:markdown.count.errors', { value: report.summary?.errors ?? 0 })}`);
-  lines.push(`- ${t('checker:markdown.count.warnings', { value: report.summary?.warnings ?? 0 })}`);
-  lines.push(`- ${t('checker:markdown.count.infos', { value: report.summary?.infos ?? 0 })}`);
-  lines.push(`- ${t('checker:markdown.count.ok', { value: report.summary?.ok ?? 0 })}`);
-  const correctionCounts = packCorrectionCounts(report);
-  lines.push(`- ${t('checker:markdown.count.automatic', { value: correctionCounts.automatic })}`);
-  lines.push(`- ${t('checker:markdown.count.optional', { value: correctionCounts.optional })}`);
-  lines.push('');
-  lines.push(`## ${t('checker:markdown.summary.title')}`);
-  lines.push('');
-  const audio = categoryConformanceStats(report.audioSummary);
-  const images = categoryConformanceStats(report.imageSummary);
-  lines.push(`- ${t('checker:markdown.summary.audio', { ok: audio.ok, total: audio.total })}`);
-  lines.push(`- ${t('checker:markdown.summary.images', { ok: images.ok, total: images.total })}`);
-  lines.push(`- ${report.structureSummary?.luniiCompatible ? t('checker:markdown.structure.valid') : t('checker:markdown.structure.toFix')}`);
-  lines.push(`- ${report.structureSummary?.storyStudioEditable ? t('checker:markdown.editing.supported') : t('checker:markdown.editing.unsupported')}`);
-  lines.push(`- ${report.nightMode?.detected ? t('checker:markdown.nightMode.detected') : t('checker:markdown.nightMode.absent')}`);
-  lines.push('');
-  lines.push(`## ${t('checker:markdown.issues.title')}`);
-  lines.push('');
-  const issues = report.issues || [];
-  if (issues.length === 0) {
-    lines.push(t('checker:markdown.issues.none'));
-  } else {
-    for (const issue of issues) {
-      lines.push(`- ${t('checker:markdown.issue.line', { severity: severityLabel(issue.severity), label: String(issue.label), message: String(issue.message) })}`);
-      if (issue.filePath) lines.push(`  ${t('checker:markdown.issue.file', { path: issue.filePath })}`);
-      if (issue.technicalDetails) lines.push(`  ${t('checker:markdown.issue.detail', { detail: issue.technicalDetails })}`);
-      if (issue.autoFixDescription) {
-        lines.push(`  ${isOptionalSilenceIssue(issue)
-          ? t('checker:markdown.issue.suggestion', { description: issue.autoFixDescription })
-          : t('checker:markdown.issue.correction', { description: issue.autoFixDescription })}`);
-      }
-    }
-  }
-  lines.push('');
-  lines.push(`## ${t('checker:conform.section.title')}`);
-  lines.push('');
-  const measure = (row) => t('checker:markdown.measure.pair', { label: row.label, value: row.value });
-  const conformingAudio = (report.audioItems || []).filter((item) => isConforming(item.status));
-  if (conformingAudio.length) {
-    lines.push(`### ${t('checker:markdown.conform.audio', { total: conformingAudio.length })}`);
-    for (const item of conformingAudio) {
-      const measures = audioMeasureRows(item).map(measure).join(' · ');
-      lines.push(`- ${cleanLabel(item.label)} — ${measures}`);
-    }
-    lines.push('');
-  }
-  const conformingImages = (report.imageItems || []).filter((item) => isConforming(item.status));
-  if (conformingImages.length) {
-    lines.push(`### ${t('checker:markdown.conform.images', { total: conformingImages.length })}`);
-    for (const item of conformingImages) {
-      const measures = imageMeasureRows(item).map(measure).join(' · ');
-      lines.push(`- ${cleanLabel(item.label)} — ${measures}`);
-    }
-    lines.push('');
-  }
-  if (titleConforming(report)) {
-    lines.push(`### ${t('checker:summary.packName.title')}`);
-    lines.push(`- ${t('checker:markdown.fact.name', { value: report.packName || '—' })}`);
-    lines.push(`- ${t('checker:markdown.fact.title', { value: report.packTitle || '—' })}`);
-    lines.push(`- ${t('checker:markdown.fact.version', { value: report.packVersion ?? '—' })}`);
-    lines.push('');
-  }
-  if (structureConforming(report)) {
-    const structure = report.structureSummary || {};
-    lines.push(`### ${t('checker:summary.structure.title')}`);
-    lines.push(`- ${t('checker:markdown.fact.lunii', { value: yesNo(structure.luniiCompatible) })}`);
-    lines.push(`- ${t('checker:markdown.fact.editable', { value: yesNo(structure.storyStudioEditable) })}`);
-    lines.push(`- ${t('checker:markdown.fact.stories', { value: structure.storyCount ?? '—' })}`);
-    lines.push(`- ${t('checker:markdown.fact.stages', { value: structure.stageCount ?? 0 })}`);
-    lines.push(`- ${t('checker:markdown.fact.actions', { value: structure.actionCount ?? 0 })}`);
-    lines.push(`- ${t('checker:markdown.fact.refAudio', { value: structure.referencedAudioCount ?? 0 })}`);
-    lines.push(`- ${t('checker:markdown.fact.refImage', { value: structure.referencedImageCount ?? 0 })}`);
-    lines.push('');
-  }
-  lines.push(`### ${t('checker:summary.nightMode.title')}`);
-  lines.push(`- ${report.nightMode?.detected ? t('checker:markdown.nightMode.available') : t('checker:markdown.nightMode.absent')}`);
-  lines.push(`- ${t('checker:markdown.fact.blocking')}`);
-  lines.push('');
-  lines.push(`## ${t('checker:log.technical.title')}`);
-  lines.push('');
-  lines.push('```text');
-  lines.push(formatTechnicalLog(report));
-  lines.push('```');
-  return lines.join('\n');
 }

@@ -313,7 +313,6 @@ export function GraphSurfaceControls({
           variant="canvas"
           workspaceMode={WORKSPACE_MODE_ADVANCED}
           ariaLabel={t("graph:surface.graphActions.label")}
-          onImportMedia={surfaceTools.onImportMedia}
           onImportPodcast={surfaceTools.onImportPodcast}
           onImportYoutube={surfaceTools.onImportYoutube}
           onRecord={surfaceTools.onRecord}

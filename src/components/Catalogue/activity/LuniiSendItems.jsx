@@ -41,16 +41,21 @@ export function LuniiSendBilan({ report, handlers }) {
   const language = i18next.resolvedLanguage ?? 'fr';
   const name = report.deviceName || t('catalogue:lunii.name');
   const untitled = t('catalogue:lunii.untitled');
+  const sent = report.done.filter(item => item.step !== 'updated');
+  const updated = report.done.filter(item => item.step === 'updated');
   const positions = list(reportPositions(report), language);
   const titles = items => list(items.map(item => item.title || untitled), language);
   const notSent = report.refused.length + report.failed.length;
   const after = [];
   if (report.interrupted) after.push(t('catalogue:lunii.sendBilan.cut', { title: report.interrupted.title || untitled, name }));
   if (report.cancelled) after.push(t('catalogue:lunii.sendBilan.notStarted', { count: report.cancelled, titles: titles(report.notStarted) }));
-  if (report.interrupted) after.push(t('catalogue:lunii.sendBilan.leftovers'));
+  if (report.interrupted) after.push(report.interrupted.replacement
+    ? t('catalogue:lunii.sendBilan.resumeUpdate') : t('catalogue:lunii.sendBilan.leftovers'));
   if (report.status === 'failed' && !report.done.length && !report.interrupted && !notSent) after.push(t('catalogue:lunii.sendBilan.failedHelp'));
   return <div className="catalogue-activity-summary">
-    {report.done.length > 0 && <p className="validation-pill-details-text">{t('catalogue:lunii.sendBilan.sent', { count: report.done.length, titles: titles(report.done), name, positions })}</p>}
+    {sent.length > 0 && <p className="validation-pill-details-text">{t('catalogue:lunii.sendBilan.sent', { count: sent.length, titles: titles(sent), name, positions })}</p>}
+    {updated.length > 0 && <p className="validation-pill-details-text">{t('catalogue:lunii.replacement.updated', { count: updated.length, titles: titles(updated), name })}</p>}
+    {(report.notices ?? []).map((entry, index) => <p key={index} className="validation-pill-details-text"><strong>{entry.title || untitled}</strong> {presentCatalogueError(entry.notice).message}</p>)}
     {notSent > 0 && <LuniiSendRefusals report={report} handlers={handlers} />}
     {after.map(line => <p key={line} className="validation-pill-details-text">{line}</p>)}
     {report.warning && <p className="validation-pill-details-text">{t('catalogue:lunii.sendBilan.warning')}</p>}
@@ -65,6 +70,7 @@ export function LuniiSendRefusals({ report, handlers }) {
     const p = item.presentation;
     let reason;
     if (!p.key) reason = presentCatalogueError(p.reason ?? item.reason).message;
+    else if (p.key === 'catalogue:lunii.replacement.noSpace') reason = p.bytes == null ? t('catalogue:lunii.replacement.noSpaceUnknown') : t('catalogue:lunii.replacement.noSpace', { size: cell(bytesCell(p.bytes)) });
     else if (p.key === 'catalogue:lunii.sendRefused.noSpace') reason = p.bytes == null ? t('catalogue:lunii.sendRefused.noSpaceUnknown') : t('catalogue:lunii.sendRefused.noSpace', { size: cell(bytesCell(p.bytes)) });
     else reason = line({ key: p.key, params: p.params });
     return <li key={`${item.exemplarId ?? item.ficheId}`}>
@@ -92,7 +98,9 @@ export function luniiSendEntries(t, line, input) {
   }
   const bilanEntry = (id, context, report, onDismiss, signature) => {
     const bilan = sendBilanKind(report);
-    items.push({ key: `send-bilan:${id}`, kind: 'summary', tone: bilan.tone, signature, onDismiss, label: line({ key: bilan.titleKey, params: {} }),
+    const key = `send-bilan:${id}`;
+    items.push({ key, kind: 'summary', tone: bilan.tone, signature, onDismiss, label: line({ key: bilan.titleKey, params: {} }),
+      luniiAttentionKey: report.warning || bilan.tone === 'issue' ? key : null,
       detail: <LuniiSendBilan report={{ ...report, deviceId: context.deviceId }} handlers={sends.handlers} /> });
   };
   for (const snapshot of input.summaries ?? []) {

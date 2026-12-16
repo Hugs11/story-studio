@@ -1,35 +1,118 @@
 use crate::support::user_message::{codes, MessageLabel, UserMessage};
 use sha1::{Digest, Sha1};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(test)]
+use std::path::PathBuf;
+#[cfg(test)]
 use std::process::{Command, Stdio};
 
-use super::super::{sanitize_stage_label, CanonicalOptions, NativeGenerationWarning};
+#[cfg(test)]
+use super::super::sanitize_stage_label;
+#[cfg(test)]
+use super::super::CanonicalOptions;
+use super::super::NativeGenerationWarning;
 use crate::domain::project::SilenceMode;
-use crate::services::project_files::validate_existing_file_path;
-use crate::support::audio_norm::{
-    build_edge_silence_filters_with_targets, build_loudness_filters, harmonization_notice,
-    measure_edge_silence, measure_loudness_ebur128, measure_loudness_for_generation,
-    plan_loudness_fix, EdgeMeasure, EdgeSilenceFilters, HarmonizationNotice, LoudnessAction,
-    EDGE_SILENCE_SEC, NOTICE_NEAR_MUTE_BOOST,
+use crate::support::audio_norm::analysis::{
+    analyze, loudness, AnalysisContext, AnalysisRequest, DownmixLaw, LoudnessMode, LoudnessOutcome,
+    MeasureSet, Sharing,
 };
-use crate::support::ffmpeg::{apply_no_window, now_millis};
+use crate::support::audio_norm::{
+    build_edge_silence_filters_with_targets, build_loudness_filters, EdgeMeasure,
+    EdgeSilenceFilters, HarmonizationNotice, LoudnessAction, DEVICE_DOWNMIX_FILTER,
+    DEVICE_ENCODE_SWR_ARGS, EDGE_SILENCE_SEC, NOTICE_NEAR_MUTE_BOOST,
+};
+#[cfg(test)]
+use crate::support::audio_norm::{harmonization_notice, plan_loudness_fix};
+use crate::support::ffmpeg::audio_stream_specifier;
+#[cfg(test)]
+use crate::support::ffmpeg::now_millis;
 
-struct GenerationEdgePlan {
-    output_filters: Option<EdgeSilenceFilters>,
-    measured_edges: Option<(f64, f64)>,
-}
+#[cfg(test)]
+use super::advanced::format::parse_mpeg_frame_header;
+use super::advanced::probe::DEFAULT_TOOL_DEADLINE;
+use super::sound_facts::pass_deadline;
 
 /// Tolérance sur les silences de bord pour la copie verbatim : un MP3 dont les
 /// bords sont déjà ≈ `EDGE_SILENCE_SEC` n'a pas besoin d'être re-traité en mode
 /// `Normalize`.
 const VERBATIM_EDGE_TOLERANCE_SEC: f64 = 0.05;
 
-/// Taille max lue pour sonder l'en-tête MP3 lors de la décision de copie verbatim
-/// (l'en-tête de trame se trouve au tout début, après un éventuel tag ID3).
-const MP3_HEADER_SCAN_BYTES: u64 = 1024 * 1024;
+#[cfg(test)]
+thread_local! {
+    static ENCODE_FILTERS_SEEN: std::cell::RefCell<Option<String>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Chaîne de filtres de l'encodage du dernier son préparé sur ce fil (tests de loi).
+#[cfg(test)]
+pub(crate) fn encode_filters_seen() -> Option<String> {
+    ENCODE_FILTERS_SEEN.with(|seen| seen.borrow().clone())
+}
+
+/// Adaptateur à un son du **nouveau** chemin des menus (analyse, plan, exécuteur), avec
+/// un contexte et un espace de travail neufs : réservé aux tests. Il ne prétend pas
+/// être l'ancien chemin ; la sortie est recopiée dans `processed_audio_dir` pour que
+/// l'appelant la relise après effacement de l'espace.
+#[cfg(test)]
+pub(crate) fn menus_single_sound_for_tests(
+    source_path: &str,
+    ffmpeg: &Path,
+    processed_audio_dir: &Path,
+    options: &CanonicalOptions,
+    leading_silence_sec: f64,
+    trailing_silence_sec: f64,
+    context: (&str, MessageLabel),
+) -> Result<AudioPreparationResult, String> {
+    use super::advanced::executor::TaskExecutor;
+    use super::advanced::probe::DEFAULT_TOOL_DEADLINE;
+    use super::advanced::workspace::AdvancedWorkspace;
+    use super::menu_sounds::{finish, prepare, MenuSounds, SoundRequest};
+    let (role, label) = context;
+    let analysis = AnalysisContext::new(ffmpeg.to_path_buf());
+    let root =
+        std::env::temp_dir().join(format!("story_studio_menu_sound_{}", uuid::Uuid::new_v4()));
+    // Le dossier de travail s'efface sur toutes les issues, refus compris.
+    struct RemoveOnDrop(PathBuf);
+    impl Drop for RemoveOnDrop {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+    let _cleanup = RemoveOnDrop(root.clone());
+    let workspace = AdvancedWorkspace::open(&root).map_err(|error| error.message)?;
+    let executor = TaskExecutor::new(&workspace, ffmpeg, DEFAULT_TOOL_DEADLINE);
+    let tools = MenuSounds::new(&analysis, &workspace, &executor);
+    let cancel = || false;
+    ENCODE_FILTERS_SEEN.with(|seen| *seen.borrow_mut() = None);
+    let prepared = prepare(
+        &tools,
+        &SoundRequest {
+            source_path,
+            role,
+            label: &label,
+            options,
+            leading_silence_sec,
+            trailing_silence_sec,
+        },
+        &cancel,
+    )?;
+    ENCODE_FILTERS_SEEN.with(|seen| *seen.borrow_mut() = prepared.filters.clone());
+    let (produced, warnings) = finish(&tools, &prepared, role, &label, &cancel)?;
+    let output = processed_audio_dir.join(processed_audio_output_name(role));
+    fs::copy(&produced, &output).map_err(|error| error.to_string())?;
+    Ok(AudioPreparationResult {
+        preparation: if prepared.verbatim {
+            AudioPreparation::Verbatim { source: output }
+        } else {
+            AudioPreparation::Encoded { output }
+        },
+        warnings,
+    })
+}
 
 /// Résultat de la préparation d'un asset audio pour le pack natif.
+#[cfg(test)]
 pub(crate) enum AudioPreparation {
     /// Asset déjà parfait (MP3 natif mono 44.1, niveau en bande morte, silences
     /// conformes) : copié verbatim, sans ré-encodage lossy.
@@ -38,31 +121,15 @@ pub(crate) enum AudioPreparation {
     Encoded { output: PathBuf },
 }
 
+#[cfg(test)]
 pub(crate) struct AudioPreparationResult {
     pub(crate) preparation: AudioPreparation,
     pub(crate) warnings: Vec<NativeGenerationWarning>,
 }
 
-struct GenerationLoudnessPlan {
-    silent: bool,
-    action: LoudnessAction,
-    pending_warning: Option<HarmonizationNotice>,
-}
-
+#[cfg(test)]
 pub(crate) fn mp3_header_is_native_compatible(bytes: &[u8]) -> bool {
-    let Some(offset) = find_mpeg_sync(bytes) else {
-        return false;
-    };
-    if offset + 4 > bytes.len() {
-        return false;
-    }
-
-    let h = &bytes[offset..offset + 4];
-    let mpeg_version = (h[1] >> 3) & 0x03;
-    let sample_rate_index = (h[2] >> 2) & 0x03;
-    let channel_mode = (h[3] >> 6) & 0x03;
-
-    mpeg_version == 3 && sample_rate_index == 0 && channel_mode == 3
+    parse_mpeg_frame_header(bytes).is_some_and(|header| header.is_studio_conform())
 }
 
 pub(crate) fn find_mpeg_sync(bytes: &[u8]) -> Option<usize> {
@@ -78,7 +145,7 @@ pub(crate) fn find_mpeg_sync(bytes: &[u8]) -> Option<usize> {
 }
 
 /// Taille syncsafe du tag de tête, pied ID3v2.4 compris.
-fn id3v2_end(bytes: &[u8]) -> Option<usize> {
+pub(crate) fn id3v2_end(bytes: &[u8]) -> Option<usize> {
     if !bytes.starts_with(b"ID3") {
         return Some(0);
     }
@@ -97,168 +164,235 @@ fn id3v2_end(bytes: &[u8]) -> Option<usize> {
     Some(10 + size + footer)
 }
 
-/// Conserve uniquement les octets audio, sans rechercher une trame plus loin :
-/// un préfixe inattendu impose l'encodage plutôt qu'une copie approximative.
-pub(crate) fn mp3_without_id3(bytes: &[u8]) -> Option<&[u8]> {
-    let start = id3v2_end(bytes)?;
-    let end =
-        if bytes.len() >= 128 && bytes.get(bytes.len() - 128..bytes.len() - 125) == Some(b"TAG") {
-            bytes.len() - 128
-        } else {
-            bytes.len()
+/// Débits MPEG-1 couche III (kbit/s), indice 1 à 14 ; 0 (débit libre) et 15 sont refusés.
+const MPEG1_LAYER3_KBPS: [u32; 16] = [
+    0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0,
+];
+
+/// Taille de l'en-tête et du pied d'un tag APEv2.
+const APE_BLOCK_LEN: u64 = 32;
+
+/// Longueur d'une trame MPEG-1 couche III, 44,1 kHz, mono, à débit fixé dans l'en-tête ;
+/// `None` pour tout autre en-tête (autre version, couche, fréquence, deux canaux, débit
+/// libre ou réservé).
+fn studio_frame_len(header: [u8; 4]) -> Option<u64> {
+    let kbps = MPEG1_LAYER3_KBPS[usize::from(header[2] >> 4)];
+    let conform = header[0] == 0xff
+        && header[1] & 0xfe == 0xfa // sync, MPEG-1, couche III (bit de protection libre)
+        && kbps != 0
+        && (header[2] >> 2) & 3 == 0 // 44,1 kHz
+        && header[3] >> 6 == 3; // mono
+    conform.then(|| u64::from(144 * kbps * 1000 / 44_100) + u64::from((header[2] >> 1) & 1))
+}
+
+/// Les `count` items APEv2 lus depuis `from` remplissent exactement `items_len` octets : valeur
+/// (4 octets), drapeaux (4), clé terminée par 0 (2 à 255 caractères ASCII imprimables), valeur.
+fn ape_items_fill(
+    file: &mut fs::File,
+    from: u64,
+    items_len: u64,
+    count: u32,
+) -> std::io::Result<bool> {
+    use std::io::{BufReader, Read, Seek, SeekFrom};
+    file.seek(SeekFrom::Start(from))?;
+    let mut reader = BufReader::new((&mut *file).take(items_len));
+    let mut consumed = 0_u64;
+    for _ in 0..count {
+        let mut head = [0u8; 8];
+        if reader.read_exact(&mut head).is_err() {
+            return Ok(false);
+        }
+        let value_len = u64::from(u32::from_le_bytes(head[..4].try_into().unwrap()));
+        consumed += 8;
+        let mut key_len = 0_u64;
+        loop {
+            let mut byte = [0u8; 1];
+            if reader.read_exact(&mut byte).is_err() {
+                return Ok(false);
+            }
+            consumed += 1;
+            if byte[0] == 0 {
+                break;
+            }
+            if !(0x20..=0x7e).contains(&byte[0]) {
+                return Ok(false);
+            }
+            key_len += 1;
+            if key_len > 255 {
+                return Ok(false);
+            }
+        }
+        if key_len < 2 || consumed + value_len > items_len {
+            return Ok(false);
+        }
+        let skipped = std::io::copy(&mut (&mut reader).take(value_len), &mut std::io::sink())?;
+        if skipped != value_len {
+            return Ok(false);
+        }
+        consumed += value_len;
+    }
+    Ok(count > 0 && consumed == items_len)
+}
+
+/// Fin de la zone audio : le tag de fin reconnu en est retiré. ID3v1 (128 octets, à la fin
+/// du fichier) puis APEv2 (pied `APETAGEX` de 32 octets, taille cohérente avec son en-tête
+/// éventuel). Tout autre reste (Lyrics3v2, ID3v1 étendu `TAG+`, ID3v2 final, APE incohérent)
+/// n'est pas reconnu : il reste dans la zone et fait échouer la couverture exacte.
+fn audio_end(file: &mut fs::File, start: u64, len: u64) -> std::io::Result<u64> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut end = len;
+    if end >= start + 128 {
+        let mut tag = [0u8; 3];
+        file.seek(SeekFrom::Start(end - 128))?;
+        file.read_exact(&mut tag)?;
+        if &tag == b"TAG" {
+            end -= 128;
+        }
+    }
+    if end >= start + APE_BLOCK_LEN {
+        let mut footer = [0u8; APE_BLOCK_LEN as usize];
+        file.seek(SeekFrom::Start(end - APE_BLOCK_LEN))?;
+        file.read_exact(&mut footer)?;
+        if footer.starts_with(b"APETAGEX") {
+            let word = |at: usize| u32::from_le_bytes(footer[at..at + 4].try_into().unwrap());
+            let (size, flags) = (u64::from(word(12)), word(20));
+            let has_header = flags & (1 << 31) != 0;
+            let is_header = flags & (1 << 29) != 0;
+            let total = size + if has_header { APE_BLOCK_LEN } else { 0 };
+            if !is_header && size >= APE_BLOCK_LEN && end - start >= total {
+                // Sans en-tête, rien ne borne le début du tag : seule sa liste d'items, qui doit
+                // remplir exactement la taille déclarée, prouve que ces octets en sont un.
+                // Dans le doute, le tag n'est pas reconnu et la copie est refusée.
+                let consistent = if has_header {
+                    let mut header = [0u8; APE_BLOCK_LEN as usize];
+                    file.seek(SeekFrom::Start(end - total))?;
+                    file.read_exact(&mut header)?;
+                    header.starts_with(b"APETAGEX")
+                        && header[12..16] == footer[12..16]
+                        && u32::from_le_bytes(header[20..24].try_into().unwrap()) & (1 << 29) != 0
+                } else {
+                    ape_items_fill(file, end - total, size - APE_BLOCK_LEN, word(16))?
+                };
+                if consistent {
+                    end -= total;
+                }
+            }
+        }
+    }
+    Ok(end)
+}
+
+/// Seule règle de copie à l'identique des sons : l'étendue d'octets d'un MP3 que la Lunii lit
+/// tel quel, ou `None` (il faut alors l'encoder). La décision et la copie passent toutes deux
+/// ici, elles ne peuvent pas diverger.
+///
+/// Après un ID3v2 de tête éventuel, **chaque** trame de la zone audio doit être MPEG-1
+/// couche III, 44,1 kHz, mono, à débit fixé dans l'en-tête, commencer exactement où finit la
+/// précédente, et la dernière doit finir exactement à la fin de la zone (tags de fin
+/// reconnus retirés). Le fichier est lu en flux, en-têtes de 4 octets puis sauts.
+pub(crate) fn mpeg_audio_span(path: &Path) -> std::io::Result<Option<std::ops::Range<u64>>> {
+    use std::io::{BufReader, Read, Seek, SeekFrom};
+    let mut file = fs::File::open(path)?;
+    let len = file.metadata()?.len();
+    let mut head = Vec::with_capacity(10);
+    (&mut file).take(10).read_to_end(&mut head)?;
+    let Some(start) = id3v2_end(&head) else {
+        return Ok(None);
+    };
+    let start = start as u64;
+    if start >= len {
+        return Ok(None);
+    }
+    let end = audio_end(&mut file, start, len)?;
+    if end <= start {
+        return Ok(None);
+    }
+    file.seek(SeekFrom::Start(start))?;
+    let mut reader = BufReader::with_capacity(256 * 1024, file);
+    let mut position = start;
+    while position < end {
+        let mut header = [0u8; 4];
+        if end - position < 4 {
+            return Ok(None);
+        }
+        match reader.read_exact(&mut header) {
+            Ok(()) => {}
+            // Fichier raccourci pendant la lecture : pas une zone de trames.
+            Err(error) if error.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(None),
+            Err(error) => return Err(error),
+        }
+        let Some(frame) = studio_frame_len(header) else {
+            return Ok(None);
         };
-    let audio = bytes.get(start..end)?;
-    let header = audio.get(..4)?;
-    // Sync, version/couche, débit et fréquence non réservés (débit libre admis).
-    if header[0] != 0xff
-        || header[1] & 0xe0 != 0xe0
-        || (header[1] >> 3) & 3 == 1
-        || (header[1] >> 1) & 3 == 0
-        || header[2] >> 4 == 15
-        || (header[2] >> 2) & 3 == 3
-    {
-        return None;
+        position += frame;
+        if position > end {
+            return Ok(None);
+        }
+        reader.seek_relative(i64::try_from(frame - 4).unwrap_or(0))?;
     }
-    Some(audio)
+    Ok(Some(start..end))
 }
 
-/// Les deux éditeurs passent ici pour conserver les trames sans les tags.
+/// Les deux éditeurs et l'envoi passent ici pour conserver les trames sans les tags.
 pub(crate) fn copy_mp3_without_id3(source: &Path, output: &Path) -> std::io::Result<()> {
-    let bytes = fs::read(source)?;
-    let audio = mp3_without_id3(&bytes).ok_or_else(|| {
-        std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid MPEG prefix")
+    use std::io::{Read, Seek, SeekFrom};
+    let span = mpeg_audio_span(source)?.ok_or_else(|| {
+        std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid MPEG frames")
     })?;
-    fs::write(output, audio)
-}
-
-/// Prépare un asset audio : mesure (niveau + silences), décide entre **copie
-/// verbatim** (asset déjà parfait) et **ré-encodage MP3**, et n'encode que si
-/// nécessaire. La mesure sert aussi bien à la décision qu'à l'encodage : un seul
-/// passage ffmpeg d'analyse.
-pub(crate) fn prepare_audio_asset(
-    source_path: &str,
-    ffmpeg: &Path,
-    processed_audio_dir: &Path,
-    options: &CanonicalOptions,
-    leading_silence_sec: f64,
-    trailing_silence_sec: f64,
-    context: (&str, MessageLabel),
-) -> Result<AudioPreparationResult, String> {
-    let (role, label) = context;
-    let source = validate_existing_file_path(source_path, role)?;
-    let edge_plan = edge_plan_for_generation(
-        ffmpeg,
-        &source,
-        options,
-        leading_silence_sec,
-        trailing_silence_sec,
-        role,
-    )?;
-    let measure_filters = loudness_measure_filters(
-        edge_plan.measured_edges,
-        leading_silence_sec,
-        trailing_silence_sec,
-    );
-
-    let loudness_plan = loudness_action_for_generation(
-        ffmpeg,
-        &source,
-        &measure_filters,
-        options.harmonize_loudness,
-        role,
-    )?;
-    let action = &loudness_plan.action;
-
-    let silent_warning = loudness_plan
-        .silent
-        .then(|| audio_silent_warning(role.to_string(), label.clone()));
-    if audio_can_copy_verbatim(
-        &source,
-        action,
-        edge_plan.measured_edges,
-        options,
-        leading_silence_sec,
-        trailing_silence_sec,
-    )? {
-        let output = processed_audio_dir.join(processed_audio_output_name(role));
-        copy_mp3_without_id3(&source, &output).map_err(|error| {
-            UserMessage::new(codes::GENERATION_AUDIO_VERBATIM_READ_FAILED)
-                .param("reason", error.to_string())
-                .with_detail(error.to_string())
-                .into_transport()
-        })?;
-        return Ok(AudioPreparationResult {
-            preparation: AudioPreparation::Verbatim { source: output },
-            warnings: silent_warning.into_iter().collect(),
-        });
+    let mut input = fs::File::open(source)?;
+    input.seek(SeekFrom::Start(span.start))?;
+    let mut copy = fs::File::create(output)?;
+    let copied = std::io::copy(&mut input.take(span.end - span.start), &mut copy)?;
+    if copied != span.end - span.start {
+        return Err(std::io::ErrorKind::UnexpectedEof.into());
     }
-
-    let output = encode_audio_asset(
-        &source,
-        ffmpeg,
-        processed_audio_dir,
-        options,
-        leading_silence_sec,
-        trailing_silence_sec,
-        action,
-        edge_plan.output_filters.as_ref(),
-        role,
-    )?;
-    let warnings = loudness_plan
-        .pending_warning
-        .map(|pending| harmonization_warning(ffmpeg, &output, role.to_string(), label, pending))
-        .into_iter()
-        .chain(silent_warning)
-        .collect();
-    Ok(AudioPreparationResult {
-        preparation: AudioPreparation::Encoded { output },
-        warnings,
-    })
+    Ok(())
 }
 
 /// Décide si l'asset peut être copié verbatim (aucun ré-encodage) : MP3 natif
 /// mono 44.1 kHz, niveau dans la bande morte (`LoudnessAction::None`) et
-/// silences déjà conformes au `silence_mode` demandé.
-fn audio_can_copy_verbatim(
+/// silences déjà conformes au `silence_mode` demandé, toutes les trames conformes et décodables
+/// sans erreur.
+///
+/// `decodes_cleanly` répond à la dernière condition, **évaluée en dernier** et
+/// seulement si les autres tiennent : un décodage de contrôle (menus), ou le fait
+/// `Clean` de l'analyse du son (graphe).
+pub(crate) fn audio_can_copy_verbatim(
     source: &Path,
     action: &LoudnessAction,
     measured_edges: Option<(f64, f64)>,
-    options: &CanonicalOptions,
+    silence_mode: SilenceMode,
     leading_silence_sec: f64,
     trailing_silence_sec: f64,
-) -> Result<bool, String> {
-    if !matches!(action, LoudnessAction::None) {
+    decodes_cleanly: impl FnOnce() -> bool,
+) -> std::io::Result<bool> {
+    let unchanged_level = match action {
+        LoudnessAction::None => true,
+        LoudnessAction::Gain { gain_db } => *gain_db == 0.0,
+        LoudnessAction::GainLimit { .. } | LoudnessAction::Uncorrectable { .. } => false,
+    };
+    if !unchanged_level {
         return Ok(false);
     }
     if !silence_is_already_conform(
         measured_edges,
-        options.silence_mode,
+        silence_mode,
         leading_silence_sec,
         trailing_silence_sec,
     ) {
         return Ok(false);
     }
-    let bytes = read_leading_bytes(source, MP3_HEADER_SCAN_BYTES).map_err(|e| {
-        UserMessage::new(codes::GENERATION_AUDIO_VERBATIM_READ_FAILED)
-            .param("reason", (e).to_string())
-            .with_detail((e).to_string())
-            .into_transport()
-    })?;
-    Ok(mp3_without_id3(&bytes).is_some_and(mp3_header_is_native_compatible))
-}
-
-/// Lit au plus `max` octets du début d'un fichier : la détection d'en-tête MP3
-/// n'a besoin que du début, inutile de charger une grosse histoire entière.
-fn read_leading_bytes(path: &Path, max: u64) -> std::io::Result<Vec<u8>> {
-    use std::io::Read;
-    let mut bytes = Vec::new();
-    fs::File::open(path)?.take(max).read_to_end(&mut bytes)?;
-    Ok(bytes)
+    if mpeg_audio_span(source)?.is_none() {
+        return Ok(false);
+    }
+    // Les en-têtes ne disent rien des données de chaque trame : le décodage de contrôle ne
+    // porte que sur les fichiers qui, sinon, seraient copiés.
+    Ok(decodes_cleanly())
 }
 
 /// Silences conformes au mode demandé, sans aucune opération de silence requise :
 /// - `Off` → rien à poser, conforme ;
-/// - `Add` → on ajoute toujours du silence, donc jamais verbatim ;
+/// - `Add` → copie uniquement si les deux durées n'ajoutent aucun silence ;
 /// - `Normalize` → conforme uniquement si les bords mesurés sont déjà ≈ `EDGE_SILENCE_SEC`.
 fn silence_is_already_conform(
     measured_edges: Option<(f64, f64)>,
@@ -268,7 +402,9 @@ fn silence_is_already_conform(
 ) -> bool {
     match silence_mode {
         SilenceMode::Off => true,
-        SilenceMode::Add => false,
+        SilenceMode::Add => {
+            !adds_silence(leading_silence_sec) && !adds_silence(trailing_silence_sec)
+        }
         SilenceMode::Normalize => match measured_edges {
             Some((leading, trailing)) => {
                 (leading - normalized_silence_duration_sec(leading_silence_sec)).abs()
@@ -279,6 +415,10 @@ fn silence_is_already_conform(
             None => false,
         },
     }
+}
+
+fn adds_silence(seconds: f64) -> bool {
+    normalized_silence_duration_sec(seconds) > 0.001
 }
 
 /// Paramètres d'encodage MP3 du pack natif : mono, 44,1 kHz, `libmp3lame` q5,
@@ -304,6 +444,8 @@ pub(crate) fn mp3_encode_args(source: &Path, output: &Path, filters: &str) -> Ve
         "1".to_string(),
         "-ar".to_string(),
         "44100".to_string(),
+        DEVICE_ENCODE_SWR_ARGS[0].to_string(),
+        DEVICE_ENCODE_SWR_ARGS[1].to_string(),
         "-c:a".to_string(),
         "libmp3lame".to_string(),
         "-q:a".to_string(),
@@ -313,66 +455,13 @@ pub(crate) fn mp3_encode_args(source: &Path, output: &Path, filters: &str) -> Ve
         "-id3v2_version".to_string(),
         "0".to_string(),
         "-map".to_string(),
-        "0:a".to_string(),
+        audio_stream_specifier(None),
         "-af".to_string(),
         filters.to_string(),
         "-f".to_string(),
         "mp3".to_string(),
         output.to_string_lossy().to_string(),
     ]
-}
-
-/// Ré-encode l'asset en MP3 (mono, 44.1 kHz, q5) en appliquant la correction de
-/// niveau planifiée et la normalisation de silence.
-#[allow(clippy::too_many_arguments)]
-fn encode_audio_asset(
-    source: &Path,
-    ffmpeg: &Path,
-    processed_audio_dir: &Path,
-    options: &CanonicalOptions,
-    leading_silence_sec: f64,
-    trailing_silence_sec: f64,
-    action: &LoudnessAction,
-    output_filters: Option<&EdgeSilenceFilters>,
-    role: &str,
-) -> Result<PathBuf, String> {
-    let output_name = processed_audio_output_name(role);
-    let output = processed_audio_dir.join(output_name);
-    let filters = audio_filter_chain(
-        options,
-        leading_silence_sec,
-        trailing_silence_sec,
-        action,
-        output_filters,
-    );
-
-    let mut cmd = Command::new(ffmpeg);
-    cmd.args(mp3_encode_args(source, &output, &filters))
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped());
-    apply_no_window(&mut cmd);
-    let output_result = cmd.output().map_err(|e| {
-        UserMessage::new(codes::AUDIO_ROLE_FFMPEG_MISSING)
-            .param("role", (role).to_string())
-            .param("reason", (e).to_string())
-            .with_detail((e).to_string())
-            .into_transport()
-    })?;
-    if !output_result.status.success() {
-        let stderr = String::from_utf8_lossy(&output_result.stderr);
-        let summary = stderr
-            .lines()
-            .rev()
-            .find(|line| !line.trim().is_empty())
-            .map(str::to_string)
-            .unwrap_or_else(|| UserMessage::new(codes::FFMPEG_UNKNOWN_ERROR).into_transport());
-        return Err(UserMessage::new(codes::GENERATION_AUDIO_PREPARE_FAILED)
-            .param("role", (role).to_string())
-            .param("summary", (summary).to_string())
-            .with_detail(stderr.into_owned())
-            .into_transport());
-    }
-    Ok(output)
 }
 
 #[cfg(test)]
@@ -415,6 +504,7 @@ pub(crate) fn audio_filters_with_durations(
 
 /// Construit la chaîne de filtres audio natifs : mono, correction de niveau
 /// planifiée par `audio_norm`, puis silence final selon le mode demandé.
+#[cfg(test)]
 fn audio_filter_chain(
     options: &CanonicalOptions,
     leading_silence_sec: f64,
@@ -428,6 +518,7 @@ fn audio_filter_chain(
         trailing_silence_sec,
         action,
         edge_filters,
+        DownmixLaw::Ordinary,
     )
 }
 
@@ -443,6 +534,7 @@ pub(crate) fn audio_filter_chain_for(
     trailing_silence_sec: f64,
     action: &LoudnessAction,
     edge_filters: Option<&EdgeSilenceFilters>,
+    downmix: DownmixLaw,
 ) -> String {
     let mut filters = Vec::new();
     if matches!(silence_mode, SilenceMode::Normalize) {
@@ -450,17 +542,17 @@ pub(crate) fn audio_filter_chain_for(
             filters.extend(edge_filters.pre_filters.clone());
         }
     }
-    filters.push("aformat=channel_layouts=mono".to_string());
+    filters.push(downmix.encode_filter().to_string());
     filters.extend(build_loudness_filters(action));
     match silence_mode {
         SilenceMode::Off => {}
         SilenceMode::Add => {
             let leading_silence_sec = normalized_silence_duration_sec(leading_silence_sec);
             let trailing_silence_sec = normalized_silence_duration_sec(trailing_silence_sec);
-            if leading_silence_sec > 0.001 {
+            if adds_silence(leading_silence_sec) {
                 filters.push(format!("adelay={}", (leading_silence_sec * 1000.0).round()));
             }
-            if trailing_silence_sec > 0.001 {
+            if adds_silence(trailing_silence_sec) {
                 filters.push(format!(
                     "apad=pad_dur={}",
                     format_ffmpeg_seconds(trailing_silence_sec)
@@ -497,6 +589,7 @@ pub(crate) fn loudness_measure_filters(
     measured_edges: Option<(f64, f64)>,
     leading_silence_sec: f64,
     trailing_silence_sec: f64,
+    downmix: DownmixLaw,
 ) -> Vec<String> {
     let mut filters = measured_edges
         .map(|(leading, trailing)| {
@@ -509,47 +602,8 @@ pub(crate) fn loudness_measure_filters(
             .pre_filters
         })
         .unwrap_or_default();
-    filters.push("aformat=channel_layouts=mono".to_string());
+    filters.push(downmix.filter().to_string());
     filters
-}
-
-fn edge_plan_for_generation(
-    ffmpeg: &Path,
-    source: &Path,
-    options: &CanonicalOptions,
-    leading_silence_sec: f64,
-    trailing_silence_sec: f64,
-    role: &str,
-) -> Result<GenerationEdgePlan, String> {
-    let edges = measure_edge_silence(ffmpeg, source).map_err(|e| {
-        UserMessage::new(codes::GENERATION_AUDIO_SILENCE_MEASURE_FAILED)
-            .param("role", (role).to_string())
-            .param("reason", (e).to_string())
-            .with_detail((e).to_string())
-            .into_transport()
-    })?;
-    let measured_edges = match edges {
-        EdgeMeasure::Measured { leading, trailing } => Some((leading, trailing)),
-        // Aucun bord à rogner : conserver le son et reposer les cibles.
-        EdgeMeasure::AllSilence | EdgeMeasure::Unreadable => None,
-    };
-
-    let output_filters = if matches!(options.silence_mode, SilenceMode::Normalize) {
-        let (leading, trailing) = measured_edges.unwrap_or((0.0, 0.0));
-        Some(build_edge_silence_filters_with_targets(
-            leading,
-            trailing,
-            leading_silence_sec,
-            trailing_silence_sec,
-        ))
-    } else {
-        None
-    };
-
-    Ok(GenerationEdgePlan {
-        output_filters,
-        measured_edges,
-    })
 }
 
 pub(crate) fn audio_silent_warning(role: String, label: MessageLabel) -> NativeGenerationWarning {
@@ -568,73 +622,85 @@ pub(crate) fn audio_silent_warning(role: String, label: MessageLabel) -> NativeG
     }
 }
 
-/// Niveau planifié pour la génération.
-///
-/// - Harmonisation désactivée → aucune mesure ni correction (`None`) : le volume
-///   d'origine est conservé et un audio quasi-muet/incorrigible ne bloque pas la
-///   génération.
-/// - Harmonisation activée → mesure EBU R128 + gain vers −14 LUFS. Une source
-///   très dynamique ou presque muette reste traitée et produit un avertissement
-///   non bloquant ; seule une mesure techniquement invalide fait échouer ce plan.
-fn loudness_action_for_generation(
-    ffmpeg: &Path,
-    source: &Path,
-    measure_filters: &[String],
-    harmonize: bool,
-    role: &str,
-) -> Result<GenerationLoudnessPlan, String> {
-    if !harmonize {
-        return Ok(GenerationLoudnessPlan {
-            silent: false,
-            action: LoudnessAction::None,
-            pending_warning: None,
-        });
+/// Avis jaune : le volume du son n'a pas pu être mesuré (résumé absent après un
+/// succès de l'outil, ou niveau non fini). Le son est gardé tel quel, sans
+/// harmonisation. Même forme que l'avis de silence : aucune mesure inventée.
+pub(crate) fn audio_level_unmeasured_warning(
+    role: String,
+    label: MessageLabel,
+) -> NativeGenerationWarning {
+    NativeGenerationWarning {
+        code: codes::AUDIO_LEVEL_UNMEASURED_KEPT.to_string(),
+        role,
+        label: label.to_string(),
+        message: UserMessage::new(codes::AUDIO_LEVEL_UNMEASURED_KEPT)
+            .param("label", label.value())
+            .into_transport(),
+        initial_integrated_lufs: None,
+        final_integrated_lufs: None,
+        gain_db: 0.0,
+        expected_limiting_db: 0.0,
     }
-    let measure =
-        measure_loudness_for_generation(ffmpeg, source, measure_filters).map_err(|e| {
-            UserMessage::new(codes::GENERATION_AUDIO_LEVEL_MEASURE_FAILED)
-                .param("role", (role).to_string())
-                .param("reason", (e).to_string())
-                .with_detail((e).to_string())
-                .into_transport()
-        })?;
-    if measure.is_silent() {
-        return Ok(GenerationLoudnessPlan {
-            silent: true,
-            action: LoudnessAction::None,
-            pending_warning: None,
-        });
-    }
-    let action = plan_loudness_fix(measure.integrated_lufs, measure.true_peak_db);
-    if matches!(action, LoudnessAction::Uncorrectable { .. }) {
-        return Err(
-            UserMessage::new(codes::GENERATION_AUDIO_PREPARE_UNAVAILABLE)
-                .param("role", (role).to_string())
-                .param(
-                    "loudness_action_reason_action",
-                    serde_json::json!({"code": codes::AUDIO_INVALID_LEVEL_LABEL, "params": {}}),
-                )
-                .into_transport(),
-        );
-    }
-    let pending_warning = harmonization_notice(measure.integrated_lufs, &action);
-    Ok(GenerationLoudnessPlan {
-        silent: false,
-        action,
-        pending_warning,
+}
+
+/// Avis de mono sans mesure de gain, commun à tous les rapports.
+pub(crate) fn mono_warning(
+    verdict: crate::support::audio_norm::mono_compat::MonoVerdict,
+    role: String,
+    label: MessageLabel,
+) -> Option<NativeGenerationWarning> {
+    let code = verdict.notice_code()?;
+    Some(NativeGenerationWarning {
+        code: code.to_string(),
+        role,
+        label: label.to_string(),
+        message: UserMessage::new(code)
+            .param("label", label.value())
+            .into_transport(),
+        initial_integrated_lufs: None,
+        final_integrated_lufs: None,
+        gain_db: 0.0,
+        expected_limiting_db: 0.0,
     })
+}
+
+/// Avis jaune d'agrégation : `count` sons du pack inclus `label` ne sont pas au format de
+/// la Lunii. Ils restent tels quels dans le ZIP et seront convertis à l'envoi. Aucune
+/// mesure : même forme que l'avis de volume non mesuré.
+pub(crate) fn included_pack_converted_at_send_warning(
+    role: String,
+    label: MessageLabel,
+    count: usize,
+) -> NativeGenerationWarning {
+    NativeGenerationWarning {
+        code: codes::AUDIO_INCLUDED_PACK_CONVERTED.to_string(),
+        role,
+        label: label.to_string(),
+        message: UserMessage::new(codes::AUDIO_INCLUDED_PACK_CONVERTED)
+            .param("label", label.value())
+            .param("count", count.to_string())
+            .into_transport(),
+        initial_integrated_lufs: None,
+        final_integrated_lufs: None,
+        gain_db: 0.0,
+        expected_limiting_db: 0.0,
+    }
 }
 
 /// L'avertissement montré à l'auteur, commun aux deux chaînes : seul le
 /// libellé change — une entrée de l'arbre ici, un Écran dans le graphe.
+///
+/// Le niveau final se lit par l'analyse de la sortie (enveloppe, puis passe B en mode
+/// `Strict`), dont le contexte garde le résultat. Échec : pas de niveau final.
 pub(crate) fn harmonization_warning(
-    ffmpeg: &Path,
+    analysis: &AnalysisContext,
     output: &Path,
     role: String,
     label: MessageLabel,
     pending: HarmonizationNotice,
+    should_cancel: &(dyn Fn() -> bool + Sync),
 ) -> NativeGenerationWarning {
-    let final_integrated_lufs = measure_prepared_output_loudness(ffmpeg, output);
+    let final_integrated_lufs = measure_prepared_output_loudness(analysis, output, should_cancel);
     let message = if pending.code == NOTICE_NEAR_MUTE_BOOST {
         UserMessage::new(codes::AUDIO_NEAR_MUTE_BOOST)
             .param("label", label.value())
@@ -656,17 +722,53 @@ pub(crate) fn harmonization_warning(
     }
 }
 
-fn measure_prepared_output_loudness(ffmpeg: &Path, output: &Path) -> Option<f64> {
-    let mut filters = match measure_edge_silence(ffmpeg, output).ok()? {
+fn measure_prepared_output_loudness(
+    analysis: &AnalysisContext,
+    output: &Path,
+    should_cancel: &(dyn Fn() -> bool + Sync),
+) -> Option<f64> {
+    let (sha, _) = super::advanced::digest::sha256_file(output).ok()?;
+    let digest = {
+        let mut bytes = [0_u8; 32];
+        for (index, byte) in bytes.iter_mut().enumerate() {
+            *byte = u8::from_str_radix(sha.get(index * 2..index * 2 + 2)?, 16).ok()?;
+        }
+        bytes
+    };
+    let request = AnalysisRequest {
+        source: output,
+        content_sha256: digest,
+        stream_rank: None,
+        measures: MeasureSet::WITH_ENVELOPE,
+        downmix: DownmixLaw::Ordinary,
+        sharing: Sharing::Shared,
+        deadline: pass_deadline(DEFAULT_TOOL_DEADLINE),
+    };
+    let analysed = analyze(analysis, &request, should_cancel).ok()?;
+    let mut filters = match analysed.edges()? {
         EdgeMeasure::Measured { leading, trailing } => {
             build_edge_silence_filters_with_targets(leading, trailing, 0.0, 0.0).pre_filters
         }
         EdgeMeasure::AllSilence | EdgeMeasure::Unreadable => Vec::new(),
     };
-    filters.push("aformat=channel_layouts=mono".to_string());
-    measure_loudness_ebur128(ffmpeg, output, &filters)
-        .ok()
-        .map(|measure| measure.integrated_lufs)
+    filters.push(DEVICE_DOWNMIX_FILTER.to_string());
+    let level_request = AnalysisRequest {
+        deadline: pass_deadline(DEFAULT_TOOL_DEADLINE),
+        measures: MeasureSet::BASE,
+        ..request
+    };
+    match loudness(
+        analysis,
+        &analysed,
+        &level_request,
+        &filters,
+        LoudnessMode::Strict,
+        should_cancel,
+    ) {
+        // Le silence numérique n'est pas une mesure en mode strict.
+        LoudnessOutcome::Measured(measure) => Some(measure.integrated_lufs),
+        _ => None,
+    }
 }
 
 /// Noms d'auteur entiers ; seuls les replis et le patron sont traduisibles.
@@ -731,6 +833,7 @@ pub(crate) fn hashed_asset_name(bytes: &[u8], extension: &str) -> String {
     format!("{:x}.{}", Sha1::digest(bytes), extension)
 }
 
+#[cfg(test)]
 pub(crate) fn processed_audio_output_name(role: &str) -> String {
     let sanitized = sanitize_stage_label(role);
     let prefix: String = sanitized.chars().take(48).collect();
@@ -773,11 +876,12 @@ mod tests {
                 expected_limiting_db: 0.0,
             };
             let warning = harmonization_warning(
-                Path::new("/missing/ffmpeg"),
+                &AnalysisContext::new(PathBuf::from("/missing/ffmpeg")),
                 Path::new("/missing/audio"),
                 role.to_string(),
                 MessageLabel::literal(raw, code),
                 pending.clone(),
+                &|| false,
             );
             let serialized = serde_json::to_value(&warning).unwrap();
             assert_eq!(serialized["label"], raw);
@@ -786,11 +890,12 @@ mod tests {
             // An advanced asset can have the same technical role as rootAudio:
             // its author-supplied stage name must stay literal.
             let authored = harmonization_warning(
-                Path::new("/missing/ffmpeg"),
+                &AnalysisContext::new(PathBuf::from("/missing/ffmpeg")),
                 Path::new("/missing/audio"),
                 role.to_string(),
                 MessageLabel::data("Titre choisi"),
                 pending,
+                &|| false,
             );
             let message: UserMessage = serde_json::from_str(&authored.message).unwrap();
             assert_eq!(authored.label, "Titre choisi");
@@ -866,22 +971,6 @@ mod tests {
     }
 
     #[test]
-    fn harmonize_off_skips_loudness_action() {
-        // Harmonisation désactivée : aucune mesure ffmpeg, aucune correction,
-        // même pour un niveau qui demanderait sinon un traitement très fort.
-        let plan = loudness_action_for_generation(
-            Path::new("ffmpeg"),
-            Path::new("inexistant.mp3"),
-            &Vec::<String>::new(),
-            false,
-            "test",
-        )
-        .expect("aucune erreur quand l'harmonisation est désactivée");
-        assert_eq!(plan.action, LoudnessAction::None);
-        assert!(plan.pending_warning.is_none());
-    }
-
-    #[test]
     fn strong_limiting_becomes_a_non_blocking_warning() {
         let action = plan_loudness_fix(-32.0, 0.0);
         let warning = harmonization_notice(-32.0, &action).expect("avertissement attendu");
@@ -949,7 +1038,7 @@ mod tests {
             harmonize_loudness: true,
             ..Default::default()
         };
-        let prepared = prepare_audio_asset(
+        let prepared = menus_single_sound_for_tests(
             input.to_string_lossy().as_ref(),
             &ffmpeg,
             &processed_dir,
@@ -1094,7 +1183,7 @@ mod tests {
                 continue;
             }
             let role = format!("sample{i}");
-            let prep = prepare_audio_asset(
+            let prep = menus_single_sound_for_tests(
                 path,
                 &ffmpeg,
                 &processed,

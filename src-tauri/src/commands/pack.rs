@@ -402,21 +402,6 @@ pub fn check_pack_identity(
 }
 
 #[tauri::command]
-pub async fn check_pack_editability(zip_path: String) -> Result<bool, UserMessage> {
-    let result: Result<_, String> = async {
-    log::info!(target: "pack", "check_pack_editability: '{}'", zip_path);
-    let zip_path_for_log = zip_path.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        pack_reader::check_pack_editability(&zip_path)
-            .inspect_err(|err| log::error!(target: "pack", "check_pack_editability failed for '{}': {}", zip_path_for_log, err))
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}.await;
-    result.map_err(UserMessage::from)
-}
-
-#[tauri::command]
 pub async fn classify_pack_editability(
     zip_path: String,
 ) -> Result<pack_reader::PackEditabilityReport, UserMessage> {
@@ -436,6 +421,7 @@ pub async fn classify_pack_editability(
 #[tauri::command]
 pub async fn analyze_community_pack(
     app: AppHandle,
+    analysis_state: tauri::State<'_, crate::support::audio_norm::analysis::SoundAnalysisState>,
     zip_path: String,
     preparation_id: Option<String>,
     expected_content_token: Option<String>,
@@ -443,6 +429,7 @@ pub async fn analyze_community_pack(
 ) -> Result<community_pack_checker::PackValidationReport, UserMessage> {
     let result: Result<_, String> = async {
     log::info!(target: "pack_checker", "analyze_community_pack: '{}'", zip_path);
+    let analysis = analysis_state.context_or_unavailable();
     let zip_path_for_log = zip_path.clone();
     tauri::async_runtime::spawn_blocking(move || {
         // A closing catalogue funnel cannot release an input still being read
@@ -475,7 +462,7 @@ pub async fn analyze_community_pack(
             })
             .transpose()?
             .unwrap_or_else(|| source.clone());
-        let mut report = community_pack_checker::analyze_pack_with_source_log(&analysis_zip, &source_path, &emit);
+        let mut report = community_pack_checker::analyze_pack_with_context(&analysis_zip, &source_path, &emit, &analysis);
         report.official_provenance = crate::domain::official_provenance::imported_provenance(&report.pack_uuid, app.try_state::<crate::services::catalogue::CatalogueState>().as_deref()).map_err(UserMessage::into_transport)?;
         report.identity_locked = crate::domain::official_provenance::is_official_origin(report.official_provenance, &report.pack_uuid, app.try_state::<crate::services::catalogue::CatalogueState>().as_deref()).map_err(UserMessage::into_transport)?;
         report.pack_name = pack_name_from_source(&source);
@@ -496,6 +483,7 @@ pub async fn analyze_community_pack(
 #[tauri::command]
 pub async fn create_fixed_community_pack<R: tauri::Runtime>(
     app: AppHandle<R>,
+    analysis_state: tauri::State<'_, crate::support::audio_norm::analysis::SoundAnalysisState>,
     zip_path: String,
     preparation_id: Option<String>,
     expected_content_token: Option<String>,
@@ -508,6 +496,7 @@ pub async fn create_fixed_community_pack<R: tauri::Runtime>(
 ) -> Result<community_pack_checker::FixedPackResult, UserMessage> {
     let result: Result<_, String> = async {
     log::info!(target: "pack_checker", "create_fixed_community_pack: '{}'", zip_path);
+    let analysis = analysis_state.context_or_unavailable();
     let zip_path_for_log = zip_path.clone();
     tauri::async_runtime::spawn_blocking(move || {
         // A closing catalogue funnel cannot release an input still being read
@@ -567,7 +556,7 @@ pub async fn create_fixed_community_pack<R: tauri::Runtime>(
         );
         let result = if analysis_zip != source || named_after_label.is_some() {
             emit(codes::FILES_CORRECTION_ARCHIVE_PREPARING_TRANSPORT);
-            community_pack_checker::create_fixed_pack_with_source_log(
+            community_pack_checker::create_fixed_pack_with_context(
                 &analysis_zip,
                 &source,
                 safe_output_dir.as_deref(),
@@ -575,9 +564,10 @@ pub async fn create_fixed_community_pack<R: tauri::Runtime>(
                 correction_selection,
                 &emit,
                 app.try_state::<crate::services::catalogue::CatalogueState>().as_deref(),
+                &analysis,
             )
         } else {
-            community_pack_checker::create_fixed_pack_with_source_log(
+            community_pack_checker::create_fixed_pack_with_context(
                 &analysis_zip,
                 &analysis_zip,
                 safe_output_dir.as_deref(),
@@ -585,6 +575,7 @@ pub async fn create_fixed_community_pack<R: tauri::Runtime>(
                 correction_selection,
                 &emit,
                 app.try_state::<crate::services::catalogue::CatalogueState>().as_deref(),
+                &analysis,
             )
         };
         write.finish(&result, |fixed| vec![fixed.fixed_zip_path.clone().into()]);

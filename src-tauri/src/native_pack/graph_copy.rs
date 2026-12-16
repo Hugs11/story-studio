@@ -186,8 +186,8 @@ pub(crate) fn verify_graph_copy(project: &Project, payload: &str) -> Result<(), 
     })?;
     let prepared = prepare_graph_document_for_export(&decoded).map_err(|error| {
         UserMessage::new(codes::GRAPH_COPY_UNFAITHFUL_DETAIL)
-            .param("reason", format!("{error:?}"))
-            .with_detail(format!("{error:?}"))
+            .param("reason", error.to_string())
+            .with_detail(error.to_string())
             .into_transport()
     })?;
     let report = compare_documents_structural(&prepared.document, &original);

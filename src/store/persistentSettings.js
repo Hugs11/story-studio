@@ -57,7 +57,7 @@ export const KEYS = Object.freeze({
   SD_SETTINGS: 'sdSettings',
   KEYBOARD_SHORTCUTS: 'storyStudioKeyboardShortcuts',
   MEDIA_METADATA_PREFIX: 'ss-meta-v2:',
-  AUDIO_ASSEMBLY_OPTIONS: 'audio-assembly-opts',
+  AUDIO_WORKSHOP_SIZES: 'storyStudio.audioWorkshop.sizes',
   DIAGRAM_SHOW_TREE: 'diagramShowTree',
   DIAGRAM_SHOW_SETTINGS: 'diagramShowSettings',
   DIAGRAM_SHOW_DIAGRAM: 'diagramShowDiagram',

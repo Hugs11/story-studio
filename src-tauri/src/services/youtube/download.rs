@@ -1,11 +1,13 @@
-//! Téléchargement de l'audio d'une vidéo : `yt-dlp -x --audio-format mp3` avec le
-//! ffmpeg embarqué. Sortie bornée au cache privé de l'application (le frontend
+//! Téléchargement de l'audio d'une vidéo : `yt-dlp -x --audio-format best` avec le
+//! ffmpeg embarqué. La piste audio d'origine est gardée telle quelle (m4a/AAC,
+//! opus…), copiée sans réencodage ; l'extension réelle n'est connue qu'après le
+//! téléchargement. Une vidéo sans piste audio est une erreur. Sortie bornée au cache privé de l'application (le frontend
 //! la copie ensuite dans le projet/session, comme pour le podcast).
 
 use crate::support::user_message;
 use crate::support::user_message::codes;
 use std::ffi::OsString;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::error::{classify_failure, YoutubeError, YoutubeErrorCode};
@@ -14,6 +16,7 @@ use super::metadata::validate_youtube_url;
 use super::process::run_command_with_timeout;
 use super::tool::{pace_analysis, Ytdlp, SLEEP_REQUESTS};
 use crate::support::ffmpeg::get_ffmpeg_path;
+use crate::support::media_formats::is_audio_path;
 use crate::support::paths::path_for_frontend;
 
 /// Garde-fou de taille par vidéo (cohérent avec le plafond média podcast).
@@ -50,8 +53,7 @@ pub fn download_audio(
             .into_transport()
     })?;
     let stem = unique_stem(output_dir, file_name);
-    let dest = output_dir.join(format!("{}.mp3", stem));
-    // yt-dlp remplace `%(ext)s` ; après extraction MP3 le fichier est `<stem>.mp3`.
+    // yt-dlp remplace `%(ext)s` : l'extension finale dépend de la piste d'origine.
     let out_template = output_dir.join(format!("{}.%(ext)s", stem));
     let format_selector = audio_format_selector(audio_language);
 
@@ -80,14 +82,12 @@ pub fn download_audio(
         MAX_FILESIZE.as_ref(),
         "-f".as_ref(),
         format_selector.as_ref(),
-        "-x".as_ref(),
-        "--audio-format".as_ref(),
-        "mp3".as_ref(),
         "--ffmpeg-location".as_ref(),
         ffmpeg_dir.as_os_str(),
         "-o".as_ref(),
         out_template.as_os_str(),
     ]);
+    cmd.args(extraction_arguments());
     cmd.args(&source);
 
     let result = run_command_with_timeout(
@@ -114,7 +114,7 @@ pub fn download_audio(
             codes::YOUTUBE_DOWNLOAD_IMPOSSIBLE_TRANSPORT,
         ));
     }
-    if !dest.is_file() || std::fs::metadata(&dest).map(|m| m.len()).unwrap_or(0) == 0 {
+    let Some(dest) = resolve_output(output_dir, &stem) else {
         cleanup_stem_files(output_dir, &stem);
         // yt-dlp sort sans erreur lorsqu'il saute un fichier trop volumineux.
         let stdout = String::from_utf8_lossy(&output.stdout);
@@ -128,8 +128,44 @@ pub fn download_audio(
                 .into_transport()
                 .into(),
         );
-    }
+    };
     Ok(path_for_frontend(&dest))
+}
+
+/// Extraction de la piste audio **sans réencodage** : `--audio-format best` fait
+/// copier le flux tel quel (AAC → m4a, Opus → opus, Vorbis → ogg). Jamais de
+/// `--audio-format mp3` ni de `--audio-quality` : l'app n'encode avec perte
+/// qu'à la génération du pack.
+fn extraction_arguments() -> [&'static str; 3] {
+    ["-x", "--audio-format", "best"]
+}
+
+/// Fichier réellement produit pour ce radical : un fichier non vide dont
+/// l'extension est dans la liste des formats lus (les `.part`, `.ytdl` et
+/// l'éventuel conteneur d'origine non converti sont ignorés). Les autres
+/// fichiers du radical sont supprimés. `None` si rien d'exploitable.
+fn resolve_output(dir: &Path, stem: &str) -> Option<PathBuf> {
+    let prefix = format!("{}.", stem);
+    let mut candidates: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name().to_str()?.to_string();
+            let path = entry.path();
+            let meta = entry.metadata().ok()?;
+            let usable = name.starts_with(&prefix)
+                && meta.is_file()
+                && meta.len() > 0
+                && is_audio_path(&path);
+            usable.then(|| (meta.modified().unwrap_or(std::time::UNIX_EPOCH), path))
+        })
+        .collect();
+    candidates.sort();
+    let (_, chosen) = candidates.pop()?;
+    for (_, other) in candidates {
+        let _ = std::fs::remove_file(other);
+    }
+    Some(chosen)
 }
 
 /// Une langue explicitement choisie est préférée, puis le contrat historique
@@ -183,9 +219,6 @@ fn unique_stem(dir: &Path, name: &str) -> String {
 }
 
 fn stem_has_files(dir: &Path, stem: &str) -> bool {
-    if dir.join(format!("{}.mp3", stem)).exists() {
-        return true;
-    }
     let Ok(entries) = std::fs::read_dir(dir) else {
         return false;
     };
@@ -219,7 +252,10 @@ fn cleanup_stem_files(dir: &Path, stem: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{audio_format_selector, cleanup_stem_files, unique_stem};
+    use super::{
+        audio_format_selector, cleanup_stem_files, extraction_arguments, resolve_output,
+        unique_stem,
+    };
     use std::path::PathBuf;
     use uuid::Uuid;
 
@@ -266,6 +302,37 @@ mod tests {
         assert!(!dir.join("clip.webm.part").exists());
         assert!(!dir.join("clip.m4a").exists());
         assert!(dir.join("clip-1.mp3").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn extraction_copies_the_original_track_without_lossy_encoding() {
+        let args = extraction_arguments();
+        assert_eq!(args, ["-x", "--audio-format", "best"]);
+        assert!(!args.contains(&"mp3"));
+    }
+
+    #[test]
+    fn resolves_the_real_output_among_partial_and_foreign_files() {
+        let dir = temp_dir();
+        std::fs::write(dir.join("clip.webm.part"), b"x").unwrap();
+        std::fs::write(dir.join("clip.info.json"), b"x").unwrap();
+        std::fs::write(dir.join("clip.opus"), b"audio").unwrap();
+        std::fs::write(dir.join("clip-1.m4a"), b"other").unwrap();
+        assert_eq!(resolve_output(&dir, "clip"), Some(dir.join("clip.opus")));
+        assert!(dir.join("clip-1.m4a").exists());
+
+        std::fs::write(dir.join("empty.m4a"), b"").unwrap();
+        assert_eq!(resolve_output(&dir, "empty"), None);
+        assert_eq!(resolve_output(&dir, "absent"), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn video_container_without_audio_conversion_is_not_an_output() {
+        let dir = temp_dir();
+        std::fs::write(dir.join("clip.mp4"), b"video").unwrap();
+        assert_eq!(resolve_output(&dir, "clip"), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -1,4 +1,5 @@
 import { createElement } from 'react';
+import { scissorsLineDashedNode } from './scissorsLineDashed.js';
 
 const DEFAULT_ATTRS = {
   fill: 'none',
@@ -795,3 +796,60 @@ export const Unplug = createLocalLucideIcon([
 export const Send = createLocalLucideIcon([
   ['path', { d: 'M22 2 11 13' }], ['path', { d: 'M22 2 15 22l-4-9-9-4z' }],
 ]);
+
+// Atelier audio : équivalents Lucide.
+export const Rewind = createLocalLucideIcon([
+  ['polygon', { points: '11 19 2 12 11 5 11 19' }], ['polygon', { points: '22 19 13 12 22 5 22 19' }],
+]);
+export const FastForward = createLocalLucideIcon([
+  ['polygon', { points: '13 19 22 12 13 5 13 19' }], ['polygon', { points: '2 19 11 12 2 5 2 19' }],
+]);
+export const Flag = createLocalLucideIcon([
+  ['path', { d: 'M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z' }], ['path', { d: 'M4 22v-7' }],
+]);
+export const Link2Off = createLocalLucideIcon([
+  ['path', { d: 'M9 17H7A5 5 0 0 1 7 7' }], ['path', { d: 'M15 7h2a5 5 0 0 1 4 8' }],
+  ['path', { d: 'M8 12h4' }], ['path', { d: 'm2 2 20 20' }],
+]);
+export const ZoomIn = createLocalLucideIcon([
+  ['circle', { cx: 11, cy: 11, r: 8 }], ['path', { d: 'm21 21-4.3-4.3' }], ['path', { d: 'M11 8v6M8 11h6' }],
+]);
+export const ZoomOut = createLocalLucideIcon([
+  ['circle', { cx: 11, cy: 11, r: 8 }], ['path', { d: 'm21 21-4.3-4.3' }], ['path', { d: 'M8 11h6' }],
+]);
+export const MoveHorizontal = createLocalLucideIcon([
+  ['path', { d: 'm18 8 4 4-4 4' }], ['path', { d: 'M2 12h20' }], ['path', { d: 'm6 8-4 4 4 4' }],
+]);
+export const PanelBottom = createLocalLucideIcon([
+  ['rect', { x: 3, y: 3, width: 18, height: 18, rx: 2 }], ['path', { d: 'M3 15h18' }],
+]);
+export const ArrowDownToLine = createLocalLucideIcon([
+  ['path', { d: 'M12 17V3' }], ['path', { d: 'm6 11 6 6 6-6' }], ['path', { d: 'M19 21H5' }],
+]);
+export const ListMusic = createLocalLucideIcon([
+  ['path', { d: 'M21 15V6' }], ['circle', { cx: 18.5, cy: 15.5, r: 2.5 }],
+  ['path', { d: 'M12 12H3M16 6H3M12 18H3' }],
+]);
+
+// Atelier audio : glyphes du métier, au trait Lucide (grille de 24, trait de 2).
+// Entrée / Sortie : un crochet de borne et la flèche qui entre ou sort.
+export const MarkIn = createLocalLucideIcon([['path', { d: 'M15 4H8v16h7' }], ['path', { d: 'M8 12h11' }]]);
+export const MarkOut = createLocalLucideIcon([['path', { d: 'M9 4h7v16H9' }], ['path', { d: 'M5 12h11' }]]);
+
+export const ScissorsLineDashed = createLocalLucideIcon(scissorsLineDashedNode);
+// Couper la plage : les crochets de la plage et la croix qui la retire.
+export const CutRange = createLocalLucideIcon([
+  ['path', { d: 'M7 4H3v16h4M17 4h4v16h-4' }], ['path', { d: 'm10 9 4 6M14 9l-4 6' }],
+]);
+// Rogner : les mêmes crochets, la plage gardée pleine entre eux.
+export const KeepRange = createLocalLucideIcon([
+  ['path', { d: 'M7 4H3v16h4M17 4h4v16h-4' }], ['path', { d: 'M9 12h6', strokeWidth: 5 }],
+]);
+// Fondus : entrée, sortie, enchaîné.
+export const FadeIn = createLocalLucideIcon([
+  ['path', { d: 'M3 19 17 5' }], ['path', { d: 'M17 5v14', opacity: 0.45 }],
+]);
+export const FadeOut = createLocalLucideIcon([
+  ['path', { d: 'm7 5 14 14' }], ['path', { d: 'M7 5v14', opacity: 0.45 }],
+]);
+export const Crossfade = createLocalLucideIcon([['path', { d: 'm4 5 16 14M20 5 4 19' }]]);

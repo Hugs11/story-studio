@@ -23,10 +23,12 @@
         "bundleMediaFramework": true
       },
       "deb": {
-        "desktopTemplate": "linux/story-studio.desktop.hbs"
+        "desktopTemplate": "linux/story-studio.desktop.hbs",
+        "depends": ["libasound2"]
       },
       "rpm": {
-        "desktopTemplate": "linux/story-studio.desktop.hbs"
+        "desktopTemplate": "linux/story-studio.desktop.hbs",
+        "depends": ["alsa-lib"]
       }
     }
   }

@@ -200,64 +200,9 @@ pub(crate) fn require_space(path: &Path, bytes: u64) -> Result<()> {
     }
     Ok(())
 }
-// POSIX df is the native volume-information utility on both supported Unix
-// targets. An absolute path is one argument; no shell or interpolation.
-#[cfg(unix)]
+// Volume capacity comes from the shared native probe (statvfs / GetDiskFreeSpaceExW).
 fn free_bytes(path: &Path) -> Result<u64> {
-    let output = std::process::Command::new("/bin/df")
-        .arg("-Pk")
-        .arg(path)
-        .env("LC_ALL", "C")
-        .output()
-        .map_err(io_error)?;
-    if !output.status.success() {
-        return Err(io_error(io::Error::other("Volume capacity unavailable")));
-    }
-    parse_capacity(&String::from_utf8_lossy(&output.stdout))
-        .ok_or_else(|| io_error(io::Error::other("Invalid volume capacity response")))
-}
-#[cfg(unix)]
-fn parse_capacity(text: &str) -> Option<u64> {
-    let fields: Vec<_> = text.lines().last()?.split_whitespace().collect();
-    let index = fields.iter().position(|s| s.ends_with('%'))?;
-    fields
-        .get(index.checked_sub(1)?)?
-        .parse::<u64>()
-        .ok()?
-        .checked_mul(1024)
-}
-#[cfg(windows)]
-fn free_bytes(path: &Path) -> Result<u64> {
-    use std::os::windows::ffi::OsStrExt;
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn GetDiskFreeSpaceExW(
-            path: *const u16,
-            available: *mut u64,
-            total: *mut u64,
-            free: *mut u64,
-        ) -> i32;
-    }
-    let path: Vec<_> = path.as_os_str().encode_wide().chain(Some(0)).collect();
-    let mut available = 0;
-    if unsafe {
-        GetDiskFreeSpaceExW(
-            path.as_ptr(),
-            &mut available,
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
-        )
-    } == 0
-    {
-        return Err(io_error(io::Error::last_os_error()));
-    }
-    Ok(available)
-}
-#[cfg(all(test, unix))]
-#[test]
-fn capacity_parser_handles_volume_names_and_mount_paths_with_spaces() {
-    assert_eq!(parse_capacity("Filesystem 1024-blocks Used Available Capacity Mounted on\nVolume name 100 20 80 20% /Mounted pack volume\n"),Some(80*1024));
-    assert_eq!(parse_capacity("no capacity"), None);
+    crate::support::disk_space::available_bytes(path).map_err(io_error)
 }
 
 #[cfg(all(test, unix))]

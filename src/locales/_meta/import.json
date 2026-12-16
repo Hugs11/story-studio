@@ -1776,6 +1776,28 @@
       "status": "ai-reviewed"
     }
   },
+  "media.files.failed.title": {
+    "context": "Titre de la notification d’erreur quand « Importer des fichiers » de la médiathèque échoue en cours de lot ; les fichiers déjà copiés sont ajoutés, la cause suit.",
+    "en": {
+      "sourceHash": "b0c33417eb5b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b0c33417eb5b",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.drop.unsupported.title": {
+    "context": "import:media.drop.unsupported.title ; titre de la notification d’avertissement quand un dépôt dans la médiathèque ne contient aucun fichier audio, image ou archive pris en charge (règle 4 : refus nommé). Surface : src/hooks/mediaLibraryImport.js.",
+    "en": {
+      "sourceHash": "9926ca2611a7",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9926ca2611a7",
+      "status": "ai-reviewed"
+    }
+  },
   "folder.analysis.progress": {
     "context": "Import > folder.analysis.progress ; étape de progression du hook pendant le traitement du fichier, texte recalculé dans la langue active ; garder l’ellipse. Surface : src/hooks/useImportSession.js.",
     "en": {
@@ -1861,17 +1883,6 @@
     },
     "it": {
       "sourceHash": "f1e851c71ed8",
-      "status": "ai-reviewed"
-    }
-  },
-  "youtube.import.title": {
-    "context": "Import > youtube.import.title ; message public du traitement, les chemins et détails techniques restent séparés ; le nom fallback est proposé à la création seulement. Surface : src/hooks/useImportSession.js.",
-    "en": {
-      "sourceHash": "c2df638c1326",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "c2df638c1326",
       "status": "ai-reviewed"
     }
   },
@@ -2103,86 +2114,6 @@
     },
     "it": {
       "sourceHash": "01536c8835d9",
-      "status": "ai-reviewed"
-    }
-  },
-  "podcast.batch.failure": {
-    "context": "Import > podcast.batch.failure ; message composé du hook, path est un chemin utilisateur, reason une cause présentée par code, count le nombre en échec et total la taille du lot ; conserver exactement la source FR historique, même ses accords résiduels. Surface : src/hooks/useImportSession.js.",
-    "en": {
-      "sourceHash": "1626550cd61d",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "1626550cd61d",
-      "status": "ai-reviewed"
-    }
-  },
-  "youtube.batch.failure": {
-    "context": "Import > youtube.batch.failure ; message composé du hook, path est un chemin utilisateur, reason une cause présentée par code, count le nombre en échec et total la taille du lot ; conserver exactement la source FR historique, même ses accords résiduels. Surface : src/hooks/useImportSession.js.",
-    "en": {
-      "sourceHash": "b0f6ac821a97",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "b0f6ac821a97",
-      "status": "ai-reviewed"
-    }
-  },
-  "podcast.batch.partial_one": {
-    "context": "Import > podcast.batch.partial_one ; message composé du hook, path est un chemin utilisateur, reason une cause présentée par code, count le nombre en échec et total la taille du lot ; conserver exactement la source FR historique, même ses accords résiduels. Surface : src/hooks/useMediaImport.js, src/hooks/useImportSession.js.",
-    "en": {
-      "sourceHash": "d6d192e79ec8",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "d6d192e79ec8",
-      "status": "ai-reviewed"
-    }
-  },
-  "podcast.batch.partial_many": {
-    "context": "Import > podcast.batch.partial_many ; message composé du hook, path est un chemin utilisateur, reason une cause présentée par code, count le nombre en échec et total la taille du lot ; conserver exactement la source FR historique, même ses accords résiduels. Surface : src/hooks/useMediaImport.js, src/hooks/useImportSession.js.",
-    "it": {
-      "sourceHash": "f7d8d1fdeff2",
-      "status": "ai-reviewed"
-    }
-  },
-  "podcast.batch.partial_other": {
-    "context": "Import > podcast.batch.partial_other ; message composé du hook, path est un chemin utilisateur, reason une cause présentée par code, count le nombre en échec et total la taille du lot ; conserver exactement la source FR historique, même ses accords résiduels. Surface : src/hooks/useMediaImport.js, src/hooks/useImportSession.js.",
-    "en": {
-      "sourceHash": "f7d8d1fdeff2",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "f7d8d1fdeff2",
-      "status": "ai-reviewed"
-    }
-  },
-  "youtube.batch.partial_one": {
-    "context": "Import > youtube.batch.partial_one ; message composé du hook, path est un chemin utilisateur, reason une cause présentée par code, count le nombre en échec et total la taille du lot ; conserver exactement la source FR historique, même ses accords résiduels. Surface : src/hooks/useMediaImport.js, src/hooks/useImportSession.js.",
-    "en": {
-      "sourceHash": "4c083b488c08",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "4c083b488c08",
-      "status": "ai-reviewed"
-    }
-  },
-  "youtube.batch.partial_many": {
-    "context": "Import > youtube.batch.partial_many ; message composé du hook, path est un chemin utilisateur, reason une cause présentée par code, count le nombre en échec et total la taille du lot ; conserver exactement la source FR historique, même ses accords résiduels. Surface : src/hooks/useMediaImport.js, src/hooks/useImportSession.js.",
-    "it": {
-      "sourceHash": "4ac5712c9842",
-      "status": "ai-reviewed"
-    }
-  },
-  "youtube.batch.partial_other": {
-    "context": "Import > youtube.batch.partial_other ; message composé du hook, path est un chemin utilisateur, reason une cause présentée par code, count le nombre en échec et total la taille du lot ; conserver exactement la source FR historique, même ses accords résiduels. Surface : src/hooks/useMediaImport.js, src/hooks/useImportSession.js.",
-    "en": {
-      "sourceHash": "4ac5712c9842",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "4ac5712c9842",
       "status": "ai-reviewed"
     }
   },
@@ -2874,7 +2805,7 @@
     }
   },
   "folder.drop.mediaLibrary": {
-    "context": "import > folder.drop.mediaLibrary ; Import > message d’information quand un dossier est déposé sur la médiathèque. Surface : src/hooks/useOsFileDrop.js.",
+    "context": "import > folder.drop.mediaLibrary ; Import > message d’information quand un dossier est déposé sur la médiathèque. Surface : src/hooks/mediaLibraryImport.js.",
     "en": {
       "sourceHash": "67b3f1c2d9e5",
       "status": "ai-reviewed"
@@ -2991,6 +2922,166 @@
     },
     "it": {
       "sourceHash": "ddbf45a85d93",
+      "status": "ai-reviewed"
+    }
+  },
+  "podcast.batch.imported_one": {
+    "context": "Bilan d’un import partiel de lot podcast ou YouTube, avec le sort de chaque élément.",
+    "en": {
+      "sourceHash": "794a78e7c2fc",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "794a78e7c2fc",
+      "status": "ai-reviewed"
+    }
+  },
+  "podcast.batch.imported_other": {
+    "context": "Bilan d’un import partiel de lot podcast ou YouTube, avec le sort de chaque élément.",
+    "en": {
+      "sourceHash": "bf653da85a2c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "bf653da85a2c",
+      "status": "ai-reviewed"
+    }
+  },
+  "youtube.batch.imported_one": {
+    "context": "Bilan d’un import partiel de lot podcast ou YouTube, avec le sort de chaque élément.",
+    "en": {
+      "sourceHash": "e27c00f4f5b7",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e27c00f4f5b7",
+      "status": "ai-reviewed"
+    }
+  },
+  "youtube.batch.imported_other": {
+    "context": "Bilan d’un import partiel de lot podcast ou YouTube, avec le sort de chaque élément.",
+    "en": {
+      "sourceHash": "89e301cb12f9",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "89e301cb12f9",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.batch.failed_one": {
+    "context": "Bilan d’un import partiel de lot podcast ou YouTube, avec le sort de chaque élément.",
+    "en": {
+      "sourceHash": "72cf65ccb9c8",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "72cf65ccb9c8",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.batch.failed_other": {
+    "context": "Bilan d’un import partiel de lot podcast ou YouTube, avec le sort de chaque élément.",
+    "en": {
+      "sourceHash": "fba8bd20d0ad",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fba8bd20d0ad",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.batch.notAttempted_one": {
+    "context": "Bilan d’un import partiel de lot podcast ou YouTube, avec le sort de chaque élément.",
+    "en": {
+      "sourceHash": "93869654d4df",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "93869654d4df",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.batch.notAttempted_other": {
+    "context": "Bilan d’un import partiel de lot podcast ou YouTube, avec le sort de chaque élément.",
+    "en": {
+      "sourceHash": "c27e2cc2eff9",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c27e2cc2eff9",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.batch.item.imported": {
+    "context": "Bilan d’un import partiel de lot podcast ou YouTube, avec le sort de chaque élément.",
+    "en": {
+      "sourceHash": "e8d348c2f048",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e8d348c2f048",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.batch.item.notAttempted": {
+    "context": "Bilan d’un import partiel de lot podcast ou YouTube, avec le sort de chaque élément.",
+    "en": {
+      "sourceHash": "dfe49bfceab7",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "dfe49bfceab7",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.batch.item.failed": {
+    "context": "Bilan d’un import partiel de lot podcast ou YouTube, avec le sort de chaque élément.",
+    "en": {
+      "sourceHash": "ac12e4ecfec1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ac12e4ecfec1",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.batch.item.failedReason": {
+    "context": "Bilan d’un import partiel de lot podcast ou YouTube, avec le sort de chaque élément.",
+    "en": {
+      "sourceHash": "011768b916ef",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "011768b916ef",
+      "status": "ai-reviewed"
+    }
+  },
+  "podcast.batch.imported_many": {
+    "context": "Bilan d’un import partiel de lot podcast ou YouTube, avec le sort de chaque élément.",
+    "it": {
+      "sourceHash": "bf653da85a2c",
+      "status": "ai-reviewed"
+    }
+  },
+  "youtube.batch.imported_many": {
+    "context": "Bilan d’un import partiel de lot podcast ou YouTube, avec le sort de chaque élément.",
+    "it": {
+      "sourceHash": "89e301cb12f9",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.batch.failed_many": {
+    "context": "Bilan d’un import partiel de lot podcast ou YouTube, avec le sort de chaque élément.",
+    "it": {
+      "sourceHash": "fba8bd20d0ad",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.batch.notAttempted_many": {
+    "context": "Bilan d’un import partiel de lot podcast ou YouTube, avec le sort de chaque élément.",
+    "it": {
+      "sourceHash": "c27e2cc2eff9",
       "status": "ai-reviewed"
     }
   }

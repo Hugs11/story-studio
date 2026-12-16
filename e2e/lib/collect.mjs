@@ -14,6 +14,7 @@ function ipcCommand(url) {
 export function attachCollectors(page, runDir) {
   const events = [];
   const ipc = [];
+  const requests = new WeakMap();
   let flushed = 0;
   let step = 'démarrage';
   const record = (kind, data) => {
@@ -32,15 +33,25 @@ export function attachCollectors(page, runDir) {
     if (!url.startsWith(IPC_PREFIX)) return;
     let body = null;
     try { body = request.postDataJSON(); } catch { body = request.postData(); }
-    ipc.push({ at: Date.now(), step, cmd: ipcCommand(url), body });
+    const entry = { at: Date.now(), step, cmd: ipcCommand(url), body };
+    requests.set(request, entry);
+    ipc.push(entry);
   });
   page.on('response', async response => {
     const url = response.url();
     const tauriError = response.headers?.()['tauri-response'] === 'error';
     if (!url.startsWith(IPC_PREFIX) || (response.ok() && !tauriError)) return;
+    // L'étape appartient à la requête, même si la lecture du corps est lente.
+    let requestStep = step;
+    let requestId = null;
+    try {
+      const request = response.request();
+      requestStep = requests.get(request)?.step ?? step;
+      requestId = request.postDataJSON()?.requestId ?? null;
+    } catch { /* requête/corps indisponible : aucune admission B1 sans jeton */ }
     let text = '';
     try { text = await response.text(); } catch { /* corps indisponible */ }
-    record('ipc.error', { cmd: ipcCommand(url), status: response.status(), text: text.slice(0, 2000) });
+    record('ipc.error', { step: requestStep, cmd: ipcCommand(url), requestId, status: response.status(), text: text.slice(0, 2000) });
   });
 
   return {

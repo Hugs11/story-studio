@@ -11,7 +11,7 @@ import {
   Youtube,
 } from '../icons/LucideLocal';
 import { LuniiIcon } from '../icons/LuniiIcon';
-import { Tooltip } from '../common/Tooltip';
+import { IconActionBar, IconActionButton, IconActionGlyph, IconActionGroup } from '../common/IconActionBar';
 import { MEDIA_TOOL_ACTIONS, mediaToolActionIds } from '../../store/mediaToolSurface';
 import { WORKSPACE_MODE_HIERARCHICAL } from '../../store/projectWorkState';
 import {
@@ -22,23 +22,20 @@ import { StructureActionsOverflow } from './StructureActionsOverflow';
 import './StructureActionsBar.css';
 
 function ActionIcon({ Icon }) {
-  return <Icon className="structure-actions-icon" aria-hidden="true" strokeWidth={2} absoluteStrokeWidth />;
+  return <IconActionGlyph Icon={Icon} className="structure-actions-icon" />;
 }
 
 function StructureActionButton({ action }) {
   return (
-    <Tooltip text={action.title} placement="below">
-      <button
-        type="button"
-        className="structure-actions-btn"
-        data-media-tool={action.id}
-        aria-label={action.title}
-        disabled={action.disabled}
-        onClick={action.onClick}
-      >
-        {action.icon}
-      </button>
-    </Tooltip>
+    <IconActionButton
+      className="icon-action-button structure-actions-btn"
+      data-media-tool={action.id}
+      label={action.title}
+      disabled={action.disabled}
+      onClick={action.onClick}
+    >
+      {action.icon}
+    </IconActionButton>
   );
 }
 
@@ -54,24 +51,20 @@ export function StructureSearchButton({
   label ??= t('common:structure.search.label');
   tooltip ??= t('common:structure.search.tooltip', { label });
   return (
-    <Tooltip text={tooltip} placement="below">
-      <button
-        type="button"
-        className="tree-display-trigger tree-search-trigger"
-        aria-label={label}
-        onClick={onClick}
-      >
-        <Search className="tree-display-trigger-icon" strokeWidth={2.15} absoluteStrokeWidth />
-      </button>
-    </Tooltip>
+    <IconActionButton
+      className="tree-display-trigger tree-search-trigger"
+      label={label}
+      tooltip={tooltip}
+      onClick={onClick}
+    >
+      <Search className="tree-display-trigger-icon" strokeWidth={2.15} absoluteStrokeWidth />
+    </IconActionButton>
   );
 }
 
 // `workspaceMode` dit quelles actions ont un objet ici : la barre ne reçoit pas
 // une liste toute faite, elle la demande au modèle commun. Côté graphe, les
-// trois actions d'arbre ne sont pas rendues — ni telles quelles, ni déguisées —
-// et l'import de fichiers prend la forme qui a un sens : l'entrée dans la
-// bibliothèque de médias (`onImportMedia`).
+// trois actions qui visent un dossier de l'arbre sont écartées.
 export function StructureActionsBar({
   variant = 'floating',
   workspaceMode = WORKSPACE_MODE_HIERARCHICAL,
@@ -79,7 +72,6 @@ export function StructureActionsBar({
   onAddStory,
   onAddFolder,
   onImportFolder,
-  onImportMedia,
   onImportPodcast,
   onImportYoutube,
   onRecord,
@@ -88,7 +80,6 @@ export function StructureActionsBar({
   canAddStory = true,
   canAddFolder = true,
   canImportFolder = true,
-  canImportMedia = true,
   canImportPodcast = true,
   canImportYoutube = true,
   canRecord = true,
@@ -149,13 +140,6 @@ export function StructureActionsBar({
       onClick: () => onImportFolder?.(targetMenuId),
       icon: <ActionIcon Icon={FolderInput} />,
     },
-    [MEDIA_TOOL_ACTIONS.IMPORT_MEDIA]: onImportMedia && {
-      title: t('common:structure.media.import'),
-      priority: 'primary',
-      disabled: !canImportMedia,
-      onClick: onImportMedia,
-      icon: <ActionIcon Icon={FilePlus} />,
-    },
     [MEDIA_TOOL_ACTIONS.IMPORT_PODCAST]: onImportPodcast && {
       title: t('common:structure.podcast.add'),
       priority: 'secondary',
@@ -189,7 +173,7 @@ export function StructureActionsBar({
       priority: 'secondary',
       disabled: !canLaunchSimulator,
       onClick: onLaunchSimulator,
-      icon: <LuniiIcon className="structure-actions-icon structure-actions-icon--lunii" />,
+      icon: <LuniiIcon className="icon-action-glyph structure-actions-icon structure-actions-icon--lunii" />,
     },
   };
 
@@ -206,7 +190,7 @@ export function StructureActionsBar({
   });
 
   return (
-    <div
+    <IconActionBar
       ref={barRef}
       className={`structure-actions-bar structure-actions-bar--${variant}`}
       aria-label={ariaLabel}
@@ -214,7 +198,7 @@ export function StructureActionsBar({
       {showLabel ? <span className="structure-actions-label">{label}</span> : null}
       {directActions.map((action) => <StructureActionButton key={action.id} action={action} />)}
       <StructureActionsOverflow actions={overflowActions} />
-      {trailing ? <span className="structure-actions-trailing">{trailing}</span> : null}
-    </div>
+      {trailing ? <IconActionGroup className="structure-actions-trailing">{trailing}</IconActionGroup> : null}
+    </IconActionBar>
   );
 }

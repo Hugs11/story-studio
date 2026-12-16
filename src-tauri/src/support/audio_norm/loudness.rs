@@ -1,9 +1,12 @@
 use crate::support::user_message;
 use crate::support::user_message::codes;
 use std::path::Path;
+#[cfg(test)]
 use std::process::{Command, Stdio};
 
+#[cfg(test)]
 use crate::support::ffmpeg::apply_no_window;
+use crate::support::ffmpeg::audio_stream_specifier;
 
 use super::types::{
     LoudnessAction, LoudnessMeasure, DEADBAND_LUFS, LIMITER_SAMPLE_PEAK_DBFS, MAX_LIMITING_DB,
@@ -25,7 +28,7 @@ pub(crate) fn ebur128_args(input: &Path, pre_filters: &[String]) -> Vec<String> 
         "-i".to_string(),
         input.to_string_lossy().to_string(),
         "-map".to_string(),
-        "0:a:0".to_string(),
+        audio_stream_specifier(None),
         "-af".to_string(),
         filters.join(","),
         "-f".to_string(),
@@ -34,6 +37,113 @@ pub(crate) fn ebur128_args(input: &Path, pre_filters: &[String]) -> Vec<String> 
     ]
 }
 
+/// Plancher de l'intégré d'ebur128 : sans bloc complet, ffmpeg écrit −70,0.
+pub(crate) const EBUR128_FLOOR_LUFS: f64 = -70.0;
+/// Un bloc EBU de 400 ms à 44,1 kHz.
+pub(crate) const EBU_BLOCK_SAMPLES_44K: u64 = 17_640;
+
+/// Seul cas de la seconde passe : plancher −70 avec une crête finie. Que le
+/// signal soit plus court qu'un bloc se constate ensuite, par son nombre
+/// d'échantillons (`resolve_short_signal`).
+pub(crate) fn needs_short_signal_measure(first: &LoudnessMeasure) -> bool {
+    first.integrated_lufs.is_finite()
+        && first.integrated_lufs <= EBUR128_FLOOR_LUFS
+        && first.true_peak_db.is_finite()
+}
+
+/// Mesure d'un signal plus court qu'un bloc : même chaîne de filtres que la
+/// première mesure, comptage des échantillons (astats) puis bourrage de silence
+/// jusqu'à un bloc, pour qu'ebur128 en rende un.
+pub(crate) fn short_signal_args(input: &Path, pre_filters: &[String]) -> Vec<String> {
+    let mut filters = pre_filters.to_vec();
+    filters.push("aresample=44100".to_string());
+    // Borne la passe : au-delà d'un bloc le comptage ne change plus la décision
+    // (première mesure gardée), inutile de décoder le reste d'un long fichier.
+    filters.push(format!("atrim=end_sample={EBU_BLOCK_SAMPLES_44K}"));
+    filters.push(
+        "astats=metadata=0:measure_perchannel=none:measure_overall=Number_of_samples".to_string(),
+    );
+    filters.push(format!("apad=whole_len={EBU_BLOCK_SAMPLES_44K}"));
+    filters.push("ebur128=peak=true".to_string());
+    vec![
+        "-hide_banner".to_string(),
+        "-nostats".to_string(),
+        "-i".to_string(),
+        input.to_string_lossy().to_string(),
+        "-map".to_string(),
+        audio_stream_specifier(None),
+        "-af".to_string(),
+        filters.join(","),
+        "-f".to_string(),
+        "null".to_string(),
+        "-".to_string(),
+    ]
+}
+
+/// Nombre d'échantillons (avant bourrage) et intégré du bloc bourré.
+pub(crate) fn parse_short_signal(stderr: &str) -> Option<(u64, f64)> {
+    let samples = stderr
+        .lines()
+        .filter_map(|line| line.split("Number of samples:").nth(1))
+        .next_back()?
+        .trim()
+        .parse::<u64>()
+        .ok()?;
+    let padded = parse_summary(stderr, true)?;
+    padded
+        .integrated_lufs
+        .is_finite()
+        .then_some((samples, padded.integrated_lufs))
+}
+
+/// Formule d'un bloc BS.1770 appliquée à la durée du son : l'énergie du bloc
+/// bourré est rapportée aux `n` échantillons réels. Sans ce cas précis, la
+/// première mesure reste telle quelle.
+pub(crate) fn resolve_short_signal(
+    first: LoudnessMeasure,
+    short: Option<(u64, f64)>,
+) -> LoudnessMeasure {
+    if !needs_short_signal_measure(&first) {
+        return first;
+    }
+    match short {
+        Some((samples, padded))
+            if samples > 0
+                && samples < EBU_BLOCK_SAMPLES_44K
+                && padded.is_finite()
+                && padded > EBUR128_FLOOR_LUFS =>
+        {
+            LoudnessMeasure {
+                integrated_lufs: padded
+                    + 10.0 * (EBU_BLOCK_SAMPLES_44K as f64 / samples as f64).log10(),
+                ..first
+            }
+        }
+        _ => first,
+    }
+}
+
+/// Orchestration commune des quatre exécutants : lance la seconde passe
+/// seulement dans le cas visé. `run` rend `Ok(None)` pour une panne ordinaire
+/// (la première mesure reste) et `Err` pour ce qui doit se propager (échéance,
+/// annulation).
+pub(crate) fn refine_short_signal<E>(
+    first: LoudnessMeasure,
+    input: &Path,
+    pre_filters: &[String],
+    run: impl FnOnce(&[String]) -> Result<Option<String>, E>,
+) -> Result<LoudnessMeasure, E> {
+    if !needs_short_signal_measure(&first) {
+        return Ok(first);
+    }
+    let stderr = run(&short_signal_args(input, pre_filters))?;
+    Ok(resolve_short_signal(
+        first,
+        stderr.as_deref().and_then(parse_short_signal),
+    ))
+}
+
+#[cfg(test)]
 pub(crate) fn measure_loudness_ebur128(
     ffmpeg: &Path,
     input: &Path,
@@ -42,6 +152,8 @@ pub(crate) fn measure_loudness_ebur128(
     measure_loudness(ffmpeg, input, pre_filters, false)
 }
 
+// Mesure de référence des tests de parité : plus d'appelant de production.
+#[cfg(test)]
 pub(crate) fn measure_loudness_for_generation(
     ffmpeg: &Path,
     input: &Path,
@@ -50,6 +162,7 @@ pub(crate) fn measure_loudness_for_generation(
     measure_loudness(ffmpeg, input, pre_filters, true)
 }
 
+#[cfg(test)]
 fn measure_loudness(
     ffmpeg: &Path,
     input: &Path,
@@ -92,27 +205,25 @@ fn measure_loudness(
     } else {
         parse_ebur128_summary(&stderr)
     };
-    measure.ok_or_else(|| {
+    let first = measure.ok_or_else(|| {
         user_message::UserMessage::new(codes::AUDIO_EBUR128_MEASURE_INCOMPLETE)
             .with_detail("Mesure audio ebur128 incomplète.".to_string())
             .into_transport()
+    })?;
+    refine_short_signal(first, input, pre_filters, |args| {
+        let mut cmd = Command::new(ffmpeg);
+        cmd.args(args).stdout(Stdio::null()).stderr(Stdio::piped());
+        apply_no_window(&mut cmd);
+        Ok::<_, String>(
+            cmd.output()
+                .ok()
+                .filter(|out| out.status.success())
+                .map(|out| String::from_utf8_lossy(&out.stderr).into_owned()),
+        )
     })
 }
 
-/// Add-time analysis and generation accept digital silence.
-/// Checker callers retain the strict public measurement above.
-pub(super) fn measure_loudness_for_level(
-    ffmpeg: &Path,
-    input: &Path,
-    pre_filters: &[String],
-    deadline: std::time::Instant,
-) -> Result<LoudnessMeasure, String> {
-    let stderr = super::level::run_level_tool(ffmpeg, &ebur128_args(input, pre_filters), deadline)?;
-    parse_summary(&stderr, true).ok_or_else(|| {
-        user_message::UserMessage::new(codes::AUDIO_EBUR128_MEASURE_INCOMPLETE).into_transport()
-    })
-}
-
+#[cfg(test)]
 pub(crate) fn parse_ebur128_summary(stderr: &str) -> Option<LoudnessMeasure> {
     parse_summary(stderr, false)
 }
@@ -317,6 +428,114 @@ mod tests {
                 loudness_range_lu: 2.1,
             })
         );
+    }
+
+    fn measure(integrated_lufs: f64, true_peak_db: f64) -> LoudnessMeasure {
+        LoudnessMeasure {
+            integrated_lufs,
+            true_peak_db,
+            loudness_range_lu: 0.0,
+        }
+    }
+
+    /// Valeurs écrites à la main : 10·log10(17640 / 13230) = 1,249 dB, donc
+    /// −10,3 + 1,25 = −9,05 (sinus de 0,3 s d'amplitude 0,5, attendu −9,03).
+    #[test]
+    fn short_signal_is_rescaled_by_its_own_duration() {
+        let first = measure(-70.0, -6.0);
+        let resolved = resolve_short_signal(first, Some((13_230, -10.3)));
+        assert!((resolved.integrated_lufs - (-9.05)).abs() < 0.01);
+        assert_eq!(resolved.true_peak_db, -6.0);
+        assert_eq!(resolved.loudness_range_lu, 0.0);
+        // 0,05 s : 2 205 échantillons, −18,0 + 9,03 = −8,97.
+        let tiny = resolve_short_signal(first, Some((2_205, -18.0)));
+        assert!((tiny.integrated_lufs - (-8.97)).abs() < 0.01);
+    }
+
+    #[test]
+    fn short_signal_keeps_the_first_measure_outside_its_exact_case() {
+        let first = measure(-70.0, -6.0);
+        for short in [
+            Some((17_640, -10.3)),
+            Some((20_000, -10.3)),
+            Some((0, -10.3)),
+            Some((13_230, -70.0)),
+            Some((13_230, -80.0)),
+            Some((13_230, f64::NEG_INFINITY)),
+            None,
+        ] {
+            assert_eq!(resolve_short_signal(first, short), first, "{short:?}");
+        }
+        let silent_peak = measure(-70.0, f64::NEG_INFINITY);
+        assert_eq!(
+            resolve_short_signal(silent_peak, Some((13_230, -10.3))),
+            silent_peak
+        );
+        let above_floor = measure(-69.9, -6.0);
+        assert!(!needs_short_signal_measure(&above_floor));
+        assert_eq!(
+            resolve_short_signal(above_floor, Some((13_230, -10.3))),
+            above_floor
+        );
+        // Un son long mais presque muet : aucune seconde passe.
+        let mut runs = 0;
+        let kept = refine_short_signal(above_floor, Path::new("x.wav"), &[], |_| {
+            runs += 1;
+            Ok::<_, String>(None)
+        })
+        .unwrap();
+        assert_eq!((kept, runs), (above_floor, 0));
+    }
+
+    #[test]
+    fn short_signal_second_pass_failure_keeps_the_first_measure() {
+        let first = measure(-70.0, -6.0);
+        let kept =
+            refine_short_signal(first, Path::new("x.wav"), &[], |_| Ok::<_, String>(None)).unwrap();
+        assert_eq!(kept, first);
+        let error = refine_short_signal(first, Path::new("x.wav"), &[], |_| {
+            Err::<Option<String>, _>("échéance".to_string())
+        });
+        assert_eq!(error, Err("échéance".to_string()));
+    }
+
+    #[test]
+    fn parses_short_signal_pass() {
+        let stderr = "[Parsed_ebur128_4 @ 000] Summary:
+
+  Integrated loudness:
+    I:         -10.3 LUFS
+    Threshold: -20.3 LUFS
+
+  Loudness range:
+    LRA:         0.0 LU
+    Threshold:   0.0 LUFS
+    LRA low:     0.0 LUFS
+    LRA high:    0.0 LUFS
+
+  True peak:
+    Peak:       -6.0 dBFS
+[Parsed_astats_2 @ 000] Overall
+[Parsed_astats_2 @ 000] Number of samples: 13230
+";
+        assert_eq!(parse_short_signal(stderr), Some((13_230, -10.3)));
+        assert_eq!(parse_short_signal("rien"), None);
+    }
+
+    #[test]
+    fn short_signal_args_pad_after_counting_and_keep_the_pre_filters() {
+        let args = short_signal_args(
+            Path::new("x.wav"),
+            &[
+                "atrim=start=0.02".to_string(),
+                "aresample=ochl=mono".to_string(),
+            ],
+        );
+        let chain = &args[args.iter().position(|a| a == "-af").unwrap() + 1];
+        assert!(chain.starts_with(
+            "atrim=start=0.02,aresample=ochl=mono,aresample=44100,atrim=end_sample=17640,astats="
+        ));
+        assert!(chain.ends_with(",apad=whole_len=17640,ebur128=peak=true"));
     }
 
     #[test]

@@ -36,13 +36,13 @@ impl OfficialCatalogue for Catalogue {
         Ok(id == A.to_string())
     }
 }
-struct Fixture {
+pub(crate) struct Fixture {
     base: PathBuf,
-    root: PathBuf,
+    pub(crate) root: PathBuf,
     data: PathBuf,
 }
 impl Fixture {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let base = std::env::temp_dir()
             .canonicalize()
             .unwrap()
@@ -96,7 +96,7 @@ impl Fixture {
         )
         .unwrap();
     }
-    fn device(&self) -> Device {
+    pub(super) fn device(&self) -> Device {
         Device::open(&self.root, &self.data).unwrap()
     }
     fn inventory(&self) -> Inventory {
@@ -168,7 +168,8 @@ fn invalid_metadata_visible_but_all_actions_refused() {
     let original = fs::read(f.root.join(".md")).unwrap();
     for (bytes, error) in [
         (vec![8, 0], Error::UnknownFormat),
-        (vec![1, 0], Error::UnknownFormat),
+        // v1 is now recognized, but still requires a 512-byte .md.
+        (vec![1, 0], Error::MetadataSize),
         (vec![6, 0], Error::MetadataSize),
         (vec![0], Error::InvalidMetadata),
         (
@@ -621,8 +622,17 @@ fn legacy_bt_size_and_unknown_capacity() {
     let story = f.root.join(".content").join(folder(A));
     fs::write(story.join("bt"), [0; 64]).unwrap();
     assert!(!read::complete(&story, 6));
-    assert!(read::complete(&story, 1));
-    assert!(read::complete(&story, 2));
+    // Unknown metadata versions accept any boot-file size (`_ => true`).
+    assert!(read::complete(&story, 0));
+    assert!(read::complete(&story, 8));
+    // v1..v5 share v3's exact min(ri.len(), 64) boot-file rule.
+    for version in 1..=5 {
+        assert!(!read::complete(&story, version));
+    }
+    fs::write(story.join("bt"), [0; 16]).unwrap();
+    for version in 1..=5 {
+        assert!(read::complete(&story, version));
+    }
     struct NoCapacity;
     impl Volumes for NoCapacity {
         fn mounted_removable(&self) -> Result<Vec<PathBuf>> {
@@ -1896,6 +1906,10 @@ mod orphan_tests;
 fn lunii_device_fault_classifies_every_diagnostic_code_and_write_stage() {
     use crate::support::user_message::{codes, UserMessage};
     let fault_codes = [
+        codes::STORYTELLER_REPLACEMENT_PENDING,
+        codes::STORYTELLER_BARRIER_UNAVAILABLE,
+        codes::STORYTELLER_RELEASE_UNAVAILABLE,
+        codes::STORYTELLER_BARRIER_INTERRUPTED,
         codes::STORYTELLER_DEVICE_WRITE_FAILED,
         codes::STORYTELLER_NO_SPACE,
         codes::STORYTELLER_NO_SPACE_UNKNOWN,
@@ -1922,11 +1936,14 @@ fn lunii_device_fault_classifies_every_diagnostic_code_and_write_stage() {
         }
     }
     let no_fault_codes = [
+        codes::STORYTELLER_REPLACEMENT_RESTORED,
+        codes::STORYTELLER_REPLACEMENT_CARD_REFUSED,
         codes::STORYTELLER_WORKSPACE_UNAVAILABLE,
         codes::STORYTELLER_STORY_HIDDEN,
         codes::STORYTELLER_INVALID_ORDER,
         codes::STORYTELLER_PROJECT_INVALID,
         codes::STORYTELLER_PROJECT_SAVE_REQUIRED,
+        codes::STORYTELLER_PROJECT_CHANGED,
         codes::STORYTELLER_PROJECT_IDENTITY_SAVE_FAILED,
         codes::STORYTELLER_PROJECT_OPEN_ID_REQUIRED,
         codes::STORYTELLER_PROJECT_LEGACY_SAVE_REQUIRED,
@@ -1945,6 +1962,7 @@ fn lunii_device_fault_classifies_every_diagnostic_code_and_write_stage() {
         codes::STORYTELLER_SOUND_UNREADABLE,
         codes::STORYTELLER_SOUND_UNREADABLE_UNNAMED,
         codes::STORYTELLER_ENTRY_IMAGE_REQUIRED,
+        codes::STORYTELLER_V2_IMAGE_REQUIRED,
         codes::STORYTELLER_STORY_INCOMPLETE,
         codes::STORYTELLER_STORY_UNREADABLE,
         codes::STORYTELLER_STORY_MISSING,
@@ -2122,4 +2140,478 @@ fn untyped_device_gesture_failure_has_a_distinct_code_from_send() {
     let send = classify_device_error(error, "finalizing");
     assert_eq!(send.code, codes::STORYTELLER_WRITE_FAILED);
     assert_eq!(send.device_fault, Some(true));
+}
+
+/// Synthetic Lunii V2 `.md` (version 3, 512 bytes). The serial is fake and the
+/// device key block is a filler: neither comes from a real device.
+pub(crate) fn v2_md(serial: [u8; 8]) -> Vec<u8> {
+    let mut md = vec![0; 512];
+    md[..2].copy_from_slice(&3u16.to_le_bytes());
+    md[2..6].fill(0xFF);
+    md[6..8].copy_from_slice(&2u16.to_le_bytes());
+    md[8..10].copy_from_slice(&22u16.to_le_bytes());
+    md[10..18].copy_from_slice(&serial);
+    md[0x100..].fill(0xA5);
+    md
+}
+pub(crate) const V2_SERIAL: [u8; 8] = [0x00, 0x12, 0x34, 0x56, 0x78, 0x90, 0x12, 0x34];
+/// Same, with a key block that hides a chosen device key: the block is
+/// produced by enciphering, never by the derivation under test. Returns the
+/// `.md` and the key words the device would use (halves swapped, LE words).
+pub(crate) fn v2_md_with_key() -> (Vec<u8>, [u32; 4]) {
+    use crate::support::xxtea;
+    let plain: Vec<u8> = (0..0x100u32).map(|i| (i * 37 + 11) as u8).collect();
+    let mut md = v2_md(V2_SERIAL);
+    md[0x100..].copy_from_slice(&xxtea::encipher_prefix(&plain, &xxtea::common_key()));
+    let mut key = [0; 16];
+    key[..8].copy_from_slice(&plain[8..16]);
+    key[8..].copy_from_slice(&plain[..8]);
+    (md, xxtea::key_from_le(&key))
+}
+
+#[test]
+fn lunii_v2_md_and_bt_match_luniiqt_vectors() {
+    use crate::services::storyteller::{cipher::DeviceCipher, PlainStory};
+    use std::sync::atomic::AtomicBool;
+
+    // Independent reference: Lunii.QT c8afe43dde21c2be33c0667ced962dc023eb948a,
+    // pkg/api/device_lunii.py (__md1to5_parse and bt generation),
+    // pkg/api/stories.py (xxtea_cipher), pkg/api/constants.py (key and rounds).
+    // Generated with its venv (xxtea 3.6.0), never with this crate's cipher.
+    // Reproduce: python -B -c "<the following Python lines, separated by ;>"
+    // import xxtea
+    // k=bytes.fromhex('0a7abd91a94054a76c9dd4bbe3c0dce0')
+    // enc=lambda b,key: xxtea.encrypt(b,key,padding=False,rounds=1+52//(len(b)//4))
+    // p=bytes((i*37+11)%256 for i in range(256))
+    // block=enc(p,k)
+    // dec=xxtea.decrypt(block,k,padding=False,rounds=1+52//64)
+    // dev=dec[8:16]+dec[:8]
+    // ri=enc(bytes.fromhex('3030305c3030303030303030'),k)
+    // print(block.hex(),dev.hex(),ri.hex(),enc(ri[:64],dev).hex())
+    // Synthetic .md v3: fake serial, firmware 2.22, zero padding, and this
+    // literal 256-byte encrypted block at 0x100. No real device data.
+    let block = [
+        0xce, 0xd0, 0xfa, 0xc1, 0x26, 0x34, 0x97, 0xd5, 0x52, 0xc1, 0x49, 0x75, 0x13, 0x7c, 0xc6,
+        0x87, 0x37, 0x8b, 0xff, 0xd2, 0xaa, 0x8e, 0x95, 0xbe, 0x88, 0xbb, 0x47, 0x44, 0x4d, 0x62,
+        0x2d, 0x5d, 0x8d, 0xe9, 0x61, 0x83, 0x51, 0x1d, 0xb7, 0x23, 0xfe, 0x2b, 0x30, 0xc9, 0x92,
+        0x66, 0x23, 0x06, 0x88, 0x02, 0xe9, 0xd1, 0xa8, 0xd2, 0x71, 0x60, 0x12, 0x89, 0x4e, 0xc7,
+        0xd7, 0x03, 0x97, 0xfa, 0xb7, 0x45, 0xdd, 0xab, 0x20, 0x18, 0xc9, 0x44, 0x28, 0xb0, 0x21,
+        0x83, 0x2a, 0x8f, 0xee, 0x51, 0xd1, 0x83, 0xff, 0x6c, 0xe5, 0x5f, 0xcd, 0x4b, 0x63, 0x2f,
+        0xe9, 0xc1, 0x6f, 0x02, 0xb2, 0x74, 0x92, 0x79, 0x4e, 0xa9, 0x38, 0xcf, 0xdf, 0xe3, 0xbc,
+        0x34, 0x33, 0xe3, 0x2e, 0x59, 0x5b, 0xc1, 0x11, 0x48, 0xe3, 0xb4, 0xf3, 0x05, 0xc2, 0x41,
+        0x49, 0x8e, 0xb4, 0x35, 0xc4, 0x3d, 0x0f, 0x3f, 0xa6, 0x30, 0x7b, 0x87, 0x0f, 0x42, 0x35,
+        0xb6, 0x3a, 0x3f, 0x52, 0x28, 0xec, 0x8a, 0xb6, 0x8b, 0x49, 0x88, 0xaf, 0xb9, 0x29, 0xfc,
+        0x00, 0x03, 0xf1, 0xc9, 0x33, 0xda, 0xa9, 0x5d, 0xc0, 0xa5, 0xfe, 0x7b, 0x12, 0x73, 0x39,
+        0x23, 0x23, 0xf1, 0x53, 0x6a, 0x83, 0x13, 0x28, 0xbc, 0x63, 0x4f, 0x9f, 0x7f, 0xfb, 0x0a,
+        0xd1, 0x7e, 0x22, 0x0d, 0x4c, 0xcc, 0x1e, 0xc7, 0xa7, 0x02, 0xf2, 0x07, 0xa0, 0xf2, 0x60,
+        0xe7, 0x59, 0x03, 0x7b, 0xd8, 0x8a, 0x3d, 0x7f, 0x26, 0x6d, 0x89, 0xed, 0x00, 0x46, 0x6a,
+        0x45, 0x3f, 0x08, 0x04, 0x7f, 0xc0, 0x29, 0xf2, 0xee, 0xb6, 0x5f, 0x57, 0x49, 0xf9, 0x37,
+        0x9e, 0x0c, 0x46, 0xe0, 0xe9, 0xac, 0x98, 0x72, 0x7f, 0x34, 0xe7, 0xba, 0x00, 0x19, 0x68,
+        0x69, 0x76, 0x19, 0xa5, 0x7e, 0xfc, 0x28, 0x77, 0xd2, 0x4f, 0xc8, 0xaa, 0x04, 0xad, 0xd2,
+        0xc0,
+    ];
+    let f = Fixture::new();
+    let mut md = v2_md(V2_SERIAL);
+    md[0x100..].copy_from_slice(&block);
+    fs::write(f.root.join(".md"), &md).unwrap();
+    let (metadata, derived, _) = Metadata::read_v2_material(&f.root).unwrap();
+    assert_eq!(metadata.version, 3);
+    assert_eq!(
+        derived,
+        [0xa27d_5833, 0x3611_ecc7, 0x7a55_300b, 0x0ee9_c49f]
+    );
+
+    // Exercise the actual write transport, including common-key encryption
+    // of ri followed by sealing with the key derived from .md. One image
+    // produces a 12-byte bt (no AES-style padding).
+    f.story(C);
+    let source = f.root.join(".content").join(folder(C));
+    fs::write(source.join("ri"), b"000\\00000000").unwrap();
+    let plain = PlainStory {
+        input: None,
+        path: source,
+        uuid: C,
+        total_bytes: 0,
+        notices: Vec::new(),
+    };
+    let encrypted = DeviceCipher::for_writing(&f.root)
+        .unwrap()
+        .encrypt_story(&plain, &f.data, &AtomicBool::new(false))
+        .unwrap();
+    assert_eq!(
+        fs::read(encrypted.path.join("ri")).unwrap(),
+        [0x96, 0xe9, 0x8e, 0xf9, 0x32, 0xfd, 0xf1, 0x83, 0xe1, 0x91, 0xa6, 0x5e]
+    );
+    assert_eq!(
+        fs::read(encrypted.path.join("bt")).unwrap(),
+        [0x93, 0xed, 0x1f, 0x3c, 0x43, 0xb4, 0xb9, 0xd2, 0x0d, 0xc9, 0x82, 0x19]
+    );
+    assert_eq!(fs::read(f.root.join(".md")).unwrap(), md);
+}
+
+#[test]
+fn lunii_v2_device_key_comes_from_the_md_block_and_never_from_a_v3() {
+    let f = Fixture::new();
+    assert_eq!(
+        Metadata::read_v2_material(&f.root).err(),
+        Some(Error::UnknownFormat)
+    );
+    let (md, key) = v2_md_with_key();
+    fs::write(f.root.join(".md"), &md).unwrap();
+    let (metadata, derived, fingerprint) = Metadata::read_v2_material(&f.root).unwrap();
+    assert!(metadata.is_v2());
+    assert_eq!(derived, key);
+    // Another key block is another device.
+    let mut other = md.clone();
+    other[0x1FF] ^= 1;
+    fs::write(f.root.join(".md"), other).unwrap();
+    assert_ne!(Metadata::read_v2_material(&f.root).unwrap().2, fingerprint);
+}
+
+#[test]
+fn lunii_v2_is_recognized_listed_and_writable() {
+    let f = Fixture::new();
+    let (md, _) = v2_md_with_key();
+    fs::write(f.root.join(".md"), &md).unwrap();
+    let inventory = f.inventory();
+    assert_eq!(inventory.metadata.version, 3);
+    assert_eq!(inventory.metadata.firmware.as_deref(), Some("2.22"));
+    assert_eq!(inventory.metadata.serial(), Some("12345678901234"));
+    assert_eq!(inventory.metadata.read_only, None);
+    assert!(inventory.metadata.is_v2());
+    assert!(!format!("{:?}", inventory.metadata).contains("12345678901234"));
+    assert!(inventory
+        .stories
+        .iter()
+        .any(|s| s.uuid == Some(A) && s.listed));
+    assert_eq!(inventory.read_only_cause(true), None);
+    assert_eq!(
+        inventory.read_only_cause(false),
+        Some(ReadOnlyCause::Volume)
+    );
+    f.device().apply(Action::Reorder(vec![B, A])).unwrap();
+    assert_eq!(read::playlist(&f.root).unwrap(), vec![B, A]);
+    f.device().apply(Action::Remove(A)).unwrap();
+    assert_eq!(read::playlist(&f.root).unwrap(), vec![B]);
+    // The V3 transport is never derived from a V2 `.md`, and it is never written.
+    assert!(matches!(
+        Metadata::read_cipher_material(&f.root),
+        Err(Error::UnsupportedModel)
+    ));
+    assert_eq!(fs::read(f.root.join(".md")).unwrap(), md);
+}
+
+#[test]
+fn lunii_v2_serial_is_padded_to_fourteen_digits() {
+    let f = Fixture::new();
+    let mut serial = [0; 8];
+    serial[7] = 0x42;
+    fs::write(f.root.join(".md"), v2_md(serial)).unwrap();
+    assert_eq!(f.inventory().metadata.serial(), Some("00000000000042"));
+}
+
+#[test]
+fn lunii_v2_metadata_with_wrong_size_or_fields_is_refused() {
+    let f = Fixture::new();
+    let valid = v2_md(V2_SERIAL);
+    for (bytes, error) in [
+        (valid[..511].to_vec(), Error::MetadataSize),
+        (
+            {
+                let mut b = valid.clone();
+                b.push(0);
+                b
+            },
+            Error::MetadataSize,
+        ),
+        (
+            {
+                let mut b = valid.clone();
+                b[17] = 0x3A;
+                b
+            },
+            Error::InvalidMetadata,
+        ),
+        (
+            {
+                let mut b = valid.clone();
+                b[10..18].fill(0);
+                b
+            },
+            Error::InvalidMetadata,
+        ),
+        (
+            {
+                let mut b = valid.clone();
+                b[10..18].fill(0xFF);
+                b
+            },
+            Error::InvalidMetadata,
+        ),
+        (
+            {
+                let mut b = valid.clone();
+                b[6..8].fill(0xFF);
+                b
+            },
+            Error::InvalidMetadata,
+        ),
+    ] {
+        fs::write(f.root.join(".md"), bytes).unwrap();
+        let inventory = f.inventory();
+        assert_eq!(inventory.metadata.read_only, Some(error));
+        assert_eq!(inventory.metadata.serial(), None);
+        assert_eq!(
+            inventory.read_only_cause(true),
+            Some(ReadOnlyCause::Metadata)
+        );
+        assert_eq!(f.device().apply(Action::Remove(A)), Err(error));
+    }
+}
+
+/// A 320x240, 4-bit RLE (BI_RLE4) BMP, the format of every image observed on
+/// a Lunii V2. Built by hand: the image crate does not encode RLE.
+pub(crate) fn rle4_bmp() -> Vec<u8> {
+    let mut pixels = Vec::new();
+    for row in 0..240u32 {
+        let color = if row < 120 { 0x11 } else { 0x23 };
+        pixels.extend([160, color, 160, color, 0, 0]);
+    }
+    pixels.extend([0, 1]);
+    let offset = 14 + 40 + 16 * 4;
+    let mut bmp = b"BM".to_vec();
+    bmp.extend((offset + pixels.len() as u32).to_le_bytes());
+    bmp.extend([0; 4]);
+    bmp.extend(offset.to_le_bytes());
+    bmp.extend(40u32.to_le_bytes());
+    bmp.extend(320i32.to_le_bytes());
+    bmp.extend(240i32.to_le_bytes());
+    bmp.extend(1u16.to_le_bytes());
+    bmp.extend(4u16.to_le_bytes());
+    bmp.extend(2u32.to_le_bytes());
+    bmp.extend((pixels.len() as u32).to_le_bytes());
+    bmp.extend([0; 8]);
+    bmp.extend(16u32.to_le_bytes());
+    bmp.extend([0; 4]);
+    for i in 0..16u8 {
+        bmp.extend([i * 16, 255 - i * 16, i * 8, 0]);
+    }
+    bmp.extend(pixels);
+    bmp
+}
+
+#[test]
+fn lunii_v2_creation_first_screen_is_read_with_the_common_key() {
+    use crate::support::fs_pack_reader::fs_fixtures::encipher_common_key;
+    let f = Fixture::new();
+    fs::write(f.root.join(".md"), v2_md(V2_SERIAL)).unwrap();
+    f.story(C);
+    let dir = f.root.join(".content").join(folder(C));
+    // As on a real V2: bt has the length of this single-record ri (12 bytes),
+    // a non-hexadecimal media name, an RLE4
+    // image and indexes enciphered with the common key.
+    fs::write(dir.join("bt"), [0x5A; 12]).unwrap();
+    fs::remove_file(dir.join("rf/000/00000000")).unwrap();
+    fs::write(
+        dir.join("rf/000/YZTQQNW1"),
+        encipher_common_key(&rle4_bmp()),
+    )
+    .unwrap();
+    fs::write(dir.join("ri"), encipher_common_key(b"000\\YZTQQNW1")).unwrap();
+    f.list(&[A, B, C]);
+    let inventory = f.inventory();
+    let story = inventory
+        .stories
+        .iter()
+        .find(|s| s.uuid == Some(C))
+        .unwrap();
+    assert!(story.complete);
+    let cover = f.device().first_screen(C, &Catalogue).unwrap();
+    assert_eq!(
+        image::guess_format(&cover).unwrap(),
+        image::ImageFormat::Png
+    );
+    // Official stories are never deciphered, even with the public key.
+    assert_eq!(
+        f.device().read_first_screen(A, &Catalogue),
+        Err(Error::OfficialStory)
+    );
+    // Garbage under the common key is reported as unreadable, not decoded.
+    fs::write(dir.join("ri"), b"000\\YZTQQNW1").unwrap();
+    assert_eq!(
+        f.device().read_first_screen(C, &Catalogue),
+        Err(Error::UnreadableStory)
+    );
+}
+
+#[test]
+fn media_names_accept_uppercase_letters_but_story_folders_stay_hexadecimal() {
+    for name in ["0CCD42FD", "YZTQQNW1", "1805I33M"] {
+        assert!(valid_media_name(name), "{name}");
+    }
+    for name in [
+        "yztqqnw1",
+        "YZTQQNW",
+        "YZTQQNW12",
+        "YZTQ-NW1",
+        "../ABCDE",
+        "",
+    ] {
+        assert!(!valid_media_name(name), "{name}");
+    }
+    assert!(!valid_folder("YZTQQNW1"));
+}
+
+// Fixed C4 reference block from git show d36dfade:src-tauri/src/services/
+// storyteller_device/tests.rs, originally generated by Lunii.QT
+// c8afe43dde21c2be33c0667ced962dc023eb948a (xxtea 3.6.0).
+fn luniiqt_md(version: u16) -> Vec<u8> {
+    let block = [
+        0xce, 0xd0, 0xfa, 0xc1, 0x26, 0x34, 0x97, 0xd5, 0x52, 0xc1, 0x49, 0x75, 0x13, 0x7c, 0xc6,
+        0x87, 0x37, 0x8b, 0xff, 0xd2, 0xaa, 0x8e, 0x95, 0xbe, 0x88, 0xbb, 0x47, 0x44, 0x4d, 0x62,
+        0x2d, 0x5d, 0x8d, 0xe9, 0x61, 0x83, 0x51, 0x1d, 0xb7, 0x23, 0xfe, 0x2b, 0x30, 0xc9, 0x92,
+        0x66, 0x23, 0x06, 0x88, 0x02, 0xe9, 0xd1, 0xa8, 0xd2, 0x71, 0x60, 0x12, 0x89, 0x4e, 0xc7,
+        0xd7, 0x03, 0x97, 0xfa, 0xb7, 0x45, 0xdd, 0xab, 0x20, 0x18, 0xc9, 0x44, 0x28, 0xb0, 0x21,
+        0x83, 0x2a, 0x8f, 0xee, 0x51, 0xd1, 0x83, 0xff, 0x6c, 0xe5, 0x5f, 0xcd, 0x4b, 0x63, 0x2f,
+        0xe9, 0xc1, 0x6f, 0x02, 0xb2, 0x74, 0x92, 0x79, 0x4e, 0xa9, 0x38, 0xcf, 0xdf, 0xe3, 0xbc,
+        0x34, 0x33, 0xe3, 0x2e, 0x59, 0x5b, 0xc1, 0x11, 0x48, 0xe3, 0xb4, 0xf3, 0x05, 0xc2, 0x41,
+        0x49, 0x8e, 0xb4, 0x35, 0xc4, 0x3d, 0x0f, 0x3f, 0xa6, 0x30, 0x7b, 0x87, 0x0f, 0x42, 0x35,
+        0xb6, 0x3a, 0x3f, 0x52, 0x28, 0xec, 0x8a, 0xb6, 0x8b, 0x49, 0x88, 0xaf, 0xb9, 0x29, 0xfc,
+        0x00, 0x03, 0xf1, 0xc9, 0x33, 0xda, 0xa9, 0x5d, 0xc0, 0xa5, 0xfe, 0x7b, 0x12, 0x73, 0x39,
+        0x23, 0x23, 0xf1, 0x53, 0x6a, 0x83, 0x13, 0x28, 0xbc, 0x63, 0x4f, 0x9f, 0x7f, 0xfb, 0x0a,
+        0xd1, 0x7e, 0x22, 0x0d, 0x4c, 0xcc, 0x1e, 0xc7, 0xa7, 0x02, 0xf2, 0x07, 0xa0, 0xf2, 0x60,
+        0xe7, 0x59, 0x03, 0x7b, 0xd8, 0x8a, 0x3d, 0x7f, 0x26, 0x6d, 0x89, 0xed, 0x00, 0x46, 0x6a,
+        0x45, 0x3f, 0x08, 0x04, 0x7f, 0xc0, 0x29, 0xf2, 0xee, 0xb6, 0x5f, 0x57, 0x49, 0xf9, 0x37,
+        0x9e, 0x0c, 0x46, 0xe0, 0xe9, 0xac, 0x98, 0x72, 0x7f, 0x34, 0xe7, 0xba, 0x00, 0x19, 0x68,
+        0x69, 0x76, 0x19, 0xa5, 0x7e, 0xfc, 0x28, 0x77, 0xd2, 0x4f, 0xc8, 0xaa, 0x04, 0xad, 0xd2,
+        0xc0,
+    ];
+    let mut md = v2_md(V2_SERIAL);
+    md[..2].copy_from_slice(&version.to_le_bytes());
+    md[0x100..].copy_from_slice(&block);
+    md
+}
+
+#[test]
+fn lunii_md_versions_1_to_5_share_the_write_transport() {
+    use crate::services::storyteller::cipher::{DeviceCipher, StoryReader};
+    for version in 1..=5 {
+        // Both V1 identifiers are informational, just as on Lunii.QT.
+        for (vid, pid) in [(0x0c45u16, 0x6820u16), (0x0c45, 0x6840), (0x0483, 0xa341)] {
+            let f = Fixture::new();
+            let mut md = luniiqt_md(version);
+            md[18..20].copy_from_slice(&vid.to_le_bytes());
+            md[20..22].copy_from_slice(&pid.to_le_bytes());
+            fs::write(f.root.join(".md"), &md).unwrap();
+            let inventory = f.inventory();
+            assert_eq!(inventory.metadata.version, version);
+            assert_eq!(inventory.metadata.firmware.as_deref(), Some("2.22"));
+            assert_eq!(inventory.metadata.serial(), Some("12345678901234"));
+            assert_eq!(inventory.read_only_cause(true), None);
+            assert!(inventory.metadata.is_v2());
+            assert_eq!(
+                Metadata::read_v2_material(&f.root).unwrap().1,
+                [0xa27d_5833, 0x3611_ecc7, 0x7a55_300b, 0x0ee9_c49f]
+            );
+            assert!(DeviceCipher::for_writing(&f.root).is_ok());
+            assert!(matches!(
+                StoryReader::for_story::<Error>(&f.root, || panic!("V1/V2 must not read bt"))
+                    .unwrap(),
+                StoryReader::Common
+            ));
+            f.device().apply(Action::Reorder(vec![B, A])).unwrap();
+            assert_eq!(read::playlist(&f.root).unwrap(), vec![B, A]);
+            let story = f.root.join(".content").join(folder(A));
+            fs::write(story.join("bt"), [0; 16]).unwrap();
+            assert!(read::complete(&story, version));
+            fs::write(story.join("bt"), [0; 32]).unwrap();
+            assert!(!read::complete(&story, version));
+            assert_eq!(fs::read(f.root.join(".md")).unwrap(), md);
+        }
+    }
+}
+
+#[test]
+fn lunii_md_legacy_sizes_and_unsupported_versions_stay_read_only() {
+    use crate::services::storyteller::cipher::DeviceCipher;
+    for (version, size, error) in (1..=5)
+        .flat_map(|v| [(v, 511, Error::MetadataSize), (v, 513, Error::MetadataSize)])
+        .chain([
+            (0, 512, Error::UnknownFormat),
+            (6, 512, Error::MetadataSize),
+            (8, 512, Error::UnknownFormat),
+        ])
+    {
+        let f = Fixture::new();
+        let mut md = luniiqt_md(version);
+        md.resize(size, 0);
+        fs::write(f.root.join(".md"), md).unwrap();
+        let inventory = f.inventory();
+        assert_eq!(inventory.metadata.read_only, Some(error));
+        assert!(!inventory.metadata.is_v2());
+        assert_eq!(
+            inventory.read_only_cause(true),
+            Some(ReadOnlyCause::Metadata)
+        );
+        assert_eq!(f.device().apply(Action::Remove(A)), Err(error));
+        assert_eq!(Metadata::read_v2_material(&f.root).err(), Some(error));
+        assert!(DeviceCipher::for_writing(&f.root).is_err());
+    }
+}
+
+#[test]
+fn lunii_long_ri_and_truncated_bt_match_luniiqt_vectors() {
+    use crate::services::storyteller::{cipher::DeviceCipher, PlainStory};
+    use std::sync::atomic::AtomicBool;
+    // Same independent Lunii.QT reference as C4 (xxtea 3.6.0).
+    // Recompute using c4_vectors.py's extracted Dev with python -I -B:
+    // ri=b"".join(("000\\%08X" % i).encode("ascii") for i in range(6))
+    // c=d.ciphered("ri",ri); print(c.hex(),d.cipher(c[:64],d.device_key).hex())
+    let expected_ri = [
+        0xb4, 0xde, 0xe9, 0x7d, 0xd3, 0x19, 0xd0, 0xb5, 0x0d, 0xa0, 0x30, 0xd5, 0x25, 0x4b, 0x3c,
+        0xb0, 0x7d, 0xfa, 0x62, 0xcf, 0x40, 0x24, 0x3d, 0x2d, 0x7b, 0xe9, 0x47, 0xe0, 0xb6, 0xe2,
+        0x73, 0x3a, 0x6e, 0x23, 0x68, 0xf9, 0x2f, 0xfa, 0x4c, 0x93, 0x6e, 0x89, 0x9b, 0x78, 0x39,
+        0xc7, 0xef, 0x7f, 0x74, 0xe8, 0xc4, 0xb5, 0x2c, 0x54, 0x99, 0x1e, 0xae, 0x58, 0x58, 0xa4,
+        0xa3, 0x99, 0xe0, 0x15, 0xd4, 0xfa, 0xe4, 0xcb, 0x66, 0xce, 0x3a, 0x83,
+    ];
+    let expected_bt = [
+        0x15, 0xce, 0xbf, 0x0f, 0xa3, 0x50, 0x02, 0x90, 0x0c, 0x97, 0x05, 0xbf, 0x66, 0x00, 0xd5,
+        0xbf, 0xb8, 0x83, 0xa3, 0xa9, 0xfb, 0x7c, 0x40, 0x56, 0xcb, 0x4d, 0x66, 0x3e, 0x19, 0x02,
+        0x4f, 0x07, 0x95, 0xf2, 0x67, 0xf0, 0xa5, 0x5a, 0xe4, 0xd1, 0x71, 0x9f, 0xdd, 0x0a, 0x3b,
+        0x5c, 0x2f, 0x75, 0xee, 0x16, 0xfa, 0x83, 0x6d, 0xcc, 0x25, 0xb1, 0xb2, 0x17, 0xe3, 0x83,
+        0x82, 0xea, 0x4b, 0xa2,
+    ];
+    for version in 1..=5 {
+        let f = Fixture::new();
+        fs::write(f.root.join(".md"), luniiqt_md(version)).unwrap();
+        f.story(C);
+        let source = f.root.join(".content").join(folder(C));
+        let mut ni = fs::read(source.join("ni")).unwrap();
+        ni[16..20].copy_from_slice(&6u32.to_le_bytes());
+        fs::write(source.join("ni"), ni).unwrap();
+        let ri = (0..6).map(|i| format!("000\\{i:08X}")).collect::<String>();
+        fs::write(source.join("ri"), ri).unwrap();
+        let media: Vec<u8> = (0..600u32).map(|i| (i * 37 + 11) as u8).collect();
+        fs::write(source.join("rf/000/00000000"), &media).unwrap();
+        for i in 1..6 {
+            fs::write(source.join(format!("rf/000/{i:08X}")), &media).unwrap();
+        }
+        let plain = PlainStory {
+            input: None,
+            path: source,
+            uuid: C,
+            total_bytes: 0,
+            notices: Vec::new(),
+        };
+        let encrypted = DeviceCipher::for_writing(&f.root)
+            .unwrap()
+            .encrypt_story(&plain, &f.data, &AtomicBool::new(false))
+            .unwrap();
+        assert_eq!(fs::read(encrypted.path.join("ri")).unwrap(), expected_ri);
+        assert_eq!(fs::read(encrypted.path.join("bt")).unwrap(), expected_bt);
+        let written = fs::read(encrypted.path.join("rf/000/00000000")).unwrap();
+        assert_eq!(&written[512..], &media[512..]);
+        assert!(read::complete(&encrypted.path, version));
+        assert!(encrypted.matches_device(&f.root));
+    }
 }

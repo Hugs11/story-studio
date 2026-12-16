@@ -172,12 +172,13 @@ test('avis : ouvrir ferme le toast ; question décrite et refus par Échap conse
   const slots = [true, notice];
   let cursor = 0, consent = true;
   const opened = [], answers = [];
+  let openFails = false;
   globalThis.__releaseNoticeTest = {
     useEffect() {},
     useState: () => { const index = cursor++; return [slots[index], value => { slots[index] = value; }]; },
     useTranslation: () => ({ t: key => key }),
     useReleaseConsent: () => consent,
-    openUrl: url => { opened.push(url); return Promise.resolve(); },
+    openUrl: url => { opened.push(url); return openFails ? Promise.reject({ code: 'OPEN_REFUSED', message: 'navigateur absent' }) : Promise.resolve(); },
     writeReleaseConsent: value => answers.push(value),
   };
   const server = await createServer({ configFile: false, plugins: [{
@@ -197,8 +198,22 @@ test('avis : ouvrir ferme le toast ; question décrite et refus par Échap conse
     const { ReleaseNotice } = await server.ssrLoadModule('/src/components/ReleaseNotice.jsx');
     const render = () => { cursor = 0; return ReleaseNotice().props.children; };
     render()[1].props.onAction();
+    // N5 : la carte se ferme après l'ouverture réussie du lien (attente asynchrone ajoutée, oracle inchangé).
+    await new Promise(resolve => setImmediate(resolve));
     assert.deepEqual(opened, [releaseUrl]);
     assert.equal(render()[1].props.visible, false);
+    // N5 : un lien qui ne s'ouvre pas laisse la carte, avec sa cause.
+    slots[1] = notice;
+    openFails = true;
+    render()[1].props.onAction();
+    await new Promise(resolve => setImmediate(resolve));
+    const failed = render()[1];
+    assert.equal(failed.props.visible, true);
+    assert.equal(failed.props.severity, 'warning');
+    assert.ok(failed.props.detail);
+    failed.props.onClose();
+    assert.equal(render()[1].props.visible, false);
+    assert.equal(render()[1].props.severity, 'info');
     consent = null;
     const dialog = render()[0];
     const description = dialog.props.children[1];

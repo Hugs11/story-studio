@@ -37,7 +37,7 @@ export async function dropOnTree(page, filePath) {
 }
 
 // Ouvre la médiathèque (bouton « Médias » de la barre du bas, visible
-// seulement quand le panneau est fermé) puis y dépose un fichier.
+// seulement quand le panneau est fermé).
 export async function openMediaExplorer(page) {
   const bottomButton = page.locator('button.rq-bottombar-btn').filter({ hasText: 'Médias' }).first();
   if (await bottomButton.count()) {
@@ -58,6 +58,12 @@ export async function dropOnMediaExplorer(page, filePath) {
   await openMediaExplorer(page);
   await dropFiles(page, '[data-os-drop-zone="mediaexplorer"]', [filePath]);
   await page.waitForTimeout(1500);
+}
+
+export async function importFilesViaMediaToolbar(page, filePaths) {
+  await openMediaExplorer(page);
+  await answerNext(page, 'open', filePaths);
+  await page.locator('.media-explorer .icon-action-bar [data-media-tool="import-media"]').click();
 }
 
 // Boîte « Médias introuvables » (`MissingMediaRelinkModal`, aria-label dédié) :
@@ -252,7 +258,8 @@ export async function assignMediaToGraphStage(page, events, { fileStem, stageNam
     && entry.body?.gesture?.gesture === 'set-stage-media');
 
   const target = path ? await nodeOverlayCenter(page, path) : null;
-  const from = await tile.boundingBox();
+  // La cellule Utilisation est maintenant interactive : saisir le nom du média pour le glisser.
+  const from = await tile.locator('.media-item-name').boundingBox();
   if (target && from) {
     const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
     await page.mouse.move(start.x, start.y);
@@ -266,7 +273,7 @@ export async function assignMediaToGraphStage(page, events, { fileStem, stageNam
     await page.waitForTimeout(1500);
     if (gestureSent()) return { via: 'depot-canvas', path };
   }
-  await tile.click();
+  await tile.locator('.media-item-name').click();
   const use = page.locator('.media-selection-bar').getByRole('button', { name: /^Utiliser sur « / }).first();
   if (!await use.waitFor({ timeout: 5_000 }).then(() => true, () => false)) {
     return { via: null, path, overlay: !!target, reason: 'ni dépôt ni bouton « Utiliser sur »' };

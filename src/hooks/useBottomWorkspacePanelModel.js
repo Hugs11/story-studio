@@ -5,6 +5,7 @@ import {
 } from '../store/persistentSettings';
 import { collectMediaLibrary } from '../store/mediaLibrary';
 import { usePersistentState } from './usePersistentState';
+import { jobsHaveErrors } from '../store/production/queueBadge.js';
 
 // Codec booléen privé du panneau bas (`bottomPanelOpen`). Copie locale : il n'y a
 // pas de raison de partager un helper tant qu'un seul consommateur l'utilise.
@@ -68,6 +69,7 @@ export function useBottomWorkspacePanelModel({
 
   const aiQueueActiveCount = sdPendingCount + xttsPendingCount;
   const aiQueueHasResults = sdHasResults || xttsHasResults;
+  const aiQueueHasErrors = jobsHaveErrors(sdJobs) || jobsHaveErrors(xttsJobs);
 
   useEffect(() => {
     if (renderQueue.panelOpen) {
@@ -104,5 +106,6 @@ export function useBottomWorkspacePanelModel({
     mediaLibraryCount,
     aiQueueActiveCount,
     aiQueueHasResults,
+    aiQueueHasErrors,
   };
 }

@@ -305,38 +305,3 @@ export function getAssemblyReplacementEligibility(project, entryIds) {
 
   return { ...resolved, valid: true, parentId, positions };
 }
-
-export function getMediaToolAutomaticProjectAction({
-  request,
-  contextValidation,
-  replacementEligibility,
-}) {
-  if (
-    request?.origin !== 'media'
-    && request?.tool === 'assemble'
-    && contextValidation?.valid
-    && replacementEligibility?.valid
-  ) {
-    return 'replace-stories-with-assembly';
-  }
-  return null;
-}
-
-export function haveSameMediaPathMultiset(leftPaths, rightPaths) {
-  if (!Array.isArray(leftPaths) || !Array.isArray(rightPaths) || leftPaths.length !== rightPaths.length) {
-    return false;
-  }
-  const remaining = new Map();
-  for (const path of leftPaths) {
-    const key = pathKey(path);
-    remaining.set(key, (remaining.get(key) ?? 0) + 1);
-  }
-  for (const path of rightPaths) {
-    const key = pathKey(path);
-    const count = remaining.get(key) ?? 0;
-    if (count === 0) return false;
-    if (count === 1) remaining.delete(key);
-    else remaining.set(key, count - 1);
-  }
-  return remaining.size === 0;
-}

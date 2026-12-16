@@ -1,0 +1,4 @@
+{
+  "raison": "Seuls les sons Fold changent : octets encodés avec (G−D)/2 et avis AUDIO_MONO_FOLDED. Aucun témoin Fold dans la référence actuelle ; les témoins des tests unitaires couvrent ces écarts. Le 5.1 et multi-stream restent inchangés.",
+  "ecarts": []
+}

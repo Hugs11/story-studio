@@ -15,7 +15,7 @@
       "tools/macos-aarch64/piper/": "tools/piper/"
     },
     "macOS": {
-      "minimumSystemVersion": "11.0",
+      "minimumSystemVersion": "13.3",
       "signingIdentity": "-",
       "hardenedRuntime": false,
       "infoPlist": "Info.plist"

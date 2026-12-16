@@ -1,0 +1,6 @@
+[
+  { "name": "fumee", "timeoutMs": 600000 },
+  { "name": "b1-atelier-champ", "args": ["tout", "--fresh"], "timeoutMs": 2400000 },
+  { "name": "b2-atelier-partage", "args": ["--fresh"], "timeoutMs": 1080000 },
+  { "name": "release-ui", "timeoutMs": 2100000 }
+]

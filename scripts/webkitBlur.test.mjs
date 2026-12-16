@@ -16,7 +16,6 @@ registerHooks({ resolve(specifier, context, next) {
   return next(url, context);
 } });
 const { inlineEditShell } = await import('../src/components/Catalogue/fiche/inlineEditShell.jsx');
-const { TagInput } = await import('../src/components/Catalogue/tags/TagInput.jsx');
 const { FieldEditor } = await import('../src/components/Catalogue/fiche/FieldEditor.jsx');
 const { TreeSearchBar } = await import('../src/components/TreePanel/TreeSearchBar.jsx');
 const elements = node => !node || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(elements) : [node, ...elements(node.props?.children)];
@@ -86,19 +85,6 @@ for (const destination of [null, { tagName: 'LI', tabIndex: 0 }]) {
     assert.deepEqual(calls, [action]);
   });
 
-  test(`WebKit tag suggestion survives both blur handlers (${destination ? 'ancestor' : 'null'})`, () => {
-    const calls = [];
-    const app = runner(() => TagInput({ tags: [{ id: 'tag', label: 'Alpha' }], busy: false, onAdd: value => { calls.push(value); return false; } }));
-    try {
-      let tree = app.render();
-      find(tree, el => el.type === 'input').props.onFocus(); tree = app.render();
-      const control = find(tree, el => el.type === 'button' && el.props.children === 'Alpha');
-      const input = find(tree, el => el.type === 'input');
-      mouseClick({ boundary: tree, control, relatedTarget: destination, alive: () => find(app.render(), el => el.type === 'input').props['aria-expanded'],
-        blur(event) { input.props.onBlur({ ...event, currentTarget: { parentElement: event.currentTarget } }); tree.props.onBlur(event); } });
-      assert.deepEqual(calls, [{ addTagIds: ['tag'], addLabels: [] }]);
-    } finally { app.unmount(); }
-  });
 }
 
 test('inline guards: internal Tab, outside Tab/null, Escape, Enter and multiline', () => {
@@ -126,20 +112,6 @@ test('split guards: internal focus, outside/null, Escape and keyboard click', ()
   assert.equal(open, null); assert.equal(focused, 1);
   find(tree, el => el.props?.role === 'menuitem').props.onClick();
   assert.equal(dialogs.length, 1);
-});
-
-test('tag guards: internal focus, outside/null, Escape and Enter', () => {
-  const calls = [];
-  const app = runner(() => TagInput({ tags: [], busy: false, onAdd: value => { calls.push(value); return false; } }));
-  try {
-    const input = () => find(app.render(), el => el.type === 'input');
-    input().props.onFocus();
-    app.render().props.onBlur({ currentTarget: { contains: () => true }, relatedTarget: {} }); assert.equal(input().props['aria-expanded'], true);
-    for (const relatedTarget of [{}, null]) { input().props.onFocus(); app.render().props.onBlur({ currentTarget: { contains: () => false }, relatedTarget }); assert.equal(input().props['aria-expanded'], false); }
-    input().props.onFocus(); input().props.onKeyDown(key('Escape')); assert.equal(input().props['aria-expanded'], false);
-    input().props.onChange({ target: { value: 'New' } }); input().props.onKeyDown(key('Enter'));
-    assert.deepEqual(calls, [{ addTagIds: [], addLabels: ['New'] }]);
-  } finally { app.unmount(); }
 });
 
 test('shared mouse guard leaves inputs, selection, disabled buttons and secondary clicks alone', () => {

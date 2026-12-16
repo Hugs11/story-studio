@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { translateGraph as t, graphTranslationEngine } from '../../i18n/graphPresentation.js';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { AdvancedDialog } from './AdvancedDialog.jsx';
 import { NodePicker } from './NodePicker.jsx';
 import { Button } from '../common/Button';
@@ -51,6 +51,7 @@ export function CreateConstructionDialog({ index, busy, onCancel, onConfirm }) {
     [next[position], next[position + delta]] = [next[position + delta], next[position]];
     return next;
   });
+  const errorId = useId();
   let gesture = null;
   let error = null;
   try {
@@ -64,6 +65,7 @@ export function CreateConstructionDialog({ index, busy, onCancel, onConfirm }) {
       busy={busy} onCancel={onCancel} onConfirm={() => onConfirm(gesture)}
       confirmLabel={{ scene: t("graph:construction.creerLaScene.label"), choice: t("graph:construction.creerLeChoix.label"), sequence: t("graph:construction.createSequence.label"), random: t("graph:construction.createRandomDraw.label") }[kind]}
       confirmDisabled={!gesture}
+      confirmDescribedBy={error ? errorId : null}
     >
       <fieldset disabled={busy} className="advanced-field">
         <label className="advanced-field__label" htmlFor="construction-kind">{t("graph:construction.construction.label")}</label>
@@ -76,7 +78,8 @@ export function CreateConstructionDialog({ index, busy, onCancel, onConfirm }) {
         {kind !== 'sequence' && (
           <>
             <label className="advanced-field__label" htmlFor="construction-name">{kind === 'choice' && question ? t('graph:construction.name.question') : t("graph:construction.nom.label")}</label>
-            <input id="construction-name" value={name} onChange={(event) => setName(event.target.value)} />
+            <input id="construction-name" value={name} onChange={(event) => setName(event.target.value)}
+              aria-invalid={!name.trim() || undefined} aria-describedby={error && !name.trim() ? errorId : undefined} />
           </>
         )}
         {kind === 'choice' && (
@@ -92,7 +95,8 @@ export function CreateConstructionDialog({ index, busy, onCancel, onConfirm }) {
               {items.map((item, position) => (
                 <li key={item.key} className="advanced-field">
                   <label className="advanced-field__label" htmlFor={`construction-item-${item.key}`}>{position + 1}. {kind === 'random' ? t("graph:construction.newStageNameIfNoExistingTarget.label") : t("graph:construction.nom.label")}</label>
-                  <input id={`construction-item-${item.key}`} value={item.name} onChange={(event) => setItem(item.key, { name: event.target.value })} disabled={kind === 'random' && !!item.targetPath} />
+                  <input id={`construction-item-${item.key}`} value={item.name} onChange={(event) => setItem(item.key, { name: event.target.value })} disabled={kind === 'random' && !!item.targetPath}
+                    aria-invalid={(!item.name.trim() && !(kind === 'random' && item.targetPath)) || undefined} />
                   {kind !== 'sequence' && (
                     <>
                       <label className="advanced-field__label" htmlFor={`construction-target-${item.key}`}>{kind === 'choice' ? t("graph:construction.afterConfirmingGoTo.label") : t("graph:construction.orReuseThisStage.label")}</label>
@@ -148,7 +152,8 @@ export function CreateConstructionDialog({ index, busy, onCancel, onConfirm }) {
           )}
         </fieldset>
         <p className="advanced-field__note">{t("graph:construction.imagesAndAudioCanBeAddedToEachStage.label")}</p>
-        {error && <p className="advanced-field__note" role="status">{error}</p>}
+        {/* Erreur de saisie : près des champs et liée au bouton Créer, sans annonce assertive pendant la frappe. */}
+        {error && <p className="advanced-field__note" id={errorId}>{error}</p>}
       </fieldset>
     </AdvancedDialog>
   );

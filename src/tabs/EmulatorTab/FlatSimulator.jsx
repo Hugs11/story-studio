@@ -20,6 +20,7 @@ import { logger } from '../../utils/logger';
 import { FlatImage } from './FlatImage';
 import { LuniiShell } from './LuniiShell';
 import { useAudioTimeline } from './useAudioTimeline';
+import { autoAdvanceMode, simulatorStageKey } from './autoAdvance.js';
 import { useLuniiChromeControls } from './useLuniiChromeControls';
 import { disposeAudioPlayerRef } from '../../utils/audioPlayer';
 import { createMediaRequestLifecycle } from './mediaRequestLifecycle';
@@ -53,6 +54,7 @@ export function FlatSimulator({
   const optionDrawRef = useRef(null);
   if (!optionDrawRef.current) optionDrawRef.current = createOptionDrawSource();
   const [paused, setPaused] = useState(false);
+  const [audioError, setAudioError] = useState(null);
   // L'Écran dont l'audio n'a rien donné à entendre : fichier introuvable,
   // lecture impossible. Il se joue en silence, et l'avance automatique le
   // traite comme un Écran sans audio au lieu d'attendre une fin qui ne viendra
@@ -66,6 +68,8 @@ export function FlatSimulator({
   const consultationMediaRef = useRef(null);
   consultationMediaRef.current = source?.kind === 'consultation' ? source.media ?? null : null;
   const audioLifecycleRef = useRef(null);
+  // Échec de chargement de la requête en cours : montré comme une panne du lecteur natif.
+  const loadErrorRef = useRef(null);
   if (!audioLifecycleRef.current) {
     audioLifecycleRef.current = createMediaRequestLifecycle({
       clearCurrent() {
@@ -78,11 +82,13 @@ export function FlatSimulator({
           : loadFlatMedia(request);
       },
       createResource(loaded) {
-        return createFlatAudio(loaded);
+        return loaded?.kind === MEDIA_FROM_CONSULTATION
+          ? consultationMediaRef.current?.createAudio(loaded) ?? null
+          : createFlatAudio(loaded);
       },
       applyResource(audio) {
-        // Un fichier que le disque ne rend plus donne `null` : l'Écran se joue
-        // en silence plutôt que d'interrompre l'écoute.
+        // Une consultation fermée peut rendre `null` ; les refus d'ouverture
+        // du lecteur natif sont traités par son événement `error`.
         if (!audio) return;
         audioRef.current = audio;
       },
@@ -91,6 +97,7 @@ export function FlatSimulator({
       },
       onError(error, request) {
         logger.error('flat-simulator:play-audio-error', request?.assetRef, error);
+        loadErrorRef.current = error;
       },
     });
   }
@@ -156,6 +163,7 @@ export function FlatSimulator({
   }, [zipPath, presetGraph, startId, fromProject]);
 
   const currentStage = graph?.stages.get(stageId);
+  const autoAdvance = autoAdvanceMode({ stage: currentStage, autoPlaybackEnabled, silent: silentStageId === stageId });
   const audioKey = mediaRequestKey(currentStage?.audio);
 
   // On ne pousse l'Écran vers l'éditeur que lorsqu'il change **réellement**
@@ -176,16 +184,28 @@ export function FlatSimulator({
     const lifecycle = audioLifecycleRef.current;
     let current = true;
     setPaused(false);
+    setAudioError(null);
     setSilentStageId(null);
+    loadErrorRef.current = null;
     void lifecycle.request(currentStage?.audio ?? null).then(async (outcome) => {
       if (!current || !mountedRef.current) return;
-      // `applied` sans lecteur : `createFlatAudio` a rendu `null` pour un
-      // fichier que le disque ne rend plus.
+      // Une erreur de chargement ou une source sans lecteur se joue en silence ; l'erreur de chargement est
+      // affichée comme celle du lecteur natif (même panne, même canal).
       if (outcome === 'error' || (outcome === 'applied' && !audioRef.current)) {
+        if (outcome === 'error' && loadErrorRef.current) setAudioError(loadErrorRef.current);
         setSilentStageId(stageId);
       } else if (outcome === 'applied' && audioRef.current) {
+        const audio = audioRef.current;
+        // Le lecteur natif publie les refus d'ouverture par `error`, même avant
+        // l'attachement de l'autoplay. La garde du chargement exclut l'ancien nœud.
+        audio.addEventListener('error', (event) => {
+          if (!current || !mountedRef.current || audioRef.current !== audio) return;
+          setAudioError(event.error ?? audio.error);
+          disposeAudioPlayerRef(audioRef);
+          setSilentStageId(stageId);
+        }, { once: true });
         try {
-          await audioRef.current.play();
+          await audio.play();
         } catch (error) {
           if (!current || !mountedRef.current) return;
           logger.error('flat-simulator:audio-play-error', error);
@@ -205,10 +225,8 @@ export function FlatSimulator({
   // Auto-avance sur les Écrans autoplay (comportement Lunii réel) :
   // affiche l'Écran + joue l'audio, puis avance à la fin de l'audio.
   useEffect(() => {
-    if (!graph || !currentStage) return;
-    if (!currentStage.controlSettings?.autoplay || !autoPlaybackEnabled) return;
+    if (autoAdvance === 'none') return;
     const t = currentStage.okTransition;
-    if (!t) return;
     let active = true;
     let advanced = false;
     let attachedAudio = null;
@@ -236,7 +254,7 @@ export function FlatSimulator({
 
     // Pas d'audio sur cet Écran, ou un audio qui ne se jouera pas → avancer
     // après 300ms
-    if (!currentStage.audio || silentStageId === stageId) {
+    if (autoAdvance === 'silent') {
       const timer = setTimeout(advanceOnce, 300);
       return () => { active = false; clearTimeout(timer); };
     }
@@ -390,11 +408,16 @@ export function FlatSimulator({
 
   return (
     <LuniiShell
+      stageKey={simulatorStageKey(stageId, context)}
+      autoAdvance={autoAdvance}
+      audioDurationMs={timeline.hasAudio && timeline.duration > 0 ? Math.round(timeline.duration * 1000) : undefined}
+      audioPositionMs={timeline.hasAudio && timeline.duration > 0 ? Math.round(timeline.currentTime * 1000) : undefined}
       image={currentStage.image
         ? <FlatImage request={currentStage.image} loadUrl={consultationMediaRef.current?.loadImageUrl ?? null} />
         : <div className="lunii-story-img lunii-story-img--empty" />
       }
       title={displayTitle}
+      audioError={audioError ? presentStoredError(audioError) : null}
       sub={posLabel}
       onOk={handleOk}
       onHome={handleHome}

@@ -411,6 +411,7 @@ pub(super) fn export_named(
         None,
         &|_| {},
         &|| false,
+        &crate::native_pack::assets::sound_facts::test_context(),
     )
 }
 

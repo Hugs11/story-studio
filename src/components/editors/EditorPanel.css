@@ -2838,3 +2838,5 @@
 .audio-level-line {
   display: block;
 }
+
+.audio-level-mark[data-level-severity="error"] { background: var(--danger); }

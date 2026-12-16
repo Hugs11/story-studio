@@ -39,7 +39,7 @@ import {
 import { buildMediaUsageIndex, describeAdvancedMediaUsages } from '../../store/advancedAuthoring/mediaUsage.js';
 import { advancedEntryImageRef } from '../../store/packMetadataModel.js';
 import { buildAdvancedBlockingIssues } from '../../store/advancedAuthoring/diagnosticResolutions.js';
-import { planStageMediaAssignment } from '../../store/advancedAuthoring/mediaDrop.js';
+import { runStageMediaAssignment } from '../../store/advancedAuthoring/advancedAudioActions.js';
 import {
   NODE_CASCADE_STEP_X,
   NODE_CASCADE_STEP_Y,
@@ -78,7 +78,7 @@ import {
 } from '../../store/advancedGraphView/graphPresentation.js';
 import { useRevealHistory } from '../AdvancedGraphCanvas/useRevealHistory.js';
 import { GESTURE_APPLIED, GESTURE_REFUSED } from '../../hooks/useAdvancedAuthoring.js';
-import { GESTURE_BUSY, documentUntouchedBy } from '../../store/advancedAuthoring/authoringSession.js';
+import { documentUntouchedBy } from '../../store/advancedAuthoring/authoringSession.js';
 import { useAdvancedReadiness } from '../../hooks/useAdvancedReadiness.js';
 import { useAdvancedExamples } from '../../hooks/useAdvancedExamples.js';
 import { initialRootUuid } from '../../store/advancedExamples/transaction.js';
@@ -109,6 +109,7 @@ import { CreateConstructionDialog } from './CreateConstructionDialog.jsx';
 import { DeleteNodeDialog } from './DeleteNodeDialog.jsx';
 import { DeleteSelectionDialog } from './DeleteSelectionDialog.jsx';
 import { useGraphArrangement } from './useGraphArrangement.js';
+import { RefusalToast } from './RefusalToast.jsx';
 import { RefusalNotice, ReportNotice } from './GestureFeedback.jsx';
 import { RemoveOptionDialog } from './RemoveOptionDialog.jsx';
 import { StageEditor } from './StageEditor.jsx';
@@ -127,10 +128,6 @@ import '../AdvancedGraphCanvas/AdvancedGraphCanvas.css';
 import '../editors/EditorPanel.css';
 import './AdvancedWorkspace.css';
 
-// Les essais d'un dépôt de média refusé parce qu'un autre geste est en vol :
-// assez pour une génération groupée qui rend ses audios en rafale, borné pour
-// qu'un verrou qui ne se lève pas ne fasse pas tourner la boucle sans fin.
-const MEDIA_RETRY_LIMIT = 50;
 
 // Les commandes d'un panneau vivent dans **son** en-tête, pas dans la barre du
 // haut : créer un nœud est un geste du graphe, et l'éloigner de la surface qu'il
@@ -246,7 +243,6 @@ export function AdvancedWorkspace({
   // `useMemo` figerait la disponibilité sans que rien ne le signale.
   const projectActions = useProjectActions();
   const mediaTools = {
-    onImportMedia: projectActions.onImportMediaLibrary,
     onImportPodcast: projectActions.onImportPodcast,
     onImportYoutube: projectActions.onImportYoutube,
     onRecord: projectActions.onRecord,
@@ -484,26 +480,14 @@ export function AdvancedWorkspace({
   // d'un exemple s'y fondent dans l'étape d'insertion (`exampleHistory.js`).
   const assignStageMedia = useCallback(async (stageUuid, kind, path, { projectEpoch: expectedEpoch, history = true } = {}) => {
     if (!path) return null;
-    const build = (current) => {
+    // Le plan (`planStageMediaAssignment`) et la relance au repos sont partagés avec « Associer à… » de l'atelier
+    // audio (`runStageMediaAssignment`) : un seul chemin d'écriture d'un média d'Écran.
+    const guard = () => {
       if (expectedEpoch !== undefined && expectedEpoch !== projectEpochRef.current) {
         throw Object.assign(new Error(t("graph:workspace.theProjectForThisMediaIsNoLongerOpen.label")), { code: 'STALE_MEDIA_TARGET' });
       }
-      const plan = planStageMediaAssignment({
-        project: current, stageUuid, kind, path,
-      });
-      // Un plan refusé ne part pas en geste vide : il est levé ici, dans le
-      // `try` de la session, et ressort par la notice de refus comme n'importe
-      // quel refus du codec. Le projet reste inchangé dans les deux cas.
-      if (!plan.ok) throw Object.assign(new Error(plan.reason), { code: plan.code });
-      return plan.gesture;
     };
-    const current = authoringRef.current;
-    let outcome = await current.runGestureFor('set-stage-media', build, { history });
-    for (let attempt = 0; outcome?.status === GESTURE_BUSY && attempt < MEDIA_RETRY_LIMIT; attempt += 1) {
-      await current.whenIdle();
-      outcome = await current.runGestureFor('set-stage-media', build, { history });
-    }
-    return outcome;
+    return runStageMediaAssignment(authoringRef.current, { stageUuid, kind, path, guard, history });
   }, []);
 
   const examples = useAdvancedExamples({
@@ -777,7 +761,11 @@ export function AdvancedWorkspace({
   const stagePaths = useMemo(
     () => (view.index?.entries ?? [])
       .filter((entry) => entry?.node?.uuid)
-      .map((entry) => ({ uuid: entry.node.uuid, path: entry.path })),
+      // Nom affiché et référence audio : l'atelier audio en tire les Écrans de « Associer à… » (projection de la vue).
+      .map((entry) => ({
+        uuid: entry.node.uuid, path: entry.path, label: entry.label?.label ?? '', audioRef: entry.node.audio?.assetRef ?? null,
+        imageRef: entry.node.image?.assetRef ?? null,
+      })),
     [view.index],
   );
   useEffect(() => {
@@ -1621,6 +1609,8 @@ export function AdvancedWorkspace({
 
   return (
     <div className="advanced-workspace" style={workspaceStyle}>
+      <RefusalToast refusal={authoring.refusal} showInspector={showInspector}
+        onOpenInspector={panelViewState?.toggleInspector} onClose={authoring.clearRefusal} />
       <PanelSortContext items={visiblePanelOrder} onMove={panelViewState?.movePanel}>
         {visiblePanelOrder.map((panelId, index) => {
           const nextPanelId = visiblePanelOrder[index + 1];

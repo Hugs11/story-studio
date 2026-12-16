@@ -759,6 +759,17 @@
     "context": "Préférences > Diagnostic ; action : « Copier le chemin ». Action cliquable, conserver un libellé bref pour la largeur du bouton.",
     "maxLength": 48
   },
+  "diagnostic.copy.failed": {
+    "context": "Réglages > Diagnostic : marque à côté du chemin des logs quand « Copier le chemin » échoue (pendant de « (copié) »).",
+    "en": {
+      "sourceHash": "c9045121ee15",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c9045121ee15",
+      "status": "ai-reviewed"
+    }
+  },
   "diagnostic.privacy.description": {
     "en": {
       "sourceHash": "efe43901b7cc",
@@ -1525,17 +1536,6 @@
     "context": "Préférences > Projets et médias > consolidation, progression ou dialogue de résultat ; progress : « Consolidation du projet… ». Texte de présentation, ne pas traduire les noms auteur ni les identifiants techniques interpolés.",
     "maxLength": 48
   },
-  "consolidate.success.title": {
-    "en": {
-      "sourceHash": "9485d7e23036",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "9485d7e23036",
-      "status": "ai-reviewed"
-    },
-    "context": "Préférences > Projets et médias > consolidation, progression ou dialogue de résultat ; title : « Projet consolidé ». Texte de présentation, ne pas traduire les noms auteur ni les identifiants techniques interpolés."
-  },
   "consolidate.error.title": {
     "en": {
       "sourceHash": "9741d55e4195",
@@ -1954,17 +1954,6 @@
       "status": "ai-reviewed"
     },
     "context": "Préférences > Projets et médias > consolidation, progression ou dialogue de résultat ; warning : « {{files}}, {{errors}} ». Texte de présentation, ne pas traduire les noms auteur ni les identifiants techniques interpolés."
-  },
-  "consolidate.missing.message": {
-    "en": {
-      "sourceHash": "9188dd5eadcf",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "9188dd5eadcf",
-      "status": "ai-reviewed"
-    },
-    "context": "Préférences > Projets et médias > consolidation, progression ou dialogue de résultat ; message : « Projet consolidé avec des fichiers manquants :\n\n{{details}} ». Texte de présentation, ne pas traduire les noms auteur ni les identifiants techniques interpolés."
   },
   "end.remove.stories_one": {
     "en": {

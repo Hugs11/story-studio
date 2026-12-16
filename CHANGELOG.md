@@ -8,6 +8,183 @@ public version; this file stays as the concise project history.
 
 ---
 
+## [0.9.14] - 2026-12-16
+
+Story Studio 0.9.14 brings a new audio workshop that replaces the old audio tools, sending to the Lunii straight from
+the editors, "Update on the Lunii" for stories already on the device, a native audio engine for playback and
+recording, and support for the Lunii V2 (contributed by @nicorominet).
+
+### Added
+
+**Lunii**
+
+- Lunii V2 (firmware 2.x) support, contributed by @nicorominet: Story Studio recognizes the device, reads your
+  creations (first screen, bringing them back into the Catalogue) and writes to it (sending from a project, the
+  Catalogue or an aggregate).
+- Send to the Lunii from the Simple, Menu and Graph editors. A chip in the editor bar shows the connected Lunii and
+  chooses the destination (a folder or a ready Lunii); the main button becomes "Send to Lunii". The story arrives
+  with its title, description, ages and cover. On the first send, the "Audiobook details" window opens so you can
+  check the title, description, cover and sound settings before sending; a default title must be replaced. Ctrl+G
+  still generates into a folder.
+- "Update on the Lunii": a story already on the Lunii is replaced by its new version, keeping its rank, its hidden
+  state and its custom name. A confirmation names the story and the Lunii, the button reads "Up to date on the Lunii"
+  when nothing changed, and the Catalogue offers "Update" instead of refusing a duplicate (drag and drop included).
+  An interruption or an unplugged Lunii at any moment is recovered without losing the story; an interrupted update is
+  announced and can be completed with "Finish the update".
+- "Free up space" in the Lunii panel removes the copies an interrupted update left aside, after a confirmation.
+- The name you give to a story is found again on another computer; the latest rename wins, and renaming or reverting
+  to the original title in the Catalogue also reaches the Lunii.
+- Eject the Lunii from the editor.
+
+**Audio workshop**
+
+- One audio workshop replaces the audio editor, the splitter and the assembler, including in the pack aggregator.
+  "Edit audio" on a field opens it, with a source, a multitrack montage and an integrated Media panel.
+- Montage gestures: place at the end, insert or overwrite blocks; select, move and trim with the mouse (Shift snaps);
+  cut at the cursor; delete, close a gap, copy and paste; markers; right-click menus; its own Undo and Redo.
+- Fades, crossfades ("Crossfade"), a gain line, track volume and adjustable track height.
+- "Create clips…" from the tree, the Diagram or the Media library saves each clip as a new FLAC file without touching
+  the original sound.
+- "Merge stories" (right-click on consecutive stories, tree and graph): their sounds are put end to end in a montage
+  you can reopen with "Edit audio", and the stories become one story, in one undoable step.
+- "Combine" opens the workshop with the chosen sounds placed one after the other; "New montage" in the Media panel
+  opens an empty workshop; "Save as a new sound" and "Reopen the edit" keep your montages editable.
+- Listening: Space plays, J/K/L shuttle forward or backward from ×1 to ×8, the arrow keys move by 50 ms and play a
+  short extract.
+- Drag the playhead against the edge to scroll the view; the window can be resized from its edges and the Media column
+  adjusted with the mouse or the keyboard; sizes are remembered.
+
+**Media**
+
+- Rename a media from the Media library ("Rename…" or F2): the file is renamed on disk, its extension kept, and the
+  project and montages follow.
+- "Assign to…" in the Media library shows where a media is used and assigns it to a compatible field.
+- Double-click a sound to open it in the audio workshop; a quick listening mode (Space, a bar to move forward, the
+  arrow keys to go to the next sound) works from the library.
+- Record a sound or generate a voice straight from the Media bar: the file lands in the library, selected, without
+  creating a story.
+
+**Microphone**
+
+- Recordings are cleaned automatically (hiss, fan, background noise); the sound you hear in the preview is the file
+  you get.
+- An interrupted recording (crash, closing the app) is recovered at the next launch and announced.
+- The app warns you when the recording is saturated, as it already does for a muted microphone.
+
+**Checker and audio**
+
+- Stereo sounds whose channels cancel out in mono are flagged in the generation report, the level indicator, the
+  checker and the sending summary; when it is safe, the sound is folded to mono automatically, and the checker offers
+  the same fix.
+- Each Undo or Redo in the tree and the graph now shows what it undid or redid in a notification.
+
+### Changed
+
+- All sound playback in the app goes through a native audio engine: one sound at a time, a faster response of the
+  play button, no large file loaded in memory, and waveforms of long sounds that appear much faster.
+- Sounds created by the app are saved as 16-bit FLAC; a sound imported from YouTube keeps its original quality;
+  Piper voices are saved losslessly. The same audio formats, AAC and Opus included, are accepted everywhere.
+- Faster: regenerating a pack only re-encodes the sounds that changed, sound analysis is faster, and sending a project
+  to the Lunii no longer re-decodes the sounds that were just written.
+- Notifications follow the same rules everywhere (four severities, a scrolling stack above the bottom bar, automatic
+  closing); errors no longer show raw technical details.
+- Checker: a fix the app makes by itself is labelled "Automatic fix" instead of a warning, "assisted" becomes "to
+  rename", and the audio fix works for .webm, .ogg, .flac and .m4a sounds.
+- Very short sounds (under 0.4 s once their silences are removed, such as menu effects) are measured on their own
+  duration instead of being boosted and crushed by the limiter.
+- Stereo sounds are folded to mono the same way for packs, sending to the Lunii and the checker; some stereo sounds
+  (MP3, AAC, Opus) sound slightly quieter when harmonization is off.
+- MP3 files made of several joined files, damaged or carrying unusual end tags are converted instead of being copied
+  as they are; an old Layer II MP3 is converted; a sound with several audio tracks uses the first one.
+- Media library: a sound used by a montage no longer appears in "Unused"; sounds added only to the library are copied
+  into the project like those of the tree.
+- Linux AppImage: the bundled 7-Zip and Piper libraries are shipped unmodified.
+- macOS 13.3 or later is now required (Apple Silicon).
+
+### Fixed
+
+**Audio workshop**
+
+- Audio files are released as soon as the workshop closes, so you can rename, move or delete them straight away.
+- Fades and waveforms no longer disappear, and the playhead no longer jumps back after fast forward or rewind with the
+  arrow keys.
+- A cut or a clip in the middle of a fade keeps the fade; a short effect at the very start of a sound is no longer
+  clipped by harmonization.
+- When a montage cannot be reopened because a source is gone, the banner names the missing file(s).
+- MP3 files ending with an APE tag (MP3Gain) open like they do when generating a pack; errors no longer show the raw
+  output of ffmpeg.
+- Display fixes: light theme gutters, the montage name, the track layout at 1280×720, the focus ring and the dark
+  zoom slider.
+
+**Lunii**
+
+- A project reopened without changes shows "Up to date on the Lunii"; the first click on "Send to Lunii" or "Create
+  the audiobook" is no longer lost after visiting another window.
+- After the computer sleeps, playback no longer needs two clicks: the audio output is reopened once by itself.
+- Lunii status chip: "to check" is no longer cut off by a long name, with full names in the tooltip.
+- After an interruption, an update that was hiding a story completes instead of blocking the Lunii, and a read error no
+  longer discards the only good copy.
+
+**Media library, microphone and packs**
+
+- Audio playback after sleep, the first preview of a sound and the first play no longer stay silent.
+- The library stays smooth with many long sounds.
+- A sound that cannot be found on disk shows the "Not found" badge, and checking library sounds no longer holds back
+  pack generation, validation or saves (an unplugged external disk included).
+- A pending microphone preview is no longer renamed to a recovered take after a reload (symbolic-link folders on
+  macOS and Fedora Atomic, different letter case on Windows); it is no longer taken for an interrupted take when the
+  project is saved on Windows; 24-bit and 64-bit sound cards are accepted and reserved Windows names are refused.
+- Pack aggregator: sizes (each pack, the total and the generated pack) are shown again.
+- The pack fixed by the checker always has a real name; the checker no longer creates saturation on already loud
+  sounds and no longer reports the source as clipped by mistake; a single line saying the sound can't be
+  measured replaces seven false ones when ffmpeg fails.
+- A sound whose level cannot be measured no longer blocks generation: it is kept with a yellow warning.
+- Graph: "Make it an ending" unblocks the Start Screen in one click.
+- An old project whose menu ending destination is empty generates as the tree displays it.
+- Keyboard shortcuts report a conflict on an AZERTY keyboard when two commands answer to the same key.
+- macOS: the app no longer depends at startup on audio functions introduced with macOS 14.2.
+- Errors name a missing source or a refused access in the app's language instead of showing raw technical details.
+
+## [0.9.14-beta.2] - 2026-12-06
+
+Second Windows beta of 0.9.14 with broader Lunii V2 support and smoother audio editing. Please report bugs on Discord.
+
+### Added
+
+- All Lunii V2 devices are supported, whatever their firmware version.
+- Unified notifications: all notifications in the app follow the same rules.
+
+### Fixed
+
+- Audio files are released as soon as the audio workshop closes, so you can rename, move or delete them straight away.
+- The pack aggregator shows sizes again: each pack, the total and the generated pack.
+- Audio workshop: fades and waveforms no longer disappear, and the playhead no longer jumps back after fast forward
+  or rewind with the arrow keys.
+- Graph: “Make it an ending” unblocks the Start Screen in one click, with no need to fix the Home button by hand.
+
+## [0.9.14-beta.1] - 2026-11-29
+
+Windows beta of 0.9.14: a native audio engine for recording and playback, an audio workshop that replaces the old
+audio editor, and Lunii V2 support. Please report bugs on Discord.
+
+### Added
+
+- Native audio engine for recording and playback across the app, with noise cleaning built into recording.
+- Audio workshop: multi-track editing, fades, a cutting tool, insert a block before or after another, cut and
+  paste blocks. It replaces the old audio editor, splitter and assembler, including in the pack aggregator.
+- Stereo sounds whose channels cancel out in mono are flagged, and fixed automatically when the fix is safe.
+- Lunii V2 (firmware 2.x): Story Studio can now send, remove, reorder, hide and name stories, as on a V3.
+  Tested on firmware 2.22. The device's `.md` is never written, a story prepared for another Lunii is
+  never copied, and a story without any image is refused.
+
+### Fixed
+
+- A connected Lunii V2 (firmware 2.x) is now recognized as such, with its software version, instead of being
+  described as having damaged or unknown information.
+- Lunii V2: your creations now show their first screen and can be brought back into the Catalogue, including
+  stories made by other tools whose media files are not named in hexadecimal. Official stories are still
+  never read.
+
 ## [0.9.13] - 2026-11-16
 
 Story Studio 0.9.13 is a quick follow-up to 0.9.12: it fixes saving a new project and adds night mode to the

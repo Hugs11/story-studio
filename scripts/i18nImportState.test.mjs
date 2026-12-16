@@ -14,7 +14,7 @@ const { buildProjectIndex } = await import('../src/store/projectModel.js');
 const { acquireImportedAdvancedProject } = await import('../src/store/projectModel/authoring.js');
 const noop = () => {};
 
-test('Import : arguments actifs, cause retenue et dialogue de lot sans dirty/undo/sérialisation modifiés', async () => {
+test('Import : arguments actifs, cause retenue après arrêt du lot sans dirty/undo/sérialisation modifiés', async () => {
   i18next.init(createTestI18n().options);
   const blocked = { code: 'blocked', params: {}, detail: 'RAW_YTDLP' };
   const namedCalls = [];
@@ -51,17 +51,19 @@ test('Import : arguments actifs, cause retenue et dialogue de lot sans dirty/und
     assert.equal(result.firstErrorCode, 'blocked');
     assert.notEqual(result.firstErrorCode, 'private');
     assert.deepEqual(result.firstError.params, {});
-    assert.equal(result.skipped, 1);
-    const retainedDialog = dialog;
-    assert.equal(retainedDialog.technicalDetail, 'RAW_YTDLP');
-    assert.deepEqual(retainedDialog.message, { key: 'import:youtube.batch.failure' });
+    assert.equal(result.notAttempted, 1);
+    assert.equal(result.failed, 1);
+    assert.deepEqual(result.items, [
+      { title: 'Titre auteur', outcome: 'failed', reason: blocked },
+      { title: 'Autre titre', outcome: 'notAttempted' },
+    ]);
+    assert.equal(dialog, undefined, 'la présentation est réservée à l’appelant');
     const failure = youtubeImportFailureRef(result, { key: 'import:youtube.import.failure' });
-    const capturedTitle = [];
+    const capturedText = [];
     for (const language of ['fr', 'en', 'it']) {
       await i18next.changeLanguage(language);
       app.render();
-      capturedTitle.push(retainedDialog.title);
-      assert.equal(presentStoredError(retainedDialog.message), i18next.t('import:youtube.batch.failure'));
+      capturedText.push(presentStoredError(failure));
       assert.doesNotMatch(presentStoredError(failure), /\[object Object\]|RAW_YTDLP/);
       if (language !== 'fr') assert.doesNotMatch(presentStoredError(failure), /demande une vérification|n'a pu être importée/);
       assert.equal(createWorkSnapshot(store.project), signature);
@@ -80,7 +82,7 @@ test('Import : arguments actifs, cause retenue et dialogue de lot sans dirty/und
       assert.equal(acquired.projectName, 'Auteur');
       assert.equal(createWorkSnapshot(store.project), signature);
     }
-    assert.equal(new Set(capturedTitle).size, 3);
+    assert.equal(new Set(capturedText).size, 3);
     await i18next.changeLanguage('fr');
     app.unmount();
   } finally { await disk.dispose(); }

@@ -26,7 +26,6 @@
   "checker.pack.title": "Choose an audiobook to check",
   "checker.output.title": "Choose a folder for the corrected audiobook",
   "checker.report.html.filterLabel": "HTML report",
-  "checker.report.markdown.filterLabel": "Markdown report",
   "checker.report.log.filterLabel": "Text log",
   "checker.report.json.filterLabel": "JSON diagnostics",
   "export.output.title": "Choose a folder for the audiobook",

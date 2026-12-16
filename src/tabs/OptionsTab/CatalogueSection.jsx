@@ -41,7 +41,7 @@ export function CatalogueSection({ className, sectionRef, workspaceDir, api = ca
     <SourcesScreen sources={sources} onAdd={add} onRefresh={refresh} />
     <div aria-live="polite">{sources.notice && <p className="opts-row-sub">{line(sources.notice)}</p>}</div>
     <CatalogueNotice compact error={error ?? sources.mutationError ?? sources.error ?? operations.state.error ?? entries.error} />
-    {sources.warnings?.map(warning => <CatalogueNotice compact key={warning.code} error={warning} />)}
+    {sources.warnings?.map(warning => <CatalogueNotice compact severity="warning" key={warning.code} error={warning} />)}
     <div className="opts-row">
       <div className="opts-row-info"><label className="opts-row-label" htmlFor="catalogue-startup">{t('catalogue:startup.page.label')}</label></div>
       <Select id="catalogue-startup" className="xtts-input opts-select" value={startup} onChange={selected => {

@@ -20,6 +20,7 @@ fn exported_title_uses_the_project_name_only_when_no_author_title_remains() {
             None,
             &|_| {},
             &|| false,
+            &crate::native_pack::assets::sound_facts::test_context(),
         )
         .expect("export du pack");
         story_of(&archive_entries(&result.zip_path))["title"]
@@ -74,6 +75,7 @@ fn requested_story_title_replaces_the_document_title_only_in_the_archive() {
             None,
             &|_| {},
             &|| false,
+            &crate::native_pack::assets::sound_facts::test_context(),
         )
         .expect("export du pack");
         story_of(&archive_entries(&result.zip_path))["title"]

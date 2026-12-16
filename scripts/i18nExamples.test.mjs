@@ -53,10 +53,10 @@ test('exemples : catalogues, métadonnées, formes neutres nominatives et fuite 
   assert.equal(BASE, '68a303312a393191f714b465232bf25dc4707876');
   assert.deepEqual(checkCatalogues(resources, { examples: meta }), { errors: [], warnings: [] });
   const bases = new Set(Object.keys(fr).map((key) => key.replace(PLURAL, '')));
-  assert.equal(bases.size, 352);
-  assert.equal(Object.keys(fr).length, 366);
-  assert.equal(Object.keys(en).length, 359);
-  assert.equal(Object.keys(it).length, 366);
+  assert.equal(bases.size, 353);
+  assert.equal(Object.keys(fr).length, 367);
+  assert.equal(Object.keys(en).length, 360);
+  assert.equal(Object.keys(it).length, 367);
   for (const language of ['en', 'it']) {
     const catalogue = resources[language].examples;
     for (const [key, value] of Object.entries(catalogue)) {
@@ -279,4 +279,23 @@ test('voix de l’exemple : langue capturée, voix compatible conservée, voix a
     { backend: 'xtts', language: 'it', voice: 'Mamie', adapted: false, status: 'ready' }, 'XTTS : langue de l’exemple, référence choisie');
   assert.equal(exampleVoicePlan({ settings: { backend: 'xtts', enabled: false }, language: 'en', voices: null }).status, 'unavailable', 'XTTS absent (macOS) : pas d’audio proposé');
   assert.equal(exampleVoicePlan({ settings: piper('fr_FR-siwis-medium'), language: 'pseudo', voices: catalogue }).language, 'fr');
+});
+
+// Le texte FR de cet invariant existe dans la fixture historique indépendante.
+test('collage incomplet : la cause est traduite dans les trois langues sans repli brut', async () => {
+  const example = createAdvancedExample('garden-quiz');
+  let refusal;
+  try {
+    await prepareExampleInsertion({}, example, {
+      readView: async () => ({ stages: [], actions: [] }),
+      applyGesture: async () => ({ project: {}, report: {} }),
+    });
+  } catch (error) { refusal = error; }
+  assert.ok(sources['src/store/advancedExamples/transaction.js'].includes(fr['error.paste.identifiers']));
+  for (const language of ['fr', 'en', 'it']) {
+    await i18next.changeLanguage(language);
+    assert.equal(presentUserMessage(refusal, { language }).message, resources[language].examples['error.paste.identifiers']);
+    assert.equal(presentUserMessage(refusal, { language }).fallback, false);
+  }
+  await i18next.changeLanguage('fr');
 });

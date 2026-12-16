@@ -109,25 +109,25 @@
       "status": "ai-reviewed"
     }
   },
-  "scope.audioEditor.label": {
-    "context": "Raccourcis clavier > section audioEditor ; nom de la portée active ; phrase lisible dans la largeur de la liste, retour à la ligne permis. Portée : « Éditeur audio ».",
+  "scope.audioWorkshop.label": {
+    "context": "Raccourcis clavier > section audioWorkshop ; nom de la portée active ; phrase lisible dans la largeur de la liste, retour à la ligne permis. Portée : « Atelier audio ».",
     "en": {
-      "sourceHash": "6010bd8095c0",
+      "sourceHash": "4422a4c9bd00",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "6010bd8095c0",
+      "sourceHash": "4422a4c9bd00",
       "status": "ai-reviewed"
     }
   },
-  "scope.audioEditor.description": {
-    "context": "Raccourcis clavier > section audioEditor ; explication des surfaces où les commandes de cette section sont actives ; phrase lisible dans la largeur de la liste, retour à la ligne permis. Portée : « Éditeur audio ».",
+  "scope.audioWorkshop.description": {
+    "context": "Raccourcis clavier > section audioWorkshop ; explication des surfaces où les commandes de cette section sont actives ; phrase lisible dans la largeur de la liste, retour à la ligne permis. Portée : « Atelier audio ».",
     "en": {
-      "sourceHash": "33f403e3fd2a",
+      "sourceHash": "c0b4aa8d6a81",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "33f403e3fd2a",
+      "sourceHash": "c0b4aa8d6a81",
       "status": "ai-reviewed"
     }
   },
@@ -703,25 +703,14 @@
       "status": "ai-reviewed"
     }
   },
-  "shortcut.audioKeepSelection.label": {
-    "context": "Raccourcis clavier > commande audioKeepSelection ; action effectuée par cette combinaison, libellé de ligne et de conflit ; phrase lisible dans la largeur de la liste, retour à la ligne permis. Commande concernée : « Garder la sélection ».",
-    "en": {
-      "sourceHash": "739933a04dd2",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "739933a04dd2",
-      "status": "ai-reviewed"
-    }
-  },
   "shortcut.audioCutSelection.label": {
-    "context": "Raccourcis clavier > commande audioCutSelection ; action effectuée par cette combinaison, libellé de ligne et de conflit ; phrase lisible dans la largeur de la liste, retour à la ligne permis. Commande concernée : « Supprimer la sélection ».",
+    "context": "help:shortcut.audioCutSelection.label — Atelier audio : Ctrl+X copie les blocs sélectionnés puis laisse un vide ; Ctrl+V colle une copie. Identifiant existant conservé pour les raccourcis personnalisés.",
     "en": {
-      "sourceHash": "10d2e66dda46",
+      "sourceHash": "12ec2429e7c0",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "10d2e66dda46",
+      "sourceHash": "12ec2429e7c0",
       "status": "ai-reviewed"
     }
   },
@@ -1152,13 +1141,13 @@
     }
   },
   "credits.thanks.message": {
-    "context": "À propos de Story Studio > liste de noms propres en gras avec attributions traduites ; composants nommés marian, jersou, dantsu, daneel, lucky, noms et logiciels inchangés ; largeur de la modale, texte explicatif avec retour à la ligne permis.",
+    "context": "À propos de Story Studio > liste de noms propres en gras avec attributions traduites ; composants nommés marian, dantsu, jersou, daneel, lucky, nico, noms et logiciels inchangés (STUdio, Studio-Pack-Generator, Lunii.QT, Lunii V2) ; « fork » gardé tel quel ; largeur de la modale, texte explicatif avec retour à la ligne permis.",
     "en": {
-      "sourceHash": "d6040f2f68c9",
+      "sourceHash": "49fd575f7929",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "d6040f2f68c9",
+      "sourceHash": "49fd575f7929",
       "status": "ai-reviewed"
     }
   },
@@ -1343,6 +1332,160 @@
     },
     "it": {
       "sourceHash": "d5a8ed547bf2",
+      "status": "ai-reviewed"
+    }
+  },
+  "shortcut.audioRedo.label": {
+    "context": "Raccourcis clavier > commande audioRedo ; action effectuée par cette combinaison, libellé de ligne et de conflit ; phrase lisible dans la largeur de la liste, retour à la ligne permis. Commande de l’atelier audio : « Rétablir la modification ».",
+    "en": {
+      "sourceHash": "84926aee0e6b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "84926aee0e6b",
+      "status": "ai-reviewed"
+    }
+  },
+  "shortcut.audioPlaceEnd.label": {
+    "context": "Raccourcis clavier > commande audioPlaceEnd ; action effectuée par cette combinaison, libellé de ligne et de conflit ; phrase lisible dans la largeur de la liste, retour à la ligne permis. Commande de l’atelier audio : « Poser à la fin de la piste cible ».",
+    "en": {
+      "sourceHash": "47dfa1784e02",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "47dfa1784e02",
+      "status": "ai-reviewed"
+    }
+  },
+  "shortcut.audioPlaceInsert.label": {
+    "context": "Raccourcis clavier > commande audioPlaceInsert ; action effectuée par cette combinaison, libellé de ligne et de conflit ; phrase lisible dans la largeur de la liste, retour à la ligne permis. Commande de l’atelier audio : « Insérer au point d’entrée ou à l’aiguille ».",
+    "en": {
+      "sourceHash": "bbfbacd93327",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "bbfbacd93327",
+      "status": "ai-reviewed"
+    }
+  },
+  "shortcut.audioPlaceOverwrite.label": {
+    "context": "Raccourcis clavier > commande audioPlaceOverwrite ; action effectuée par cette combinaison, libellé de ligne et de conflit ; phrase lisible dans la largeur de la liste, retour à la ligne permis. Commande de l’atelier audio : « Écraser au point d’entrée ou à l’aiguille ».",
+    "en": {
+      "sourceHash": "dfe680d0c136",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "dfe680d0c136",
+      "status": "ai-reviewed"
+    }
+  },
+  "shortcut.audioSplit.label": {
+    "context": "Raccourcis clavier > commande audioSplit ; action effectuée par cette combinaison, libellé de ligne et de conflit ; phrase lisible dans la largeur de la liste, retour à la ligne permis. Commande de l’atelier audio : « Couper au curseur ».",
+    "en": {
+      "sourceHash": "53e25f8bf548",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "53e25f8bf548",
+      "status": "ai-reviewed"
+    }
+  },
+  "shortcut.audioDeleteBlock.label": {
+    "context": "Raccourcis clavier > commande audioDeleteBlock ; action effectuée par cette combinaison, libellé de ligne et de conflit ; phrase lisible dans la largeur de la liste, retour à la ligne permis. Commande de l’atelier audio : « Supprimer la sélection (laisse un vide) ou refermer le vide ».",
+    "en": {
+      "sourceHash": "6d6321ee09ac",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6d6321ee09ac",
+      "status": "ai-reviewed"
+    }
+  },
+  "shortcut.audioCopyBlock.label": {
+    "context": "Raccourcis clavier > commande audioCopyBlock ; action effectuée par cette combinaison, libellé de ligne et de conflit ; phrase lisible dans la largeur de la liste, retour à la ligne permis. Commande de l’atelier audio : « Copier le bloc sélectionné ».",
+    "en": {
+      "sourceHash": "b5e917ac35cf",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b5e917ac35cf",
+      "status": "ai-reviewed"
+    }
+  },
+  "shortcut.audioPasteBlock.label": {
+    "context": "Raccourcis clavier > commande audioPasteBlock ; action effectuée par cette combinaison, libellé de ligne et de conflit ; phrase lisible dans la largeur de la liste, retour à la ligne permis. Commande de l’atelier audio : « Coller le bloc à l’aiguille ».",
+    "en": {
+      "sourceHash": "9a2dd58d3377",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9a2dd58d3377",
+      "status": "ai-reviewed"
+    }
+  },
+  "shortcut.audioMarker.label": {
+    "context": "Raccourcis clavier > commande audioMarker ; action effectuée par cette combinaison, libellé de ligne et de conflit ; phrase lisible dans la largeur de la liste, retour à la ligne permis. Commande de l’atelier audio : « Poser un repère à l’aiguille ».",
+    "en": {
+      "sourceHash": "eca6abf087f2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "eca6abf087f2",
+      "status": "ai-reviewed"
+    }
+  },
+  "shortcut.audioMarkerPrev.label": {
+    "context": "Raccourcis clavier > commande audioMarkerPrev ; action effectuée par cette combinaison, libellé de ligne et de conflit ; phrase lisible dans la largeur de la liste, retour à la ligne permis. Commande de l’atelier audio : « Aller au repère précédent ».",
+    "en": {
+      "sourceHash": "14f261691f32",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "14f261691f32",
+      "status": "ai-reviewed"
+    }
+  },
+  "shortcut.audioMarkerNext.label": {
+    "context": "Raccourcis clavier > commande audioMarkerNext ; action effectuée par cette combinaison, libellé de ligne et de conflit ; phrase lisible dans la largeur de la liste, retour à la ligne permis. Commande de l’atelier audio : « Aller au repère suivant ».",
+    "en": {
+      "sourceHash": "88f13a989083",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "88f13a989083",
+      "status": "ai-reviewed"
+    }
+  },
+  "shortcut.audioZoomRange.label": {
+    "context": "Raccourcis clavier > commande audioZoomRange ; action effectuée par cette combinaison, libellé de ligne et de conflit ; phrase lisible dans la largeur de la liste, retour à la ligne permis. Commande de l’atelier audio : « Zoomer sur la plage, la sélection ou tout voir ».",
+    "en": {
+      "sourceHash": "a5ec89330fe7",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a5ec89330fe7",
+      "status": "ai-reviewed"
+    }
+  },
+  "shortcut.audioNudgeBackFar.label": {
+    "context": "Raccourcis clavier > commande audioNudgeBackFar ; action effectuée par cette combinaison, libellé de ligne et de conflit ; phrase lisible dans la largeur de la liste, retour à la ligne permis. Commande de l’atelier audio : « Reculer de 10 s ».",
+    "en": {
+      "sourceHash": "9ebd81e1d4b8",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9ebd81e1d4b8",
+      "status": "ai-reviewed"
+    }
+  },
+  "shortcut.audioNudgeFwdFar.label": {
+    "context": "Raccourcis clavier > commande audioNudgeFwdFar ; action effectuée par cette combinaison, libellé de ligne et de conflit ; phrase lisible dans la largeur de la liste, retour à la ligne permis. Commande de l’atelier audio : « Avancer de 10 s ».",
+    "en": {
+      "sourceHash": "8f0487245316",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "8f0487245316",
       "status": "ai-reviewed"
     }
   }

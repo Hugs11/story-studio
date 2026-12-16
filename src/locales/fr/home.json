@@ -208,5 +208,9 @@
   "aggregate.packs.dropped": "Relâché : {{name}}.",
   "aggregate.packs.cancelled": "Déplacement annulé : {{name}}.",
   "aggregate.editor.continue": "Poursuivre dans l’éditeur par menus",
-  "aggregate.audio.editorHint": "Tu peux aussi poursuivre dans l’éditeur par menus : ce que tu as déjà choisi y sera repris."
+  "aggregate.audio.editorHint": "Tu peux aussi poursuivre dans l’éditeur par menus : ce que tu as déjà choisi y sera repris.",
+  "packName.send.action": "Envoyer sur la Lunii",
+  "packName.send.missingTitle": "Donne un nom à cette histoire avant de l’envoyer sur la Lunii.",
+  "packName.send.blocked": "Passe par « à corriger » avant de pouvoir envoyer le pack.",
+  "packName.send.hint": "Appliquer la fiche du pack, enregistrer le projet, puis l’envoyer sur la Lunii."
 }

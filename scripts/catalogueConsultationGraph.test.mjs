@@ -134,7 +134,7 @@ test('consultation media: own URL cache, typed bytes, expiry reported, shared ca
   URL.createObjectURL = (blob) => { const url = `blob:test/${created.length}`; created.push({ url, type: blob.type }); return url; };
   URL.revokeObjectURL = (url) => { revoked.push(url); };
   try {
-    const { createConsultationMediaLoader, createFlatAudio } = await server.ssrLoadModule('/src/tabs/EmulatorTab/flatMedia.js');
+    const { createConsultationMediaLoader } = await server.ssrLoadModule('/src/tabs/EmulatorTab/flatMedia.js');
     const failures = [];
     const reads = [];
     const loader = createConsultationMediaLoader({
@@ -151,14 +151,15 @@ test('consultation media: own URL cache, typed bytes, expiry reported, shared ca
     assert.equal(await loader.loadImageUrl(image), url, 'cached for this consultation');
     assert.deepEqual(created, [{ url, type: 'image/png' }]);
     const audio = await loader.loadAudio({ kind: MEDIA_FROM_CONSULTATION, consultationId: 't', mediaId: 'm-2' });
-    assert.deepEqual([audio.kind, audio.mime, [...audio.bytes]], [MEDIA_FROM_CONSULTATION, 'audio/mpeg', [1]]);
-    assert.equal(createFlatAudio({ kind: MEDIA_FROM_CONSULTATION, mime: 'audio/mpeg', bytes: null }), null, 'a refused media plays silent');
+    assert.deepEqual(audio, { kind: MEDIA_FROM_CONSULTATION, consultationId: 't', mediaId: 'm-2' });
+    assert.deepEqual(created, [{ url, type: 'image/png' }], 'audio never creates an object URL');
     assert.equal(await loader.loadImageUrl({ kind: MEDIA_FROM_CONSULTATION, consultationId: 't', mediaId: 'm-3' }), null);
     assert.deepEqual(failures, ['CATALOG_CONSULTATION_EXPIRED']);
     loader.dispose();
     assert.deepEqual(revoked, [url], 'only its own URL is revoked');
     assert.equal(await loader.loadImageUrl({ ...image, mediaId: 'm-9' }), null, 'nothing is read after closing');
-    assert.deepEqual(reads, ['m-1', 'm-2', 'm-3']);
+    assert.deepEqual(reads, ['m-1', 'm-3'], 'only images read bytes through IPC');
+    assert.equal(await loader.loadAudio(audio), null, 'audio cannot reopen after closing');
   } finally {
     Object.assign(URL, urls);
     await server.close();

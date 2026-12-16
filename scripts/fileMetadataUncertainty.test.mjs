@@ -38,6 +38,11 @@ const { mediaBlockage, runAdvancedProduction } = await import('../src/store/prod
 const { verifyMenuProduction } = await import('../src/store/production/mediaVerification.js');
 const { EXPORT_REFUSAL } = await import('../src/store/advancedExport/exportOutcome.js');
 const { useProjectFileAudit } = await import('../src/hooks/useProjectFileAudit.js');
+const { useAppDerivedState } = await import('../src/hooks/useAppDerivedState.js');
+const { buildProjectIndex } = await import('../src/store/projectModel.js');
+const { collectMediaLibrary } = await import('../src/store/mediaLibrary.js');
+const { useMediaTransferHandlers } = await import('../src/hooks/useMediaTransferHandlers.js');
+const { auditTransferLibraryPaths } = await import('../src/store/projectIO.js');
 const { useAdvancedBindingAudit } = await import('../src/hooks/useAdvancedBindingAudit.js');
 const { useLocalFile } = await import('../src/hooks/useLocalFile.js');
 const { usePackGeneration } = await import('../src/hooks/usePackGeneration.js');
@@ -64,7 +69,7 @@ async function diskFor(t, commands = {}) {
   let exists = present;
   const disk = await createDiskHarness({ commands: {
     'plugin:fs|exists': ({ path }) => exists(path),
-    'plugin:fs|stat': ({ path }) => ({ ...fs.statSync(path), mtime: null, atime: null, birthtime: null }),
+    media_file_stamps: ({ paths }) => paths.map((path) => ({ path, size_bytes: fs.statSync(path).size, mtime_ms: null })),
     validate_advanced_payload: () => ({}),
     ...commands,
   } });
@@ -91,6 +96,114 @@ async function produce(project, fileAudit = {}) {
   });
   return { ...result, trace };
 }
+
+test('médiathèque injoignable : audit par lots de 16 puis deux sauvegardes sans nouvelle lecture', async (t) => {
+  const h = await diskFor(t);
+  const library = Array.from({ length: 32 }, (_, i) => h.disk.dir(`external/${i}.wav`));
+  h.transport(() => new Promise(() => {}));
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const project = normalizeProjectData({ rootEntries: [] });
+  const savePath = h.disk.dir('project/conte.mbah');
+  const audit = runner(() => useProjectFileAudit(null, null, savePath, undefined, library));
+  t.after(() => audit.unmount());
+  const before = h.disk.countCalls('plugin:fs|exists');
+  audit.render(); audit.flush(); await settle();
+  assert.equal(h.disk.countCalls('plugin:fs|exists') - before, 16);
+  t.mock.timers.tick(4000); await settle();
+  assert.equal(h.disk.countCalls('plugin:fs|exists') - before, 32);
+  t.mock.timers.tick(4000); await settle();
+  const result = audit.render();
+  assert.equal(result.pending, false, '32 chemins terminent en 8 s, pas 128 s');
+  assert.deepEqual(Object.values(result.statusByPath), library.map(() => null));
+  const transfer = runner(() => useMediaTransferHandlers({
+    store: { project, savePath }, pathAudit: result.statusByPath,
+    copyImportedFilesEnabled: true, dismissedTransferPromptRef: { current: null },
+  }));
+  t.after(() => transfer.unmount());
+  const { maybeOfferTransferIntoProject } = transfer.render();
+  for (let i = 0; i < 2; i++) {
+    const saved = await maybeOfferTransferIntoProject(project, savePath, { mediaLibraryPaths: library, silent: true });
+    assert.equal(saved.deferred, true, 'les statuts inconnus restent candidats');
+  }
+  assert.equal(h.disk.countCalls('plugin:fs|exists') - before, 32);
+});
+
+test('audit séparé : une médiathèque injoignable ne bloque pas l’arbre et une édition ne la relit pas', async (t) => {
+  const h = await diskFor(t);
+  const library = [h.disk.dir('disconnected/library.wav')];
+  const savePath = h.disk.dir('project/conte.mbah');
+  let project = menuProject(h.clip);
+  h.transport(path => path === library[0] ? new Promise(() => {}) : present(path));
+  const audits = runner(() => ({
+    tree: useProjectFileAudit(project, null, savePath),
+    library: useProjectFileAudit(null, null, savePath, undefined, library),
+  }));
+  t.after(() => audits.unmount());
+  let tree;
+  const derived = runner(() => useAppDerivedState({
+    store: { project, savePath, selectedId: 'root', isPristine: () => false },
+    projectIndex: buildProjectIndex(project),
+    pathAudit: tree.statusByPath, pathAuditPending: tree.pending,
+    missingMedia: [], workspaceViewState: {}, savedSnapshotRef: { current: null },
+    mediaLibraryPaths: library, workspaceDirRef: { current: null },
+  }));
+  t.after(() => derived.unmount());
+  audits.render(); audits.flush(); await settle();
+  ({ tree } = audits.render());
+  assert.equal(audits.render().library.pending, true);
+  assert.equal(tree.pending, false);
+  assert.equal(derived.render().canGenerate, true);
+  const before = h.disk.countCalls('plugin:fs|exists');
+  project = { ...project, projectName: 'Edited project' };
+  audits.render(); audits.flush(); await settle();
+  ({ tree } = audits.render());
+  assert.equal(tree.pending, false);
+  assert.equal(derived.render().canGenerate, true);
+  assert.equal(h.disk.countCalls('plugin:fs|exists') - before, 1, 'seul le média de l’arbre est relu');
+});
+
+test('audit médiathèque : un son absent alimente la pastille, un constat de l’arbre est prioritaire', async (t) => {
+  const h = await diskFor(t);
+  const library = [h.disk.dir('missing/library.wav')];
+  const audit = runner(() => useProjectFileAudit(null, null, h.disk.dir('project/conte.mbah'), undefined, library));
+  t.after(() => audit.unmount());
+  audit.render(); audit.flush(); await settle();
+  const libraryAudit = audit.render().statusByPath;
+  const items = pathAudit => collectMediaLibrary({
+    project: normalizeProjectData({ rootEntries: [] }), extraPaths: library,
+    statusByPath: { ...libraryAudit, ...pathAudit },
+  });
+  assert.equal(libraryAudit[library[0]], false);
+  assert.equal(items({})[0].exists, false, 'MediaTile affiche la pastille pour exists=false');
+  assert.equal(items({ [library[0]]: true })[0].exists, true);
+});
+
+test('repli avant audit : délais parallèles bornés et constats réutilisés pendant le throttle', async (t) => {
+  const h = await diskFor(t);
+  const library = Array.from({ length: 32 }, (_, i) => h.disk.dir(`fallback/${i}.wav`));
+  const savePath = h.disk.dir('project/conte.mbah');
+  h.transport(() => new Promise(() => {}));
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const before = h.disk.countCalls('plugin:fs|exists');
+  let finished = false;
+  const pending = auditTransferLibraryPaths(library, savePath).then(result => { finished = true; return result; });
+  await settle();
+  assert.equal(h.disk.countCalls('plugin:fs|exists') - before, 16);
+  t.mock.timers.tick(4000); await settle();
+  assert.equal(finished, false);
+  assert.equal(h.disk.countCalls('plugin:fs|exists') - before, 32);
+  t.mock.timers.tick(4000); await settle();
+  assert.equal(finished, true);
+  assert.deepEqual(Object.values(await pending), library.map(() => null));
+  h.transport(() => false);
+  const absent = await auditTransferLibraryPaths(library, savePath);
+  const reads = h.disk.countCalls('plugin:fs|exists');
+  assert.deepEqual(await auditTransferLibraryPaths(library, savePath), absent);
+  assert.equal(h.disk.countCalls('plugin:fs|exists'), reads);
+  t.mock.timers.tick(cache.FILE_REFRESH_THROTTLE_MS);
+  await auditTransferLibraryPaths(library, savePath);
+  assert.equal(h.disk.countCalls('plugin:fs|exists') - reads, 32);
+});
 
 test('4,2 s : une réponse positive tardive ne devient jamais missing/not-found et la production démarre', async (t) => {
   const h = await diskFor(t);
@@ -168,9 +281,13 @@ test('une erreur de transport persistante ne se cache pas et refuse comme vérif
   }));
   t.after(() => hook.unmount());
   await hook.render().handleGenerate(null, { skipMetadata: true });
-  assert.equal(dialogs.length, 1);
-  assert.equal(presentProduction(dialogs[0].title), 'Vérification impossible');
-  assert.match(presentProduction(dialogs[0].message), /Réessayez/);
+  assert.equal(dialogs.length, 0);
+  const notice = hook.render().generationNotice;
+  assert.ok(notice.refusal);
+  assert.equal(presentProduction(notice.refusal.title), 'Vérification impossible');
+  assert.match(presentProduction(notice.refusal.message), /Réessayez/);
+  notice.onClose();
+  assert.equal(hook.render().generationNotice.refusal, null);
   assert.deepEqual(jobs, []);
 });
 
@@ -578,4 +695,22 @@ test('un résultat indéterminé conserve l’aperçu sans reprise automatique',
   h.transport(present);
   notifyFileChanged(h.clip); await settle();
   assert.equal(preview.render(), null, 'un vrai false natif constate toujours la disparition');
+});
+
+test('Focus keeps known media usable while refreshing and reports a disappearance', async t => {
+  const h = await diskFor(t);
+  const project = graph(h.clip);
+  const audit = runner(() => useProjectFileAudit(project));
+  t.after(() => audit.unmount());
+  audit.render(); audit.flush(); await until(() => !audit.render().pending);
+  assert.equal(audit.render().statusByPath[h.clip], true);
+  audit.flush();
+  let finish;
+  notifyFileChanged(h.clip);
+  h.transport(() => new Promise(resolve => { finish = resolve; }));
+  window.dispatchEvent(new Event('focus')); await settle();
+  assert.ok(finish);
+  assert.equal(audit.render().pending, false);
+  finish(false);
+  await until(() => audit.render().statusByPath[h.clip] === false);
 });

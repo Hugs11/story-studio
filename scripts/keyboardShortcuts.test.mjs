@@ -209,6 +209,13 @@ test('loadKeyboardShortcuts preserves a genuinely customized tabOptions', () => 
   assert.deepEqual(persisted.toggleDiagram, shortcut('Digit3', '3'));
 });
 
+test('loadKeyboardShortcuts preserves a preferences shortcut with the old default code but a different character', () => {
+  const custom = shiftShortcut('KeyO', 'p');
+  localStorage.setItem(KEYS.KEYBOARD_SHORTCUTS, JSON.stringify({ tabOptions: custom }));
+
+  assert.deepEqual(loadKeyboardShortcuts().tabOptions, custom);
+});
+
 test('loadKeyboardShortcuts removes retired storySettings and migrates the prior preferences default', () => {
   globalThis.localStorage.setItem(KEYS.KEYBOARD_SHORTCUTS, JSON.stringify({
     tabOptions: { ctrl: true, shift: true, key: 'o', code: 'KeyO' },
@@ -306,6 +313,18 @@ test('une personnalisation migrée ne crée pas de conflit caché', () => {
   assert.deepEqual(loadKeyboardShortcuts().selectionCopy, key('selectionCopy'));
 });
 
+test('les migrations de panneaux et de sélection évitent les collisions AZERTY', () => {
+  const azertyUndo = shortcut('KeyW', 'z');
+  localStorage.setItem(KEYS.KEYBOARD_SHORTCUTS, JSON.stringify({
+    tabDiagram: azertyUndo,
+    treeCopy: azertyUndo,
+  }));
+
+  const loaded = loadKeyboardShortcuts();
+  assert.deepEqual(loaded.toggleDiagram, key('toggleDiagram'));
+  assert.deepEqual(loaded.selectionCopy, key('selectionCopy'));
+});
+
 test('un conflit se juge entre commandes actives en même temps', () => {
   // Général, Sélection et Éditeur graphe s'entendent : `M` ne peut pas servir
   // la vue d'ensemble et une commande générale.
@@ -318,9 +337,42 @@ test('un conflit se juge entre commandes actives en même temps', () => {
   // Le Libre et le graphe ne sont jamais actifs ensemble, l'éditeur audio non
   // plus : leurs touches se recoupent sans conflit.
   assert.equal(scopesOverlap('libre', 'graph'), false);
-  assert.equal(scopesOverlap('audioEditor', 'selection'), false);
+  assert.equal(scopesOverlap('audioWorkshop', 'selection'), false);
   assert.equal(findShortcutConflict(DEFAULT_SHORTCUTS, 'graphArrange', key('toggleTree')), null);
   assert.equal(findShortcutConflict(DEFAULT_SHORTCUTS, 'selectionCut', key('audioCutSelection')), null);
+  assert.equal(findShortcutConflict(DEFAULT_SHORTCUTS, 'audioCopyBlock', key('audioCutSelection'))?.id, 'audioCutSelection');
+  assert.equal(findShortcutAction(press('x', 'KeyX', { ctrlKey: true }), DEFAULT_SHORTCUTS, 'audioWorkshop'), 'audioCutSelection');
+});
+
+test('le même caractère AZERTY et QWERTY est en conflit malgré des codes différents', () => {
+  const shortcuts = { ...DEFAULT_SHORTCUTS, selectionCopy: shortcut('KeyW', 'w') };
+  const event = press('W', 'KeyZ', { ctrlKey: true });
+  assert.equal(findShortcutAction(event, shortcuts, 'selection'), 'selectionCopy');
+  assert.equal(findShortcutConflict(shortcuts, 'undo', shortcutFromEvent(event))?.id, 'selectionCopy');
+  assert.equal(findShortcutConflict(shortcuts, 'undo', shiftShortcut('KeyZ', 'w')), null);
+});
+
+test('deux caractères distincts sur la même position de lettre peuvent coexister', () => {
+  const event = press('w', 'KeyZ', { ctrlKey: true });
+  const candidate = shortcutFromEvent(event);
+  assert.equal(findShortcutConflict(DEFAULT_SHORTCUTS, 'selectionCopy', candidate), null);
+
+  const shortcuts = { ...DEFAULT_SHORTCUTS, selectionCopy: candidate };
+  const scopes = ['general', 'selection'];
+  assert.equal(findShortcutAction(event, shortcuts, scopes), 'selectionCopy');
+  assert.equal(findShortcutAction(press('z', 'KeyZ', { ctrlKey: true }), shortcuts, scopes), 'undo');
+});
+
+test('la rangée des chiffres reste positionnelle quand le caractère change', () => {
+  const event = press('&', 'Digit1', { ctrlKey: true });
+  assert.equal(findShortcutAction(event, DEFAULT_SHORTCUTS, 'libre'), 'toggleTree');
+  assert.equal(findShortcutConflict(DEFAULT_SHORTCUTS, 'selectionCopy', shortcutFromEvent(event))?.id, 'toggleTree');
+  assert.equal(findShortcutConflict(DEFAULT_SHORTCUTS, 'selectionCopy', shortcut('Digit2', '&'))?.id, 'toggleSettings');
+});
+
+test('un raccourci sans caractère et une touche nommée se comparent par leur code', () => {
+  assert.equal(findShortcutConflict(DEFAULT_SHORTCUTS, 'selectionCopy', plain('Delete', ''))?.id, 'selectionDelete');
+  assert.equal(findShortcutConflict(DEFAULT_SHORTCUTS, 'selectionCopy', plain('Delete', 'Suppr'))?.id, 'selectionDelete');
 });
 
 test('aucune touche par défaut ne contredit une autre commande active en même temps', () => {
@@ -351,6 +403,13 @@ for (const ownerId of ['tabOptions', 'toggleTree', 'toggleSettings', 'toggleDiag
     });
   }
 }
+
+test('l’alias reste actif si le caractère par défaut est saisi sur une autre position', () => {
+  const shortcuts = { ...DEFAULT_SHORTCUTS, tabOptions: shortcut('KeyM', ',') };
+  const alias = press('O', 'KeyO', { ctrlKey: true, shiftKey: true });
+  assert.equal(findShortcutAction(alias, shortcuts, 'general'), 'tabOptions');
+  assert.equal(findShortcutConflict(shortcuts, 'selectionCopy', shortcutFromEvent(alias))?.id, 'tabOptions');
+});
 
 test('une lettre se reconnaît au caractère tapé, sur un AZERTY comme ailleurs', () => {
   // AZERTY : la touche de code `KeyW` tape `z`, celle de code `KeyZ` tape `w`.
@@ -406,4 +465,15 @@ test('sous macOS, Cmd est la touche de commande ; ailleurs, c’est Ctrl', () =>
     assert.equal(findShortcutAction(press('s', 'KeyS', { ctrlKey: true }), DEFAULT_SHORTCUTS, 'general'), 'saveProject');
     assert.equal(formatShortcut(key('undo')), 'Ctrl+Z');
   });
+});
+
+test('Ctrl+Y rétablit dans l’arbre comme dans l’atelier (D6, parcours Hayate)', async () => {
+  const { findShortcutAction, DEFAULT_SHORTCUTS: defaults } = await import('../src/store/keyboardShortcuts.js');
+  const key = (k, extra = {}) => ({ key: k, code: `Key${k.toUpperCase()}`, ctrlKey: true, shiftKey: false, altKey: false, metaKey: false, ...extra });
+  assert.equal(findShortcutAction(key('y'), defaults, 'general'), 'redo');
+  assert.equal(findShortcutAction(key('z', { shiftKey: true, key: 'Z' }), defaults, 'general'), 'redo');
+  assert.equal(findShortcutAction(key('y'), defaults, 'audioWorkshop'), 'audioRedo');
+  // Un Rétablir personnalisé retire l’alias, comme pour les autres commandes.
+  const custom = { ...defaults, redo: { ctrl: true, key: 'r', code: 'KeyR' } };
+  assert.equal(findShortcutAction(key('y'), custom, 'general'), null);
 });

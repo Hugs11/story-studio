@@ -10,6 +10,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { validAudioRecipe } from './fixtures/validAudioRecipe.mjs';
 import { normalizeWindowsPath } from '../src/utils/fileUtils.js';
 import { runner } from './reactHookDriver.mjs';
 import { createDiskHarness } from './tauriDiskHarness.mjs';
@@ -76,7 +77,7 @@ function suspendFirstRename() {
 
 const projectNameIn = (text) => text.match(/"projectName":\s*"([^"]+)"/)?.[1];
 
-async function withApp(run, { transfer = null, realTransfer = false } = {}) {
+async function withApp(run, { transfer = null, realTransfer = false, wireRecipes = true, unsaved = false, ephemeral = false } = {}) {
   const asked = [];
   const harness = await createDiskHarness({
     commands: {
@@ -105,7 +106,7 @@ async function withApp(run, { transfer = null, realTransfer = false } = {}) {
     let store = storeRunner.render();
     const initial = baseProject();
     store.loadProject(initial);
-    store.setSavePath(savePath);
+    if (!unsaved && !ephemeral) store.setSavePath(savePath);
     store = storeRunner.render();
 
     const transferCalls = [];
@@ -123,6 +124,7 @@ async function withApp(run, { transfer = null, realTransfer = false } = {}) {
       mediaLibraryPathsRef: ref([]),
       savedSnapshotRef: ref(createWorkSnapshot(store.project, [], store.mediaTags)),
       autoSaveSnapshotRef: ref(null),
+      autoSavePathRef: ref(null),
       isSavingRef: ref(false),
       mediaLibraryCountRef: ref(0),
     };
@@ -156,18 +158,19 @@ async function withApp(run, { transfer = null, realTransfer = false } = {}) {
       savedSnapshotRef: refs.savedSnapshotRef,
       savePathRef: { get current() { return store.savePath; } },
       workspaceDirRef: ref(harness.workspace),
-      autoSavePathRef: ref(null),
+      autoSavePathRef: refs.autoSavePathRef,
       autoSaveSnapshotRef: refs.autoSaveSnapshotRef,
-      ephemeralSnapshotPathRef: ref(null),
+      ephemeralSnapshotPathRef: ref(ephemeral ? harness.dir('projet', '.session-recovery.mbah') : null),
       ephemeralSnapshotSeedStateRef: ref(null),
-      sessionModeRef: ref('project'),
+      sessionModeRef: ref(ephemeral ? 'ephemeral' : 'project'),
       workEpochRef: store.workEpochRef,
       isSavingRef: refs.isSavingRef,
       mediaTagsRef: { get current() { return store.mediaTags; } },
+      readAudioRecipes: wireRecipes ? store.readAudioRecipes : undefined,
       mediaLibraryPathsRef: refs.mediaLibraryPathsRef,
       mediaLibraryCountRef: refs.mediaLibraryCountRef,
       setAutoSavedPath: noop,
-      setSaveToast: props.setSaveToast,
+      saveWriteReporterRef: { get current() { return api; } },
       saveHandlerRef,
     }));
     autosaveRunner.render();
@@ -197,7 +200,7 @@ async function withApp(run, { transfer = null, realTransfer = false } = {}) {
         c.render();
       },
       isClean() {
-        return createWorkSnapshot(store.project, refs.mediaLibraryPathsRef.current, store.mediaTags)
+        return createWorkSnapshot(store.project, refs.mediaLibraryPathsRef.current, store.mediaTags, store.audioRecipes)
           === refs.savedSnapshotRef.current;
       },
       async addTempImage(name = 'vignette.png') {
@@ -244,6 +247,45 @@ async function withApp(run, { transfer = null, realTransfer = false } = {}) {
     await harness.dispose();
   }
 }
+
+test('une recette seule déclenche la sauvegarde automatique et met à jour sa signature', async () => withApp(async (c) => {
+  const product = await c.harness.writeFile('projet/produit.flac', 'produit');
+  const source = await c.harness.writeFile('projet/source.flac', 'source');
+  c.store.setAudioRecipes({ [product]: validAudioRecipe([source]) });
+  await c.tick();
+  const saved = JSON.parse(await c.harness.readFile(c.savePath));
+  assert.deepEqual(saved.audioRecipes, { './produit.flac': validAudioRecipe(['./source.flac']) });
+  assert.equal(c.isClean(), true);
+  assert.equal(c.dialogs.length, 0);
+}));
+
+test('AUTOSAVE_NEW puis AUTOSAVE_EXISTING écrivent un projet dont le seul contenu est une recette', async () => withApp(async (c) => {
+  c.store.loadProject(normalizeProjectData({ projectType: 'pack', rootEntries: [] }));
+  c.store.setSavePath(null);
+  c.refs.savedSnapshotRef.current = null;
+  await c.tick();
+  assert.equal(c.refs.autoSavePathRef.current, null, 'le projet vierge ne déclenche aucune écriture');
+
+  const product = await c.harness.writeFile('projet/produit.flac', 'produit');
+  c.store.setAudioRecipes({ [product]: { version: 99, revision: 1 } });
+  await c.tick();
+  const path = c.refs.autoSavePathRef.current;
+  assert.ok(path, 'la première échéance crée un fichier de sauvegarde');
+  assert.deepEqual(JSON.parse(await c.harness.readFile(path)).audioRecipes, { [product]: { version: 99, revision: 1 } });
+
+  c.store.setAudioRecipes({ [product]: { version: 99, revision: 2 } });
+  await c.tick();
+  assert.equal(c.refs.autoSavePathRef.current, path);
+  assert.deepEqual(JSON.parse(await c.harness.readFile(path)).audioRecipes, { [product]: { version: 99, revision: 2 } });
+  assert.deepEqual(c.transferCalls, []);
+  assert.deepEqual(c.dialogs, []);
+}));
+
+test('une échéance sans lecteur de recettes échoue avant toute écriture', async () => withApp(async (c) => {
+  c.store.setAudioRecipes({ [c.harness.dir('projet/produit.flac')]: { version: 99 } });
+  await assert.rejects(c.tick(), /readAudioRecipes is not a function/);
+  assert.equal(await c.harness.exists(c.savePath), false);
+}, { wireRecipes: false }));
 
 test('autosave d’un projet enregistré : silencieux de bout en bout, image temporaire rangée, suivis annoncés', async () => withApp(async (c) => {
   const temp = await c.addTempImage();
@@ -349,14 +391,27 @@ test('autosave en échec : journalisé et signalé par la pastille, sans boîte 
   await c.tick();
 
   assert.deepEqual(c.dialogs, [], 'aucune boîte modale');
-  assert.deepEqual(c.toasts, ['error'], 'la pastille signale l’échec');
+  const firstFailure = c.api.saveFailure;
+  assert.equal(firstFailure.path, c.savePath, 'la pastille signale l’échec');
+  assert.deepEqual(c.api.saveFailureAnnouncement, firstFailure, 'l’entrée dans la panne est annoncée');
   assert.equal(c.isClean(), false, 'le projet reste modifié');
   assert.equal(c.store.project.rootImage, normalizeWindowsPath(temp), 'la mémoire n’a pas bougé');
   assert.deepEqual(await c.generatedImages(), [], 'la copie faite pour ce fichier est retirée');
 
   c.harness.injectFailure({ cmd: 'plugin:fs|write_text_file', match: 'renard.mbah' });
   await c.saveHandlerRef.current();
+  c.render();
   assert.equal(c.dialogs.length, 1, 'un enregistrement manuel en échec, lui, ouvre la boîte');
+  assert.equal(c.api.saveFailure.firstAt, firstFailure.firstAt);
+  assert.deepEqual(c.api.saveFailureAnnouncement, firstFailure);
+  c.api.dismissSaveFailureNotice();
+  c.render();
+  assert.ok(c.api.saveFailure, 'la fermeture de l’avis laisse la pastille');
+  assert.equal(c.api.saveFailureAnnouncement, null);
+  assert.equal(await c.saveHandlerRef.current(), c.savePath);
+  c.render();
+  assert.equal(c.api.saveFailure, null, 'une écriture réussie efface la panne');
+  assert.ok(c.api.lastSavedAt >= firstFailure.firstAt);
 }));
 
 test('un enregistrement manuel arrivé pendant un autosave l’attend puis s’exécute', async () => withApp(async (c) => {
@@ -504,7 +559,7 @@ test('m1 — fichier non inscriptible : ni versions de sécurité identiques, ni
 
   assert.deepEqual(await c.backups(), ['v1', 'v2', 'v3'], 'v3 sauvegardée une fois, v1 et v2 conservées');
   assert.equal(c.harness.countCalls('plugin:fs|write_text_file') - writesBefore, 1, 'un seul essai');
-  assert.deepEqual(c.toasts.filter((t) => t === 'error'), ['error'], 'un seul signalement');
+  assert.deepEqual(c.api.saveFailureAnnouncement, c.api.saveFailure, 'un seul échec enregistré et annoncé');
   assert.deepEqual(c.dialogs, []);
   assert.equal(await c.fileName(), 'v3');
 }));
@@ -640,3 +695,68 @@ test('deux écritures du même fichier dans la même milliseconde ont chacune le
     await harness.dispose();
   }
 });
+
+test('avant le premier Ctrl+S, les refus d’autosave workspace restent visibles jusqu’à la reprise', async () => withApp(async (c) => {
+  c.harness.injectFailure({ cmd: 'plugin:fs|write_text_file', match: 'renard_' });
+  await c.tick();
+  const first = c.api.saveFailure;
+  assert.ok(first);
+  assert.deepEqual(c.api.saveFailureAnnouncement, first);
+  assert.equal(c.refs.autoSavePathRef.current, null);
+
+  await c.tick();
+  const recoveryPath = c.refs.autoSavePathRef.current;
+  assert.ok(recoveryPath);
+  assert.equal(c.api.saveFailure, null);
+  assert.ok(c.api.lastSavedAt >= first.firstAt);
+  assert.equal(c.store.savePath, null);
+
+  c.store.updateProjectName('Suite');
+  c.harness.injectFailure({ cmd: 'plugin:fs|write_text_file', match: 'renard_' });
+  await c.tick();
+  assert.equal(c.api.saveFailure.path, recoveryPath);
+  assert.equal(c.refs.autoSavePathRef.current, recoveryPath);
+  assert.deepEqual(c.dialogs, []);
+}, { unsaved: true }));
+
+test('avant le premier Ctrl+S, la reprise périodique éphémère signale une seule panne', async () => withApp(async (c) => {
+  c.harness.injectFailure({ cmd: 'plugin:fs|write_text_file', match: '.session-recovery.mbah', times: 2 });
+  await c.tick();
+  const announcement = c.api.saveFailureAnnouncement;
+  assert.match(announcement.path, /\.session-recovery\.mbah$/);
+  c.api.dismissSaveFailureNotice();
+
+  await c.tick();
+  assert.equal(c.api.saveFailure.firstAt, announcement.firstAt);
+  assert.equal(c.api.saveFailureAnnouncement, null);
+  await c.tick();
+  assert.equal(c.api.saveFailure, null);
+  assert.equal(c.store.savePath, null);
+  assert.deepEqual(c.dialogs, []);
+}, { ephemeral: true }));
+
+test('le refus d’un instantané d’import remonte à l’appelant et reste dans l’indicateur', async () => withApp(async (c) => {
+  c.store.updateProjectName('Après l’import');
+  c.render();
+  c.harness.injectFailure({ cmd: 'plugin:fs|write_text_file', match: 'renard.mbah', message: 'Espace disque épuisé' });
+  await assert.rejects(c.api.persistProjectSnapshot(c.store.project, c.savePath), /Espace disque épuisé/);
+  c.render();
+  assert.equal(c.api.saveFailure.path, c.savePath);
+  assert.match(String(c.api.saveFailure.reason), /Espace disque épuisé/);
+  assert.equal(c.api.saveFailureAnnouncement, null);
+  assert.equal(c.isClean(), false);
+  assert.equal(await c.api.persistProjectSnapshot(c.store.project, c.savePath), c.savePath);
+  c.render();
+  assert.equal(c.api.saveFailure, null);
+  assert.equal(await c.fileName(), 'Après l’import');
+}));
+
+test('enregistrement avant envoi Lunii : fichier publié sans progression ni notification de succès', async () => withApp(async c => {
+  await c.addTempImage();
+  assert.equal(await c.saveHandlerRef.current({ quiet: true }), c.savePath);
+  c.render();
+  assert.equal(c.transferCalls[0].options.silent, false);
+  assert.equal(c.api.saveProgress, null);
+  assert.deepEqual(c.toasts, []);
+  assert.ok(c.isClean());
+}));

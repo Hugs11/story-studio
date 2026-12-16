@@ -254,7 +254,7 @@ export function ImageEditorModal({
         <div className="image-editor-body">
           {/* Canvas de recadrage */}
           <div className="image-editor-canvas-wrap">
-            {loadError && <div className="image-editor-error">{presentMedia(loadError)}</div>}
+            {loadError && <div className="image-editor-error" role="alert">{presentMedia(loadError)}</div>}
             <canvas
               ref={canvasRef}
               width={CANVAS_W}

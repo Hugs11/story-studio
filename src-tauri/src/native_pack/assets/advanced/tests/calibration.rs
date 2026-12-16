@@ -16,7 +16,7 @@ use crate::native_pack::assets::advanced::conformance::{
     audio_fingerprint, distance_matrix, image_fingerprint, rooted_destination_addresses,
     Fingerprint, MatchVerdict, DISTINCT_MINIMUM, MATCH_TOLERANCE,
 };
-use crate::native_pack::assets::advanced::plan::{plan_audio, ConversionPlan};
+use crate::native_pack::assets::advanced::plan::{plan_snapshot, ConversionPlan};
 
 const DEADLINE: Duration = Duration::from_secs(120);
 
@@ -126,9 +126,19 @@ fn the_corpus_carries_its_distance_matrix_and_the_thresholds_are_separated() {
     let mut worst_generation_loss: f64 = 0.0;
     for (name, path) in audio_corpus(&scratch) {
         let transcoded = scratch.root.join(format!("{name}-transcode.mp3"));
-        reference_from_plan(&ffmpeg, &path, "aformat=channel_layouts=mono", &transcoded);
+        reference_from_plan(
+            &ffmpeg,
+            &path,
+            "aresample=ochl=mono:rematrix_maxval=1.0",
+            &transcoded,
+        );
         let twice = scratch.root.join(format!("{name}-transcode-2.mp3"));
-        reference_from_plan(&ffmpeg, &transcoded, "aformat=channel_layouts=mono", &twice);
+        reference_from_plan(
+            &ffmpeg,
+            &transcoded,
+            "aresample=ochl=mono:rematrix_maxval=1.0",
+            &twice,
+        );
         let loss = audio_fingerprint(&ffmpeg, &transcoded)
             .expect("empreinte")
             .distance(&audio_fingerprint(&ffmpeg, &twice).expect("empreinte"));
@@ -236,6 +246,7 @@ fn ce7_a_media_converted_with_options_matches_the_reference_transformed_by_the_s
             &[binding("voix.wav", &source)],
             &scratch.workspace(),
             &ffmpeg,
+            &crate::native_pack::assets::sound_facts::test_context(),
             &options,
         )
         .unwrap_or_else(|error| panic!("{label} : {error:?}"));
@@ -245,7 +256,7 @@ fn ce7_a_media_converted_with_options_matches_the_reference_transformed_by_the_s
         // sans passer par l'exécuteur qu'elle contrôle.
         let snapshot_dir = Scratch::new("ce7-ref");
         let snapshot = snapshot_dir.write_source("s", "voix.wav", &fs::read(&source).unwrap());
-        let plan = plan_audio(&ffmpeg, &snapshot, None, &options, DEADLINE).expect("plan");
+        let plan = plan_snapshot(&ffmpeg, &snapshot, None, &options, DEADLINE).expect("plan");
         let ConversionPlan::AudioEncode { filters, .. } = &plan else {
             panic!("{label} : un WAV avec options est encodé");
         };

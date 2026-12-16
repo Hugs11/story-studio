@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import {
   formatDiagnosticJson,
   formatHtmlReport,
-  formatReadableReport,
   formatTechnicalLog,
   reportBaseName,
 } from '../src/components/CommunityPackChecker/communityPackExports.js';
@@ -57,16 +56,6 @@ const report = {
 
 test('reportBaseName removes zip extension and dangerous filename characters', () => {
   assert.equal(reportBaseName({ packName: 'Example: forest.zip' }), 'Example_ forest');
-});
-
-test('formatReadableReport includes verdict, issues and technical log', () => {
-  const text = formatReadableReport(report);
-  assert.match(text, /Pack analysé : Example pack\.zip/);
-  assert.match(text, /Verdict : Pack à corriger avant validation/);
-  assert.match(text, /Introduction : Le silence au début est trop court/);
-  assert.match(text, /Suggestions facultatives : 1/);
-  assert.match(text, /Suggestion facultative : Ramener facultativement/);
-  assert.match(text, /\[WARN\] intro\.mp3 silence court/);
 });
 
 test('formatTechnicalLog keeps one log line per line', () => {
@@ -125,7 +114,7 @@ test('suggestion-only reports stay visibly conforming', () => {
     ok: 1,
     needsFix: 0,
   });
-  assert.match(formatReadableReport(suggestionOnly), /Audio : 1\/1 conformes/);
+  assert.match(html, /Audio<\/span><\/div>\s*<div class="split-stat">\s*<span class="split-ok"><strong>1<\/strong> OK/);
 });
 
 test('automatic correction counts stay scoped to their displayed group', () => {
@@ -162,11 +151,10 @@ test('HTML structure uses the three stories classified by Rust', () => {
   assert.match(html, /Histoires<\/span>\s*<strong>3<\/strong>/);
 });
 
-test('unknown story count stays unknown in HTML and readable exports', () => {
+test('unknown story count stays unknown in the HTML export', () => {
   const unknown = {
     ...report,
     structureSummary: { ...report.structureSummary, luniiCompatible: true, storyCount: null },
   };
   assert.match(formatHtmlReport(unknown), /Histoires<\/span>\s*<strong>—<\/strong>/);
-  assert.match(formatReadableReport(unknown), /Histoires : —/);
 });

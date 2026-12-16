@@ -79,6 +79,10 @@ pub(crate) enum Resolution {
 /// Headless boundary. The production adapter uses existing catalogue resolution
 /// and its revision-checked mutation journal; tests can use another data profile.
 pub(crate) trait CardCatalogue: OfficialCatalogue {
+    /// Stable across sessions. Anonymous sources cannot establish a reference.
+    fn catalogue_id(&self) -> Option<String> {
+        None
+    }
     fn official_title(&self, id: Uuid) -> Result<Option<String>>;
     fn card(&self, id: Uuid) -> Result<Option<CatalogueCard>>;
     /// Missing pack is a no-op. Errors retain the device's pending rename.
@@ -167,9 +171,15 @@ struct LoadedCard {
     future: bool,
     record: Option<Record>,
 }
-/// Catalogue metadata wins, except for an unpublished device name and an
-/// unavailable catalogue cover. Shared by silent reads and explicit sync.
-fn preferred_card(loaded: &LoadedCard, entry: Option<CatalogueCard>) -> Option<Card> {
+/// Silent reads and explicit sync use the same title and cover rules.
+/// Only a change since this catalogue's last visit supersedes a device title.
+fn preferred_card(
+    loaded: &LoadedCard,
+    entry: Option<CatalogueCard>,
+    memory: &super::state::State,
+    id: Uuid,
+    catalogue: Option<&str>,
+) -> Option<Card> {
     let device = loaded.record.as_ref();
     if loaded.future {
         return device
@@ -180,6 +190,19 @@ fn preferred_card(loaded: &LoadedCard, entry: Option<CatalogueCard>) -> Option<C
         Some(mut entry) => {
             if let Some(record) = device.filter(|record| record.pending_name) {
                 entry.card.title.clone_from(&record.card.title);
+            } else {
+                let key = id.to_string();
+                let titles = memory.catalogue_titles.get(&key);
+                let previous = catalogue.and_then(|id| titles?.get(id));
+                if previous.is_none_or(|title| title == &entry.card.title) {
+                    if let Some(title) = memory.custom_names.get(&key).or_else(|| {
+                        device
+                            .filter(|_| catalogue.is_some() || titles.is_some())
+                            .map(|r| &r.card.title)
+                    }) {
+                        entry.card.title.clone_from(title);
+                    }
+                }
             }
             if entry.cover_pending {
                 entry.card.cover_png = device.and_then(|record| record.card.cover_png.clone());
@@ -222,6 +245,19 @@ fn card_version(bytes: &[u8]) -> Option<u64> {
     version
 }
 impl Device {
+    pub(super) fn check_replacement_card(&self, id: Uuid, card: &Card) -> Result<()> {
+        validate(card)?;
+        if self.load_card(id).future {
+            return Err(Error::FutureCard);
+        }
+        Ok(())
+    }
+    pub(crate) fn replacement_catalogue_card(&self, id: Uuid, mut card: CatalogueCard) -> Card {
+        if card.cover_pending {
+            card.card.cover_png = self.load_card(id).record.and_then(|r| r.card.cover_png);
+        }
+        card.card
+    }
     /// A full identity may come from a validated sidecar, never from a folder suffix alone.
     #[cfg(test)]
     pub(crate) fn orphan_card_uuid(&self, name: &str) -> Option<Uuid> {
@@ -360,6 +396,7 @@ impl Device {
             return Err(error);
         }
         validate(&card)?;
+        let custom_name = pending_name.then(|| card.title.clone());
         let bytes = serde_json::to_vec(&Record {
             version: 1,
             uuid: id,
@@ -379,9 +416,13 @@ impl Device {
         // Card writes are also writing gestures: resume legacy/in-flight D33
         // moves through the same transition, without changing a damaged .pi.
         if let Ok(visible) = read::playlist(&self.root) {
+            let mut state = super::state::normalized_strict(&self.root, &visible)?;
+            if let Some(name) = custom_name {
+                state.custom_names.insert(id.to_string(), name);
+            }
             super::state::unrelated_parking(self.transition(
                 visible.clone(),
-                super::state::normalized(&self.root, &visible),
+                state,
                 super::state::Phase::Commit,
                 &metadata,
             ))?;
@@ -409,6 +450,20 @@ impl Device {
         }
         Ok(())
     }
+    pub(super) fn replace_card_locked(&self, id: Uuid, mut card: Card) -> Result<()> {
+        let loaded = self.load_card(id);
+        let pending = loaded.record.as_ref().is_some_and(|r| r.pending_name);
+        // Strict: a read error must not republish the catalogue title.
+        if let Some(name) = super::state::load_strict(&self.root)?
+            .custom_names
+            .get(&id.to_string())
+        {
+            card.title.clone_from(name);
+        } else if let Some(old) = loaded.record.as_ref().filter(|r| r.pending_name) {
+            card.title.clone_from(&old.card.title);
+        }
+        self.publish_loaded_card(id, card, pending, loaded.future)
+    }
     /// Called by the future send operation. Fail closed on unknown recognition.
     pub(crate) fn write_card<C: CardCatalogue>(
         &self,
@@ -419,6 +474,9 @@ impl Device {
         let _guard = platform::access_guard();
         let mutation = writes::mutation(&self.root);
         let _lock = mutation.lock().map_err(|_| Error::Io)?;
+        if !replacement::pending(&self.root)?.is_empty() {
+            return Err(Error::ReplacementPending);
+        }
         let _operation = self.backup_scope();
         if state(id, catalogue) != OfficialProvenance::NotOfficial {
             return Ok(false);
@@ -435,6 +493,9 @@ impl Device {
         let _guard = platform::access_guard();
         let mutation = writes::mutation(&self.root);
         let _lock = mutation.lock().map_err(|_| Error::Io)?;
+        if !replacement::pending(&self.root)?.is_empty() {
+            return Err(Error::ReplacementPending);
+        }
         let _operation = self.backup_scope();
         self.resolve_card_inner(id, catalogue)
     }
@@ -491,6 +552,12 @@ impl Device {
         let Ok(_lock) = mutation.lock() else {
             return ids.iter().map(|_| Resolution::Unknown).collect();
         };
+        let catalogue_id = catalogue.catalogue_id();
+        let memory = super::state::load(&self.root);
+        // A read-only Lunii cannot receive a local rename: keep showing the
+        // title it carries (the catch-up writes it when writing is possible).
+        let device_read_only = read::metadata(&self.root).is_ok_and(|m| m.read_only.is_some())
+            || !NativeVolumes.writable(&self.root).unwrap_or(false);
         ids.iter()
             .map(|&id| match state(id, Some(catalogue)) {
                 OfficialProvenance::Official => Resolution::Official {
@@ -499,14 +566,58 @@ impl Device {
                 OfficialProvenance::Unknown => Resolution::Unknown,
                 OfficialProvenance::NotOfficial => {
                     let loaded = self.load_card(id);
-                    let entry = catalogue.card(id).ok().flatten();
-                    preferred_card(&loaded, entry)
+                    let mut entry = catalogue.card(id).ok().flatten();
+                    if let (true, false, Some(entry), Some(record)) = (
+                        device_read_only,
+                        loaded.future,
+                        entry.as_mut(),
+                        loaded.record.as_ref(),
+                    ) {
+                        entry.card.title.clone_from(&record.card.title);
+                    }
+                    preferred_card(&loaded, entry, &memory, id, catalogue_id.as_deref())
                         .filter(|card| validate(card).is_ok())
                         .or_else(|| loaded.record.map(|record| record.card))
                         .map_or(Resolution::Unknown, Resolution::Known)
                 }
             })
             .collect()
+    }
+    // Called under the mutation lock and backup scope. The caller owns the barrier.
+    fn remember_titles(&self, catalogue: &str, changes: Vec<(Uuid, String, bool)>) -> Result<()> {
+        let metadata = read::metadata(&self.root)?;
+        if let Some(error) = metadata.read_only {
+            return Err(error);
+        }
+        if !NativeVolumes.writable(&self.root)? {
+            return Err(Error::ReadOnly);
+        }
+        let visible = read::playlist(&self.root)?;
+        let mut memory = super::state::normalized_strict(&self.root, &visible)?;
+        self.backup(metadata.serial().ok_or(Error::InvalidMetadata)?)
+            .map_err(|_| Error::BackupFailed)?;
+        for (id, title, renamed_on_device) in changes {
+            let key = id.to_string();
+            if renamed_on_device
+                || memory
+                    .catalogue_titles
+                    .get(&key)
+                    .is_some_and(|titles| titles.contains_key(catalogue))
+            {
+                memory.custom_names.insert(key.clone(), title.clone());
+            }
+            memory
+                .catalogue_titles
+                .entry(key)
+                .or_default()
+                .insert(catalogue.into(), title);
+        }
+        super::state::unrelated_parking(self.transition(
+            visible,
+            memory,
+            super::state::Phase::Commit,
+            &metadata,
+        ))
     }
     /// Called on connection with the UUIDs from the driver's inventory.
     /// Does not enumerate payload folders, nor alter .pi/.md/story contents.
@@ -518,6 +629,9 @@ impl Device {
         let _guard = platform::access_guard();
         let mutation = writes::mutation(&self.root);
         let _lock = mutation.lock().map_err(|_| Error::Io)?;
+        if !replacement::pending(&self.root)?.is_empty() {
+            return Err(Error::ReplacementPending);
+        }
         let _operation = self.backup_scope();
         let mut report = SyncReport {
             resolutions: Vec::new(),
@@ -526,6 +640,12 @@ impl Device {
         // One barrier after the loop covers every card copied at connection.
         let mut written = Vec::new();
         let mut attempted = false;
+        let catalogue_id = catalogue.catalogue_id();
+        let memory = super::state::load_strict(&self.root);
+        // Never acknowledge a change based on a failed device memory read.
+        let remember = memory.is_ok();
+        let memory = memory.unwrap_or_default();
+        let mut changes = Vec::new();
         for &id in ids {
             let mut loaded = self.load_card(id);
             let mut fail = |stage, error| {
@@ -548,8 +668,16 @@ impl Device {
                 if saved {
                     match catalogue.card(id) {
                         Ok(Some(entry)) => {
-                            if let Some(card) = preferred_card(&loaded, Some(entry)) {
-                                if device
+                            let title = entry.card.title.clone();
+                            let pending = device.as_ref().is_some_and(|r| r.pending_name);
+                            if let Some(card) = preferred_card(
+                                &loaded,
+                                Some(entry),
+                                &memory,
+                                id,
+                                catalogue_id.as_deref(),
+                            ) {
+                                let published = if device
                                     .as_ref()
                                     .is_none_or(|r| r.card != card || r.pending_name)
                                 {
@@ -567,9 +695,37 @@ impl Device {
                                                 uuid: id,
                                                 card,
                                                 pending_name: false,
-                                            })
+                                            });
+                                            true
                                         }
-                                        Err(e) => fail(SyncStage::Publish, e),
+                                        Err(
+                                            Error::ReadOnly
+                                            | Error::Disconnected
+                                            | Error::UnknownFormat,
+                                        ) if memory
+                                            .catalogue_titles
+                                            .contains_key(&id.to_string())
+                                            && device.is_some() =>
+                                        {
+                                            false
+                                        }
+                                        Err(e) => {
+                                            fail(SyncStage::Publish, e);
+                                            false
+                                        }
+                                    }
+                                } else {
+                                    true
+                                };
+                                if let Some(key) =
+                                    catalogue_id.as_ref().filter(|_| published && remember)
+                                {
+                                    let previous = memory
+                                        .catalogue_titles
+                                        .get(&id.to_string())
+                                        .and_then(|titles| titles.get(key));
+                                    if previous != Some(&title) || pending {
+                                        changes.push((id, title, pending));
                                     }
                                 }
                             }
@@ -586,6 +742,17 @@ impl Device {
                     Resolution::Unknown
                 });
             report.resolutions.push(resolution);
+        }
+        if let Some(key) = catalogue_id.filter(|_| !changes.is_empty()) {
+            // Reference-only writes are best effort and must stay silent on read-only volumes.
+            match self.remember_titles(&key, changes) {
+                Ok(()) => attempted = true,
+                Err(Error::ReadOnly | Error::Disconnected | Error::UnknownFormat) => {}
+                Err(_) => {
+                    attempted = true;
+                    super::state::card_durability_warning();
+                }
+            }
         }
         // Also after failed writes; a card not made durable is reported.
         if attempted && self.sync_volume().is_err() {
@@ -610,6 +777,9 @@ impl Device {
         let _guard = platform::access_guard();
         let mutation = writes::mutation(&self.root);
         let _lock = mutation.lock().map_err(|_| Error::Io)?;
+        if !replacement::pending(&self.root)?.is_empty() {
+            return Err(Error::ReplacementPending);
+        }
         let _operation = self.backup_scope();
         match state(id, Some(catalogue)) {
             OfficialProvenance::Official => return Err(Error::OfficialStory),
@@ -629,6 +799,15 @@ impl Device {
         card.title = title;
         self.publish_card(id, card.clone(), true)?;
         catalogue.save_name(id, &card.title)?;
+        if let Some(key) = catalogue.catalogue_id() {
+            if let Some(saved) = catalogue.card(id)? {
+                let result = self.remember_titles(&key, vec![(id, saved.card.title, true)]);
+                if let Err(error) = result {
+                    let _ = self.sync_volume();
+                    return Err(error);
+                }
+            }
+        }
         self.publish_card(id, card, false)
     }
 }

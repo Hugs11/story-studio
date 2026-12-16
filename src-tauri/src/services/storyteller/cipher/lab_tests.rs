@@ -280,6 +280,8 @@ fn lab_only_names_and_factory_rewrites_keep_transport_coherent() {
             }
         }
         let plain = PlainStory {
+            input: None,
+            notices: Vec::new(),
             path: source.0.clone(),
             uuid: uuid::Uuid::new_v4(),
             total_bytes: 0,

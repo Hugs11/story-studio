@@ -1,0 +1,372 @@
+{
+  "origin": "git show 58d7582a:src-tauri/src/services/audio_workshop/gestures/{blocks,tests}.rs (free_drop and drag_stops_at_neighbor_and_finds_a_later_gap); frames scaled to timelineRate; extensions checked by Rust",
+  "timelineRate": 44100,
+  "cases": [
+    {
+      "name": "origin-drag-4",
+      "blocks": [
+        {
+          "id": "a",
+          "sourceId": "src",
+          "at": 308700,
+          "in": 0,
+          "out": 441000
+        },
+        {
+          "id": "b",
+          "sourceId": "src",
+          "at": 882000,
+          "in": 0,
+          "out": 441000
+        }
+      ],
+      "at": 176400,
+      "duration": 220500,
+      "expected": 88200
+    },
+    {
+      "name": "origin-drag-8",
+      "blocks": [
+        {
+          "id": "a",
+          "sourceId": "src",
+          "at": 308700,
+          "in": 0,
+          "out": 441000
+        },
+        {
+          "id": "b",
+          "sourceId": "src",
+          "at": 882000,
+          "in": 0,
+          "out": 441000
+        }
+      ],
+      "at": 352800,
+      "duration": 220500,
+      "expected": 88200
+    },
+    {
+      "name": "origin-drag-18",
+      "blocks": [
+        {
+          "id": "a",
+          "sourceId": "src",
+          "at": 308700,
+          "in": 0,
+          "out": 441000
+        },
+        {
+          "id": "b",
+          "sourceId": "src",
+          "at": 882000,
+          "in": 0,
+          "out": 441000
+        }
+      ],
+      "at": 793800,
+      "duration": 220500,
+      "expected": 1323000
+    },
+    {
+      "name": "origin-drag-28",
+      "blocks": [
+        {
+          "id": "a",
+          "sourceId": "src",
+          "at": 308700,
+          "in": 0,
+          "out": 441000
+        },
+        {
+          "id": "b",
+          "sourceId": "src",
+          "at": 882000,
+          "in": 0,
+          "out": 441000
+        }
+      ],
+      "at": 1234800,
+      "duration": 220500,
+      "expected": 1323000
+    },
+    {
+      "name": "origin-drag-40",
+      "blocks": [
+        {
+          "id": "a",
+          "sourceId": "src",
+          "at": 308700,
+          "in": 0,
+          "out": 441000
+        },
+        {
+          "id": "b",
+          "sourceId": "src",
+          "at": 882000,
+          "in": 0,
+          "out": 441000
+        }
+      ],
+      "at": 1764000,
+      "duration": 220500,
+      "expected": 1764000
+    },
+    {
+      "name": "free-gap",
+      "blocks": [
+        {
+          "id": "a",
+          "sourceId": "src",
+          "at": 176400,
+          "in": 0,
+          "out": 176400
+        },
+        {
+          "id": "b",
+          "sourceId": "src",
+          "at": 396900,
+          "in": 0,
+          "out": 44100
+        }
+      ],
+      "at": 44100,
+      "duration": 88200,
+      "expected": 44100
+    },
+    {
+      "name": "on-block-left",
+      "blocks": [
+        {
+          "id": "a",
+          "sourceId": "src",
+          "at": 176400,
+          "in": 0,
+          "out": 176400
+        },
+        {
+          "id": "b",
+          "sourceId": "src",
+          "at": 396900,
+          "in": 0,
+          "out": 44100
+        }
+      ],
+      "at": 220500,
+      "duration": 88200,
+      "expected": 88200
+    },
+    {
+      "name": "tie-left",
+      "blocks": [
+        {
+          "id": "a",
+          "sourceId": "src",
+          "at": 176400,
+          "in": 0,
+          "out": 176400
+        },
+        {
+          "id": "b",
+          "sourceId": "src",
+          "at": 396900,
+          "in": 0,
+          "out": 44100
+        }
+      ],
+      "at": 264600,
+      "duration": 88200,
+      "expected": 88200
+    },
+    {
+      "name": "on-block-right",
+      "blocks": [
+        {
+          "id": "a",
+          "sourceId": "src",
+          "at": 176400,
+          "in": 0,
+          "out": 176400
+        },
+        {
+          "id": "b",
+          "sourceId": "src",
+          "at": 396900,
+          "in": 0,
+          "out": 44100
+        }
+      ],
+      "at": 308700,
+      "duration": 88200,
+      "expected": 441000
+    },
+    {
+      "name": "longer-than-gaps",
+      "blocks": [
+        {
+          "id": "a",
+          "sourceId": "src",
+          "at": 176400,
+          "in": 0,
+          "out": 176400
+        },
+        {
+          "id": "b",
+          "sourceId": "src",
+          "at": 396900,
+          "in": 0,
+          "out": 44100
+        }
+      ],
+      "at": 132300,
+      "duration": 220500,
+      "expected": 441000
+    },
+    {
+      "name": "touch-start",
+      "blocks": [
+        {
+          "id": "a",
+          "sourceId": "src",
+          "at": 176400,
+          "in": 0,
+          "out": 176400
+        },
+        {
+          "id": "b",
+          "sourceId": "src",
+          "at": 396900,
+          "in": 0,
+          "out": 44100
+        }
+      ],
+      "at": 88200,
+      "duration": 88200,
+      "expected": 88200
+    },
+    {
+      "name": "touch-end",
+      "blocks": [
+        {
+          "id": "a",
+          "sourceId": "src",
+          "at": 176400,
+          "in": 0,
+          "out": 176400
+        },
+        {
+          "id": "b",
+          "sourceId": "src",
+          "at": 396900,
+          "in": 0,
+          "out": 44100
+        }
+      ],
+      "at": 352800,
+      "duration": 44100,
+      "expected": 352800
+    },
+    {
+      "name": "zero",
+      "blocks": [
+        {
+          "id": "a",
+          "sourceId": "src",
+          "at": 176400,
+          "in": 0,
+          "out": 176400
+        },
+        {
+          "id": "b",
+          "sourceId": "src",
+          "at": 396900,
+          "in": 0,
+          "out": 44100
+        }
+      ],
+      "at": 0,
+      "duration": 88200,
+      "expected": 0
+    },
+    {
+      "name": "after-last",
+      "blocks": [
+        {
+          "id": "a",
+          "sourceId": "src",
+          "at": 176400,
+          "in": 0,
+          "out": 176400
+        },
+        {
+          "id": "b",
+          "sourceId": "src",
+          "at": 396900,
+          "in": 0,
+          "out": 44100
+        }
+      ],
+      "at": 441000,
+      "duration": 88200,
+      "expected": 441000
+    },
+    {
+      "name": "empty-track",
+      "blocks": [],
+      "at": 220500,
+      "duration": 88200,
+      "expected": 220500
+    },
+    {
+      "name": "unsorted-b9-a4",
+      "blocks": [
+        {
+          "id": "b",
+          "sourceId": "src",
+          "at": 396900,
+          "in": 0,
+          "out": 44100
+        },
+        {
+          "id": "a",
+          "sourceId": "src",
+          "at": 176400,
+          "in": 0,
+          "out": 176400
+        }
+      ],
+      "at": 220500,
+      "duration": 88200,
+      "expected": 88200
+    },
+    {
+      "name": "later-gap-fits",
+      "blocks": [
+        {
+          "id": "a",
+          "sourceId": "src",
+          "at": 0,
+          "in": 0,
+          "out": 176400
+        },
+        {
+          "id": "b",
+          "sourceId": "src",
+          "at": 220500,
+          "in": 0,
+          "out": 44100
+        },
+        {
+          "id": "c",
+          "sourceId": "src",
+          "at": 441000,
+          "in": 0,
+          "out": 44100
+        }
+      ],
+      "at": 88200,
+      "duration": 132300,
+      "expected": 264600
+    }
+  ]
+}

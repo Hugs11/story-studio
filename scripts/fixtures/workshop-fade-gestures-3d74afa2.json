@@ -1,0 +1,421 @@
+{
+  "base": "3d74afa2",
+  "rate": 44100,
+  "pps": 100,
+  "buttons": {
+    "fadeInAC": [
+      {
+        "kind": "setFade",
+        "track": "track-1",
+        "block": "a",
+        "side": "in",
+        "duration": 44100
+      },
+      {
+        "kind": "setFade",
+        "track": "track-1",
+        "block": "c",
+        "side": "in",
+        "duration": 44100
+      }
+    ],
+    "fadeOutB": [
+      {
+        "kind": "setFade",
+        "track": "track-1",
+        "block": "b",
+        "side": "out",
+        "duration": 44100
+      }
+    ],
+    "removeFadeInA": [
+      {
+        "kind": "setFade",
+        "track": "track-1",
+        "block": "a",
+        "side": "in",
+        "duration": 0
+      }
+    ],
+    "removeFadeOutA": [
+      {
+        "kind": "setFade",
+        "track": "track-1",
+        "block": "a",
+        "side": "out",
+        "duration": 0
+      }
+    ],
+    "crossfadeSetM": [
+      {
+        "kind": "setCrossfade",
+        "track": "track-1",
+        "rightBlock": "b",
+        "duration": 44100
+      }
+    ],
+    "crossfadeRemoveF": [
+      {
+        "kind": "setCrossfade",
+        "track": "track-1",
+        "rightBlock": "b",
+        "duration": 0
+      }
+    ],
+    "crossfadeExplicitA": [
+      {
+        "kind": "setCrossfade",
+        "track": "track-1",
+        "rightBlock": "b",
+        "duration": 44100
+      }
+    ]
+  },
+  "menuRemove": {
+    "fadeIn": [
+      {
+        "kind": "setFade",
+        "track": "track-1",
+        "block": "a",
+        "side": "in",
+        "duration": 0
+      }
+    ],
+    "fadeOut": [
+      {
+        "kind": "setFade",
+        "track": "track-1",
+        "block": "a",
+        "side": "out",
+        "duration": 0
+      }
+    ]
+  },
+  "drags": {
+    "fadeIn": [
+      {
+        "x": 150,
+        "gesture": {
+          "kind": "setFade",
+          "track": "track-1",
+          "block": "a",
+          "side": "in",
+          "duration": 66150
+        }
+      },
+      {
+        "x": 30,
+        "gesture": {
+          "kind": "setFade",
+          "track": "track-1",
+          "block": "a",
+          "side": "in",
+          "duration": 13230
+        }
+      },
+      {
+        "x": -50,
+        "gesture": {
+          "kind": "setFade",
+          "track": "track-1",
+          "block": "a",
+          "side": "in",
+          "duration": 0
+        }
+      },
+      {
+        "x": 999,
+        "gesture": {
+          "kind": "setFade",
+          "track": "track-1",
+          "block": "a",
+          "side": "in",
+          "duration": 66150
+        }
+      },
+      {
+        "x": 100,
+        "gesture": {
+          "kind": "setFade",
+          "track": "track-1",
+          "block": "a",
+          "side": "in",
+          "duration": 44100
+        }
+      }
+    ],
+    "fadeOut": [
+      {
+        "x": 120,
+        "gesture": {
+          "kind": "setFade",
+          "track": "track-1",
+          "block": "a",
+          "side": "out",
+          "duration": 35280
+        }
+      },
+      {
+        "x": 190,
+        "gesture": {
+          "kind": "setFade",
+          "track": "track-1",
+          "block": "a",
+          "side": "out",
+          "duration": 4410
+        }
+      },
+      {
+        "x": 260,
+        "gesture": {
+          "kind": "setFade",
+          "track": "track-1",
+          "block": "a",
+          "side": "out",
+          "duration": 0
+        }
+      },
+      {
+        "x": -400,
+        "gesture": {
+          "kind": "setFade",
+          "track": "track-1",
+          "block": "a",
+          "side": "out",
+          "duration": 44100
+        }
+      },
+      {
+        "x": 150,
+        "gesture": {
+          "kind": "setFade",
+          "track": "track-1",
+          "block": "a",
+          "side": "out",
+          "duration": 22050
+        }
+      }
+    ],
+    "crossfade": [
+      {
+        "x": 475,
+        "gesture": {
+          "kind": "setCrossfade",
+          "track": "track-1",
+          "rightBlock": "b",
+          "duration": 66150
+        }
+      },
+      {
+        "x": 425,
+        "gesture": {
+          "kind": "setCrossfade",
+          "track": "track-1",
+          "rightBlock": "b",
+          "duration": 22050
+        }
+      },
+      {
+        "x": 330,
+        "gesture": {
+          "kind": "setCrossfade",
+          "track": "track-1",
+          "rightBlock": "b",
+          "duration": 61740
+        }
+      },
+      {
+        "x": 9999,
+        "gesture": {
+          "kind": "setCrossfade",
+          "track": "track-1",
+          "rightBlock": "b",
+          "duration": 132300
+        }
+      },
+      {
+        "x": 400,
+        "gesture": {
+          "kind": "setCrossfade",
+          "track": "track-1",
+          "rightBlock": "b",
+          "duration": 0
+        }
+      }
+    ]
+  },
+  "recipes": {
+    "A": {
+      "version": 1,
+      "timelineRate": 44100,
+      "sources": [
+        {
+          "id": "source-1",
+          "path": "C:/m/a.mp3",
+          "length": 441000
+        }
+      ],
+      "tracks": [
+        {
+          "id": "track-1",
+          "gainDb": 0,
+          "followTime": true,
+          "blocks": [
+            {
+              "id": "a",
+              "sourceId": "source-1",
+              "in": 0,
+              "out": 88200,
+              "at": 0,
+              "gainDb": 0
+            },
+            {
+              "id": "b",
+              "sourceId": "source-1",
+              "in": 0,
+              "out": 132300,
+              "at": 88200,
+              "gainDb": 0
+            },
+            {
+              "id": "c",
+              "sourceId": "source-1",
+              "in": 0,
+              "out": 44100,
+              "at": 264600,
+              "gainDb": 0
+            }
+          ]
+        }
+      ],
+      "markers": [],
+      "length": 308700
+    },
+    "F": {
+      "version": 1,
+      "timelineRate": 44100,
+      "sources": [
+        {
+          "id": "source-1",
+          "path": "C:/m/a.mp3",
+          "length": 441000
+        }
+      ],
+      "tracks": [
+        {
+          "id": "track-1",
+          "gainDb": 0,
+          "followTime": true,
+          "blocks": [
+            {
+              "id": "a",
+              "sourceId": "source-1",
+              "in": 0,
+              "out": 88200,
+              "at": 0,
+              "gainDb": 0,
+              "fadeIn": 44100,
+              "fadeOut": 22050
+            },
+            {
+              "id": "b",
+              "sourceId": "source-1",
+              "in": 0,
+              "out": 132300,
+              "at": 88200,
+              "gainDb": 0,
+              "crossfadeIn": 22050
+            },
+            {
+              "id": "c",
+              "sourceId": "source-1",
+              "in": 0,
+              "out": 44100,
+              "at": 264600,
+              "gainDb": 0
+            }
+          ]
+        }
+      ],
+      "markers": [],
+      "length": 308700
+    },
+    "M": {
+      "version": 1,
+      "timelineRate": 44100,
+      "sources": [
+        {
+          "id": "source-1",
+          "path": "C:/m/a.mp3",
+          "length": 441000
+        }
+      ],
+      "tracks": [
+        {
+          "id": "track-1",
+          "gainDb": 0,
+          "followTime": true,
+          "blocks": [
+            {
+              "id": "a",
+              "sourceId": "source-1",
+              "in": 0,
+              "out": 176400,
+              "at": 0,
+              "gainDb": 0
+            },
+            {
+              "id": "b",
+              "sourceId": "source-1",
+              "in": 88200,
+              "out": 220500,
+              "at": 176400,
+              "gainDb": 0
+            }
+          ]
+        }
+      ],
+      "markers": [],
+      "length": 308700
+    },
+    "MX": {
+      "version": 1,
+      "timelineRate": 44100,
+      "sources": [
+        {
+          "id": "source-1",
+          "path": "C:/m/a.mp3",
+          "length": 441000
+        }
+      ],
+      "tracks": [
+        {
+          "id": "track-1",
+          "gainDb": 0,
+          "followTime": true,
+          "blocks": [
+            {
+              "id": "a",
+              "sourceId": "source-1",
+              "in": 0,
+              "out": 176400,
+              "at": 0,
+              "gainDb": 0
+            },
+            {
+              "id": "b",
+              "sourceId": "source-1",
+              "in": 88200,
+              "out": 220500,
+              "at": 176400,
+              "gainDb": 0,
+              "crossfadeIn": 44100
+            }
+          ]
+        }
+      ],
+      "markers": [],
+      "length": 308700
+    }
+  }
+}

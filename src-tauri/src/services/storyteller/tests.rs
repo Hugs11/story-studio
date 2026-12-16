@@ -23,9 +23,10 @@ fn media_preparation_without_cancellation_matches_baseline() {
         path: Some(source.to_string_lossy().into_owned()),
         status: native_pack::persistence::MediaBindingStatus::Resolved,
     }];
-    let paths = media::prepare(
+    let (paths, _) = media::prepare(
         &document(false),
         &bindings,
+        &crate::support::audio_norm::analysis::AnalysisContext::for_tests(),
         &scratch.0.join("conversions"),
         &AtomicBool::new(false),
         &mut |_| {},
@@ -55,10 +56,17 @@ fn cancelling_media_preparation_starts_no_conversion() {
     let owned = scratch.0.join("conversions");
     let cancel = AtomicBool::new(false);
     let mut notices = 0;
-    let error = media::prepare(&document(false), &bindings, &owned, &cancel, &mut |_| {
-        notices += 1;
-        cancel.store(true, Ordering::SeqCst);
-    })
+    let error = media::prepare(
+        &document(false),
+        &bindings,
+        &crate::support::audio_norm::analysis::AnalysisContext::for_tests(),
+        &owned,
+        &cancel,
+        &mut |_| {
+            notices += 1;
+            cancel.store(true, Ordering::SeqCst);
+        },
+    )
     .unwrap_err();
     assert_eq!(notices, 1);
     assert_eq!(error.code, codes::GENERATION_CANCELLED);
@@ -78,6 +86,7 @@ fn cancelling_media_preparation_starts_no_conversion() {
     let error = write_plain_story_observed(
         &authorized,
         &bindings,
+        &crate::support::audio_norm::analysis::AnalysisContext::for_tests(),
         &output,
         &cache,
         &cancel,
@@ -163,7 +172,14 @@ fn write_catalogue_pack(
     cancel: &AtomicBool,
 ) -> Result<PlainStory> {
     let cache = Scratch::new(&crate::support::paths::canonical_temp_dir()).unwrap();
-    super::write_catalogue_pack_in(target, catalogue, output, &cache.0, cancel)
+    super::write_catalogue_pack_in(
+        target,
+        catalogue,
+        output,
+        &cache.0,
+        cancel,
+        &crate::support::audio_norm::analysis::AnalysisContext::for_tests(),
+    )
 }
 fn payload(doc: &StoryDocument, context: StoryDocumentContext) -> String {
     let mut decoded =
@@ -673,6 +689,53 @@ fn three_padded_media_records_reread_with_exact_counts_and_targets() {
 }
 
 #[test]
+fn lunii_v2_unused_final_action_is_trimmed_without_changing_navigation() {
+    let base = Scratch::new(&crate::support::paths::canonical_temp_dir()).unwrap();
+    let mut doc = document(false);
+    doc.action_nodes.push(native_pack::ActionNode {
+        id: "unused".into(),
+        options: vec![Some(CHILD.into())],
+        ..Default::default()
+    });
+    let plain =
+        write_plain_story(&authorization(&doc), &[], &base.0, &AtomicBool::new(false)).unwrap();
+    let links = fs::read(plain.path.join("li")).unwrap();
+    assert_eq!(int(&links, 4), 1, "unused Action targets the second screen");
+    let root = Scratch::new(&base.0).unwrap();
+    let (md, _) = crate::services::storyteller_device::tests::v2_md_with_key();
+    fs::write(root.0.join(".md"), md).unwrap();
+    let encrypted = cipher::DeviceCipher::for_writing(&root.0)
+        .unwrap()
+        .encrypt_story(&plain, &root.0, &AtomicBool::new(false))
+        .unwrap();
+    assert_eq!(fs::metadata(encrypted.path.join("li")).unwrap().len(), 4);
+    assert_eq!(
+        crate::support::xxtea::decipher_prefix(
+            &fs::read(encrypted.path.join("li")).unwrap(),
+            &crate::support::xxtea::common_key()
+        ),
+        links[..4]
+    );
+    let recovered = repatriate::reconstruct(
+        &root.0,
+        Path::new(encrypted.path.file_name().unwrap()),
+        plain.uuid,
+        &base.0,
+        None,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap();
+    let recovered = native_pack::decode_story_document(
+        &native_pack::output_identity::read_story_text(&recovered).unwrap(),
+    )
+    .unwrap()
+    .document;
+    doc.action_nodes.pop();
+    assert!(native_pack::fidelity_judge::compare_documents_structural(&doc, &recovered).faithful);
+}
+
+#[test]
 fn catalogue_filesystem_pack_uses_the_existing_reader_and_media_chain() {
     use crate::services::catalogue::open::target::Observed;
     let base = Scratch::new(&crate::support::paths::canonical_temp_dir()).unwrap();
@@ -914,6 +977,7 @@ fn announced_steps(
     let story = super::write_plain_story_observed(
         &authorization(doc),
         bindings,
+        &crate::support::audio_norm::analysis::AnalysisContext::for_tests(),
         base,
         &cache.0,
         &AtomicBool::new(false),

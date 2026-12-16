@@ -1,0 +1,173 @@
+{
+  "comment": "Fixture partagée JS/Rust (audio_output/tests.rs, scripts/audioPositionClock.test.mjs). Attendus calculés à la main d'après la règle documentée : trames de pilote = floor(ns x fréquence / 1e9), converties en trames de ligne de temps (44 100 Hz) par floor(trames x 44100 / fréquence) ; en avant après l'instant de présentation, en arrière avant (retrait borné à 0), puis position bornée par [generationStartFrames, max(availableUntilFrames, generationStartFrames)]. Jamais copiés du code vérifié.",
+  "cases": [
+    {
+      "name": "à l'instant de présentation, la position est celle de l'ancre",
+      "anchor": { "positionFrames": 10000, "presentationNs": 5000000000, "generationStartFrames": 0, "availableUntilFrames": 1000000 },
+      "nowNs": 5000000000, "deviceRate": 48000, "expected": 10000,
+      "how": "écart nul"
+    },
+    {
+      "name": "une seconde après, 48 kHz : 48000 trames pilote = 44100 trames de ligne de temps",
+      "anchor": { "positionFrames": 10000, "presentationNs": 5000000000, "generationStartFrames": 0, "availableUntilFrames": 1000000 },
+      "nowNs": 6000000000, "deviceRate": 48000, "expected": 54100,
+      "how": "10000 + 48000*44100/48000"
+    },
+    {
+      "name": "une demi-seconde après, 44,1 kHz",
+      "anchor": { "positionFrames": 10000, "presentationNs": 5000000000, "generationStartFrames": 0, "availableUntilFrames": 1000000 },
+      "nowNs": 5500000000, "deviceRate": 44100, "expected": 32050,
+      "how": "10000 + 22050"
+    },
+    {
+      "name": "avant la présentation, 48 kHz : la position recule",
+      "anchor": { "positionFrames": 30000, "presentationNs": 2000000000, "generationStartFrames": 0, "availableUntilFrames": 1000000 },
+      "nowNs": 1500000000, "deviceRate": 48000, "expected": 7950,
+      "how": "0,5 s = 24000 trames pilote = 22050 ; 30000 - 22050"
+    },
+    {
+      "name": "avant la présentation, 44,1 kHz",
+      "anchor": { "positionFrames": 30000, "presentationNs": 2000000000, "generationStartFrames": 0, "availableUntilFrames": 1000000 },
+      "nowNs": 1000000000, "deviceRate": 44100, "expected": 0,
+      "how": "1 s = 44100 ; 30000 - 44100 < 0, retrait borné à 0, début de génération 0"
+    },
+    {
+      "name": "recul borné par le début de la génération",
+      "anchor": { "positionFrames": 5000, "presentationNs": 2000000000, "generationStartFrames": 4000, "availableUntilFrames": 1000000 },
+      "nowNs": 1500000000, "deviceRate": 48000, "expected": 4000,
+      "how": "5000 - 22050 < 0 donc 0, relevé à 4000"
+    },
+    {
+      "name": "avance bornée par les trames disponibles",
+      "anchor": { "positionFrames": 10000, "presentationNs": 5000000000, "generationStartFrames": 0, "availableUntilFrames": 50000 },
+      "nowNs": 6000000000, "deviceRate": 48000, "expected": 50000,
+      "how": "54100 plafonné à 50000"
+    },
+    {
+      "name": "disponibilité inférieure au début : le début l'emporte",
+      "anchor": { "positionFrames": 18000, "presentationNs": 1000000000, "generationStartFrames": 20000, "availableUntilFrames": 15000 },
+      "nowNs": 1000000000, "deviceRate": 48000, "expected": 20000,
+      "how": "borne haute = max(15000, 20000) = 20000 ; 18000 relevé à 20000"
+    },
+    {
+      "name": "une milliseconde après, 48 kHz : arrondi vers le bas",
+      "anchor": { "positionFrames": 1000, "presentationNs": 1000000000, "generationStartFrames": 0, "availableUntilFrames": 1000000 },
+      "nowNs": 1001000000, "deviceRate": 48000, "expected": 1044,
+      "how": "1 ms = 48 trames pilote ; 48*44100/48000 = 44,1 -> 44"
+    },
+    {
+      "name": "une milliseconde après, 44,1 kHz : 44,1 trames pilote -> 44",
+      "anchor": { "positionFrames": 1000, "presentationNs": 1000000000, "generationStartFrames": 0, "availableUntilFrames": 1000000 },
+      "nowNs": 1001000000, "deviceRate": 44100, "expected": 1044,
+      "how": "floor(1e6*44100/1e9) = 44"
+    },
+    {
+      "name": "dix millisecondes après, 48 kHz : exact",
+      "anchor": { "positionFrames": 0, "presentationNs": 0, "generationStartFrames": 0, "availableUntilFrames": 1000000 },
+      "nowNs": 10000000, "deviceRate": 48000, "expected": 441,
+      "how": "480 trames pilote * 44100/48000 = 441"
+    },
+    {
+      "name": "double arrondi : 333 333 333 ns à 48 kHz",
+      "anchor": { "positionFrames": 0, "presentationNs": 0, "generationStartFrames": 0, "availableUntilFrames": 1000000 },
+      "nowNs": 333333333, "deviceRate": 48000, "expected": 14699,
+      "how": "floor(333333333*48000/1e9) = floor(15999,99998) = 15999 ; 15999*44100/48000 = 14699,08 -> 14699"
+    },
+    {
+      "name": "recul avec arrondi : 333 333 333 ns avant, 48 kHz",
+      "anchor": { "positionFrames": 20000, "presentationNs": 333333333, "generationStartFrames": 0, "availableUntilFrames": 1000000 },
+      "nowNs": 0, "deviceRate": 48000, "expected": 5301,
+      "how": "retrait 14699 (même arrondi) ; 20000 - 14699"
+    },
+    {
+      "name": "fréquence pilote nulle : aucune avance",
+      "anchor": { "positionFrames": 7000, "presentationNs": 1000000000, "generationStartFrames": 0, "availableUntilFrames": 1000000 },
+      "nowNs": 2000000000, "deviceRate": 0, "expected": 7000,
+      "how": "0 trame pilote"
+    },
+    {
+      "name": "horloge de grande valeur (4e15 ns) : une seconde exacte",
+      "anchor": { "positionFrames": 100000, "presentationNs": 3999999000000000, "generationStartFrames": 0, "availableUntilFrames": 10000000 },
+      "nowNs": 4000000000000000, "deviceRate": 44100, "expected": 144100,
+      "how": "1e9 ns = 44100 trames ; 100000 + 44100"
+    },
+    {
+      "name": "génération tardive : ancre sur le début, avance de 0,1 s",
+      "anchor": { "positionFrames": 441000, "presentationNs": 8000000000, "generationStartFrames": 441000, "availableUntilFrames": 485100 },
+      "nowNs": 8100000000, "deviceRate": 48000, "expected": 445410,
+      "how": "0,1 s = 4800 trames pilote = 4410 ; 441000 + 4410"
+    },
+    {
+      "name": "arrière ×1 après la présentation, 48 kHz : la position descend",
+      "anchor": { "positionFrames": 100000, "presentationNs": 5000000000, "generationStartFrames": 120000, "availableUntilFrames": 20000, "direction": "reverse", "rate": 1 },
+      "nowNs": 5500000000, "deviceRate": 48000, "expected": 77950,
+      "how": "0,5 s = 24000 trames pilote = 22050 trames de ligne de temps ; 100000 - 22050"
+    },
+    {
+      "name": "arrière ×4 après la présentation, 44,1 kHz : quatre fois plus vite",
+      "anchor": { "positionFrames": 100000, "presentationNs": 5000000000, "generationStartFrames": 120000, "availableUntilFrames": 20000, "direction": "reverse", "rate": 4 },
+      "nowNs": 5250000000, "deviceRate": 44100, "expected": 55900,
+      "how": "0,25 s = 11025 trames pilote ; 11025*(44100*4)/44100 = 44100 ; 100000 - 44100"
+    },
+    {
+      "name": "arrière ×1 avant la présentation : la position remonte",
+      "anchor": { "positionFrames": 100000, "presentationNs": 5000000000, "generationStartFrames": 120000, "availableUntilFrames": 20000, "direction": "reverse", "rate": 1 },
+      "nowNs": 4900000000, "deviceRate": 48000, "expected": 104410,
+      "how": "0,1 s = 4800 trames pilote ; 4800*44100/48000 = 4410 ; 100000 + 4410"
+    },
+    {
+      "name": "arrière : la remontée avant la présentation est bornée par le début de la génération",
+      "anchor": { "positionFrames": 100000, "presentationNs": 5000000000, "generationStartFrames": 120000, "availableUntilFrames": 20000, "direction": "reverse", "rate": 1 },
+      "nowNs": 4500000000, "deviceRate": 48000, "expected": 120000,
+      "how": "0,5 s = 22050 ; 100000 + 22050 = 122050 plafonné au début de la génération, 120000"
+    },
+    {
+      "name": "arrière : la descente est bornée par les trames disponibles",
+      "anchor": { "positionFrames": 100000, "presentationNs": 5000000000, "generationStartFrames": 120000, "availableUntilFrames": 90000, "direction": "reverse", "rate": 1 },
+      "nowNs": 6000000000, "deviceRate": 44100, "expected": 90000,
+      "how": "1 s = 44100 ; 100000 - 44100 = 55900 relevé à la borne basse 90000"
+    },
+    {
+      "name": "arrière : la descente ne passe jamais sous zéro",
+      "anchor": { "positionFrames": 5000, "presentationNs": 1000000000, "generationStartFrames": 5000, "availableUntilFrames": 0, "direction": "reverse", "rate": 1 },
+      "nowNs": 2000000000, "deviceRate": 44100, "expected": 0,
+      "how": "1 s = 44100 ; 5000 - 44100 < 0, retrait borné à 0, borne basse 0"
+    },
+    {
+      "name": "arrière ×1 : double arrondi 333 333 333 ns à 48 kHz",
+      "anchor": { "positionFrames": 40000, "presentationNs": 0, "generationStartFrames": 50000, "availableUntilFrames": 0, "direction": "reverse", "rate": 1 },
+      "nowNs": 333333333, "deviceRate": 48000, "expected": 25301,
+      "how": "floor(333333333*48000/1e9) = 15999 ; 15999*44100/48000 = 14699,08 -> 14699 ; 40000 - 14699"
+    },
+    {
+      "name": "avant ×2 après la présentation, 48 kHz",
+      "anchor": { "positionFrames": 10000, "presentationNs": 5000000000, "generationStartFrames": 0, "availableUntilFrames": 1000000, "direction": "forward", "rate": 2 },
+      "nowNs": 5500000000, "deviceRate": 48000, "expected": 54100,
+      "how": "0,5 s = 24000 trames pilote ; 24000*88200/48000 = 44100 ; 10000 + 44100"
+    },
+    {
+      "name": "avant ×8, 44,1 kHz : huit fois plus vite",
+      "anchor": { "positionFrames": 10000, "presentationNs": 5000000000, "generationStartFrames": 0, "availableUntilFrames": 1000000, "direction": "forward", "rate": 8 },
+      "nowNs": 5100000000, "deviceRate": 44100, "expected": 45280,
+      "how": "0,1 s = 4410 trames pilote ; 4410*352800/44100 = 35280 ; 10000 + 35280"
+    },
+    {
+      "name": "avant ×2 avant la présentation : la position recule deux fois plus vite",
+      "anchor": { "positionFrames": 60000, "presentationNs": 2000000000, "generationStartFrames": 0, "availableUntilFrames": 1000000, "direction": "forward", "rate": 2 },
+      "nowNs": 1500000000, "deviceRate": 48000, "expected": 15900,
+      "how": "0,5 s = 24000 trames pilote ; 24000*88200/48000 = 44100 ; 60000 - 44100"
+    },
+    {
+      "name": "avant ×8 : double arrondi 333 333 333 ns à 48 kHz",
+      "anchor": { "positionFrames": 0, "presentationNs": 0, "generationStartFrames": 0, "availableUntilFrames": 1000000, "direction": "forward", "rate": 8 },
+      "nowNs": 333333333, "deviceRate": 48000, "expected": 117592,
+      "how": "floor(333333333*48000/1e9) = 15999 ; 15999*352800/48000 = 117592,65 -> 117592"
+    },
+    {
+      "name": "arrière ×8 : double arrondi 333 333 333 ns à 48 kHz",
+      "anchor": { "positionFrames": 200000, "presentationNs": 0, "generationStartFrames": 200000, "availableUntilFrames": 0, "direction": "reverse", "rate": 8 },
+      "nowNs": 333333333, "deviceRate": 48000, "expected": 82408,
+      "how": "15999 trames pilote ; 15999*352800/48000 = 117592,65 -> 117592 ; 200000 - 117592"
+    }
+  ]
+}

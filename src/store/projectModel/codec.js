@@ -2,6 +2,7 @@ import { rustMessageEnvelope } from '../../i18n/userMessage.js';
 import { ensureProjectStorage, isValidProjectStorage, normalizeProjectStorage, readableProjectStorageFields } from '../projectStorage.js';
 import { migrateProjectData, normalizeProjectData, projectToSerializable } from './schema.js';
 import { PROJECT_FORMAT_FILE_FALLBACK, ProjectFormatError, readProjectEnvelope } from './envelope.js';
+import { rememberOpaqueRecipeBytes, restoreOpaqueRecipeBytes } from './opaqueRecipeBytes.js';
 
 async function validateViaTauri(payload) {
   const { invoke } = await import('@tauri-apps/api/core');
@@ -9,7 +10,8 @@ async function validateViaTauri(payload) {
 }
 
 function withFreeMediaFields(project, source) {
-  for (const key of ['mediaTags', 'mediaLibraryPaths']) {
+  // eslint-disable-next-line i18next/no-literal-string -- Champs de l'enveloppe .mbah.
+  for (const key of ['mediaTags', 'mediaLibraryPaths', 'audioRecipes']) {
     if (Object.hasOwn(source, key)) project[key] = structuredClone(source[key]);
   }
   return project;
@@ -118,9 +120,11 @@ export async function decodeProjectFile(text, {
   const base = authoringMode === 'advanced' ? resolved : normalizeProjectData(migrateProjectData(resolved, migrationOptions));
   const ensured = ensureProjectStorage(base, { saved: !!migrationOptions.savePath });
   const stored = repaired ? { ...ensured, storage: { ...ensured.storage, ...repaired } } : ensured;
-  if (authoringMode === 'advanced') return { project: { ...stored, officialProvenance: summary?.officialProvenance ?? 'unknown', ...(summary?.officialOriginUuid ? { officialOriginUuid: summary.officialOriginUuid } : {}), ...(summary?.containsOfficialContent ? { containsOfficialContent: true } : {}), storage: normalizeProjectStorage(stored.storage) }, summary };
+  const project = withFreeMediaFields(stored, resolved);
+  rememberOpaqueRecipeBytes(text, project.audioRecipes);
+  if (authoringMode === 'advanced') return { project: { ...project, officialProvenance: summary?.officialProvenance ?? 'unknown', ...(summary?.officialOriginUuid ? { officialOriginUuid: summary.officialOriginUuid } : {}), ...(summary?.containsOfficialContent ? { containsOfficialContent: true } : {}), storage: normalizeProjectStorage(stored.storage) }, summary };
   return {
-    project: withFreeMediaFields(stored, resolved),
+    project,
     summary,
   };
 }
@@ -128,5 +132,6 @@ export async function decodeProjectFile(text, {
 // Le payload avancé validé en mémoire est recopié à l'identique ; aucun appel
 // Rust à l'écriture, aucune préparation d'export, aucune génération d'identité.
 export function encodeProjectFile(project, options = {}) {
-  return JSON.stringify(withFreeMediaFields(projectFileBody(project, options), project), null, 2);
+  const text = JSON.stringify(withFreeMediaFields(projectFileBody(project, options), project), null, 2);
+  return restoreOpaqueRecipeBytes(text, project.audioRecipes);
 }

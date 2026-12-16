@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { readMediaBindings, visitProjectEntries } from '../store/projectModel';
 import { FILE_REFRESH_THROTTLE_MS, FILE_RETRY_DELAYS_MS, hasFreshPathSnapshot, readPathSnapshot } from '../store/fileMetadataCache';
+import { audioRecipePaths } from '../store/audioRecipes.js';
 import { dirname, joinPath } from '../utils/fileUtils';
 
 const FILE_AUDIT_CONCURRENCY = 16;
@@ -9,9 +10,12 @@ function hasPath(value) {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
-function collectProjectPaths(project, projectIndex = null, savePath = null) {
+function collectProjectPaths(project, projectIndex, savePath, audioRecipes, mediaLibraryPaths) {
   const projectDir = dirname(savePath);
-  const paths = new Set();
+  const paths = new Set(audioRecipePaths(audioRecipes));
+  for (const path of mediaLibraryPaths ?? []) {
+    if (hasPath(path)) paths.add(path);
+  }
 
   if (hasPath(project?.rootAudio)) paths.add(project.rootAudio);
   if (hasPath(project?.rootImage)) paths.add(project.rootImage);
@@ -31,7 +35,7 @@ function collectProjectPaths(project, projectIndex = null, savePath = null) {
     if (hasPath(binding?.path)) paths.add(binding.path);
   }
 
-  visitProjectEntries(project, (entry) => {
+  visitProjectEntries(project ?? {}, (entry) => {
     if (entry?.type === 'menu') {
       if (hasPath(entry.audio)) paths.add(entry.audio);
       if (hasPath(entry.image)) paths.add(entry.image);
@@ -71,10 +75,12 @@ function areStatusMapsEqual(previousStatus, nextStatus) {
   return nextKeys.every((path) => previousStatus[path] === nextStatus[path]);
 }
 
-export function useProjectFileAudit(project, projectIndex = null, savePath = null) {
+export function useProjectFileAudit(project, projectIndex = null, savePath = null, audioRecipes, mediaLibraryPaths) {
   const [statusByPath, setStatusByPath] = useState({});
+  const statuses = useRef(statusByPath);
+  useEffect(() => { statuses.current = statusByPath; }, [statusByPath]);
   const [pending, setPending] = useState(false);
-  const paths = useMemo(() => collectProjectPaths(project, projectIndex, savePath), [project, projectIndex, savePath]);
+  const paths = useMemo(() => collectProjectPaths(project, projectIndex, savePath, audioRecipes, mediaLibraryPaths), [project, projectIndex, savePath, audioRecipes, mediaLibraryPaths]);
 
   useEffect(() => {
     let cancelled = false;
@@ -90,7 +96,9 @@ export function useProjectFileAudit(project, projectIndex = null, savePath = nul
         return;
       }
 
-      const shouldShowPending = !allowThrottle || paths.some(({ auditPath }) => !hasFreshPathSnapshot(auditPath, FILE_REFRESH_THROTTLE_MS));
+      // A focus refresh keeps the last verdict available through mouseup.
+      const shouldShowPending = !allowThrottle || paths.some(({ sourcePath, auditPath }) =>
+        automatic ? !hasFreshPathSnapshot(auditPath, FILE_REFRESH_THROTTLE_MS) : statuses.current[sourcePath] == null);
       if (shouldShowPending) setPending(true);
 
       const snapshots = [];

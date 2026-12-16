@@ -31,6 +31,7 @@
 }
 
 .chrome-toolbar-sep {
+  flex-shrink: 0;
   width: 1px;
   height: 16px;
   background: var(--borderLt);
@@ -239,6 +240,38 @@
   white-space: nowrap;
 }
 
+.lunii-status-pill.editor-lunii-status {
+  height: 30px;
+  padding: 0 8px;
+}
+
+.editor-lunii-status .lunii-status-name {
+  min-width: 0;
+  max-width: 160px;
+}
+
+/* Puce de destination : « Dossier » reste neutre, une Lunii garde la couleur « prête ». */
+.editor-destination-group { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+.lunii-status-pill.editor-destination > .chrome-icon { width: 14px; height: 14px; flex: none; }
+.editor-destination-option.project-menu-item { grid-template-columns: max-content minmax(0, 1fr) 16px; }
+.editor-destination-check { display: inline-flex; align-self: center; color: var(--accent, currentColor); }
+.editor-destination-option[aria-checked='true'] strong { color: var(--text); }
+
+/* Barre compacte : laisser la place aux actions de production et d’éjection. */
+@media (max-width: 1329px) {
+  .editor-lunii-status .lunii-status-label { display: none; }
+  .lunii-status-pill.editor-lunii-status { padding: 0 6px; flex-shrink: 0; }
+}
+
+.has-suspension-notice .editor-lunii-status .lunii-status-label { display: none; }
+.has-suspension-notice .lunii-status-pill.editor-lunii-status { padding: 0 6px; flex-shrink: 0; }
+
+.chrome-toolbar.has-suspension-notice {
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+}
+
+.has-suspension-notice .chrome-panel-pill { flex-shrink: 0; }
+
 @media (max-width: 1180px) {
   .chrome-toolbar {
     gap: 8px;
@@ -249,7 +282,7 @@
   .chrome-toolbar-left,
   .chrome-toolbar-center,
   .chrome-toolbar-right {
-    gap: 5px;
+    gap: 6px;
   }
 
   .chrome-toolbar-btn,
@@ -264,7 +297,8 @@
   }
 }
 
-@media (max-width: 900px)  {
+/* Icônes seules : même mesure, même écart de 6 px au-dessus du seuil. */
+@media (max-width: 943px) {
   .chrome-toolbar {
     grid-template-columns: auto minmax(0, 1fr) auto;
     padding: 0 10px;
@@ -284,8 +318,20 @@
   }
 
   .chrome-toolbar-btn-label,
-  .chrome-generate-main-label {
+  .chrome-generate-main-label,
+  .editor-lunii-status .lunii-status-label {
     display: none;
+  }
+
+  /* Use the version note's space while the compact button shows the spinner. */
+  .chrome-generate-main[aria-busy="true"] .chrome-generate-main-label {
+    display: block;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    font-size: 10px;
+    line-height: 12px;
+    color: var(--text-secondary);
   }
 
   .chrome-toolbar-btn-trailing {
@@ -298,6 +344,11 @@
     min-width: 30px;
     padding-left: 0;
     padding-right: 0;
+  }
+
+  .lunii-status-pill.editor-lunii-status {
+    padding: 0 6px;
+    flex-shrink: 0;
   }
 }
 
@@ -320,9 +371,35 @@
 /* La raison d'une suspension, dite **à côté** des commandes tenues et jamais à
    leur place : l'auteur doit comprendre pourquoi une commande ne répond pas. */
 .chrome-toolbar-notice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: calc(16px + 6px + 10ch);
   margin-left: 10px;
   font-size: 11px;
   line-height: 1.2;
   color: var(--warning-text);
   white-space: nowrap;
+}
+
+.chrome-toolbar-notice > .chrome-icon { width: 16px; height: 16px; flex-shrink: 0; }
+.chrome-toolbar-notice-text { overflow: hidden; text-overflow: ellipsis; }
+.chrome-toolbar-notice:focus-visible {
+  outline: 1px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: var(--ring);
+  border-radius: 4px;
+}
+
+@media (max-width: 1000px) {
+  .chrome-toolbar-notice { min-width: 16px; flex-shrink: 0; }
+  /* Icône seule à l'œil ; le texte reste lu (annonce et nom de l'avis). */
+  .chrome-toolbar-notice-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }

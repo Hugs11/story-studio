@@ -81,7 +81,6 @@ pub mod writes;
 
 pub use lifecycle::{
     initialize, maintain_sources, open_store, operation_sink, sources_changed, start_watching,
-    watch_status,
 };
 
 #[cfg(test)]

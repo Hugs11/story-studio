@@ -14,7 +14,7 @@
   <a href=".github/workflows/ci.yml"><img alt="CI : builds desktop" src="https://img.shields.io/badge/CI-desktop%20builds-2ea44f.svg"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <a href="#configuration-requise"><img alt="Plateformes : Windows, Linux et macOS" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D4.svg"></a>
-  <a href="CHANGELOG.md"><img alt="Version 0.9.13" src="https://img.shields.io/badge/version-0.9.13-2F80ED.svg"></a>
+  <a href="CHANGELOG.md"><img alt="Version 0.9.14" src="https://img.shields.io/badge/version-0.9.14-2F80ED.svg"></a>
   <a href="#statut-bêta"><img alt="Statut : bêta" src="https://img.shields.io/badge/status-beta-f59e0b.svg"></a>
   <a href="https://tauri.app/"><img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24C8DB.svg"></a>
   <a href="https://react.dev/"><img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB.svg"></a>
@@ -29,16 +29,17 @@ Il intègre des outils pour éditer le son et les images, et évite de devoir jo
 ou d'autres logiciels pour créer son pack d'histoires.
 Tout reste local : images, audio, navigation, simulation et génération du ZIP.
 
-Deux éditeurs permettent d'adapter l'espace de travail au projet :
+Trois éditeurs adaptent l'espace de travail au projet :
 
+- l'**Éditeur simplifié** propose un point de départ plus guidé pour une histoire unique ;
 - l'**Éditeur par menus** organise simplement les Dossiers et les Histoires sous forme d'arborescence ;
 - l'**[Éditeur graphe](https://hugs11.github.io/story-studio/docs/editeur-graphe/)** donne accès aux Écrans, aux Listes de choix et à tous leurs raccords pour créer des histoires à choix multiples, des quiz ou des parcours croisés.
-
-Pour une histoire unique, l'**Éditeur simplifié** propose un point de départ plus guidé.
 
 Importe tes médias, assemble et découpe l'audio, recadre les images,
 organise tes menus et tes récits, puis génère un ZIP compatible Lunii sans
 jongler entre plusieurs outils.
+
+Dans chacun des trois éditeurs, choisis **Envoyer sur la Lunii** pour transférer ton pack ou **Mettre à jour sur la Lunii** pour conserver la place d’un pack déjà présent.
 
 > Story Studio est un outil communautaire. Il n'est pas affilié à Lunii, ni
 > soutenu ou sponsorisé par Lunii.
@@ -62,15 +63,15 @@ issues.
 
 ## Utiliser Story Studio avec ta Lunii
 
-L'écriture sur la conteuse (envoi, suppression, réorganisation et rapatriement de packs) a été testée sur une **Lunii V3 en firmware 3.1.5 et 3.3.4**, sous Windows, Linux et macOS. Les autres modèles et versions de firmware n'ont pas été vérifiés sur un vrai appareil, et une mise à jour du firmware peut changer la façon dont la conteuse range les packs.
+L'écriture sur la conteuse (envoi, suppression, réorganisation et rapatriement de packs) a été testée sur une **Lunii V3 en firmware 3.1.5 et 3.3.4**, sous Windows, Linux et macOS. Les autres modèles et versions de firmware n'ont pas été vérifiés sur un vrai appareil, et une mise à jour du firmware peut changer la façon dont la conteuse range les packs. Une **Lunii V2 en firmware 2.22** est aussi prise en charge : envoi, suppression, réorganisation, masquage, nommage et rapatriement ont été testés sur un vrai appareil, sous Windows. Merci à nicorominet pour la prise en charge de la Lunii V2.
 
 - Sauvegarde ta Lunii avant la première écriture et garde des copies de tes packs.
 - Les packs officiels Lunii ne sont jamais recopiés sur ton ordinateur.
 - Story Studio est fourni « en l'état », sans aucune garantie (voir la [licence](LICENSE)). **Tu l'utilises avec ta conteuse à tes propres risques** : les auteurs ne peuvent pas être tenus responsables d'une perte de données ou d'un dysfonctionnement de l'appareil.
 
-## Version 0.9.13
+## Version 0.9.14
 
-Une version corrective rapide après la 0.9.12 : l’enregistrement d’un nouveau projet refonctionne, l’éditeur graphe peut activer le mode nuit de la Lunii, et la fenêtre des nouveautés s’ouvre aussi quand le Catalogue est ton écran de départ.
+Un nouvel atelier audio remplace l’ancien éditeur audio, le découpeur et l’assembleur. Tu peux maintenant envoyer un projet sur ta Lunii, ou mettre à jour une histoire déjà présente, directement depuis l’éditeur simplifié, l’éditeur par menus et l’éditeur graphe. La Lunii V2 est prise en charge, grâce à la contribution de nicorominet, et le micro et la lecture audio passent par un moteur natif.
 
 Depuis la 0.9.10, Story Studio a un catalogue local et gère directement la Lunii. Tu peux consulter, envoyer et rapatrier des packs, gérer la liste de la conteuse et l’éjecter. Les titres et jaquettes officiels sont facultatifs et demandent ton accord.
 
@@ -118,7 +119,7 @@ audio et illustrations ne sont pas couverts par la licence MIT de Story Studio.
 | **Format projet** | `.mbah` |
 | **Format de génération** | Packs ZIP compatibles Lunii |
 | **Stack principale** | React 19, Vite, Tauri 2, Rust |
-| **Workflow** | Accueil guidé, Éditeur par menus, Éditeur graphe, agrégation de packs ZIP, Médias, Simulateur et génération du ZIP contrôlée |
+| **Workflow** | Accueil guidé, Éditeur par menus, Éditeur graphe, agrégation de packs ZIP, Médias, Simulateur et génération du ZIP contrôlée, Éditeur simplifié, atelier audio et envoi direct sur la Lunii |
 | **Vie privée** | App locale, aucun backend hébergé, aucune télémétrie |
 
 ## Du premier import au pack prêt à jouer
@@ -151,18 +152,11 @@ histoires, envoyer des packs, les rapatrier dans ton catalogue et éjecter l’a
 
 </details>
 
-### 3. Préparer les fichiers audio
+### 3. Atelier audio
 
-Importe ou enregistre un son, puis ajuste-le avant de l'utiliser dans une
-histoire. Un enregistrement long peut être découpé en extraits réutilisables ;
-plusieurs fichiers peuvent aussi être réordonnés et assemblés en une seule piste
-sans modifier les originaux.
+Dans le champ de ton récit, clique sur **Éditer l’audio**. Fais glisser une musique de la médiathèque vers une deuxième piste. Ajuste les coupes, fais disparaître la musique en douceur et relie deux prises par un fondu enchaîné. Écoute un aperçu, puis clique sur **Valider** pour enregistrer le montage dans le champ audio de départ. Les fichiers d’origine restent intacts.
 
-![Édition précise d'une forme d'onde dans Story Studio](docs/public/assets/screenshots/audio-editor-dark.png)
-
-| Découper un enregistrement en extraits | Assembler plusieurs fichiers en une piste |
-|---|---|
-| ![Découpe audio avec plusieurs extraits préparés](docs/public/assets/screenshots/Audio-decoupe-light.png) | ![Assemblage audio avec des sources réordonnables](docs/public/assets/screenshots/Audio-assemble-light.png) |
+![Atelier audio avec la forme d’onde de la source et les pistes du récit et de la musique](docs/public/assets/screenshots/audio-workshop-dark.png)
 
 ### 4. Créer les voix, générer les illustrations et adapter les images
 
@@ -196,7 +190,7 @@ plusieurs endroits.
 
 ![Vue générale de l'Éditeur graphe avec la liste des nœuds et l'Inspecteur](docs/public/assets/screenshots/graph-editor-overview-dark.png)
 
-Les deux éditeurs partagent la Médias, les outils audio, la file de génération
+Les deux éditeurs partagent la médiathèque, l’atelier audio, la file de génération
 et le même Simulateur flottant. Tu peux parcourir la navigation avant
 la génération du ZIP comme sur la boîte à histoires.
 
@@ -221,16 +215,16 @@ propose des corrections sûres et peut exporter un rapport détaillé.
 
 ## Fonctionnalités
 
-- **Catalogue et Lunii** : organise tes packs locaux, connecte ta Lunii, envoie et rapatrie des packs et gère sa liste.
-- **Éditeur par menus** avec Dossiers, Histoires, menus imbriqués, multi-sélection, glisser-déposer et Diagramme.
-- **Éditeur graphe** avec Écrans, Listes de choix, raccords, sélection multiple, presse-papier et disposition automatique.
-- **Flux guidés depuis l'accueil** pour modifier un pack existant, créer depuis un podcast ou YouTube, agréger des ZIP et vérifier/corriger un pack communautaire.
+- **Lunii V2 et V3** : envoie ou mets à jour tes packs depuis les trois éditeurs. Le catalogue te permet de les classer, de les réordonner et de les rapatrier.
+- **Éditeur par menus** : Dossiers, Histoires, menus imbriqués, multi-sélection, glisser-déposer et Diagramme.
+- **Éditeur graphe** : Écrans, Listes de choix, raccords, sélection multiple, presse-papier et disposition automatique.
+- **Flux guidés depuis l'accueil** : modifier un pack existant, créer depuis un podcast ou YouTube, agréger des ZIP et vérifier/corriger un pack communautaire.
 - **Import de packs ZIP Lunii** : choix entre les deux éditeurs lorsque c'est possible, ouverture des structures complexes dans le graphe et sélection d'un pack dans les archives qui en contiennent plusieurs.
-- **Workflow audio intégré** : enregistrement micro, rognage, coupes, fondus, assemblage et insertion de silence.
+- **Atelier audio** : mixe plusieurs pistes, enregistre des extraits réutilisables et fusionne des histoires consécutives. L’enregistreur natif capte le son du micro sans perte et réduit automatiquement le bruit de fond.
 - **Workflow image intégré** : recadrage 320×240 automatique, génération d'images textuelles depuis les noms.
-- **Génération vocale locale** avec Piper par défaut et XTTS en option avancée.
-- **Médias** avec tags, filtres, compteurs d'utilisation et aperçus rapides.
-- **Simulateur intégré** pour tester la navigation et les nœuds de fin avant génération du ZIP.
+- **Génération vocale locale** : Piper par défaut et XTTS en option avancée.
+- **Médias** : tags, filtres, compteurs d'utilisation et aperçus rapides.
+- **Simulateur intégré** : tester la navigation et les nœuds de fin avant génération du ZIP.
 - **Validation et file de génération** : vérifications de compatibilité et génération en série avec suivi des logs.
 - **Intégrations locales optionnelles** : YouTube via yt-dlp, XTTS (voix) et ComfyUI (images).
 - **Confort projet** : sessions non enregistrées, enregistrement automatique, reprise après crash, versions de sécurité, raccourcis configurables, thèmes clair/sombre, vue Diagramme.
@@ -253,7 +247,7 @@ compréhensible.
 |---|---|
 | Windows x64 | Windows 10 ou plus récent avec WebView2 |
 | Linux x86_64 | Distribution basée sur glibc avec WebKitGTK 4.1 et les codecs GStreamer usuels ; paquets AppImage, DEB et RPM disponibles |
-| macOS Apple Silicon | macOS 11 ou plus récent sur Mac M1 ou ultérieur ; les Mac Intel ne sont pas pris en charge |
+| macOS Apple Silicon | macOS 13.3 ou plus récent sur Mac M1 ou ultérieur ; les Mac Intel ne sont pas pris en charge |
 
 Les binaires tiers embarqués conservent leurs licences et une provenance
 épinglée — voir [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) et

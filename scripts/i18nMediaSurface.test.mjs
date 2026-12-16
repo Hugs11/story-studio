@@ -26,9 +26,18 @@ import { resolveAudioStoriesInProjectOrder, getAssemblyReplacementEligibility, b
 import { replaceStoriesWithAssembledStory } from '../src/store/projectModel/audioTransformations.js';
 import { fetchSubscriptionSnapshot } from '../src/store/mediaSubscriptionSource.js';
 import { REGISTRY_UNREADABLE_ERROR, REGISTRY_WRITE_ERROR } from '../src/store/mediaSubscriptions.js';
-import { fadeConfig } from '../src/components/AudioEditorModal/fadeUtils.js';
+import { existsSync } from 'node:fs';
+import { dirname, join, relative, resolve as resolvePath, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '..');
 
 const BASE = '9e730689c3943cda333b1d7eb92e4d7f06524c77';
+const audioCreationLabels = {
+  'explorer.record.tooltip': 'Enregistrer un son',
+  'explorer.voice.tooltip': 'Générer une voix',
+  'explorer.createAudio.destination': 'Le son arrive dans la médiathèque',
+};
 const plain = (s) => s.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 const richPseudoFragments = new Set(Object.values(fr).flatMap(value => [...pseudoText(value).matchAll(/<strong>([^<]+)<\/strong>/g)].map(m => m[1])));
 
@@ -38,10 +47,27 @@ function applyShiftLabels(value) {
 }
 
 async function server(original) {
-  return createServer({ configFile: false, plugins: [{ name: 'media-fixtures', enforce: 'pre', transform(code, id) {
+  // Un fichier de la source BASE supprimé depuis n'existe plus sur le disque : il est servi depuis la fixture.
+  const baseOnly = (file) => original && fixture.sources[file] && !existsSync(join(ROOT, file));
+  return createServer({ configFile: false, plugins: [{ name: 'media-fixtures', enforce: 'pre', resolveId(source, importer) {
+    if (!original) return null;
+    // La source BASE importe ce module sous son ancien chemin npm.
+    if (source === 'wavesurfer.js/dist/webaudio.js') return join(ROOT, 'src/bench/webaudio/webaudio.js');
+    if (!importer || !source.startsWith('.')) return null;
+    const base = relative(ROOT, resolvePath(dirname(importer), source)).split(sep).join('/');
+    const file = [base, `${base}.js`, `${base}.jsx`].find(baseOnly);
+    return file ? join(ROOT, file) : null;
+  }, load(id) {
+    const file = relative(ROOT, id).split(sep).join('/');
+    return baseOnly(file) ? fixture.sources[file] : null;
+  }, transform(code, id) {
     const file = id.slice(id.indexOf('/src/') + 1);
     if (original && fixture.sources[file]) code = fixture.sources[file];
     if (original) code = withBaseSourceAliases(code, id);
+    // En SSR, rendre le contenu après l'ouverture de son emplacement dans la pile.
+    if (!original && id.endsWith('/common/NotificationToast.jsx')) code = code
+      .replace("import { createPortal } from 'react-dom';", 'const createPortal = children => children;')
+      .replace('const { slot, shown } = useToastSlot(visible);', 'const { slot, shown } = { slot: true, shown: visible };');
     if (id.endsWith('/AppModalPortal.jsx')) return 'export function AppModalPortal({children}) { return children; }';
     // Infobulles rendues au survol seulement : exposées en attribut pour l'épreuve SSR.
     if (id.endsWith('/common/Tooltip.jsx')) return 'import { createElement } from "react"; export function Tooltip({ text, children }) { return createElement("span", { title: text }, children); }';
@@ -59,29 +85,21 @@ async function surfaces(s, original = false) {
   const { initializeI18n } = await s.ssrLoadModule('/src/i18n/index.js');
   const runtime = initializeI18n('fr');
   const load = async (file, name) => (await s.ssrLoadModule(`/src/components/${file}.jsx`))[name];
-  const fade = await s.ssrLoadModule('/src/components/AudioEditorModal/fadeUtils.js');
-  const fadeState = { fadeInSec: 1, fadeOutSec: 0, cutFadeSec: 0, outputFadeMax: 3, cutFadeMax: 2 };
   const components = {
     content: await load('MediaExplorer/MediaExplorerContent', 'MediaExplorerContent'),
     selection: await load('MediaExplorer/MediaSelectionBar', 'MediaSelectionBar'),
     deletion: await load('MediaExplorer/MediaDeleteDialog', 'MediaDeleteDialog'),
-    banner: await load('MediaExplorer/MediaToolResultBanner', 'MediaToolResultBanner'),
     badge: await load('MediaExplorer/UsageBadge', 'UsageBadge'),
     tags: await load('MediaExplorer/TagSection', 'TagSection'),
     relink: await load('MissingMediaRelink/MissingMediaRelinkModal', 'MissingMediaRelinkModal'),
     triage: await load('SessionMediaTriage/SessionMediaTriageModal', 'SessionMediaTriageModal'),
-    assembly: await load('AudioAssemblyModal/AudioAssemblyModal', 'AudioAssemblyModal'),
-    splitter: await load('AudioSplitterModal/AudioSplitterModal', 'AudioSplitterModal'),
-    editor: await load('AudioEditorModal/AudioEditorModal', 'AudioEditorModal'),
-    transport: await load('AudioEditorModal/AudioEditorTransportBar', 'AudioEditorTransportBar'),
-    overlays: await load('AudioEditorModal/AudioEditorFadeOverlays', 'AudioEditorFadeOverlays'),
     imageEditor: await load('ImageEditorModal/ImageEditorModal', 'ImageEditorModal'),
     record: await load('RecordModal/RecordModal', 'RecordModal'),
     packAudio: await load('layout/PackAudioProcessingFields', 'PackAudioProcessingFields'),
     subscriptions: original ? await load('MediaSubscriptions/MediaSubscriptionsPanel', 'MediaSubscriptionsPanel') : await load('MediaSubscriptions/MediaSubscriptionsToast', 'MediaSubscriptionsToast'),
   };
   const cols = new Set(['name', 'usage', 'size', 'dim', 'dur', 'fmt', 'date', 'path', 'tags']);
-  const contentProps = { sortedVisible: [audio, image], visible: [audio, image], view: 'list', gridCols: '', visibleCols: cols, sortCol: 'name', sortDir: 'asc', onSortClick: noop, onStartResize: noop, headerRef: null, listScrollRef: null, onBackgroundClick: noop, onBackgroundContextMenu: noop, getMeta: () => null, markForProbe: noop, activePopover: null, onActivate: noop, onNavigate: noop, mediaTags: {}, tagsOf: () => ['_AUTHOR_TAG_'], allTags: ['_AUTHOR_TAG_'], onAddMediaTag: noop, onRemoveMediaTag: noop, onDeleteMedia: noop, onDeleteRequest: noop, selectedAudioItems: [], onOpenAssembly: noop, onOpenSplitter: noop, onEditImage: noop, selectedIds: new Set(), selectedItems: [], onSelectItem: noop, onContextMenuSelect: noop, onSelectNode: noop, onRevealGraphNode: noop, dropOnNode: noop, onImportMedia: noop, onImportStories: noop, onImportMediaFolder: noop };
+  const contentProps = { sortedVisible: [audio, image], visible: [audio, image], view: 'list', gridCols: '', visibleCols: cols, sortCol: 'name', sortDir: 'asc', onSortClick: noop, onStartResize: noop, headerRef: null, listScrollRef: null, onBackgroundClick: noop, onBackgroundContextMenu: noop, getMeta: () => null, markForProbe: noop, activePopover: null, onActivate: noop, onNavigate: noop, mediaTags: {}, tagsOf: () => ['_AUTHOR_TAG_'], allTags: ['_AUTHOR_TAG_'], onAddMediaTag: noop, onRemoveMediaTag: noop, onDeleteMedia: noop, onDeleteRequest: noop, selectedAudioItems: [], onOpenAssembly: noop, onOpenWorkshop: noop, onEditImage: noop, selectedIds: new Set(), selectedItems: [], onSelectItem: noop, onContextMenuSelect: noop, onSelectNode: noop, onRevealGraphNode: noop, dropOnNode: noop, onImportMedia: noop, onImportStories: noop, onImportMediaFolder: noop };
   const scenarios = [
     ['content', { ...contentProps, isEmpty: true }],
     ['content', { ...contentProps, isEmpty: false, sortedVisible: [] }],
@@ -99,15 +117,6 @@ async function surfaces(s, original = false) {
     ['relink', { missingMedia: [{ path: '/_AUTHOR_old/_AUTHOR_x.mp3', fileName: '_AUTHOR_x.mp3', kind: 'audio', labels: ['_AUTHOR_LABEL_'], count: 1 }, { path: '/_AUTHOR_old/_AUTHOR_y.png', fileName: '_AUTHOR_y.png', kind: 'image', labels: [], count: 1 }, { path: '/_AUTHOR_other/_AUTHOR_z.zip', fileName: '_AUTHOR_z.zip', kind: 'archive', labels: [], count: 1 }], workspaceDir: '/_AUTHOR_w', onApply: noop, onClose: noop }],
     ['triage', { items: [{ path: '/_AUTHOR_s/voix-generees/_AUTHOR_1.wav', filename: '_AUTHOR_1.wav' }, { path: '/_AUTHOR_s/enregistrements/_AUTHOR_2.webm', filename: '_AUTHOR_2.webm' }], onResolve: noop }],
     ['triage', { items: [{ path: '/_AUTHOR_s/_AUTHOR_1.wav', filename: '_AUTHOR_1.wav' }], onResolve: noop }],
-    ['assembly', { items: [audio, audio2], ignoredCount: 2, onClose: noop, onCreated: noop, contextRequest: { storyNames: ['_AUTHOR_S1_', '_AUTHOR_S2_'] }, projectAction: null, projectActionUnavailableReason: '' }],
-    ['assembly', { items: [audio, audio2], ignoredCount: 1, onClose: noop, onCreated: noop, contextRequest: { storyNames: ['_AUTHOR_S1_', '_AUTHOR_S2_'] }, projectAction: 'replace-stories-with-assembly' }],
-    ['splitter', { item: audio, onClose: noop, onCreated: noop, contextRequest: { storyNames: [''] } }],
-    ['editor', { filePath: '/w/_AUTHOR_a.mp3', onConfirm: noop, onCancel: noop }],
-    ['transport', { fadeInSec: 1, fadeOutSec: 0, fadeMax: 3, isPlaying: false, canOperate: true, canCut: true, onOpenFadePopover: noop }],
-    ['transport', { fadeInSec: 0, fadeOutSec: 2, fadeMax: 3, isPlaying: true, onOpenFadePopover: noop }],
-    ['overlays', { fadeContextMenu: { x: 0, y: 0, target: 'out' }, fadePopover: { x: 0, y: 0, target: 'in' }, currentFadeValue: () => 0, fadeConfig: (target) => fade.fadeConfig(target, fadeState), onOpenContextFadePopover: noop, onSetFadeValue: noop, onPopoverOk: noop }],
-    ['overlays', { fadeContextMenu: { x: 0, y: 0, target: 'cut' }, fadePopover: { x: 0, y: 0, target: 'cut' }, currentFadeValue: () => 0, fadeConfig: (target) => fade.fadeConfig(target, fadeState), onOpenContextFadePopover: noop, onSetFadeValue: noop, onPopoverOk: noop }],
-    ['overlays', { fadeContextMenu: { x: 0, y: 0, target: 'in' }, fadePopover: { x: 0, y: 0, target: 'out' }, currentFadeValue: () => 1, fadeConfig: (target) => fade.fadeConfig(target, fadeState), onOpenContextFadePopover: noop, onSetFadeValue: noop, onPopoverOk: noop }],
     ['imageEditor', { sourcePath: '/w/_AUTHOR_b.png', onConfirm: noop, onCancel: noop }],
     ['record', { workspaceDir: '/_AUTHOR_w', onSaved: noop, onClose: noop }],
     ['packAudio', { values: { silenceMode: 'add', harmonizeLoudness: true, leadingSilenceSec: 2 }, onChange: noop }],
@@ -138,21 +147,42 @@ test('Médias : FR identique à la source BASE indépendante, puis EN/IT/pseudo 
   const now = await server(false), original = await server(true);
   try {
     const current = await surfaces(now), before = await surfaces(original, true);
-    // M23 : le toast est conservé à l’identique ; seul le déclencheur permanent
-    // est supprimé. Vérifier exactement les anciens déclencheurs avant retrait.
+    // M23 a supprimé le déclencheur permanent. Vérifier les anciens déclencheurs avant retrait.
     const withoutRemovedTrigger = (html, index) => {
-      if (index < 30) return html;
-      const count = index === 30 ? '' : '<span class="media-subscriptions-count">2</span>';
-      const label = index === 30 ? 'Notifications' : '2 notifications';
+      if (index < 21) return html;
+      const count = index === 21 ? '' : '<span class="media-subscriptions-count">2</span>';
+      const label = index === 21 ? 'Notifications' : '2 notifications';
       const trigger = `<div class="media-subscriptions"><button type="button" class="media-subscriptions-trigger" aria-expanded="false" aria-controls="media-subscriptions-panel" aria-label="${label}">Notifications${count}</button></div>`;
       assert.ok(html.startsWith(trigger), `déclencheur BASE ${index}`);
       return html.slice(trigger.length);
     };
+    // Changement volontaire : Usage devient un bouton parlant (même transformation explicite en liste et grille).
+    const withUsageCells = (html, index) => {
+      if (index !== 2 && index !== 3) return html;
+      return html.replace('Son · _AUTHOR_LABEL_ ×2', '<button type="button" class="media-usage-cell">_AUTHOR_LABEL_ — audio +1</button>')
+        .replace('Image · _AUTHOR_IMG_ · usages non calculés', '<button type="button" class="media-usage-cell">?</button>');
+    };
+    // N1 change le balisage du toast. Comparer les textes et attributs à la BASE après
+    // ces seules transformations. Les icônes sont vérifiées par notificationToast.test.mjs.
+    const subscriptionScenarios = new Set([21, 22]);
+    const withCommonToast = (html, index) => {
+      if (!subscriptionScenarios.has(index)) return html;
+      return html.replace('media-subscriptions-toast-region', 'notification-toast-region')
+        .replace('media-subscriptions-toast', 'notification-toast notification-toast--info')
+        .replace('media-subscriptions-item-text', 'notification-toast__text')
+        .replace('<strong>', '<strong class="notification-toast__title">')
+        .replace('<span>', '<span class="notification-toast__detail">')
+        .replace('<button type="button">', '<button class="notification-toast__action" type="button">')
+        .replace('<button type="button" class="media-subscriptions-close"', '<button class="notification-toast__close" type="button"')
+        .replace('>×</button>', '></button>') + '<div class="notification-toast-region" role="alert"></div>';
+    };
     const currentHtml = current.render();
-    const currentFr = currentHtml.map(plain), beforeFr = before.render().map((html, index) => plain(withoutRemovedTrigger(applyShiftLabels(applyFrenchSourceCorrections(html)), index)));
+    const beforeHtml = before.render().map((html, index) => withCommonToast(withUsageCells(withoutRemovedTrigger(
+      applyShiftLabels(applyFrenchSourceCorrections(html)), index), index), index));
+    const currentFr = currentHtml.map(plain), beforeFr = beforeHtml.map(plain);
     assert.equal(currentFr.length, beforeFr.length);
     // Changement UI volontaire : les deux choix restent, l'arrêt passe par Toggle.
-    const packAudioScenarios = new Set([27, 28, 29]);
+    const packAudioScenarios = new Set([18, 19, 20]);
     currentFr.forEach((html, index) => {
       if (!packAudioScenarios.has(index)) assert.equal(html, beforeFr[index], `scénario ${index}`);
       else {
@@ -162,13 +192,14 @@ test('Médias : FR identique à la source BASE indépendante, puis EN/IT/pseudo 
       }
     });
     // Attributs accessibles et infobulles compris : HTML FR complet identique.
-    const beforeHtml = before.render().map((html, index) => withoutRemovedTrigger(applyShiftLabels(applyFrenchSourceCorrections(html)), index));
     currentHtml.forEach((html, index) => {
-      if (!packAudioScenarios.has(index)) assert.equal(html, beforeHtml[index], `scénario ${index} (HTML)`);
+      if (subscriptionScenarios.has(index)) {
+        assert.equal(html.replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/g, ''), beforeHtml[index], `scénario ${index} (HTML)`);
+      } else if (!packAudioScenarios.has(index)) assert.equal(html, beforeHtml[index], `scénario ${index} (HTML)`);
       else {
         assert.match(html, /aria-label="Activer le traitement des silences de début et de fin"/);
         assert.doesNotMatch(html, /Ne rien faire/);
-        assert.equal(/<fieldset[^>]*disabled=""[^>]*inert=""/.test(html), index === 29);
+        assert.equal(/<fieldset[^>]*disabled=""[^>]*inert=""/.test(html), index === 20);
       }
     });
     for (const lng of ['en', 'it', 'pseudo']) {
@@ -201,24 +232,25 @@ test('chaque texte FR du catalogue provient de la source BASE', () => {
   // Gabarits réassemblés depuis des ternaires/fragments BASE, vérifiés par le rendu SSR ci-dessus
   // ou par les tests ciblés de ce fichier ; libellés neutres de pluriels créés par CLDR.
   const composed = new Set([
-    'toolResult.created.count_one', 'toolResult.split.count_one', 'delete.reason.count_one', 'delete.used.count_one', 'delete.used.message_one',
+    'delete.reason.count_one', 'delete.used.count_one', 'delete.used.message_one',
     'selection.count_one', 'selection.audio.copy_one', 'selection.audio.cut_one', 'tile.audio.assemble_one', 'tile.audio.assemble_many', 'tile.drag.sounds_one',
-    'tile.files.remove_one', 'tile.files.remove_many', 'explorer.removal.diskCount_one', 'explorer.split.created_one', 'explorer.split.created_many',
-    'explorer.split.created_other', 'explorer.split.failed_one', 'explorer.split.failed_many', 'explorer.split.failed_other', 'explorer.split.failedSummary',
-    'assembly.context.stories_one', 'assembly.ignored.notice_one', 'assembly.ignored.notice_many', 'assembly.ignored.notice_other',
-    'assembly.project.unchanged', 'assembly.project.unchangedReason', 'triage.unused.count_many', 'triage.unused.count_other',
+    'tile.files.remove_one', 'tile.files.remove_many', 'explorer.removal.diskCount_one',
+    'triage.unused.count_many', 'triage.unused.count_other',
     'relink.row.ambiguous_one', 'relink.remaining.count_one', 'relink.group.resolved_one', 'relink.group.missing_one',
     'relink.group.resolved_many', 'relink.group.resolved_other', 'relink.group.missing_many', 'relink.group.missing_other',
     'subscriptions.newVideos.count_one', 'subscriptions.newVideos.count_many', 'subscriptions.newVideos.count_other',
     'subscriptions.newEpisodes.count_one', 'subscriptions.newEpisodes.count_many', 'subscriptions.newEpisodes.count_other',
-    'tile.usage.line', 'popover.image.size', 'usage.label.homeStep', 'explorer.tags.bulkHeader',
-    'splitter.segment.defaultName', 'record.preview.playing', 'record.preview.paused', 'record.duration.label', 'relink.progress.label_one', 'relink.progress.label_many', 'relink.progress.label_other', 'relink.ready.label_one', 'relink.ready.label_many', 'relink.ready.label_other',
+    'popover.image.size', 'usage.label.homeStep', 'explorer.tags.bulkHeader',
+    'record.preview.playing', 'record.preview.paused', 'record.duration.label', 'relink.progress.label_one', 'relink.progress.label_many', 'relink.progress.label_other', 'relink.ready.label_one', 'relink.ready.label_many', 'relink.ready.label_other',
     'triage.copy.incompleteMessage', 'transfer.incomplete.message',
     // Nouveau contrôle UI, absent de la source BASE : vérifié en SSR ci-dessus.
     'packAudio.silence.ariaLabel',
   ]);
   // Nouveaux avertissements du relink : absents de BASE, ajout visible volontaire.
   const scanWarnings = {
+    'association.namedStep': '{{name}} — {{step}}',
+    'association.endStep': '{{name}} — Étape de fin',
+    'association.prompt': '{{name}} — Question de fin',
     'relink.scan.truncated': 'Recherche incomplète : limite de {{limit}} fichiers atteinte. Choisissez un dossier plus précis ou les fichiers restants individuellement.',
     'relink.scan.unreadable': 'Recherche incomplète : des dossiers sont illisibles ({{count}}). Vérifiez leur accès ou choisissez les fichiers restants individuellement.',
   };
@@ -232,10 +264,99 @@ test('chaque texte FR du catalogue provient de la source BASE', () => {
     'subscriptions.reminder.count_other': '{{count}} suivis ont des nouveautés',
   };
   for (const [key, value] of Object.entries(startupReminder)) assert.equal(fr[key], value);
+  // N5 : copie des médias dans le projet impossible, carte commune (ajout visible volontaire) ; attentes explicites.
+  const copyFailures = {
+    'transfer.copyFailed.title_one': '{{count}} fichier non copié dans le projet',
+    'transfer.copyFailed.title_many': '{{count}} fichiers non copiés dans le projet',
+    'transfer.copyFailed.title_other': '{{count}} fichiers non copiés dans le projet',
+    'transfer.copyFailed.item': '« {{name}} » reste à son emplacement d’origine : {{reason}}',
+    'transfer.projectCopyFailed.title': 'Copie des fichiers dans le projet impossible',
+  };
+  for (const [key, value] of Object.entries(copyFailures)) assert.equal(fr[key], value);
   assert.equal(fr['subscriptions.section.title'], 'Suivis des médias');
+  // Capture micro native : avis de récupération au lancement et avertissements de capture,
+  // absents de BASE (le micro passait par la WebView) : attentes explicites.
+  const nativeRecording = {
+    'record.silent.hint': 'Aucun son ne vient du micro. Vérifie qu’il n’est pas coupé et que Story Studio a le droit de l’utiliser.',
+    'record.clipping.hint': 'Le son est saturé : baisse le volume d’entrée du micro dans les réglages du système.',
+    'record.recovery.title_one': 'Un enregistrement interrompu a été récupéré',
+    'record.recovery.title_many': '{{count}} enregistrements interrompus ont été récupérés',
+    'record.recovery.title_other': '{{count}} enregistrements interrompus ont été récupérés',
+    'record.recovery.item': '{{name}} est dans le dossier des enregistrements.',
+    'record.recovery.itemInApp': '{{name}} est gardé dans le dossier de l’application : {{dir}}',
+    'record.recovery.problem.title_other': '{{count}} enregistrements interrompus n’ont pas pu être récupérés',
+    'record.recovery.problem.title_many': '{{count}} enregistrements interrompus n’ont pas pu être récupérés',
+    'record.recovery.problem.title_one': 'Un enregistrement interrompu n’a pas pu être récupéré',
+    'record.recovery.itemInFolder': '{{name}} est dans les enregistrements du projet « {{folder}} ».',
+    'record.recovery.unreadable_one': 'Une sauvegarde d’enregistrement illisible a été mise de côté.',
+    'record.recovery.unreadable_many': '{{count}} sauvegardes d’enregistrement illisibles ont été mises de côté.',
+    'record.recovery.unreadable_other': '{{count}} sauvegardes d’enregistrement illisibles ont été mises de côté.',
+    'record.recovery.failedItem': 'Sauvegarde {{name}} : {{reason}}',
+    // N5 : « Compris » retiré ; la carte de reprise n'a plus que la croix commune « Fermer la notification ».
+  };
+  for (const [key, value] of Object.entries(nativeRecording)) assert.equal(fr[key], value);
+  for (const [key, value] of Object.entries(audioCreationLabels)) assert.equal(fr[key], value);
+  // Message d'une ligne dont le fichier choisi n'est pas la source du montage : absent de BASE.
+  const recipeRelinkRefusal = { 'relink.row.notTheSource': 'Ce fichier n’est pas la source du montage' };
+  for (const [key, value] of Object.entries(recipeRelinkRefusal)) assert.equal(fr[key], value);
+  // Écoute rapide : barre de saut et rappel des touches, absents de BASE ; attentes explicites.
+  const quickListen = {
+    'popover.audio.seek': 'Cliquer ou glisser pour avancer dans le son',
+    'popover.audio.keys': 'Espace : fermer · ←→ : son voisin',
+  };
+  for (const [key, value] of Object.entries(quickListen)) assert.equal(fr[key], value);
+  // Nouveau montage depuis la médiathèque (ajout voulu) : absent de BASE ; attentes explicites.
+  const newMontage = {
+    'explorer.newMontage.label': 'Nouveau montage',
+    'explorer.newMontage.tooltip': 'Créer un montage sans son de départ',
+  };
+  for (const [key, value] of Object.entries(newMontage)) assert.equal(fr[key], value);
+  // Après Valider dans l'atelier, tous les sons portent le même libellé.
+  const workshopCreated = {
+    'toolResult.workshopCreated.single': 'Son créé : {{name}}',
+  };
+  for (const [key, value] of Object.entries(workshopCreated)) assert.equal(fr[key], value);
+  // Renommer un média (#19) : absent de BASE ; attentes explicites.
+  const rename = {
+    'rename.action': 'Renommer…',
+    'rename.name': 'Nom sans extension',
+    'rename.extension': 'Extension conservée : {{extension}}',
+    'rename.cancel': 'Annuler',
+    'rename.confirm': 'Renommer',
+    'rename.unavailable': 'Sélectionnez un seul fichier existant.',
+    'rename.opaqueRecipe': 'Renommage impossible : un montage utilise une recette que cette version ne peut pas lire.',
+  };
+  for (const [key, value] of Object.entries(rename)) assert.equal(fr[key], value);
+  // Suppression d'un montage : refus disque annoncé avant confirmation, absent de BASE.
+  // Attentes explicites ; la fixture historique reste inchangée.
+  const recipeDeletion = {
+    'delete.disk.recipeProtected_one': 'Suppression du disque impossible : cette source est nécessaire aux montages suivants.',
+    'delete.disk.recipeProtected_other': 'Suppression du disque impossible : ces sources sont nécessaires aux montages suivants.',
+    'delete.disk.recipeProtected_many': 'Suppression du disque impossible : ces sources sont nécessaires aux montages suivants.',
+    'delete.disk.recipeSource_one': '{{name}} — montage : {{montages}}',
+    'delete.disk.recipeSource_other': '{{name}} — montages : {{montages}}',
+    'delete.disk.recipeSource_many': '{{name}} — montages : {{montages}}',
+  };
+  for (const [key, value] of Object.entries(recipeDeletion)) assert.equal(fr[key], value);
   const missing = [];
+  const association = {
+    'explorer.usage.associate': 'Associer…',
+    'explorer.usage.named': '{{name}} — {{field}}',
+    'explorer.usage.more': '{{label}} +{{additional}}',
+    'explorer.usage.replaced': 'Média associé à {{name}} : le fichier précédent a été remplacé.',
+    'explorer.usage.assigned': 'Média associé à {{name}}.',
+    'explorer.usage.failed': 'Association impossible : aucun champ n’a été modifié.',
+  };
+  for (const [key, value] of Object.entries(association)) assert.equal(fr[key], value);
   for (const [key, value] of Object.entries(fr)) {
-    if (Object.hasOwn(scanWarnings, key) || Object.hasOwn(startupReminder, key) || key === 'subscriptions.section.title') continue;
+    if (Object.hasOwn(association, key)) continue;
+    if (Object.hasOwn(recipeRelinkRefusal, key) || Object.hasOwn(quickListen, key) || Object.hasOwn(newMontage, key)) continue;
+    if (Object.hasOwn(rename, key)) continue;
+    if (Object.hasOwn(recipeDeletion, key)) continue;
+    if (Object.hasOwn(copyFailures, key)) continue;
+    if (Object.hasOwn(workshopCreated, key)) continue;
+    if (Object.hasOwn(scanWarnings, key) || Object.hasOwn(startupReminder, key) || Object.hasOwn(nativeRecording, key) || key === 'subscriptions.section.title') continue;
+    if (Object.hasOwn(audioCreationLabels, key)) continue;
     if (composed.has(key)) continue;
     const segments = value.split(/{{[^}]+}}|<\/?strong>/).map((part) => part.trim()).filter((part) => /\p{L}/u.test(part));
     if (segments.some((segment) => !sourcesFixed.includes(segment))) missing.push(key);
@@ -287,14 +408,17 @@ test('relink : progression et pied accordés par count (0/1/2/1 000 000, FR/EN/I
 test('règle d’or : fuite FR détectée par mutation en mémoire, neutres nominatifs seulement', () => {
   const clean = checkCatalogues({ fr: { media: fr }, en: { media: en }, it: { media: it } }, { media: meta });
   assert.deepEqual(clean.errors, []);
-  for (const [lng, key] of [['en', 'explorer.empty.title'], ['it', 'assembly.title']]) {
+  for (const [lng, key] of [['en', 'explorer.empty.title'], ['it', 'explorer.empty.title']]) {
     const resources = { fr: { media: fr }, en: { media: structuredClone(en) }, it: { media: structuredClone(it) } };
     resources[lng].media[key] = fr[key];
     assert.ok(checkCatalogues(resources, { media: meta }).errors.includes(`${lng}/media:${key} règle d’or : texte français`));
   }
   for (const key of Object.keys(fr)) {
     assert.ok(meta[key]?.context?.length > 20, `contexte ${key}`);
-    for (const lng of ['en', 'it']) if (Object.hasOwn({ en, it }[lng], key)) assert.equal(meta[key][lng].status, 'ai-reviewed');
+    for (const lng of ['en', 'it']) {
+      if (!Object.hasOwn({ en, it }[lng], key)) continue;
+      assert.equal(meta[key][lng].status, 'ai-reviewed', `${lng}/media:${key}`);
+    }
   }
 });
 
@@ -330,7 +454,6 @@ test('descripteurs retenus : refus, erreurs et dialogues relus FR → EN → IT 
     assert.ok(shown.endsWith(presentUserMessage(stored.userMessage).message));
     assert.doesNotMatch(shown, /\[object Object\]|media:/);
     tagAtCreation[lng] = getEditedImageTags({}, '/w/x.png');
-    assert.deepEqual(fadeConfig('in', { fadeInSec: 1, outputFadeMax: 2 }), { labelKey: 'media:audioEditor.fade.in', value: 1, max: 2 });
   }
   assert.deepEqual(tagAtCreation, { fr: ['modifiée'], en: ['edited'], it: ['modificata'] });
   assert.equal(JSON.stringify(project), before, 'aucune mutation du projet');

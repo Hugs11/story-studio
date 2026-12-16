@@ -1,5 +1,10 @@
 //! Harmonisation du volume : le graphe décide comme l'éditeur par menus.
 //!
+//! Les deux éditeurs passent par la même analyse, le même plan et le même
+//! exécuteur : ces tests gardent le **câblage** (options, étiquettes, avis) de chaque
+//! éditeur contre l'autre. La preuve « menus d'avant = menus d'après » est `menus_law`,
+//! dont la table est relevée sur le code d'avant la bascule.
+//!
 //! Le volume servant à décider du gain se mesure **sans les silences de bord**,
 //! quel que soit le mode de silences ; ce mode ne règle que ce qu'on fait des
 //! bords en sortie. Sur un son court, les bords pèsent dans l'intégré : mesuré
@@ -12,8 +17,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
 use crate::domain::project::SilenceMode;
-use crate::native_pack::assets::advanced::plan::{plan_audio, ConversionPlan};
-use crate::native_pack::assets::audio::{prepare_audio_asset, AudioPreparation};
+use crate::native_pack::assets::advanced::plan::{plan_snapshot, ConversionPlan};
+use crate::native_pack::assets::audio::{menus_single_sound_for_tests, AudioPreparation};
 use crate::native_pack::CanonicalOptions;
 use crate::support::audio_norm::{measure_loudness_ebur128, EDGE_SILENCE_SEC};
 
@@ -34,14 +39,18 @@ fn short_title_with_edges() -> Vec<i16> {
     samples
 }
 
-struct EditorOutputs {
-    menus: Vec<u8>,
-    graph: Vec<u8>,
-    graph_filters: String,
+pub(super) struct EditorOutputs {
+    pub(super) menus: Vec<u8>,
+    pub(super) graph: Vec<u8>,
+    pub(super) graph_filters: String,
+    /// Codes des avertissements de l'éditeur par menus.
+    pub(super) menus_warnings: Vec<String>,
+    /// Avis d'harmonisation du plan du graphe : (code, mesure initiale).
+    pub(super) graph_notice: Option<(String, f64)>,
 }
 
 /// Prépare la même source par les deux chaînes, avec les mêmes réglages.
-fn both_editors(
+pub(super) fn both_editors(
     ffmpeg: &Path,
     source: &Path,
     silence_mode: SilenceMode,
@@ -54,7 +63,7 @@ fn both_editors(
     let menus_dir = Scratch::new(&format!("menus-{label}"));
     let processed = menus_dir.root.join("processed");
     fs::create_dir_all(&processed).unwrap();
-    let prepared = prepare_audio_asset(
+    let prepared = menus_single_sound_for_tests(
         &source.to_string_lossy(),
         ffmpeg,
         &processed,
@@ -71,6 +80,11 @@ fn both_editors(
         ),
     )
     .expect("préparation par menus");
+    let menus_warnings = prepared
+        .warnings
+        .iter()
+        .map(|warning| warning.code.clone())
+        .collect();
     let menus_path = match prepared.preparation {
         AudioPreparation::Encoded { output } => output,
         AudioPreparation::Verbatim { source } => source,
@@ -88,18 +102,26 @@ fn both_editors(
         &[binding("titre.wav", source)],
         &graph_dir.workspace(),
         ffmpeg,
+        &crate::native_pack::assets::sound_facts::test_context(),
         &options,
     )
     .expect("préparation graphe");
     let graph = fs::read(&preparation.archive_entries[0].output_path).unwrap();
 
-    let plan = plan_audio(ffmpeg, source, None, &options, DEADLINE).expect("plan graphe");
-    let graph_filters = match plan {
-        ConversionPlan::AudioEncode { filters, .. } => filters,
+    let plan = plan_snapshot(ffmpeg, source, None, &options, DEADLINE).expect("plan graphe");
+    let (graph_filters, graph_notice) = match plan {
+        ConversionPlan::AudioEncode {
+            filters, notice, ..
+        } => (
+            filters,
+            notice.map(|notice| (notice.code.to_string(), notice.initial_integrated_lufs)),
+        ),
         other => panic!("un WAV est encodé, obtenu {other:?}"),
     };
 
     EditorOutputs {
+        menus_warnings,
+        graph_notice,
         menus: fs::read(&menus_path).unwrap(),
         graph,
         graph_filters,
@@ -113,7 +135,7 @@ fn short_title_source(scratch: &Scratch, ffmpeg: &Path) -> PathBuf {
     let raw = measure_loudness_ebur128(
         ffmpeg,
         &source,
-        &["aformat=channel_layouts=mono".to_string()],
+        &["aresample=ochl=mono:rematrix_maxval=1.0".to_string()],
     )
     .expect("mesure brute");
     eprintln!(

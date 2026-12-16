@@ -1,5 +1,6 @@
 @import '../common/ColumnControls.css';
 .media-explorer {
+  container: media-explorer / inline-size;
   --accent: var(--accent-2);
   --accent-dim: var(--accent-2-dim);
   --accent-border: var(--accent-2-border);
@@ -19,27 +20,9 @@
   position: relative;
 }
 
-.media-success-toast {
-  position: absolute;
-  z-index: 20;
-  left: 50%;
-  bottom: 14px;
-  transform: translateX(-50%);
-  max-width: min(480px, calc(100% - 28px));
-  padding: 9px 14px;
-  border: 1px solid color-mix(in srgb, var(--success, #4caf78) 48%, var(--border));
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--success, #4caf78) 15%, var(--bg1));
-  color: var(--text);
-  box-shadow: var(--shadow-md);
-  font-size: 12px;
-  font-weight: 600;
-  pointer-events: none;
-}
-
 .media-toolbar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
   gap: 6px;
   padding: 5px 10px;
@@ -114,7 +97,7 @@
   color: var(--control-text-muted);
   transition: background 0.12s, border-color 0.12s, color 0.12s, box-shadow 0.12s;
   min-width: 140px;
-  width: min(280px, 28vw);
+  width: clamp(140px, 35cqi, 240px);
 }
 
 .media-search-wrap:hover {
@@ -185,24 +168,6 @@
 
 .media-search-clear:hover {
   background: var(--accent-hover);
-}
-
-.media-import-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-}
-
-.media-import-btn:hover:not(:disabled) {
-  background: var(--control-bg-hover);
-  color: var(--accent);
-  border-color: var(--accent);
-}
-
-.media-btn-icon {
-  width: 14px;
-  height: 14px;
 }
 
 .media-list {
@@ -459,6 +424,11 @@
   color: var(--text-secondary);
   font-family: inherit;
 }
+.media-usage-cell {
+  border: 0; padding: 0; background: transparent; color: inherit; font: inherit;
+  cursor: pointer; text-align: left; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.media-usage-cell:hover { color: var(--accent-text); text-decoration: underline; }
 
 .media-col--size {
   text-align: left;
@@ -780,87 +750,44 @@
   background: var(--bg0);
 }
 
-.media-tool-result {
-  position: fixed;
-  right: 18px;
-  bottom: 58px;
-  z-index: 10020;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: min(520px, calc(100vw - 36px));
-  padding: 12px;
-  border-radius: 7px;
-  border: 0.5px solid color-mix(in srgb, var(--success) 35%, transparent);
-  background: color-mix(in srgb, var(--bg1) 82%, var(--success));
-  color: var(--text);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-.btn.media-tool-result-close {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-}
-
-.media-tool-result-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding-right: 24px;
-}
-
-.media-tool-result-copy small {
-  color: var(--text-secondary);
-}
-
-/* Pills scrollables dans la colonne gauche */
-.media-toolbar .media-filter-pills {
-  min-width: 0;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.media-toolbar .media-filter-pills::-webkit-scrollbar { display: none; }
-
-/* Boutons droite alignés à droite */
 .me-toolbar-right {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  justify-content: flex-end;
+  justify-self: end;
+  min-height: 30px;
 }
 
-/* Recherche centrée : largeur fixe */
-.media-toolbar .media-search-wrap {
-  width: 240px;
+.media-import-actions,
+.media-create-audio-actions {
+  margin-inline-start: 3px;
+  padding-inline-start: 6px;
 }
 
-.me-toolbar-right .media-import-btn {
-  flex-shrink: 0;
-  padding: 0 8px;
-  min-width: 28px;
-  justify-content: center;
+/* Le survol reste détecté par l’enveloppe de l’infobulle. */
+.media-create-audio-actions .icon-action-button:disabled {
+  pointer-events: none;
+}
+
+.media-create-audio-actions .tooltip-wrap:has(.icon-action-button:disabled) {
+  cursor: not-allowed;
 }
 
 .media-explorer .media-list.is-grid {
   padding: 8px 20px 120px;
 }
 
-@media (max-width: 980px) {
-  .media-toolbar .media-search-wrap {
-    width: 180px;
-    min-width: 140px;
+@container media-explorer (max-width: 430px) {
+  .media-toolbar {
+    grid-template-columns: minmax(0, 1fr) max-content;
   }
-}
 
-@media (max-width: 700px) {
+  .media-toolbar .media-filter-pills {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
   .media-toolbar .media-search-wrap {
-    width: 140px;
-    min-width: 110px;
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
   }
 }
 
@@ -977,3 +904,19 @@
   color: var(--text-secondary);
   font-size: 11px;
 }
+.media-rename-dialog {
+  padding: 20px;
+}
+.media-rename-dialog label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Marque de montage reprise du panneau de l atelier. */
+.media-explorer .media-recipe-badge {
+  position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
+  display: flex; align-items: center; justify-content: center; border-radius: 3px;
+  background: var(--accent-2-dim); color: var(--accent-2-text); border: .5px solid var(--accent-2-border);
+}
+.media-explorer .media-recipe-badge svg { width: 10px; height: 10px; }

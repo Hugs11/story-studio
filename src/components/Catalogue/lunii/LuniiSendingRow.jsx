@@ -7,7 +7,7 @@ import { CircleCheck, Loader2, Speaker } from '../../icons/LucideLocal.jsx';
 export function LuniiSendingRow({ story }) {
   const { t, line } = useCatalogueTranslation();
   const cover = useDisplayableCover(sendCoverAddress(story));
-  const done = story.step === 'done';
+  const done = ['done', 'updated'].includes(story.step);
   const active = ACTIVE_STEPS.includes(story.step);
   const stepLabel = line({ key: sendStepKey(story.step), params: { percent: story.progress } });
   return <div className={`lunii-story is-sending ${done ? 'is-sent' : ''}`} role="row" aria-busy={!done || undefined}>

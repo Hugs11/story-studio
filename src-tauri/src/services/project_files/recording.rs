@@ -1,26 +1,71 @@
+use super::project_storage::is_windows_device_stem;
 use crate::support::user_message;
 use crate::support::user_message::codes;
 use std::ffi::OsStr;
-use std::fs;
-use std::io::{ErrorKind, Write};
 use std::path::Path;
 
-use super::audio::unique_audio_assembly_path;
-use super::media_output_dir;
-use crate::support::paths::path_for_frontend;
+// Prise micro journalisée : stockage durable, nettoyage et finalisation en FLAC,
+// récupération au lancement et sort d'une prise publiée.
+mod denoise;
+pub(crate) mod finalize;
+pub(crate) mod journal;
+mod recover;
+mod resample;
+pub(crate) mod take;
 
-pub(super) const MAX_RECORDING_BYTES: usize = 100 * 1024 * 1024;
+pub(crate) use denoise::Denoise;
+#[cfg(test)]
+pub(crate) use finalize::Identity;
+pub(crate) use journal::RecordingJournal;
+pub(crate) use recover::{recording_dirs_under, recover_orphan_recordings, RecoveryReport};
+pub(crate) use take::{discard_take, move_take, rename_take};
+
+/// Suffixe du FLAC publié à l'arrêt, tant qu'il n'a pas reçu son nom (aperçu).
+const PREVIEW_SUFFIX: &str = ".apercu.flac";
+
+/// Nom provisoire, caché et reconnaissable, de la prise qu'on écoute avant de la nommer.
+pub(crate) fn preview_take_name() -> String {
+    format!(
+        "{}{}{PREVIEW_SUFFIX}",
+        crate::support::temp::RECORDING_JOURNAL_PREFIX,
+        uuid::Uuid::new_v4()
+    )
+}
+
+pub(crate) fn is_preview_take_name(name: &str) -> bool {
+    name.starts_with(crate::support::temp::RECORDING_JOURNAL_PREFIX)
+        && name.ends_with(PREVIEW_SUFFIX)
+}
+
+/// Fichiers de travail d'une prise (journal, FLAC en cours, aperçu) : jamais des médias.
+pub(crate) fn is_take_work_name(name: &str) -> bool {
+    name.starts_with(crate::support::temp::RECORDING_JOURNAL_PREFIX)
+}
+
 const MAX_RECORDING_FILENAME_CHARS: usize = 180;
-const RECORDING_NAME_ATTEMPTS: usize = 8;
 
-pub(super) fn validate_recording_filename(filename: &str) -> Result<&str, String> {
+/// Nom d'une prise : même règles pour tout nom d'enregistrement, mais toujours un FLAC.
+pub(super) fn validate_take_filename(filename: &str) -> Result<&str, String> {
+    validate_filename_with_extensions(filename, &["flac"])
+}
+
+fn validate_filename_with_extensions<'a>(
+    filename: &'a str,
+    allowed_extensions: &[&str],
+) -> Result<&'a str, String> {
     let path = Path::new(filename);
     let file_name = path.file_name().and_then(OsStr::to_str).ok_or_else(|| {
         user_message::UserMessage::new(codes::FILES_INVALID_RECORDING_NAME)
             .with_detail("Nom d'enregistrement invalide.".to_string())
             .into_transport()
     })?;
-    if file_name != filename || file_name.trim().is_empty() {
+    // Win32 reconnaît aussi les noms de périphérique suivis d'espaces ou de points.
+    let stem = file_name
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim_end_matches(' ');
+    if file_name != filename || file_name.trim().is_empty() || is_windows_device_stem(stem) {
         return Err(
             user_message::UserMessage::new(codes::FILES_INVALID_RECORDING_NAME)
                 .with_detail("Nom d'enregistrement invalide.".to_string())
@@ -55,7 +100,10 @@ pub(super) fn validate_recording_filename(filename: &str) -> Result<&str, String
         .extension()
         .and_then(OsStr::to_str)
         .map(|value| value.to_ascii_lowercase());
-    if !matches!(extension.as_deref(), Some("webm" | "wav")) {
+    if !extension
+        .as_deref()
+        .is_some_and(|value| allowed_extensions.contains(&value))
+    {
         return Err(
             user_message::UserMessage::new(codes::FILES_RECORDING_EXTENSION_NOT_SUPPORTED)
                 .with_detail("Extension d'enregistrement non prise en charge.".to_string())
@@ -65,116 +113,43 @@ pub(super) fn validate_recording_filename(filename: &str) -> Result<&str, String
     Ok(file_name)
 }
 
-pub(crate) fn save_recording(
-    workspace_dir: Option<&str>,
-    filename: &str,
-    data: &[u8],
-    project_destination: Option<&crate::services::project_files::ProjectMediaDestination>,
-) -> Result<String, String> {
-    if data.is_empty() {
-        return Err(user_message::UserMessage::new(codes::FILES_EMPTY_RECORDING)
-            .with_detail("Enregistrement vide.".to_string())
-            .into_transport());
-    }
-    if data.len() > MAX_RECORDING_BYTES {
-        return Err({
-            let _msg_max_recording_bytes_1024_1024 =
-                (MAX_RECORDING_BYTES / 1024 / 1024).to_string();
-            user_message::UserMessage::new(
-                codes::AUDIO_RECORDING_SIZE_LIMIT,
-            )
-                .param(
-                    "maxRecordingMb",
-                    user_message::transport_param(
-                        _msg_max_recording_bytes_1024_1024.clone(),
-                    ),
-                )
-                .with_detail(format!(
-                    "Enregistrement trop volumineux (maximum {_msg_max_recording_bytes_1024_1024} Mo).",
-                    _msg_max_recording_bytes_1024_1024 = user_message::transport_detail(
-                        &_msg_max_recording_bytes_1024_1024
-                    )
-                ))
-                .into_transport()
-        });
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::support::user_message::MessageTransportAssertions as _;
+
+    #[test]
+    fn refuses_windows_device_names_as_takes_on_every_platform() {
+        let stems = ["CoN", "prN", "AuX", "nUl"]
+            .map(String::from)
+            .into_iter()
+            .chain((1..=9).map(|digit| format!("cOM{digit}")))
+            .chain((1..=9).map(|digit| format!("Lpt{digit}")));
+        for stem in stems {
+            for suffix in [
+                "",
+                " ",
+                "... ",
+                ".flac",
+                " .FLAC",
+                "..flac",
+                ".prise.flac",
+                ".flac .",
+            ] {
+                let filename = format!("{stem}{suffix}");
+                let error = validate_take_filename(&filename).unwrap_err();
+                assert!(
+                    error.contains_any_code(&[codes::FILES_INVALID_RECORDING_NAME]),
+                    "{filename:?}"
+                );
+            }
+        }
     }
 
-    let file_name = validate_recording_filename(filename)?;
-    let recordings_dir = media_output_dir(
-        workspace_dir,
-        "enregistrements",
-        project_destination,
-        codes::AUDIO_RECORDING_WORKSPACE_REQUIRED_TRANSPORT,
-    )?;
-    fs::create_dir_all(&recordings_dir).map_err(|e| {
-        let _msg_error = (e).to_string();
-        user_message::UserMessage::new(codes::AUDIO_RECORDING_FOLDER_CREATE_FAILED)
-            .param("error", user_message::transport_param(_msg_error.clone()))
-            .with_detail(format!(
-                "Impossible de creer le dossier d'enregistrements : {_msg_error}",
-                _msg_error = user_message::transport_detail(&_msg_error)
-            ))
-            .into_transport()
-    })?;
-    // Une prise existante n'est jamais remplacée : le nom libre vient de la
-    // même réservation que les outils d'assemblage, et la création exclusive
-    // (`create_new`) garantit qu'aucun fichier apparu entre-temps n'est écrasé.
-    let mut last_error = None;
-    for _ in 0..RECORDING_NAME_ATTEMPTS {
-        let file_path = unique_audio_assembly_path(&recordings_dir, file_name)?;
-        let mut file = match fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&file_path)
-        {
-            Ok(file) => file,
-            Err(error) if error.kind() == ErrorKind::AlreadyExists => {
-                last_error = Some(error);
-                continue;
-            }
-            Err(error) => {
-                return Err({
-                    let _msg_error = (error).to_string();
-                    user_message::UserMessage::new(codes::AUDIO_RECORDING_SAVE_FAILED)
-                        .param("error", user_message::transport_param(_msg_error.clone()))
-                        .with_detail(format!(
-                            "Impossible de sauvegarder l'enregistrement : {_msg_error}",
-                            _msg_error = user_message::transport_detail(&_msg_error)
-                        ))
-                        .into_transport()
-                })
-            }
-        };
-        if let Err(error) = file.write_all(data).and_then(|()| file.sync_all()) {
-            drop(file);
-            let _ = fs::remove_file(&file_path);
-            return Err({
-                let _msg_error = (error).to_string();
-                user_message::UserMessage::new(codes::AUDIO_RECORDING_SAVE_FAILED)
-                    .param("error", user_message::transport_param(_msg_error.clone()))
-                    .with_detail(format!(
-                        "Impossible de sauvegarder l'enregistrement : {_msg_error}",
-                        _msg_error = user_message::transport_detail(&_msg_error)
-                    ))
-                    .into_transport()
-            });
+    #[test]
+    fn accepts_take_names_that_only_resemble_windows_device_names() {
+        for name in ["conteur.flac", "prise.con.flac", "COM0.flac", "LPT10.flac"] {
+            assert_eq!(validate_take_filename(name), Ok(name));
         }
-        return Ok(path_for_frontend(&file_path));
     }
-    Err({
-        let recording_name_error = (last_error
-            .map(|error| error.to_string())
-            .unwrap_or_default())
-        .to_string();
-        user_message::UserMessage::new(codes::AUDIO_RECORDING_NAME_EXHAUSTED)
-            .param(
-                "directory",
-                user_message::transport_param(recording_name_error.clone()),
-            )
-            .with_detail(format!(
-                "Impossible de trouver un nom libre pour l'enregistrement : {recording_name_error}",
-                recording_name_error = user_message::transport_detail(&recording_name_error)
-            ))
-            .into_transport()
-    })
 }

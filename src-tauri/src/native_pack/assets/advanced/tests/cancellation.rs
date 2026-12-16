@@ -48,6 +48,7 @@ fn cancellation_between_conversions_skips_queued_tasks() {
             &bindings,
             &scratch.workspace(),
             &ffmpeg,
+            &crate::native_pack::assets::sound_facts::test_context(),
             Some(&cancel),
             &mut |_| {},
         );
@@ -81,16 +82,17 @@ fn absent_and_inactive_cancellation_preserve_media_bytes_and_reports() {
     bindings.push(binding("tone.wav", &wav));
     let cancel = AtomicBool::new(false);
     for storyteller in [false, true] {
-        let prepare_with = |root: &Path, signal| {
+        let prepare_with = |root: &Path, signal: Option<&AtomicBool>| {
             prepare_assets(
                 &document,
                 &bindings,
                 root,
                 &ffmpeg,
+                &crate::native_pack::assets::sound_facts::test_context(),
                 &AdvancedAudioOptions::default(),
                 DEFAULT_TOOL_DEADLINE,
                 storyteller,
-                signal,
+                &|| signal.is_some_and(|signal| signal.load(Ordering::SeqCst)),
                 &mut |_| {},
             )
             .unwrap()
@@ -124,6 +126,7 @@ fn cancelled_preparation_does_not_open_a_workspace() {
         &bindings,
         &scratch.workspace(),
         Path::new("unused-ffmpeg"),
+        &crate::native_pack::assets::sound_facts::test_context(),
         Some(&AtomicBool::new(true)),
         &mut |_| panic!("aucune conversion attendue"),
     );

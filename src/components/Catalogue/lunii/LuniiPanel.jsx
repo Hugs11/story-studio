@@ -13,6 +13,7 @@ import { PanelLeftOpen } from '../../icons/LucideLocal.jsx';
 import { LuniiPanelHeader } from './LuniiPanelHeader.jsx';
 import { LuniiStoryRow } from './LuniiStoryRow.jsx';
 import { LuniiBanner } from './LuniiBanner.jsx';
+import { LuniiQuarantineLine } from './LuniiQuarantineLine.jsx';
 import { LuniiEmptyState } from './LuniiEmptyState.jsx';
 import './LuniiPanel.css';
 import { Tooltip } from '../../common/Tooltip.jsx';
@@ -52,9 +53,10 @@ export function LuniiPanel({ lunii, onSelect, onDeviceChange, dnd = null, width 
   const collapsed = lunii.luniiPanelCollapsed;
   const collapsedWaiting = collapsed ? devices.reduce((sum, d) => sum + queuedCount(lunii.luniiQueue?.[d.id]), 0) : 0;
   const panelWidth = Math.max(LUNII_PANEL_WIDTH.min, width.value);
-  const empty = ['detected', 'opening', 'unsupported', 'ejected', 'disconnected'].includes(device.state);
+  const empty = ['detected', 'opening', 'ejected', 'disconnected'].includes(device.state);
   const bannerSet = new Set(Array.isArray(device.banner) ? device.banner : device.banner ? [device.banner] : []);
-  const banners = ['damagedTruncated', 'damagedMissingStories', 'damaged', 'resume', 'readOnly', 'orphans'].filter(kind => bannerSet.has(kind));
+  if (device.replacementPending || device.state === 'replacementPending') bannerSet.add('replacementPending');
+  const banners = ['replacementPending', 'damagedTruncated', 'damagedMissingStories', 'damaged', 'resume', 'readOnly', 'orphans'].filter(kind => bannerSet.has(kind));
   const readOnlyReason = writeReason(device, t);
   const ids = lunii.selection.side === 'lunii' ? lunii.selection.ids : [];
   const select = (key, event) => { const next = luniiSelection(rows, ids, key, event, anchor.current ?? key); if (!event?.shiftKey) anchor.current = key; onSelect(next); };
@@ -90,6 +92,7 @@ export function LuniiPanel({ lunii, onSelect, onDeviceChange, dnd = null, width 
           <LuniiPanelHeader key={device.id} gestures={lunii.gestures} device={device} gauge={overHere} onCollapse={() => { lunii.store.collapse(true); requestAnimationFrame(() => document.getElementById('lunii-panel-expand')?.focus()); }} onEject={() => void (lunii.gestures?.eject ? lunii.gestures.eject(device) : lunii.store.eject(device.id))} onCancelEject={() => lunii.store.cancelEjectWait?.(device.id)} queue={{ count: queuedCount(waiting), marks: queuedDeviceMarks(waiting), onCancel: cancelQueued, report: queueReports({ [device.id]: waiting }).length > 0 }} />
           <div className={reorder?.deviceId === device.id ? 'lunii-scroll is-reordering' : 'lunii-scroll'} data-lunii-drop="scroll" data-device-id={device.id}>{empty ? <LuniiEmptyState state={device.state} busy={device.busy} onOpen={() => void lunii.store.inspect(device.id, true)} /> : <>
             {banners.map(kind => <LuniiBanner key={kind} kind={kind} device={device} gestures={lunii.gestures} marks={marks} repairWaiting={repairPending(waiting)} />)}
+            <LuniiQuarantineLine device={device} gestures={lunii.gestures} />
             {shownRows.length ? <div className={`lunii-stories ${device.state === 'damaged' ? 'is-damaged' : ''}`} role="grid" aria-label={t('catalogue:lunii.panel')} aria-multiselectable="true">
               {shownRows.map(story => story.queued ? <LuniiQueuedRow key={story.key} story={story} onCancel={cancelQueued} /> : story.sending ? <LuniiSendingRow key={story.key} story={story} /> : <LuniiStoryRow key={story.key} story={story} queued={marks.get(story.key)} onCancelQueued={cancelQueued} disabledReason={readOnlyReason} selected={lunii.selection.side === 'lunii' && lunii.selection.ids.includes(story.key)} device={device} gestures={lunii.gestures} onSelect={event => select(story.key, event)}
                 dragging={reorder?.keys.includes(story.key)} insertion={dnd?.insertion === story.key || (overHere?.rowKey === story.key)} />)}

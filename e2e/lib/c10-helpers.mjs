@@ -81,27 +81,40 @@ export async function contextAction(page, field, name) {
   // le graphe, le geste Rust. Attendre ces IPC avant de lire/enregistrer.
 }
 
-export async function editAudio(page, field, { fade = 'in', cancel = false, restore = false } = {}) {
-  await field.getByRole('button', { name: 'Éditer l’audio', exact: true }).click();
-  const modal = page.locator('.audio-editor-modal');
-  await modal.waitFor();
-  await until(page, 'forme d’onde chargée', async () => !await modal.locator('.audio-editor-zoom-slider').isDisabled());
-  if (restore) await settledGesture(page, () => modal.getByRole('button', { name: 'Restaurer l’original', exact: true }).click());
-  else {
-    await modal.locator('.audio-editor-fade-chip').nth(fade === 'in' ? 0 : 1).click();
-    const popover = page.locator('.audio-editor-fade-popover');
-    const slider = popover.locator('input[type="range"]');
-    await slider.focus();
-    await page.keyboard.press('Home');
-    for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowRight');
-    await popover.getByRole('button', { name: 'OK', exact: true }).click();
-    const apply = modal.getByRole('button', { name: 'Valider les modifications', exact: true });
-    await apply.waitFor({ timeout: 60_000 });
-    await until(page, 'aperçu prêt à valider', async () => !await apply.isDisabled(), 60_000);
-    await settledGesture(page, () => modal.getByRole('button', { name: cancel ? 'Annuler' : 'Valider les modifications', exact: true }).click());
+export async function editAudio(page, field, { fade = 'in', cancel = false, restore = false, scope = 'single' } = {}) {
+  if (restore) {
+    await field.click({ button: 'right' });
+    // La disponibilite de l'original est interrogee a l'ouverture du menu.
+    await page.locator('.ctx-menu').getByRole('menuitem', { name: 'Restaurer l’original', exact: true }).waitFor();
+    await settledGesture(page, () => page.locator('.ctx-menu').getByRole('menuitem', { name: 'Restaurer l’original', exact: true }).click());
+    return;
   }
+  await field.getByRole('button', { name: 'Éditer l’audio', exact: true }).click();
+  const modal = page.locator('.audio-workshop');
+  await modal.waitFor();
+  const wave = modal.locator('.aw-tl-wave');
+  await wave.waitFor();
+  await until(page, 'montage chargé', async () => !await modal.locator('.tl-sec .aw-wave-note').count(), 60_000);
+  // Le premier bloc occupe la première piste ; clic dans son corps, hors de la ligne de gain.
+  await wave.click({ position: { x: 30, y: 42 } });
+  const fadeButton = modal.getByRole('button', { name: fade === 'in' ? 'Fondu d’entrée' : 'Fondu de sortie', exact: true });
+  await until(page, 'bloc sélectionné', async () => !await fadeButton.isDisabled());
+  await fadeButton.click();
+  const name = { single: 'Valider', here: 'Seulement ici', all: /^Mettre à jour les \d+ endroits$/ }[scope];
+  const footer = modal.locator('footer');
+  const apply = footer.getByRole('button', { name, exact: true });
+  if (!await apply.count()) {
+    const buttons = await footer.getByRole('button').allTextContents();
+    const error = new Error(`editAudio scope=${scope} : bouton attendu ${name} absent ; boutons du pied présents : ${buttons.map(text => text.trim()).join(' | ')}`);
+    error.name = 'EditAudioScopeError';
+    throw error;
+  }
+  await until(page, 'montage prêt à valider', async () => !await apply.isDisabled(), 60_000);
+  if (cancel) {
+    await modal.getByRole('button', { name: 'Fermer', exact: true }).click();
+    await modal.getByRole('button', { name: 'Fermer quand même', exact: true }).click();
+  } else await settledGesture(page, () => apply.click());
   await modal.waitFor({ state: 'hidden', timeout: 60_000 });
-  // onConfirm ferme la modale avant la fin du onPick asynchrone du champ.
 }
 
 export function sessionSnapshots() {

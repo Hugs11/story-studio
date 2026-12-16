@@ -56,9 +56,7 @@ test('la barre du graphe ne montre aucune action sans objet', () => {
   for (const treeAction of TREE_ONLY) {
     assert.ok(!offered.includes(treeAction), `${treeAction} n'a pas d'objet sur un graphe`);
   }
-  // Ce qu'elle offre à la place de l'import d'histoires : l'entrée dans la
-  // bibliothèque, seule forme d'import qui ait un sens sans arbre.
-  assert.ok(offered.includes(MEDIA_TOOL_ACTIONS.IMPORT_MEDIA));
+  assert.ok(!offered.includes(MEDIA_TOOL_ACTIONS.IMPORT_MEDIA));
 });
 
 test('la barre de l’arbre garde exactement ses actions propres', () => {
@@ -72,10 +70,32 @@ test('la barre de l’arbre garde exactement ses actions propres', () => {
     MEDIA_TOOL_ACTIONS.GENERATE_TTS,
     MEDIA_TOOL_ACTIONS.SIMULATOR,
   ]);
-  // L'entrée en bibliothèque reste propre au graphe : côté Libre, la
-  // médiathèque porte déjà ce même import, et l'offrir deux fois dans la même
-  // colonne serait une duplication, comme pour la Fiche du pack.
   assert.ok(!mediaToolActionIds(WORKSPACE_MODE_HIERARCHICAL).includes(MEDIA_TOOL_ACTIONS.IMPORT_MEDIA));
+});
+
+test('la barre des Médias sépare les imports du micro et de la voix', () => {
+  const directory = new URL('../src/components/MediaExplorer/', import.meta.url);
+  const toolbar = readFileSync(new URL('MediaExplorerActions.jsx', directory), 'utf8');
+  const audio = readFileSync(new URL('MediaExplorerAudioActions.jsx', directory), 'utf8');
+  const tools = (source) => [...source.matchAll(/data-media-tool=\{MEDIA_TOOL_ACTIONS\.(\w+)\}/g)]
+    .map(([, action]) => MEDIA_TOOL_ACTIONS[action]);
+
+  assert.deepEqual(tools(toolbar), ['import-media', 'import-media-folder']);
+  assert.deepEqual(tools(audio), ['record', 'generate-tts']);
+  assert.match(toolbar, /<IconActionGroup className="media-import-actions">[\s\S]*?<\/IconActionGroup>\s*<MediaExplorerAudioActions/);
+  assert.match(audio, /<IconActionGroup className="media-create-audio-actions">[\s\S]*?Icon=\{Mic\}[\s\S]*?Icon=\{Speech\}[\s\S]*?<\/IconActionGroup>/);
+});
+
+test('une prise depuis les Médias alimente le catalogue et la sélection sans créer d’histoire', () => {
+  const directory = new URL('../src/components/MediaExplorer/', import.meta.url);
+  const explorer = readFileSync(new URL('MediaExplorerImpl.jsx', directory), 'utf8');
+  const toolbar = readFileSync(new URL('MediaExplorerActions.jsx', directory), 'utf8');
+  const audio = readFileSync(new URL('MediaExplorerAudioActions.jsx', directory), 'utf8');
+
+  assert.match(explorer, /<MediaExplorerActions\s[^>]*onRecordingSaved=\{handleRecordingSaved\}/);
+  assert.match(toolbar, /<MediaExplorerAudioActions\s[^>]*onRecordingSaved=\{onRecordingSaved\}/);
+  assert.match(audio, /<RecordModal\s[^>]*?onSaved=\{\(path\) => \{\s*onRecordingSaved\(path\);\s*closeAudioTool\(\);\s*\}\}/);
+  assert.match(explorer, /function handleRecordingSaved\(path\) \{\s*onMediaCreated\?\.\(path, \{ projectEpoch \}\);\s*setCreationNotice\(null\);\s*setPendingSelectPaths\(\[path\]\);\s*\}/);
 });
 
 // L'écoute occupe la même rangée et prend la même forme des deux côtés : une

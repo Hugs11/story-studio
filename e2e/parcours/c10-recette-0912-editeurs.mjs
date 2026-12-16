@@ -317,14 +317,14 @@ async function audioCopy(ctx, app, audio, mode) {
   writeFileSync(join(ctx.dir(`44-preuves-${mode}`), 'avant.json'), JSON.stringify({
     shared, firstHash, project: json(fixture.path), library: await page.locator('[data-media-id]').allInnerTexts(),
   }, null, 2));
-  await editAudio(page, field(), { fade: 'out', cancel: true });
+  await editAudio(page, field(), { fade: 'out', cancel: true, scope: 'here' });
   must(hash(firstPath) === firstHash, 'Annuler une retouche ne change pas le fichier partagé');
-  await editAudio(page, field(), { fade: 'out' });
+  await editAudio(page, field(), { fade: 'out', scope: 'here' });
   await save(page, fixture.path);
   const edited = await paths();
   writeFileSync(join(ctx.dir(`44-preuves-${mode}`), 'apres.json'), JSON.stringify({
     shared, edited, hashes: edited.map(hash), firstHash, project: json(fixture.path),
-    apply: app.events.ipc().filter(entry => entry.cmd === 'apply_audio_edit'),
+    publish: app.events.ipc().filter(entry => entry.cmd === 'audio_workshop_publish'),
   }, null, 2));
   must(edited[0] === firstPath && edited[1] !== firstPath, 'La copie reçoit un nouveau chemin');
   must(hash(edited[0]) === firstHash && hash(edited[1]) !== firstHash, 'Original intact, copie effectivement retouchée');

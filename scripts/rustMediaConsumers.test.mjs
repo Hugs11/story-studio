@@ -11,7 +11,7 @@ import { presentCheckerReport } from '../src/i18n/checkerMessages.js';
 import { presentImportWarning } from '../src/i18n/importWarnings.js';
 const { useXttsJobs } = await import('../src/hooks/useXttsJobs.js');
 const { useCommunityPackChecker } = await import('../src/components/CommunityPackChecker/useCommunityPackChecker.js');
-const { formatTechnicalLog, formatReadableReport, formatHtmlReport, formatDiagnosticJson } = await import('../src/components/CommunityPackChecker/communityPackExports.js');
+const { formatTechnicalLog, formatHtmlReport, formatDiagnosticJson } = await import('../src/components/CommunityPackChecker/communityPackExports.js');
 const resources = createTestI18n().options.resources;
 i18next.init({ lng: 'fr', resources, initAsync: false, keySeparator: false, interpolation: { escapeValue: false } });
 const envelope = { code: 'FILES_INVALID_LEVEL_MEASUREMENT', params: {}, detail: 'mesure de niveau invalide' };
@@ -23,12 +23,11 @@ const surfaces = [
   'src/hooks/useImportSession.js', 'src/store/projectIO.js', 'src/store/mediaLibrary.js',
   'src/store/advancedExamples/media.js', 'src/utils/youtubeErrors.js',
   'src/tabs/OptionsTab/AiImagesSection.jsx', 'src/tabs/OptionsTab/YoutubeSection.jsx',
-  'src/tabs/OptionsTab/usePiperVoiceOptions.js', 'src/tabs/OptionsTab/useXttsVoiceOptions.js',
-  'src/components/AudioEditorModal/AudioEditorModal.jsx', 'src/components/MediaExplorer/MediaExplorerImpl.jsx',
+  'src/tabs/OptionsTab/usePiperVoiceOptions.js', 'src/tabs/OptionsTab/useXttsVoiceOptions.js', 'src/components/MediaExplorer/MediaExplorerImpl.jsx',
   'src/components/GenerateVoiceModal/GenerateVoiceModal.jsx', 'src/components/PodcastImport/PodcastImportFunnel.jsx',
   'src/components/PodcastImport/PodcastImportModal.jsx', 'src/components/SDGenerateModal/SDGenerateModal.jsx',
   'src/components/YoutubeImport/YoutubeImportFunnel.jsx', 'src/components/RecordModal/RecordModal.jsx',
-  'src/components/AudioAssemblyModal/AudioAssemblyModal.jsx', 'src/components/AudioSplitterModal/AudioSplitterModal.jsx',
+  'src/components/AudioWorkshop/workshopErrors.js',
   'src/components/AggregatePacks/AggregatePacksFunnel.jsx', 'src/components/CommunityPackChecker/useCommunityPackChecker.js',
 ];
 function visit(node, fn) {
@@ -57,7 +56,7 @@ for (const language of ['fr', 'en', 'it']) {
           assert.equal(presentStoredError(stored), expected, `${path}: ${variable}`);
           checked++;
         }
-        if (node.type === 'CallExpression' && node.callee.name === 'showErrorDialog') {
+        if (node.type === 'CallExpression' && ['showErrorDialog', 'setOperationNotice'].includes(node.callee.name)) {
           const message = node.arguments[0]?.properties?.find((property) => property.key?.name === 'message')?.value;
           if (message?.type === 'Identifier') {
             const retained = new Function(message.name, `return (${source.slice(message.start, message.end)});`)(envelope);
@@ -111,7 +110,7 @@ for (const language of ['fr', 'en', 'it']) {
     assert.equal(shown.issues[0].code, report.issues[0].code);
     assert.deepEqual(shown.technicalLog, [expected, raw]);
     assert.deepEqual(report.technicalLog, [envelope, raw], 'presentation never mutates stored values');
-    for (const render of [formatTechnicalLog, formatReadableReport, formatHtmlReport, formatDiagnosticJson]) {
+    for (const render of [formatTechnicalLog, formatHtmlReport, formatDiagnosticJson]) {
       const output = render(report);
       assert.ok(output.includes(expected), render.name);
       assert.ok(!output.includes('{"code"'), render.name);

@@ -1,14 +1,14 @@
 // Tri des médias de session à la promotion « Enregistrer comme projet ».
 //
-// À la promotion d'une session éphémère, seuls les médias référencés par les
-// nœuds sont transférés vers le workspace (`transferProjectFilesToProject`),
-// puis le dossier de session est supprimé. Les fichiers présents uniquement
-// dans la bibliothèque (`mediaLibraryPaths`) — variantes IA non retenues,
-// imports non affectés — seraient perdus. Ce module (logique pure, testée dans
+// À la promotion d'une session éphémère, les médias référencés par le projet
+// et ses recettes sont transférés vers le workspace (`transferProjectFilesToProject`).
+// Les fichiers de session présents seulement dans la bibliothèque ou les tags
+// passent par le tri avant le nettoyage du dossier. Ce module (logique pure, testée dans
 // scripts/sessionMediaTriage.test.mjs) détecte ces orphelins et applique le
 // choix de l'utilisateur ; la copie disque reste côté appelant.
 
 import { basename, isPathInside, pathKey } from '../utils/fileUtils.js';
+import { audioRecipePaths, audioRecipeProductPaths, dropAudioRecipes, hasOpaqueAudioRecipes, mapAudioRecipePaths, recipeProtectedSources } from './audioRecipes.js';
 import { walkProjectMediaReferences } from './projectModel/index.js';
 
 /**
@@ -18,12 +18,18 @@ import { walkProjectMediaReferences } from './projectModel/index.js';
  * chemins déjà copiés par le transfert : ils ne sont pas orphelins, seulement
  * à re-pointer. Retourne des `{ path, filename }` dédupliqués.
  */
-export function collectSessionOnlyMedia({ project, mediaLibraryPaths, mediaTags = null, sessionDir, excludeKeys = null }) {
-  if (!pathKey(sessionDir)) return [];
+export function collectSessionOnlyMedia({ project, mediaLibraryPaths, mediaTags = null, audioRecipes, sessionDir, excludeKeys = null }) {
+  if (!pathKey(sessionDir) || hasOpaqueAudioRecipes(audioRecipes)) return [];
 
   const referenced = new Set();
   for (const ref of walkProjectMediaReferences(project)) {
     referenced.add(pathKey(ref.path));
+  }
+  // Un produit de montage appartient à sa recette : jamais présenté au tri, donc
+  // « Tout abandonner » ne peut pas le retirer de la bibliothèque ni du disque.
+  for (const product of audioRecipeProductPaths(audioRecipes)) referenced.add(pathKey(product));
+  for (const source of recipeProtectedSources(audioRecipes, audioRecipeProductPaths(audioRecipes))) {
+    referenced.add(pathKey(source));
   }
 
   const seen = new Set();
@@ -50,11 +56,12 @@ export function collectSessionOnlyMedia({ project, mediaLibraryPaths, mediaTags 
  * liaison média du mode Avancé y figure au même titre qu'une référence d'arbre.
  * L'existence sur disque est vérifiée par l'appelant : ce module reste pur.
  */
-export function collectSessionBoundReferences({ project, sessionDir }) {
+export function collectSessionBoundReferences({ project, sessionDir, audioRecipes }) {
   if (!pathKey(sessionDir)) return [];
   const seen = new Set();
   const bound = [];
-  for (const ref of walkProjectMediaReferences(project)) {
+  const recipeRefs = audioRecipePaths(audioRecipes).map((path) => ({ path, label: basename(path) }));
+  for (const ref of [...walkProjectMediaReferences(project), ...recipeRefs]) {
     const key = pathKey(ref.path);
     if (seen.has(key)) continue;
     seen.add(key);
@@ -70,7 +77,7 @@ export function collectSessionBoundReferences({ project, sessionDir }) {
  * - `droppedPaths` : chemins abandonnés (retirés de la bibliothèque, tags perdus).
  * Les entrées non concernées sont conservées telles quelles.
  */
-export function applySessionMediaTriage({ mediaLibraryPaths, mediaTags, replacements, droppedPaths }) {
+export function applySessionMediaTriage({ mediaLibraryPaths, mediaTags, audioRecipes, replacements, droppedPaths }) {
   const dropped = new Set((droppedPaths ?? []).map((path) => pathKey(path)));
   const replaceByKey = replacements instanceof Map ? replacements : new Map();
 
@@ -101,5 +108,9 @@ export function applySessionMediaTriage({ mediaLibraryPaths, mediaTags, replacem
     }
   }
 
-  return { mediaLibraryPaths: nextPaths, mediaTags: nextTags };
+  const nextRecipes = mapAudioRecipePaths(
+    dropAudioRecipes(audioRecipes, dropped),
+    (path) => replaceByKey.get(pathKey(path)) ?? path,
+  );
+  return { mediaLibraryPaths: nextPaths, mediaTags: nextTags, audioRecipes: nextRecipes };
 }

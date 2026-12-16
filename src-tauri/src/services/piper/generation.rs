@@ -1,7 +1,9 @@
 //! Génération de voix Piper : provisionne (idempotent) puis exécute Piper
 //! avec le texte sur **stdin** (jamais d'interpolation shell), produit un WAV
-//! puis le convertit en MP3 conforme via ffmpeg embarqué. Sortie bornée à
-//! `voix-generees/` du projet/workspace.
+//! puis le convertit une seule fois en FLAC 16 bits mono, sans perte, à la
+//! fréquence du modèle, via le ffmpeg embarqué. Sortie bornée à `voix-generees/`
+//! du projet/workspace. Aucun encodage avec perte ici : le MP3 n'est produit
+//! qu'à la génération du pack.
 
 use super::output::{generated_dir, output_filename};
 use super::provision::{ensure_piper, voice_paths};
@@ -123,9 +125,9 @@ pub fn generate_audio_sync(
             .into_transport()
     })?;
 
-    let mp3_name = output_filename(request.filename_hint.as_deref(), "mp3")?;
+    let flac_name = output_filename(request.filename_hint.as_deref(), "flac")?;
     let wav_name = output_filename(request.filename_hint.as_deref(), "wav")?;
-    let dest_mp3 = output_dir.join(&mp3_name);
+    let dest_flac = output_dir.join(&flac_name);
 
     // WAV intermédiaire dans un dossier temp système (jamais dans le projet).
     let wav_tmp = std::env::temp_dir().join(format!("story_studio_piper_{}", wav_name));
@@ -144,24 +146,28 @@ pub fn generate_audio_sync(
         speed,
         emit,
     )
-    .and_then(|_| encode_mp3(&wav_tmp, &dest_mp3));
+    .and_then(|_| encode_flac(&wav_tmp, &dest_flac));
+    // Le WAV temporaire disparaît dans tous les cas ; un FLAC partiel aussi après échec.
     let _ = std::fs::remove_file(&wav_tmp);
+    if result.is_err() {
+        let _ = std::fs::remove_file(&dest_flac);
+    }
     result?;
 
     emit(&{
-        let _msg_dest_mp3 = (dest_mp3.display()).to_string();
+        let _msg_dest_path = (dest_flac.display()).to_string();
         user_message::UserMessage::new(codes::PIPER_AUDIO_GENERATED)
             .param(
-                "destMp3",
-                user_message::transport_param(_msg_dest_mp3.clone()),
+                "destPath",
+                user_message::transport_param(_msg_dest_path.clone()),
             )
             .with_detail(format!(
-                "Audio Piper genere : {_msg_dest_mp3}",
-                _msg_dest_mp3 = user_message::transport_detail(&_msg_dest_mp3)
+                "Audio Piper genere : {_msg_dest_path}",
+                _msg_dest_path = user_message::transport_detail(&_msg_dest_path)
             ))
             .into_transport()
     });
-    Ok(path_for_frontend(&dest_mp3))
+    Ok(path_for_frontend(&dest_flac))
 }
 
 fn run_piper(
@@ -286,33 +292,48 @@ fn piper_arguments(
     ]
 }
 
-fn encode_mp3(wav: &Path, mp3: &Path) -> Result<(), String> {
+/// Arguments ffmpeg de l'unique conversion WAV (flottant normalisé par Piper)
+/// vers FLAC 16 bits mono. Pas de `-ar` : la fréquence du modèle est conservée.
+fn flac_arguments(wav: &Path, flac: &Path) -> Vec<OsString> {
+    vec![
+        OsString::from("-y"),
+        OsString::from("-i"),
+        wav.as_os_str().to_os_string(),
+        OsString::from("-ac"),
+        OsString::from("1"),
+        OsString::from("-c:a"),
+        OsString::from("flac"),
+        OsString::from("-sample_fmt"),
+        OsString::from("s16"),
+        flac.as_os_str().to_os_string(),
+    ]
+}
+
+fn encode_flac(wav: &Path, flac: &Path) -> Result<(), String> {
     let ffmpeg = get_ffmpeg_path()?;
     let mut cmd = Command::new(&ffmpeg);
     apply_no_window(&mut cmd);
-    cmd.args(["-y".as_ref(), "-i".as_ref(), wav.as_os_str()]);
-    cmd.args(["-c:a", "libmp3lame", "-q:a", "4"]);
-    cmd.arg(mp3.as_os_str());
+    cmd.args(flac_arguments(wav, flac));
 
     let output = cmd.output().map_err(|e| {
         let _msg_error = (e).to_string();
-        user_message::UserMessage::new(codes::PIPER_MP3_FFMPEG_UNAVAILABLE)
+        user_message::UserMessage::new(codes::PIPER_FLAC_FFMPEG_UNAVAILABLE)
             .param("error", user_message::transport_param(_msg_error.clone()))
             .with_detail(format!(
-                "Conversion MP3 impossible (ffmpeg) : {_msg_error}",
+                "Conversion FLAC impossible (ffmpeg) : {_msg_error}",
                 _msg_error = user_message::transport_detail(&_msg_error)
             ))
             .into_transport()
     })?;
     if !output.status.success() {
-        let _ = std::fs::remove_file(mp3);
+        let _ = std::fs::remove_file(flac);
         let stderr = String::from_utf8_lossy(&output.stderr);
         return Err({
             let _msg_stderr = (stderr.trim()).to_string();
-            user_message::UserMessage::new(codes::PIPER_MP3_CONVERSION_FAILED)
+            user_message::UserMessage::new(codes::PIPER_FLAC_CONVERSION_FAILED)
                 .param("stderr", user_message::transport_param(_msg_stderr.clone()))
                 .with_detail(format!(
-                    "Conversion MP3 échouée : {_msg_stderr}",
+                    "Conversion FLAC échouée : {_msg_stderr}",
                     _msg_stderr = user_message::transport_detail(&_msg_stderr)
                 ))
                 .into_transport()
@@ -323,7 +344,7 @@ fn encode_mp3(wav: &Path, mp3: &Path) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::piper_arguments;
+    use super::{flac_arguments, piper_arguments};
     use std::ffi::OsString;
     use std::path::Path;
 
@@ -352,5 +373,32 @@ mod tests {
             ]
         );
         assert!(!args.iter().any(|arg| arg == "--sentence_silence"));
+    }
+
+    #[test]
+    fn flac_conversion_is_single_lossless_16_bit_mono_step() {
+        let args = flac_arguments(Path::new("/tmp/in put.wav"), Path::new("/tmp/out put.flac"));
+        let args: Vec<String> = args
+            .iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            args,
+            [
+                "-y",
+                "-i",
+                "/tmp/in put.wav",
+                "-ac",
+                "1",
+                "-c:a",
+                "flac",
+                "-sample_fmt",
+                "s16",
+                "/tmp/out put.flac"
+            ]
+        );
+        assert!(!args
+            .iter()
+            .any(|a| a == "-ar" || a == "-af" || a == "libmp3lame"));
     }
 }

@@ -12,7 +12,7 @@ const { createNativeGenerationLock }=await import('../src/store/nativeGeneration
 test('only a saved identical clean work can record a successful generation',async()=>{
   let project={projectType:'pack',projectName:'A',rootEntries:[]};
   const calls=[];
-  const options={readProject:()=>project,savePathRef:{current:'/a.mbah'},savedSnapshotRef:{current:createWorkSnapshot(project)},mediaLibraryPathsRef:{current:[]},mediaTagsRef:{current:{}},api:{recordGeneration:async result=>calls.push(result)},loadSaved:async()=>({data:project,mediaLibraryPaths:[],mediaTags:{},sourceText:JSON.stringify(project)})};
+  const options={readProject:()=>project,readAudioRecipes:()=>({}),savePathRef:{current:'/a.mbah'},savedSnapshotRef:{current:createWorkSnapshot(project)},mediaLibraryPathsRef:{current:[]},mediaTagsRef:{current:{}},api:{recordGeneration:async result=>calls.push(result)},loadSaved:async()=>({data:project,mediaLibraryPaths:[],mediaTags:{},sourceText:JSON.stringify(project)})};
   const generationApp=runner(()=>useCatalogueGeneration(options));
   const renderGeneration=()=>{generationApp.render();generationApp.flush();return generationApp.render();};
   const callback=renderGeneration();
@@ -84,7 +84,7 @@ test('advanced proof covers payload, bindings and envelope from the same saved r
   const { createAdvancedProject }=await import('../src/store/projectModel/authoring.js');
   const { buildExportRequest }=await import('../src/store/advancedExport/exportRequest.js');
   const project=createAdvancedProject({payload:'opaque A',projectName:'Advanced A',mediaBindings:[]});
-  const options={readProject:()=>project,savePathRef:{current:'/advanced.mbah'},savedSnapshotRef:{current:createWorkSnapshot(project,[],{})},mediaLibraryPathsRef:{current:[]},mediaTagsRef:{current:{}},api:{recordGeneration:async()=>{}},loadSaved:async()=>({data:project,mediaLibraryPaths:[],mediaTags:{},sourceText:'saved envelope A'})};
+  const options={readProject:()=>project,readAudioRecipes:()=>({}),savePathRef:{current:'/advanced.mbah'},savedSnapshotRef:{current:createWorkSnapshot(project,[],{})},mediaLibraryPathsRef:{current:[]},mediaTagsRef:{current:{}},api:{recordGeneration:async()=>{}},loadSaved:async()=>({data:project,mediaLibraryPaths:[],mediaTags:{},sourceText:'saved envelope A'})};
   const generationApp=runner(()=>useCatalogueGeneration(options));
   const renderGeneration=()=>{generationApp.render();generationApp.flush();return generationApp.render();};
   const callback=renderGeneration();

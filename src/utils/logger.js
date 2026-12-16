@@ -40,7 +40,7 @@ function stringify(args) {
 function forward(method, args) {
   const required = LEVEL_RANK[method] ?? LEVEL_RANK.error;
   if (required > currentLevel) return;
-  if (isDev) console[method === 'info' ? 'info' : method === 'warn' ? 'warn' : 'error'](...args);
+  if (isDev) console[method === 'debug' ? 'debug' : method === 'info' ? 'info' : method === 'warn' ? 'warn' : 'error'](...args);
   const payload = stringify(args);
   getPluginLog().then((mod) => {
     if (!mod) return;
@@ -53,6 +53,7 @@ export const logger = {
   error: (...args) => forward('error', args),
   warn: (...args) => forward('warn', args),
   info: (...args) => forward('info', args),
+  debug: (...args) => forward('debug', args),
 };
 
 export function installGlobalErrorHandlers() {

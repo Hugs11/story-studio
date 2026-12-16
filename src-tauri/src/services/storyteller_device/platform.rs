@@ -1,6 +1,8 @@
 //! OS constraints: mount enumeration and native rename-with-replacement on FAT.
 //! No hard-link fallback: FAT does not provide hard links.
 use super::*;
+mod discovery;
+pub(crate) use discovery::{discover, eject, initialize_discovery, mount};
 pub(crate) struct NativeVolumes;
 impl Volumes for NativeVolumes {
     fn mounted_removable(&self) -> Result<Vec<PathBuf>> {
@@ -60,6 +62,16 @@ pub(super) fn sync_dir(path: &Path) -> Result<()> {
 /// minute leaves an entry pointing to free clusters (30 Oct. 2026 incident).
 /// An error means "not durable", never "done".
 pub(super) fn sync_volume(path: &Path) -> Result<()> {
+    sync_volume_status(path).map(|_| ())
+}
+/// A refused Windows root handle flushes nothing. Simple installs retain their
+/// historical policy; replacement must require Done before writing any bytes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Barrier {
+    Done,
+    Unavailable,
+}
+pub(super) fn sync_volume_status(path: &Path) -> Result<Barrier> {
     native::sync_volume(path)
 }
 /// Windows: ERROR_ACCESS_DENIED (5) or ERROR_SHARING_VIOLATION (32) when
@@ -262,7 +274,7 @@ mod native {
     // syncfs writes every dirty inode and buffer of this filesystem only,
     // FSInfo included, and reports writeback errors; fsync on the same
     // descriptor then issues the device cache flush.
-    pub(super) fn sync_volume(path: &Path) -> Result<()> {
+    pub(super) fn sync_volume(path: &Path) -> Result<super::Barrier> {
         use std::os::fd::AsRawFd;
         let file = fs::File::open(path)?;
         // SAFETY: live descriptor owned by `file` for the duration of the call.
@@ -270,7 +282,7 @@ mod native {
             return Err(Error::Io);
         }
         file.sync_all()?;
-        Ok(())
+        Ok(super::Barrier::Done)
     }
     #[test]
     fn linux_injected_mountinfo() {
@@ -362,7 +374,7 @@ mod native {
     // returns 0 or an errno value. F_FULLFSYNC then asks the device to flush
     // its cache; where msdosfs or the device refuses it, fsync is the documented
     // fallback.
-    pub(super) fn sync_volume(path: &Path) -> Result<()> {
+    pub(super) fn sync_volume(path: &Path) -> Result<super::Barrier> {
         use std::os::fd::AsRawFd;
         use std::os::unix::ffi::OsStrExt;
         unsafe extern "C" {
@@ -385,7 +397,7 @@ mod native {
             }
             file.sync_all()?;
         }
-        Ok(())
+        Ok(super::Barrier::Done)
     }
     #[test]
     fn macos_injected_diskutil() {
@@ -633,10 +645,12 @@ mod native {
     // then the device) when the flushed handle is its root directory, which a
     // standard user may open for writing with backup semantics. Where the
     // system refuses that opening (NTFS ACLs, another process holding the root),
-    // the barrier is unavailable: as before it existed, renames keep their
-    // WRITE_THROUGH and the gesture is not refused. A failed flush on an
+    // the barrier is unavailable: simple installs retain WRITE_THROUGH and
+    // remain allowed. Replacement refuses before writing any bytes (product
+    // Windows constraint: only this refused opening disables replacement).
+    // A failed flush on an
     // opened root remains an error (not durable).
-    pub(super) fn sync_volume(path: &Path) -> Result<()> {
+    pub(super) fn sync_volume(path: &Path) -> Result<super::Barrier> {
         use std::os::windows::fs::OpenOptionsExt;
         const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
         // Query the actual mount point, also for a directory on a test volume.
@@ -650,12 +664,12 @@ mod native {
             Ok(file) => file,
             Err(error) if super::root_open_refused(error.raw_os_error()) => {
                 super::state::barrier_unavailable_warning();
-                return Ok(());
+                return Ok(super::Barrier::Unavailable);
             }
             Err(error) => return Err(error.into()),
         };
         file.sync_all()?;
-        Ok(())
+        Ok(super::Barrier::Done)
     }
     fn volume_root(path: &Path) -> Result<PathBuf> {
         use std::os::windows::ffi::OsStringExt;
@@ -893,7 +907,7 @@ pub(crate) struct Volume {
 }
 /// Detection does not mount or inspect story payloads. Linux's volume label is
 /// a candidate only; opening validates .md through the shared driver.
-pub(crate) fn discover() -> Result<Vec<Volume>> {
+fn discover_native() -> Result<Vec<Volume>> {
     #[cfg(target_os = "linux")]
     {
         let mounted = detect(&NativeVolumes).unwrap_or_default();
@@ -970,7 +984,7 @@ fn mounted_root(volume: &Volume) -> Option<PathBuf> {
         .filter(|root| safe(&root.join(".md"), false).is_ok())
         .cloned()
 }
-pub(crate) fn mount(volume: &Volume) -> Result<PathBuf> {
+fn mount_native(volume: &Volume) -> Result<PathBuf> {
     if let Some(root) = mounted_root(volume) {
         return Ok(root);
     }
@@ -985,7 +999,7 @@ pub(crate) fn mount(volume: &Volume) -> Result<PathBuf> {
                 volume.native_id.as_ref(),
             ],
         )?;
-        discover()?
+        discover_native()?
             .into_iter()
             .find(|v| v.native_id == volume.native_id)
             .and_then(|v| v.root)
@@ -996,7 +1010,7 @@ pub(crate) fn mount(volume: &Volume) -> Result<PathBuf> {
         Err(Error::Io)
     }
 }
-pub(crate) fn eject(volume: &Volume) -> Result<()> {
+fn eject_native(volume: &Volume) -> Result<()> {
     // Also covers direct driver users outside the host's reservation registry.
     let _guard = access_guard();
     let mutation = writes::mutation(

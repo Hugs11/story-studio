@@ -1,0 +1,7 @@
+{
+  "sourceCommit": "5948eb8f",
+  "sourcePath": "src-tauri/src/services/project_files/audio/edit/operations.rs",
+  "sourceExcerpt": "    let existing_sidecar = read_audio_edit_sidecar(&final_path);\n    let original_path = if let Some(sidecar) = existing_sidecar {\n        PathBuf::from(sidecar.original_path)\n    } else {\n        let source_ext = source\n            .extension()\n            .and_then(|value| value.to_str())\n            .unwrap_or(&input_ext);\n        audio_edit_original_for_final(\n            &final_path,\n            &source,\n            source_ext,\n            path_changed,\n            request.workspace_dir,\n            request.save_path,\n        )?\n    };\n\n",
+  "sharedOriginal": "firstDerivative",
+  "unsharedOriginal": "original"
+}

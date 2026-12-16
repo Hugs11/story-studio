@@ -1,10 +1,11 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocalFile } from '../../hooks/useLocalFile';
-import { createAudioPlayer, disposeAudioPlayerRef } from '../../utils/audioPlayer';
 import { Button } from '../common/Button';
 import { FilePen, Scissors } from '../icons/LucideLocal';
 import { resolveUsageTarget } from './usageTarget';
+import { createQuickListen, quickLookKeyAction, seekRatio } from './quickListen';
+import { presentWorkshopError } from '../AudioWorkshop/workshopErrors.js';
 import { useMediaTranslation } from '../../i18n/useMediaTranslation.js';
 import './MediaPopover.css';
 
@@ -12,15 +13,6 @@ function fmt(secs) {
   if (!Number.isFinite(secs) || secs < 0) return '--:--';
   const s = Math.floor(secs);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
-
-function waveHeights(name, bars = 28) {
-  const heights = [];
-  for (let i = 0; i < bars; i++) {
-    const c = name.charCodeAt(i % name.length) || 65;
-    heights.push(4 + ((c * 7 + i * 13) % 14));
-  }
-  return heights;
 }
 
 function tagHue(name) {
@@ -32,69 +24,75 @@ function tagStyle(name) {
   return { background: `hsl(${Math.round(tagHue(name))},55%,45%)`, color: '#fff' };
 }
 
-function PopoverAudioPlayer({ path, name }) {
+// Écoute rapide (D4) : le son lu sur le transport natif de la médiathèque, sans URL blob ; la barre se clique
+// et se glisse (saut). Le lecteur suit le son montré : une flèche qui change de son en ouvre un nouveau.
+function QuickListenPlayer({ path, durationSeconds }) {
   const { t } = useMediaTranslation();
-  const [playing, setPlaying] = useState(false);
-  const [current, setCurrent] = useState(0);
-  const [duration, setDuration] = useState(null);
-  const audioRef = useRef(null);
-  const url = useLocalFile(path);
-  const heights = waveHeights(name);
-  const progress = duration ? Math.min(1, current / duration) : 0;
+  const [state, setState] = useState({ playing: false, current: 0, duration: durationSeconds ?? null, error: null });
+  const listenRef = useRef(null);
+  const draggingRef = useRef(false);
 
   useEffect(() => {
-    if (!url) return undefined;
-    const a = createAudioPlayer(url);
-    audioRef.current = a;
-    const onPlay = () => setPlaying(true);
-    const onPause = () => setPlaying(false);
-    const onEnded = () => {
-      setPlaying(false);
-      setCurrent(0);
+    if (!path) return undefined;
+    const listen = createQuickListen(path, { durationSeconds, onState: setState });
+    listenRef.current = listen;
+    return () => {
+      listen.destroy();
+      if (listenRef.current === listen) listenRef.current = null;
     };
-    const onTimeUpdate = () => setCurrent(a.currentTime);
-    const onDurationChange = () => setDuration(a.duration);
-    a.addEventListener('play', onPlay);
-    a.addEventListener('pause', onPause);
-    a.addEventListener('ended', onEnded);
-    a.addEventListener('timeupdate', onTimeUpdate);
-    a.addEventListener('durationchange', onDurationChange);
-    a.play().catch(() => {});
-    return () => disposeAudioPlayerRef(audioRef);
-  }, [url]);
+    // La durée sondée ne sert qu'à l'ouverture : la changer ne rouvre pas le son.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path]);
 
-  function toggle() {
-    const a = audioRef.current;
-    if (!a) return;
-    if (playing) { a.pause(); } else { a.play().catch(() => {}); }
-  }
+  const { playing, current, duration, error } = state;
+  const progress = duration ? Math.min(1, current / duration) : 0;
 
-  function handleWaveClick(e) {
-    const a = audioRef.current;
-    if (!a || !duration) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const ratio = (e.clientX - rect.left) / rect.width;
-    a.currentTime = ratio * duration;
+  function seekFromPointer(e) {
+    listenRef.current?.seekToRatio(seekRatio(e.clientX, e.currentTarget.getBoundingClientRect()));
   }
 
   return (
     <div className="mp-audio-player">
-      <div className="mp-waveform" onClick={handleWaveClick} title={t('media:popover.wave.seek')}>
-        {heights.map((h, i) => (
-          <span
-            key={i}
-            className={`mp-wave-bar${i / heights.length < progress ? ' is-played' : ''}`}
-            style={{ height: h }}
-          />
-        ))}
-        <div className="mp-waveform-progress" style={{ width: `${progress * 100}%` }} />
+      <div
+        className="mp-seekbar"
+        role="slider"
+        tabIndex={-1}
+        aria-label={t('media:popover.audio.seek')}
+        aria-valuemin={0}
+        aria-valuemax={duration ? Math.round(duration) : 0}
+        aria-valuenow={Math.round(current)}
+        aria-valuetext={`${fmt(current)} / ${duration != null ? fmt(duration) : '--:--'}`}
+        title={t('media:popover.audio.seek')}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          draggingRef.current = true;
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          seekFromPointer(e);
+        }}
+        onPointerMove={(e) => { if (draggingRef.current) seekFromPointer(e); }}
+        onPointerUp={(e) => {
+          draggingRef.current = false;
+          e.currentTarget.releasePointerCapture?.(e.pointerId);
+        }}
+        onPointerCancel={() => { draggingRef.current = false; }}
+      >
+        <div className="mp-seekbar-track" />
+        <div className="mp-seekbar-fill" style={{ width: `${progress * 100}%` }} />
+        <div className="mp-seekbar-thumb" style={{ left: `${progress * 100}%` }} />
       </div>
       <div className="mp-transport">
-        <button className="mp-play-btn" type="button" onClick={toggle} title={playing ? t('media:popover.audio.pause') : t('media:popover.audio.play')}>
+        <button
+          className="mp-play-btn"
+          type="button"
+          onClick={() => listenRef.current?.toggle()}
+          title={playing ? t('media:popover.audio.pause') : t('media:popover.audio.play')}
+        >
           {playing ? '⏸' : '▶'}
         </button>
         <span className="mp-timer">{fmt(current)} / {duration != null ? fmt(duration) : '--:--'}</span>
+        <span className="mp-keys">{t('media:popover.audio.keys')}</span>
       </div>
+      {error ? <div className="mp-audio-error" role="alert">{presentWorkshopError(error)}</div> : null}
     </div>
   );
 }
@@ -151,7 +149,7 @@ function TagEditor({ path, itemTags, allProjectTags, onAddMediaTag, onRemoveMedi
 
 export function MediaPopover({
   item, anchorRect, getMeta, onSelectNode, onRevealGraphNode, onClose,
-  itemTags = [], allProjectTags = [], onAddMediaTag, onRemoveMediaTag, onSplit, onEditImage,
+  itemTags = [], allProjectTags = [], onAddMediaTag, onRemoveMediaTag, onOpenWorkshop, onEditImage, onNavigate,
 }) {
   const { t } = useMediaTranslation();
   const popRef = useRef(null);
@@ -175,8 +173,21 @@ export function MediaPopover({
     setPos({ left, top });
   }, [anchorRect]);
 
+  // Clavier de l'aperçu, avant tout autre écouteur (le focus peut être dans l'aperçu après un clic sur la
+  // barre) : Espace ou Échap ferme, les flèches passent au voisin ; dans le champ des étiquettes, seule Échap.
   useEffect(() => {
-    function onKey(e) { if (e.key === 'Escape') onClose(); }
+    function onKey(e) {
+      const target = e.target;
+      const typing = Boolean(target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable));
+      const action = quickLookKeyAction(e.key, { typing });
+      if (!action) return;
+      e.preventDefault();
+      e.stopPropagation();
+      // Espace maintenue après l'ouverture : la répétition ne referme pas l'aperçu.
+      if (action === 'close' && e.repeat && e.key !== 'Escape') return;
+      if (action === 'close') onClose();
+      else onNavigate?.(action === 'next' ? 1 : -1);
+    }
     function onDown(e) {
       if (popRef.current && !popRef.current.contains(e.target)) onClose();
     }
@@ -186,7 +197,7 @@ export function MediaPopover({
       document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('pointerdown', onDown, true);
     };
-  }, [onClose]);
+  }, [onClose, onNavigate]);
 
   const usageTarget = resolveUsageTarget(item, { onSelectNode, onRevealGraphNode });
   const canGoTo = Boolean(usageTarget);
@@ -206,7 +217,7 @@ export function MediaPopover({
     : { position: 'fixed', left: -9999, top: -9999, opacity: 0 };
 
   return createPortal(
-    <div ref={popRef} className="media-popover" style={style} role="dialog" aria-modal="true">
+    <div ref={popRef} className="media-popover" style={style} role="dialog" aria-modal="true" aria-label={item.name}>
       <div className="mp-header">
         <span className="mp-filename" title={item.path}>{item.name}</span>
         <button className="mp-close-btn" type="button" onClick={onClose} title={t('common:dialog.close.label')}>×</button>
@@ -239,7 +250,7 @@ export function MediaPopover({
 
       {item.kind === 'audio' && (
         <>
-          <PopoverAudioPlayer path={item.path} name={item.name} />
+          <QuickListenPlayer path={item.path} durationSeconds={meta?.duration_secs ?? null} />
           {canGoTo ? (
             <Button
               className="mp-action-btn mp-action-btn--goto"
@@ -249,16 +260,16 @@ export function MediaPopover({
               {t('media:popover.usage.show')}
             </Button>
           ) : null}
-          {onSplit ? (
+          {onOpenWorkshop ? (
             <Button
               className="mp-action-btn"
               onClick={() => {
                 onClose();
-                onSplit(item);
+                onOpenWorkshop(item);
               }}
             >
               <Scissors width={14} height={14} strokeWidth={2} absoluteStrokeWidth />
-              {t('media:popover.audio.split')}
+              {t('workshop:entry.extracts')}
             </Button>
           ) : null}
         </>

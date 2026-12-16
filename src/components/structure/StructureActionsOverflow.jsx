@@ -7,7 +7,7 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Tooltip } from '../common/Tooltip';
+import { IconActionButton, IconActionGlyph } from '../common/IconActionBar';
 import { Ellipsis } from '../icons/LucideLocal';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 
@@ -110,22 +110,19 @@ export function StructureActionsOverflow({ actions }) {
 
   return (
     <>
-      <Tooltip text={t('common:structure.overflow.tooltip')} placement="below">
-        <button
-          ref={triggerRef}
-          type="button"
-          className={`structure-actions-btn structure-actions-overflow-trigger${open ? ' is-active' : ''}`}
-          aria-label={t('common:structure.overflow.tooltip')}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          onClick={() => {
-            if (open) closeAndRestoreFocus();
-            else setOpen(true);
-          }}
-        >
-          <Ellipsis className="structure-actions-icon" strokeWidth={2} absoluteStrokeWidth />
-        </button>
-      </Tooltip>
+      <IconActionButton
+        ref={triggerRef}
+        className={`icon-action-button structure-actions-btn structure-actions-overflow-trigger${open ? ' is-active' : ''}`}
+        label={t('common:structure.overflow.tooltip')}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => {
+          if (open) closeAndRestoreFocus();
+          else setOpen(true);
+        }}
+      >
+        <IconActionGlyph Icon={Ellipsis} className="structure-actions-icon" />
+      </IconActionButton>
 
       {open ? createPortal(
         <div
@@ -146,7 +143,6 @@ export function StructureActionsOverflow({ actions }) {
               data-media-tool={action.id}
               role="menuitem"
               disabled={action.disabled}
-              title={action.title}
               onClick={() => {
                 closeAndRestoreFocus();
                 action.onClick?.();

@@ -1,14 +1,9 @@
 .structure-actions-bar {
   min-height: 32px;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  max-width: 100%;
   padding: 4px 6px;
   border: 1px solid color-mix(in srgb, var(--borderLt) 70%, transparent);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--bg1) 88%, transparent);
-  color: var(--control-text-muted);
   box-shadow: none;
 }
 
@@ -23,7 +18,7 @@
 
 /* La rangée du L reprend le cadre et les états des contrôles de caméra du
    graphe. Sa première cellule rejoint la colonne verticale juste dessous. */
-.structure-actions-bar--canvas {
+.icon-action-bar.structure-actions-bar--canvas {
   position: absolute;
   z-index: 15;
   top: 12px;
@@ -65,13 +60,13 @@
   margin-left: 0;
   padding-left: 0;
   gap: 0;
-  border-left-color: var(--border);
+  border-inline-start-color: var(--border);
 }
 
 .structure-actions-bar--canvas > .tooltip-wrap + .tooltip-wrap,
 .structure-actions-bar--canvas > .tooltip-wrap + .structure-actions-trailing,
 .structure-actions-bar--canvas > .structure-actions-trailing {
-  border-left: 1px solid var(--border);
+  border-inline-start: 1px solid var(--border);
 }
 
 .structure-actions-bar--canvas > :last-child button {
@@ -86,66 +81,21 @@
   white-space: nowrap;
 }
 
-.structure-actions-btn {
-  width: 24px;
-  height: 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 24px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  color: currentColor;
-  cursor: pointer;
-  transition:
-    background var(--dur-fast),
-    border-color var(--dur-fast),
-    color var(--dur-fast),
-    box-shadow var(--dur-fast);
-}
-
-.structure-actions-btn:hover:not(:disabled),
-.structure-actions-btn:focus-visible,
-.structure-actions-btn.is-active {
-  color: var(--text);
-  background: var(--control-bg-hover);
-}
-
-.structure-actions-btn:focus-visible {
-  outline: 1px solid var(--focus-ring);
-  outline-offset: 2px;
-  box-shadow: var(--ring);
-}
-
-.structure-actions-btn:disabled {
-  color: var(--control-disabled-text);
-  cursor: not-allowed;
-}
-
-.structure-actions-icon {
-  width: 15px;
-  height: 15px;
-}
-
 .structure-actions-icon--lunii {
   display: block;
   object-fit: contain;
 }
 
-.structure-actions-trailing {
-  display: inline-flex;
-  align-items: center;
+.icon-action-group.structure-actions-trailing {
   gap: 4px;
   margin-left: 3px;
   padding-left: 6px;
-  border-left: 1px solid color-mix(in srgb, var(--borderLt) 62%, transparent);
 }
 
 .structure-actions-bar--panel .structure-actions-trailing {
   margin-left: auto;
   padding-left: 12px;
-  border-left: 0;
+  border-inline-start: 0;
 }
 
 .structure-actions-overflow-menu {
@@ -207,7 +157,7 @@
 }
 
 @container structure-panel (max-width: 300px) {
-  .structure-actions-bar--panel {
+  .icon-action-bar.structure-actions-bar--panel {
     gap: 1px;
   }
 

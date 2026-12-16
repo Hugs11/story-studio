@@ -1,6 +1,21 @@
 fn main() {
     embed_tests_manifest();
+    weak_link_coreaudio();
     tauri_build::build()
+}
+
+// CPAL compile son chemin loopback avec AudioHardwareCreateProcessTap et
+// AudioHardwareDestroyProcessTap, disponibles seulement depuis macOS 14.2.
+// Des imports forts empêcheraient dyld de charger l'application sur macOS 11
+// à 14.1. CoreAudio existe sur toutes les versions prises en charge. La liaison
+// faible laisse les symboles présents utilisables et les symboles absents nuls.
+// Le micro utilise un périphérique d'entrée, qui n'emprunte pas le loopback.
+//
+// Lire la cible Cargo dans l'environnement pour couvrir la compilation croisée.
+fn weak_link_coreaudio() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        println!("cargo::rustc-link-arg=-Wl,-weak_framework,CoreAudio");
+    }
 }
 
 // Donne aux binaires de test Windows le manifeste que `tauri_build` ne pose que

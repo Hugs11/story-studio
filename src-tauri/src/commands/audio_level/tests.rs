@@ -25,6 +25,7 @@ impl Drop for Source {
 }
 fn report() -> AudioLevelReport {
     AudioLevelReport {
+        mono_notice: None,
         silent: false,
         integrated_lufs: Some(-14.0),
         true_peak_db: Some(-3.0),
@@ -37,9 +38,49 @@ fn session() -> Arc<AudioLevelSession> {
 }
 
 #[test]
+fn revocation_removes_a_queued_measurement_without_waiting_for_admission() {
+    tauri::async_runtime::block_on(async {
+        let session = session();
+        let permit = session
+            .semaphore
+            .clone()
+            .acquire_many_owned(2)
+            .await
+            .unwrap();
+        let source = Source::new();
+        let switch = crate::services::audio_workshop::render::KillSwitch::default();
+        let _scope = crate::support::source_requests::SourceScope::bind(&source.0, switch.clone());
+        let measurement = audio_norm::level_sessions::Measurement::begin(&source.0);
+        let worker_session = session.clone();
+        let path = source.0.clone();
+        let task = tokio::spawn(async move {
+            worker_session
+                .measure_requested(path, |_| panic!("mesure annulée lancée"), Some(measurement))
+                .await
+        });
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        while session.state.lock().unwrap().flights.is_empty() {
+            assert!(std::time::Instant::now() < deadline);
+            tokio::task::yield_now().await;
+        }
+        switch.close();
+        let reaped = tokio::task::spawn_blocking(move || switch.wait_reaped(deadline))
+            .await
+            .unwrap();
+        assert!(reaped, "mesure en attente non récoltée");
+        assert!(task.await.unwrap().is_err());
+        assert!(session.state.lock().unwrap().flights.is_empty());
+        drop(permit);
+    });
+}
+
+#[test]
 fn audio_command_refuses_relative_paths() {
-    let error =
-        tauri::async_runtime::block_on(measure_audio_level("relative.wav".into())).unwrap_err();
+    let error = tauri::async_runtime::block_on(measure_with_context(
+        AnalysisContext::for_tests(),
+        "relative.wav".into(),
+    ))
+    .unwrap_err();
     assert!(error.contains(codes::FILES_ABSOLUTE_PATH_REQUIRED));
 }
 
@@ -284,4 +325,31 @@ fn audio_panicked_worker_releases_admission_and_flight() {
             .await
             .unwrap();
     });
+}
+
+#[test]
+fn the_synthetic_key_follows_the_path_the_size_and_the_date() {
+    let source = Source::new();
+    let key = file_key(&source.0).unwrap();
+    let first = level_key(&key);
+    assert_eq!(first, level_key(&key), "déterministe");
+    let resized = FileKey {
+        size: key.size + 1,
+        ..key.clone()
+    };
+    let redated = FileKey {
+        modified: key.modified + Duration::from_secs(1),
+        ..key.clone()
+    };
+    let moved = FileKey {
+        path: key.path.with_extension("other"),
+        ..key.clone()
+    };
+    for other in [resized, redated, moved] {
+        assert_ne!(first, level_key(&other));
+    }
+    // Le préfixe d'espace de noms : jamais l'empreinte de contenu du même chemin.
+    use sha2::{Digest, Sha256};
+    let content: [u8; 32] = Sha256::digest(key.path.to_string_lossy().as_bytes()).into();
+    assert_ne!(first, content);
 }

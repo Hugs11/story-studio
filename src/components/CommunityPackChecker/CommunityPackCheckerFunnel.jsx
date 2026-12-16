@@ -4,7 +4,9 @@ import { useCheckerTranslation } from '../../i18n/useCheckerTranslation.js';
 import { translateChecker } from '../../i18n/checkerPresentation.js';
 import { useEffect, useRef, useMemo, useState } from 'react';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
-import { openPath } from '@tauri-apps/plugin-opener';
+import { openOrNotify } from '../../utils/openOrNotify.js';
+import { openFailureText } from '../common/OpenFailureNotice.jsx';
+import { translateCommon } from '../../i18n/commonPresentation.js';
 import {
   FunnelDoneState,
   FunnelDropZone,
@@ -64,6 +66,7 @@ export function CommunityPackCheckerFunnel({ onClose, initialEntry = null, prepa
   const [metadataOpen, setMetadataOpen] = useState(false);
   const [result, setResult] = useState(null);
   const [localError, setLocalError] = useState('');
+  const [openFolderFailure, setOpenFolderFailure] = useState(null);
   const [selectedOptionalSilences, setSelectedOptionalSilences] = useState(() => new Set());
 
   const busy = phase === 'analyzing' || phase === 'fixing' || checker.status === 'analyzing' || checker.status === 'fixing';
@@ -228,12 +231,13 @@ export function CommunityPackCheckerFunnel({ onClose, initialEntry = null, prepa
           hint={latestLine(checker.liveLog) || t('checker:funnel.fixing.hint')}
         />
       ) : phase === 'done' ? (
+        <>
         <FunnelDoneState
           title={t('checker:funnel.done.title')}
           fileName={basename(result?.fixedZipPath) || result?.fixedZipPath}
           meta={correctionCount(result)}
         >
-          <button type="button" className="funnel-btn" onClick={() => outputDir && openPath(outputDir)}>
+          <button type="button" className="funnel-btn" onClick={() => outputDir && void openOrNotify(outputDir, { onFailure: setOpenFolderFailure })}>
             <FolderOpen />
             {t('checker:funnel.done.openFolder')}
           </button>
@@ -246,6 +250,12 @@ export function CommunityPackCheckerFunnel({ onClose, initialEntry = null, prepa
             {t('checker:funnel.primary.finish')}
           </button>
         </FunnelDoneState>
+        {openFolderFailure && (() => {
+          // La pile des notifications reste sous le tunnel : le motif s'affiche ici.
+          const { title, detail } = openFailureText(translateCommon, openFolderFailure);
+          return <div className="funnel-error" role="alert">{title}{detail && <div>{detail}</div>}</div>;
+        })()}
+        </>
       ) : (
         <div className="checker-root pack-checker-funnel" ref={contentRef}>
           {step === 0 ? (

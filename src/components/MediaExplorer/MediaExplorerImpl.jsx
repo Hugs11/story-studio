@@ -1,43 +1,45 @@
+import { NotificationToast } from '../common/NotificationToast.jsx';
 import { lazy, Suspense, useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import { getIntlLocale } from '../../i18n/language.js';
-import { mediaRef, presentMedia, translateMedia } from '../../i18n/mediaPresentation.js';
+import { presentMedia, translateMedia } from '../../i18n/mediaPresentation.js';
 import { useMediaTranslation } from '../../i18n/useMediaTranslation.js';
-import { presentStoredError } from '../../i18n/userMessage.js';
 import { collectMediaLibrary } from '../../store/mediaLibrary';
+import { useProjectContext } from '../../store/ProjectContext';
 import { createMediaTagLookup } from '../../store/mediaTags';
 import { audioClipboard } from '../../store/fieldClipboard';
 import { useMediaMetadata } from '../../hooks/useMediaMetadata';
-import { Tooltip } from '../common/Tooltip';
-import { Button } from '../common/Button';
-import { useErrorDialog } from '../common/Dialog';
-import { FilePlus, FolderPlus, SlidersHorizontal, Copy, Scissors, FolderInput, Trash2, Link2, Download, Search } from '../icons/LucideLocal';
+import { UserMessage } from '../common/UserMessage.jsx';
+import { Copy, Scissors, FolderInput, Trash2, Link2, Download, Search } from '../icons/LucideLocal';
 import { findShortcutAction, getCurrentShortcuts } from '../../store/keyboardShortcuts';
 import { normalizeSearchText } from '../../utils/frenchText';
 import { isModalSurfaceOpen } from '../../utils/modalSurfaces';
 import { useMediaTransfer } from '../../store/MediaTransferContext';
-import { basename } from '../../utils/fileUtils';
 import { isDeletableWorkspaceMediaPath } from '../../store/workspaceDirs';
-import {
-  getMediaToolAutomaticProjectAction,
-  getAssemblyReplacementEligibility,
-} from '../../store/mediaToolContext';
-import { AudioAssemblyModal } from '../AudioAssemblyModal/AudioAssemblyModal';
 import { ContextMenu } from '../TreePanel/ContextMenu';
+import { MediaExplorerActions } from './MediaExplorerActions';
 import { MediaExplorerContent } from './MediaExplorerContent';
 import { MediaPopover } from './MediaPopover';
+import { quickLookNeighbour, tileDoubleClickAction } from './quickListen';
+import { useAudioWorkshopLauncher } from '../AudioWorkshop/useAudioWorkshopLauncher';
 import { MediaDeleteDialog } from './MediaDeleteDialog';
 import { MediaSelectionBar } from './MediaSelectionBar';
-import { MediaToolResultBanner } from './MediaToolResultBanner';
 import { pathKey } from '../../utils/fileUtils';
-import { cleanPath, tagStyle } from './helpers';
-import { COLUMNS, colsToGrid, useColumnWidths } from './useColumnWidths';
+import { tagStyle } from './helpers';
+import { colsToGrid, useColumnWidths } from './useColumnWidths';
 import { useMediaImageEdit } from './useMediaImageEdit';
 import './MediaExplorer.css';
+import { canRenameMedia } from '../../store/renameMedia.js';
+import { MediaRenameDialog } from './MediaRenameDialog';
+import { AssociatePopover } from '../common/AssociatePopover.jsx';
+import { attemptAssociation } from '../AudioWorkshop/fieldPublish.js';
+import { mediaUsageLabel, projectMediaUsages } from './usageLabel.js';
+import { revealUsageField } from './usageTarget.js';
 
-const AudioSplitterModal = lazy(() => import('../AudioSplitterModal/AudioSplitterModal')
-  .then((m) => ({ default: m.AudioSplitterModal })));
+const AudioWorkshop = lazy(() => import('../AudioWorkshop/AudioWorkshop')
+  .then((m) => ({ default: m.AudioWorkshop })));
 const ImageEditorModal = lazy(() => import('../ImageEditorModal/ImageEditorModal')
   .then((m) => ({ default: m.ImageEditorModal })));
+const ASSOCIATE_MODE = 'associate';
 
 // Clés résolues à l'affichage, pour suivre la langue active.
 const FILTERS = [
@@ -54,6 +56,7 @@ const FILTERS = [
 
 export function MediaExplorer({
   project,
+  projectEpoch,
   statusByPath,
   sdJobs,
   xttsJobs,
@@ -68,21 +71,20 @@ export function MediaExplorer({
   onAddMediaTag,
   onRemoveMediaTag,
   onDeleteMedia,
+  onRenameMedia,
   onMediaCatalogChanged,
   workspaceDir = '',
-  savePath,
   projectName = '',
   onMediaCreated,
   mediaToolRequest = null,
   onAcknowledgeMediaToolRequest,
   onInvalidateMediaToolRequest,
   onValidateMediaToolRequest,
-  onApplyMediaToolProjectAction,
   pendingMediaReveal = null,
   onMediaRevealConsumed,
 }) {
   const { t, language } = useMediaTranslation();
-  const { showErrorDialog } = useErrorDialog();
+  const [operationNotice, setOperationNotice] = useState(null);
   const { activeDropZone, dropOnNode, graphMediaTarget } = useMediaTransfer();
   const [activeFilters, setActiveFilters] = useState(() => new Set());
   const [view, setView] = useState('list');
@@ -94,17 +96,13 @@ export function MediaExplorer({
   const [sortDir, setSortDir] = useState('asc');
   const [bulkTag, setBulkTag] = useState('');
   const [bulkTagOpen, setBulkTagOpen] = useState(false);
-  const [assemblyOpen, setAssemblyOpen] = useState(false);
-  const [assemblyItems, setAssemblyItems] = useState([]);
-  const [assemblyRequest, setAssemblyRequest] = useState(null);
-  const [splitterItem, setSplitterItem] = useState(null);
-  const [splitterRequest, setSplitterRequest] = useState(null);
-  const [toolResult, setToolResult] = useState(null);
+  const [creationNotice, setCreationNotice] = useState(null);
   const [pendingSelectPaths, setPendingSelectPaths] = useState([]);
   const [pendingRevealMediaId, setPendingRevealMediaId] = useState('');
   const { getMeta, markForProbe } = useMediaMetadata();
 
   const [bgCtxMenu, setBgCtxMenu] = useState(null);
+  const [renameItem, setRenameItem] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [deleteDisk, setDeleteDisk] = useState(false);
 
@@ -117,15 +115,12 @@ export function MediaExplorer({
       setPendingSelectPaths([path]);
       setActivePopover(null);
     },
-    showErrorDialog,
   });
 
   const { colWidths, visibleCols, toggleCol, startResize } = useColumnWidths({
     sortCol,
     onSortColReset: () => setSortCol(null),
   });
-  const [colPickerOpen, setColPickerOpen] = useState(false);
-  const colPickerRef = useRef(null);
   const headerRef = useRef(null);
   const listScrollRef = useRef(null);
   const containerRef = useRef(null);
@@ -134,6 +129,9 @@ export function MediaExplorer({
 
   // Popover state — lifted here so arrow-key navigation can move between tiles.
   const [activePopover, setActivePopover] = useState(null); // { idx, rect } | null
+  const workshop = useAudioWorkshopLauncher({
+    onInvalidateMediaToolRequest, setCreationNotice, setPendingSelectPaths, setActivePopover, getMeta,
+  });
 
 
 
@@ -145,27 +143,72 @@ export function MediaExplorer({
     setActivePopover(rect ? { idx, rect } : null);
   }
 
+  // Double clic (#15) : un son s'ouvre dans l'atelier (source, montage vide) ; une image garde son aperçu.
+  function openTileAt(idx) {
+    const item = sortedVisible[idx];
+    if (!item) return;
+    if (tileDoubleClickAction(item) === 'workshop') workshop.openWorkshop(item);
+    else openPopoverAt(idx);
+  }
+
+  // Flèche dans l'aperçu : il passe au son voisin (D4) et la sélection le suit.
   function handleNavigate(delta) {
     if (delta === null) { setActivePopover(null); return; }
-    setActivePopover((prev) => {
-      if (!prev) return null;
-      const next = Math.max(0, Math.min(sortedVisible.length - 1, prev.idx + delta));
-      const el = containerRef.current?.querySelector(`[data-tile-idx="${next}"]`);
-      el?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-      el?.focus();
-      return { idx: next, rect: el?.getBoundingClientRect() ?? prev.rect };
-    });
+    if (!activePopover) return;
+    const next = quickLookNeighbour(sortedVisible, activePopover.idx, delta);
+    if (next === activePopover.idx) return;
+    const el = containerRef.current?.querySelector(`[data-tile-idx="${next}"]`);
+    el?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    el?.focus();
+    lastSelectedIndexRef.current = next;
+    setSelectedIds(new Set([sortedVisible[next].id]));
+    setActivePopover({ idx: next, rect: el?.getBoundingClientRect() ?? activePopover.rect });
   }
 
   const gridCols = colsToGrid(colWidths, visibleCols);
 
+  // Sources des recettes des sons produits encore employés : jamais « non utilisées » (le montage s'en sert).
+  const projectContext = useProjectContext();
+  const readRecipes = projectContext?.readAudioRecipes;
+  const [association, setAssociation] = useState(null);
+  const [associationNotice, setAssociationNotice] = useState(null);
+  const [associationFailed, setAssociationFailed] = useState(false);
+  // Les avis d'un projet ne passent pas au suivant, même si la médiathèque reste montée.
+  useEffect(() => {
+    setAssociation(null); setAssociationNotice(null); setAssociationFailed(false);
+    setOperationNotice(null); setCreationNotice(null); imageEdit.closeRefusal();
+  }, [projectEpoch]);
+  function openAssociation(item, point, mode = 'usage') {
+    setActivePopover(null);
+    setAssociation({ ...point, mode, name: item.name, item, usageKnown: item.usageKnown, epoch: projectContext?.readWorkEpoch?.(),
+      usages: projectMediaUsages(item).map(usage => ({ ...usage, label: mediaUsageLabel({ ...item, usages: [usage], projectUsedCount: 1 }) })),
+      targets: item.exists ? projectContext?.readMediaFieldTargets?.({
+        kind: item.kind, mediaPath: item.path,
+        ...(graphMediaTarget ? { selectedId: graphMediaTarget.uuid } : {}),
+      }) ?? [] : [],
+    });
+  }
+  async function pickAssociation(target) {
+    const current = association;
+    setAssociation(null);
+    const { ok } = await attemptAssociation(projectContext?.assignMediaToField, target, current.item.path);
+    if (projectContext?.readWorkEpoch?.() !== current.epoch) return;
+    setAssociationFailed(!ok);
+    if (!ok) { setAssociationNotice(null); return; }
+    setAssociationNotice({ key: target.current ? 'media:explorer.usage.replaced' : 'media:explorer.usage.assigned', params: { name: target.storyName } });
+  }
+  const recipeTable = readRecipes?.();
   const items = useMemo(
-    () => collectMediaLibrary({
-      project, statusByPath, sdJobs, xttsJobs, extraPaths,
-      advancedUsages: advancedMediaUsages,
-    }),
+    () => {
+      const recipeKeys = new Set(Object.keys(recipeTable ?? {}).map(pathKey));
+      return collectMediaLibrary({
+        project, statusByPath, sdJobs, xttsJobs, extraPaths,
+        advancedUsages: advancedMediaUsages,
+        audioRecipes: recipeTable,
+      }).map((item) => ({ ...item, hasRecipe: recipeKeys.has(pathKey(item.path)) }));
+    },
     // La langue recalcule les libellés de repli des usages, sans toucher au projet.
-    [project, statusByPath, sdJobs, xttsJobs, extraPaths, advancedMediaUsages, language],
+    [project, statusByPath, sdJobs, xttsJobs, extraPaths, advancedMediaUsages, language, recipeTable],
   );
 
   useEffect(() => {
@@ -184,7 +227,7 @@ export function MediaExplorer({
       id: mediaToolRequest.entryIds[index],
     }));
 
-    setToolResult(null);
+    setCreationNotice(null);
     setActivePopover(null);
     setQuery('');
     setActiveFilters(new Set(['audio']));
@@ -192,20 +235,9 @@ export function MediaExplorer({
     setSelectedIds(new Set(catalogItems.map((item) => item.id)));
     setPendingRevealMediaId(catalogItems[0]?.id ?? '');
     if (mediaToolRequest.tool === 'split') {
-      setAssemblyOpen(false);
-      setAssemblyItems([]);
-      setAssemblyRequest(null);
-      setSplitterRequest(mediaToolRequest);
-      setSplitterItem({
-        ...requestedItems[0],
-        durationSecs: getMeta(requestedItems[0].path)?.duration_secs,
-      });
+      workshop.openWorkshopForRequest(mediaToolRequest, requestedItems[0]);
     } else {
-      setSplitterItem(null);
-      setSplitterRequest(null);
-      setAssemblyRequest(mediaToolRequest);
-      setAssemblyItems(requestedItems);
-      setAssemblyOpen(true);
+      workshop.openAssemblyWorkshop(requestedItems, { request: mediaToolRequest, projectName });
     }
     onAcknowledgeMediaToolRequest?.(mediaToolRequest.requestId);
   }, [
@@ -240,11 +272,12 @@ export function MediaExplorer({
     ai:       items.filter((i) => i.origin === 'ai').length,
     imported: items.filter((i) => i.origin === 'imported').length,
     recorded: items.filter((i) => i.origin === 'recorded').length,
-    unused:   items.filter((i) => !i.inProject).length,
+    unused:   items.filter((i) => !i.inProject && !i.recipeSource).length,
   }), [items]);
 
   const normalizedQuery = normalizeSearchText(query).trim();
-  const visible = items.filter((item) => {
+  // Recalculés seulement quand leurs entrées changent, pas à chaque clic de sélection.
+  const visible = useMemo(() => items.filter((item) => {
     const kindFilters = [
       activeFilters.has('image') ? 'image' : null,
       activeFilters.has('audio') ? 'audio' : null,
@@ -259,7 +292,7 @@ export function MediaExplorer({
     ].filter(Boolean);
     if (originFilters.length > 0 && !originFilters.includes(item.origin)) return false;
 
-    if (activeFilters.has('unused') && item.inProject) return false;
+    if (activeFilters.has('unused') && (item.inProject || item.recipeSource)) return false;
 
     if (activeTags.size > 0) {
       const itemTagList = tagsOf(item.path);
@@ -270,7 +303,7 @@ export function MediaExplorer({
     if (!normalizedQuery) return true;
     const haystack = `${item.name} ${item.path} ${item.usages.map((u) => u.label).join(' ')}`;
     return normalizeSearchText(haystack).includes(normalizedQuery);
-  });
+  }), [items, activeFilters, activeTags, tagsOf, normalizedQuery]);
 
   function handleSortClick(i) {
     if (sortCol === i) {
@@ -281,7 +314,7 @@ export function MediaExplorer({
     }
   }
 
-  const sortedVisible = sortCol === null ? visible : [...visible].sort((a, b) => {
+  const sortedVisible = useMemo(() => (sortCol === null ? visible : [...visible].sort((a, b) => {
     const dir = sortDir === 'asc' ? 1 : -1;
     switch (sortCol) {
       case 'name':  return dir * a.name.localeCompare(b.name, getIntlLocale(), { sensitivity: 'base' });
@@ -299,22 +332,22 @@ export function MediaExplorer({
       case 'tags':  { const ta = tagsOf(a.path).join(','); const tb = tagsOf(b.path).join(','); return dir * ta.localeCompare(tb, getIntlLocale(), { sensitivity: 'base' }); }
       default:      return 0;
     }
-  });
+  })), [visible, sortCol, sortDir, getMeta, tagsOf]);
 
   const visibleSelectedItems = visible.filter((item) => selectedIds.has(item.id));
-  const selectedAudioItems = visibleSelectedItems.filter((item) => item.kind === 'audio' && item.exists);
-  const selectedNonAudioCount = visibleSelectedItems.filter((item) => item.kind !== 'audio').length;
+  const selectedAudioItems = sortedVisible.filter((item) => selectedIds.has(item.id) && item.kind === 'audio' && item.exists);
   const selectedCount = visibleSelectedItems.length;
   const selectedGraphMedia = selectedCount === 1 && visibleSelectedItems[0]?.exists
     && ['audio', 'image'].includes(visibleSelectedItems[0].kind)
     ? visibleSelectedItems[0] : null;
 
   async function assignSelectedToGraph() {
+    setOperationNotice(null);
     if (!selectedGraphMedia || !graphMediaTarget) return;
     try {
       await graphMediaTarget.assign({ kind: selectedGraphMedia.kind, path: selectedGraphMedia.path });
     } catch (error) {
-      showErrorDialog({
+      setOperationNotice({
         get title() { return translateMedia('media:explorer.assign.error'); },
         message: error,
       });
@@ -373,10 +406,9 @@ export function MediaExplorer({
 
   // Atteindre un média depuis l'emplacement d'un Écran du graphe.
   //
-  // C'est le pendant exact du menu contextuel de l'arbre — « Découper l'audio
-  // dans Médias… » —, et il produit le même effet : le fichier est révélé ici,
-  // l'outil s'ouvre, et **le projet n'est pas modifié**. Aucun contexte de
-  // projet ne circule, parce qu'il n'y a rien à appliquer ensuite.
+  // Le fichier est révélé ici (sélection et défilement) et **le projet n'est
+  // pas modifié** : aucun contexte de projet ne circule, parce qu'il n'y a rien
+  // à appliquer ensuite.
   //
   // La demande attend que le catalogue porte le fichier plutôt que de se perdre :
   // le panneau peut s'ouvrir avant que la liste soit dressée.
@@ -386,9 +418,8 @@ export function MediaExplorer({
       items.find((candidate) => pathKey(candidate.path) === pathKey(wantedPath)) ?? null
     ));
     if (wanted.length === 0 || wanted.some((item) => !item)) return;
-    setToolResult(null);
+    setCreationNotice(null);
     setPendingSelectPaths(wanted.map((item) => item.path));
-    if (pendingMediaReveal.tool === 'split') openAudioSplitter(wanted[0]);
     onMediaRevealConsumed?.();
   }, [items, pendingMediaReveal, onMediaRevealConsumed]);
 
@@ -438,7 +469,8 @@ export function MediaExplorer({
     setDeleteConfirm({ items });
   }, []);
 
-  async function confirmDelete() {
+  async function confirmDelete({ deleteFromDisk = deleteDisk } = {}) {
+    setOperationNotice(null);
     if (!deleteConfirm) return;
     const items = deleteConfirm.items;
     if (items.some((item) => item.projectUsedCount > 0)) return;
@@ -447,12 +479,12 @@ export function MediaExplorer({
     const blockedItems = [];
     let removedCount = 0;
     for (const item of items) {
-      const result = await onDeleteMedia(item, { deleteFromDisk: deleteDisk });
+      const result = await onDeleteMedia(item, { deleteFromDisk });
       if (result?.removed) removedCount += 1;
       if (result?.blocked) {
         blockedItems.push(item.name || item.path);
       }
-      if (deleteDisk && result?.diskError) {
+      if (deleteFromDisk && result?.diskError) {
         diskErrors.push({ name: item.name || item.path, error: result.diskError });
       }
     }
@@ -472,25 +504,16 @@ export function MediaExplorer({
         }
         return `${sections.join('\n\n')}\n\n${translateMedia('media:explorer.removal.untouched')}`;
       };
-      showErrorDialog({
+      setOperationNotice({
         get title() { return translateMedia('media:explorer.removal.title'); },
         get message() { return incompleteMessage(); },
-        variant: 'warning',
+        severity: 'warning',
       });
     }
     if (removedCount > 0) onMediaCatalogChanged?.();
   }
 
 
-
-  useEffect(() => {
-    if (!colPickerOpen) return undefined;
-    function onDown(e) { if (!colPickerRef.current?.contains(e.target)) setColPickerOpen(false); }
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [colPickerOpen]);
-
-  useEffect(() => { setColPickerOpen(false); }, [view]);
 
   useEffect(() => {
     function onKeyDown(e) {
@@ -577,176 +600,14 @@ export function MediaExplorer({
   }
 
   function openAudioAssembly() {
-    onInvalidateMediaToolRequest?.();
-    setToolResult(null);
-    setAssemblyRequest(null);
-    setAssemblyItems(selectedAudioItems);
-    setAssemblyOpen(true);
+    workshop.openAssemblyWorkshop(selectedAudioItems, { projectName });
   }
 
-  function handleAudioAssemblyCreated(path, metadata = {}) {
-    const request = assemblyRequest;
+  function handleRecordingSaved(path) {
+    onMediaCreated?.(path, { projectEpoch });
+    setCreationNotice(null);
     setPendingSelectPaths([path]);
-    setAssemblyOpen(false);
-    setAssemblyItems([]);
-    setAssemblyRequest(null);
-    const result = {
-      request,
-      tool: 'assemble',
-      mode: 'assemble',
-      createdPaths: [path],
-      inputPaths: metadata.inputPaths ?? [],
-      logicalName: metadata.logicalName ?? '',
-      failures: [],
-      message: mediaRef('media:toolResult.assembled.created', { name: basename(cleanPath(path)) }),
-    };
-    if (request && metadata.projectAction) {
-      const outcome = onApplyMediaToolProjectAction?.({
-        request,
-        action: metadata.projectAction,
-        result,
-      });
-      onMediaCreated?.(path);
-      if (outcome?.ok) {
-        setToolResult({
-          ...result,
-          request: null,
-          projectApplied: true,
-          message: mediaRef('media:toolResult.assembled.replaced'),
-        });
-        return;
-      }
-      onInvalidateMediaToolRequest?.(request.requestId);
-      setToolResult({
-        ...result,
-        request: null,
-        unavailableReason: outcome?.reasonRef || mediaRef('media:toolResult.replacement.refused'),
-      });
-      return;
-    }
-    onMediaCreated?.(path);
-    if (request) onInvalidateMediaToolRequest?.(request.requestId);
-    setToolResult({
-      ...result,
-      request: null,
-      // Raison retenue comme descripteur : la bannière la résout à l'affichage.
-      unavailableReason: metadata.projectActionUnavailableReason
-        ? (automaticAssemblyUnavailableRef ?? metadata.projectActionUnavailableReason)
-        : '',
-    });
   }
-
-  function openAudioSplitter(item) {
-    if (!item || item.kind !== 'audio' || !item.exists) return;
-    onInvalidateMediaToolRequest?.();
-    setToolResult(null);
-    setSplitterRequest(null);
-    setActivePopover(null);
-    setSplitterItem({
-      ...item,
-      durationSecs: getMeta(item.path)?.duration_secs,
-    });
-  }
-
-  function handleAudioSplitCreated(paths, failures = []) {
-    const createdPaths = paths.filter(Boolean);
-    const request = splitterRequest;
-    const sourcePath = splitterItem?.path;
-    const sourceTags = tagsOf(sourcePath);
-    // Étiquette écrite dans le projet : langue active au moment de la découpe.
-    const tagsToCopy = new Set([...sourceTags, translateMedia('media:explorer.split.tag')]);
-    for (const path of createdPaths) {
-      onMediaCreated?.(path);
-      if (onAddMediaTag) {
-        for (const tag of tagsToCopy) onAddMediaTag(path, tag);
-      }
-    }
-    if (createdPaths.length > 0) setPendingSelectPaths(createdPaths);
-    if (request) onInvalidateMediaToolRequest?.(request.requestId);
-    setSplitterItem(null);
-    setSplitterRequest(null);
-    setToolResult({
-      request: null,
-      tool: 'split',
-      createdPaths,
-      failures,
-      message: createdPaths.length === 1
-        ? mediaRef('media:toolResult.split.single', { name: basename(cleanPath(createdPaths[0])) })
-        : mediaRef('media:toolResult.split.count', { count: createdPaths.length }),
-    });
-
-    if (failures.length > 0) {
-      const createdCount = createdPaths.length;
-      const failureMessage = () => translateMedia('media:explorer.split.failedSummary', {
-        created: translateMedia('media:explorer.split.created', { count: createdCount }),
-        failed: translateMedia('media:explorer.split.failed', { count: failures.length }),
-        details: failures
-          .map((failure) => `• ${failure.outputFileName || translateMedia('media:explorer.split.fallbackName')}\n  ${presentStoredError(failure.error) || translateMedia('media:explorer.split.unknownError')}`)
-          .join('\n\n'),
-      });
-      showErrorDialog({
-        get title() { return translateMedia('media:explorer.split.failedTitle'); },
-        get message() { return failureMessage(); },
-        variant: 'warning',
-      });
-    }
-  }
-
-  const assemblyContextValidation = assemblyRequest
-    ? onValidateMediaToolRequest?.(assemblyRequest) ?? { valid: false, reasonRef: mediaRef('media:toolResult.context.unavailable') }
-    : { valid: false, reasonRef: null };
-  const liveAssemblyEligibility = assemblyRequest
-    ? getAssemblyReplacementEligibility(project, assemblyRequest.entryIds)
-    : null;
-  const automaticAssemblyProjectAction = getMediaToolAutomaticProjectAction({
-    request: assemblyRequest,
-    contextValidation: assemblyContextValidation,
-    replacementEligibility: liveAssemblyEligibility,
-  });
-  const automaticAssemblyUnavailableRef = assemblyRequest && !automaticAssemblyProjectAction
-    ? (assemblyContextValidation.reasonRef || liveAssemblyEligibility?.reasonRef || mediaRef('media:toolResult.replacement.unsafe'))
-    : null;
-  const automaticAssemblyUnavailableReason = automaticAssemblyUnavailableRef ? presentMedia(automaticAssemblyUnavailableRef) : '';
-
-  function finishMediaToolResult() {
-    if (toolResult?.request) onInvalidateMediaToolRequest?.(toolResult.request.requestId);
-    setToolResult(null);
-  }
-
-  const viewSwitch = (
-    <div className="media-view-switch-row">
-      <div className="media-view-switch">
-        <Tooltip text={t('media:explorer.view.grid')}><button className={view === 'grid' ? 'is-active' : ''} type="button" onClick={() => setView('grid')}>⊞</button></Tooltip>
-        <Tooltip text={t('media:explorer.view.list')}><button className={view === 'list' ? 'is-active' : ''} type="button" onClick={() => setView('list')}>≡</button></Tooltip>
-      </div>
-      {view === 'list' && (
-        <div className="me-col-picker-wrap" ref={colPickerRef}>
-          <Tooltip text={t('media:explorer.columns.tooltip')}>
-          <Button
-            className={`me-col-picker-btn${colPickerOpen ? ' is-active' : ''}`}
-            onClick={() => setColPickerOpen((v) => !v)}
-          >
-            <SlidersHorizontal className="me-col-picker-icon" strokeWidth={2} absoluteStrokeWidth />
-          </Button>
-          </Tooltip>
-          {colPickerOpen && (
-            <div className="me-col-picker-panel">
-              {COLUMNS.map((col) => (
-                <label key={col.id} className="me-col-picker-row">
-                  <input
-                    type="checkbox"
-                    checked={visibleCols.has(col.id)}
-                    onChange={() => toggleCol(col.id)}
-                  />
-                  <span>{t(col.labelKey)}</span>
-                </label>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
 
   const filterPills = FILTERS.filter((f) => f.id === 'all' || (counts[f.id] ?? 0) > 0).map((f) => (
     <button
@@ -782,25 +643,14 @@ export function MediaExplorer({
     </>
   ) : null;
 
-  const actionButtons = (
-    <>
-      <Tooltip text={t('media:explorer.import.tooltip')}>
-        <Button className="media-import-btn" onClick={onImportMedia || onImportStories}>
-          <FilePlus className="media-btn-icon" strokeWidth={2} absoluteStrokeWidth />
-        </Button>
-      </Tooltip>
-      {onImportMediaFolder && (
-        <Tooltip text={t('media:explorer.importFolder.tooltip')}>
-          <Button className="media-import-btn" onClick={onImportMediaFolder}>
-            <FolderPlus className="media-btn-icon" strokeWidth={2} absoluteStrokeWidth />
-          </Button>
-        </Tooltip>
-      )}
-    </>
-  );
-
   return (
-    <div ref={containerRef} className="media-explorer" data-os-drop-zone="mediaexplorer">
+    <div ref={containerRef} className="media-explorer" data-os-drop-zone="mediaexplorer" onKeyDownCapture={(event) => {
+      if (isModalSurfaceOpen() || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
+      if (findShortcutAction(event, getCurrentShortcuts(), 'selection') !== 'selectionRename') return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (onRenameMedia && selectedCount === 1 && canRenameMedia(visibleSelectedItems[0])) setRenameItem(visibleSelectedItems[0]);
+    }}>
       <div className="media-toolbar">
         <div className="media-filter-pills">{filterPills}{tagPills}</div>
         <div className="media-search-wrap">
@@ -818,7 +668,17 @@ export function MediaExplorer({
             <button className="media-search-clear" type="button" onClick={() => setQuery('')} aria-label={t('media:explorer.search.clear')}>×</button>
           ) : null}
         </div>
-        <div className="me-toolbar-right">{viewSwitch}{actionButtons}</div>
+        <MediaExplorerActions
+          projectEpoch={projectEpoch}
+          view={view}
+          onViewChange={setView}
+          visibleCols={visibleCols}
+          onToggleCol={toggleCol}
+          onImportMedia={onImportMedia}
+          onImportMediaFolder={onImportMediaFolder}
+          onRecordingSaved={handleRecordingSaved}
+          onNewMontage={workshop.openNewWorkshop}
+        />
       </div>
 
       <MediaSelectionBar
@@ -860,16 +720,17 @@ export function MediaExplorer({
         markForProbe={markForProbe}
         activePopover={activePopover}
         onActivate={openPopoverAt}
-        onNavigate={handleNavigate}
+        onOpenTile={openTileAt}
         mediaTags={mediaTags}
         allTags={allTags}
         onAddMediaTag={onAddMediaTag}
         onRemoveMediaTag={onRemoveMediaTag}
         onDeleteMedia={onDeleteMedia}
+        onRenameMedia={onRenameMedia ? setRenameItem : null}
         onDeleteRequest={handleDeleteRequest}
         selectedAudioItems={selectedAudioItems}
         onOpenAssembly={openAudioAssembly}
-        onOpenSplitter={openAudioSplitter}
+        onOpenWorkshop={workshop.openWorkshop}
         onEditImage={(item) => {
           setActivePopover(null);
           void imageEdit.openImageEditor(item);
@@ -878,6 +739,8 @@ export function MediaExplorer({
         selectedItems={visibleSelectedItems}
         onSelectItem={handleSelectItem}
         onContextMenuSelect={handleContextMenuSelect}
+        onUsage={(item, point) => openAssociation(item, point)}
+        onAssociate={(item, point) => openAssociation(item, point, ASSOCIATE_MODE)}
         onSelectNode={onSelectNode}
         onRevealGraphNode={onRevealGraphNode}
         dropOnNode={dropOnNode}
@@ -893,50 +756,29 @@ export function MediaExplorer({
           onSelectNode={onSelectNode}
           onRevealGraphNode={onRevealGraphNode}
           onClose={() => setActivePopover(null)}
+          onNavigate={handleNavigate}
           itemTags={tagsOf(sortedVisible[activePopover.idx]?.path)}
           allProjectTags={allTags}
           onAddMediaTag={onAddMediaTag}
           onRemoveMediaTag={onRemoveMediaTag}
-          onSplit={() => openAudioSplitter(sortedVisible[activePopover.idx])}
+          onOpenWorkshop={() => workshop.openWorkshop(sortedVisible[activePopover.idx])}
           onEditImage={(item) => {
             setActivePopover(null);
             void imageEdit.openImageEditor(item);
           }}
         />
       )}
-      {assemblyOpen && (
-        <AudioAssemblyModal
-          items={assemblyItems.map((item) => ({
-            ...item,
-            durationSecs: getMeta(item.path)?.duration_secs,
-          }))}
-          ignoredCount={assemblyRequest ? 0 : selectedNonAudioCount}
-          savePath={savePath}
-          projectName={projectName}
-          contextRequest={assemblyRequest}
-          projectAction={automaticAssemblyProjectAction}
-          projectActionUnavailableReason={automaticAssemblyUnavailableReason}
-          onClose={() => {
-            if (assemblyRequest) onInvalidateMediaToolRequest?.(assemblyRequest.requestId);
-            setAssemblyOpen(false);
-            setAssemblyItems([]);
-            setAssemblyRequest(null);
-          }}
-          onCreated={handleAudioAssemblyCreated}
-        />
-      )}
-      {splitterItem && (
+      {workshop.session && (
         <Suspense fallback={null}>
-          <AudioSplitterModal
-            item={splitterItem}
-            savePath={savePath}
-            contextRequest={splitterRequest}
-            onClose={() => {
-              if (splitterRequest) onInvalidateMediaToolRequest?.(splitterRequest.requestId);
-              setSplitterItem(null);
-              setSplitterRequest(null);
-            }}
-            onCreated={handleAudioSplitCreated}
+          <AudioWorkshop
+            item={workshop.session.item}
+            initialItems={workshop.session.initialItems}
+            initialName={workshop.session.initialName}
+            contextRequest={workshop.session.request}
+            sourceTags={workshop.session.item ? tagsOf(workshop.session.item.path) : []}
+            onAddMediaTag={onAddMediaTag}
+            projectEpoch={projectEpoch}
+            onClose={workshop.closeWorkshop}
           />
         </Suspense>
       )}
@@ -957,11 +799,24 @@ export function MediaExplorer({
           />
         </Suspense>
       )}
-      <MediaToolResultBanner
-        result={toolResult}
-        unavailableReason={toolResult?.unavailableReason}
-        onFinish={finishMediaToolResult}
-      />
+      {/* eslint-disable-next-line i18next/no-literal-string -- Severity of the shared notification. */}
+      <NotificationToast severity="success" visible={Boolean(creationNotice)} resetKey={creationNotice}
+        title={creationNotice && presentMedia(creationNotice)} onClose={() => setCreationNotice(null)} />
+      <NotificationToast visible={Boolean(operationNotice)} severity={operationNotice?.severity ?? 'error'} longDetail
+        title={operationNotice?.title} detail={operationNotice && (typeof operationNotice.message === 'string' ? operationNotice.message : <UserMessage value={operationNotice.message} />)}
+        onClose={() => setOperationNotice(null)} />
+      <NotificationToast severity="warning" visible={Boolean(imageEdit.refusal)}
+        title={imageEdit.refusal && presentMedia(imageEdit.refusal.title)}
+        detail={imageEdit.refusal && presentMedia(imageEdit.refusal.message)} onClose={imageEdit.closeRefusal} />
+      <NotificationToast severity="error" visible={associationFailed} title={t('media:explorer.usage.failed')}
+        onClose={() => setAssociationFailed(false)} />
+      {/* eslint-disable-next-line i18next/no-literal-string -- Gravité de la carte commune, pas un texte. */}
+      <NotificationToast severity="success" visible={Boolean(associationNotice)} resetKey={associationNotice}
+        title={associationNotice && presentMedia(associationNotice)} onClose={() => setAssociationNotice(null)} />
+      {association && <AssociatePopover view={association} onPick={pickAssociation}
+        onClose={() => setAssociation(null)}
+        onAssociate={() => openAssociation(association.item, association, ASSOCIATE_MODE)}
+        onUsage={usage => { setAssociation(null); revealUsageField(usage, { onSelectNode, onRevealGraphNode }); }} />}
       {bgCtxMenu && (
         <ContextMenu
           x={bgCtxMenu.x}
@@ -984,6 +839,17 @@ export function MediaExplorer({
           ]}
         />
       )}
+      {renameItem && <MediaRenameDialog
+        key={renameItem.path}
+        item={renameItem}
+        onRename={onRenameMedia}
+        onClose={() => setRenameItem(null)}
+        onRenamed={(path) => {
+          setPendingSelectPaths([path]);
+          setActivePopover(null);
+          onMediaCatalogChanged?.();
+        }}
+      />}
       <MediaDeleteDialog
         items={deleteConfirm?.items}
         deleteDisk={deleteDisk}
@@ -994,11 +860,6 @@ export function MediaExplorer({
         onCancel={() => { setDeleteConfirm(null); setDeleteDisk(false); }}
         onConfirm={confirmDelete}
       />
-      {imageEdit.notice && (
-        <div className="media-success-toast" role="status" aria-live="polite">
-          {presentMedia(imageEdit.notice)}
-        </div>
-      )}
       {osDropHover && (
         <div className="media-os-drop-overlay">
           {t('media:explorer.drop.overlay')}

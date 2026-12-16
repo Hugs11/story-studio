@@ -9,7 +9,7 @@ import { catalogueDataApi } from '../store/catalogue/catalogueDataApi.js';
  * étiquettes effacés avec elles ; aucun fichier de pack touché). Seul un geste
  * confirmé efface : l'application ne déduit jamais une suppression.
  */
-export function useCatalogueRemoval({ onRemoved, onAnnounce, onError, api = catalogueDataApi }) {
+export function useCatalogueRemoval({ onRemoved, onError, api = catalogueDataApi }) {
   const { t } = useCatalogueTranslation();
   const { showChoiceDialog } = useErrorDialog();
   const running = useRef(false);
@@ -29,12 +29,11 @@ export function useCatalogueRemoval({ onRemoved, onAnnounce, onError, api = cata
       });
       if (confirmed !== true) return false;
       await api.removeCards(preview.ficheIds, preview.catalogueRevision);
-      onAnnounce?.({ key: 'catalogue:actions.removeFromCatalogue.done', params: { count: preview.count } });
       await onRemoved?.();
       return true;
     } catch (error) {
       onError?.(error);
       return false;
     } finally { running.current = false; }
-  }, [api, onAnnounce, onError, onRemoved, showChoiceDialog, t]);
+  }, [api, onError, onRemoved, showChoiceDialog, t]);
 }

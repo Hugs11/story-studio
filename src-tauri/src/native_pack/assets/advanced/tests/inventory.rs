@@ -204,13 +204,12 @@ fn four_bytes_that_satisfy_the_header_preselection_are_refused_as_undecodable() 
 }
 
 #[test]
-fn a_layer_two_header_is_not_conform_even_though_the_preselection_accepts_it() {
-    // `FF FD 90 C0` : MPEG-1, **Layer II**, 44,1 kHz, mono. Le prédicat
-    // historique ne regarde jamais les bits de couche.
+fn a_layer_two_header_is_not_conform_even_when_mono_at_44100_hz() {
+    // `FF FD 90 C0` : MPEG-1, **Layer II**, 44,1 kHz, mono.
     let bytes = [0xFF_u8, 0xFD, 0x90, 0xC0];
     assert!(
-        crate::native_pack::assets::audio::mp3_header_is_native_compatible(&bytes),
-        "la présélection l'accepte"
+        !crate::native_pack::assets::audio::mp3_header_is_native_compatible(&bytes),
+        "la règle commune refuse la couche II"
     );
 
     let header = parse_mpeg_frame_header(&bytes).expect("un en-tête MPEG est lisible");

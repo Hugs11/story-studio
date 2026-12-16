@@ -87,7 +87,8 @@ export function useAppPreferences({
       return dir;
     } catch (err) {
       logger.error('logging:copy-path-error', err);
-      return null;
+      // L'échec est affiché près du bouton par la section Diagnostic.
+      throw err;
     }
   }
 
@@ -104,7 +105,7 @@ export function useAppPreferences({
     try {
       const result = await consolidateProject(store.project, store.savePath, destinationDir, (step) => {
         setSaveProgress(prev => prev ? { ...prev, lines: [...prev.lines, step] } : { lines: [step], complete: false });
-      });
+      }, store.readAudioRecipes());
       const files = result.copiedCount === 0
         ? { key: 'settings:consolidate.files.noneCopied' }
         : { key: 'settings:consolidate.files.count', params: { count: result.copiedCount } };
@@ -115,14 +116,6 @@ export function useAppPreferences({
       setTimeout(() => setSaveProgress(null), 2200);
       if (result.path && result.project) {
         setRecentProjects(rememberRecentProject(result.project, result.path));
-      }
-      if (result.errors.length > 0) {
-        showErrorDialog({
-          get title() { return i18next.t('settings:consolidate.success.title'); },
-          message: { key: 'settings:consolidate.missing.message', params: { details: { parts: result.errors.slice(0, 5).map(error => ({ parts: [`• ${error.path}\n  `, { userMessage: error.error, codedOnly: true }] })), separator: '\n' } } },
-          technicalDetail: result.errors.map(error => presentUserMessage(error.error).technicalDetail).join('\n'),
-          variant: 'warning',
-        });
       }
       return result;
     } catch (error) {

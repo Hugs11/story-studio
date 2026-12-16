@@ -20,7 +20,7 @@ import { logger } from '../utils/logger';
  *   d'échec, dialogue « Réessayer / Abandonner ces fichiers » jusqu'à
  *   résolution explicite — aucun fichier ne reste dans le dossier temporaire
  *   (purgé sous 24 h) sans décision.
- * Retourne `{ changed, mediaLibraryPaths?, mediaTags? }`.
+ * Les remplacements et abandons servent aussi à publier les recettes après l'écriture.
  */
 export function useSessionMediaTriage({ store, mediaLibraryPathsRef, setMediaLibraryPaths, showChoiceDialog }) {
   const [triageRequest, setTriageRequest] = useState(null); // null | { items, resolve }
@@ -33,6 +33,7 @@ export function useSessionMediaTriage({ store, mediaLibraryPathsRef, setMediaLib
     targetWorkspaceDir,
     mediaStorage = null,
     transferCopies = [],
+    audioRecipes,
     isSessionCurrent = () => true,
   }) => {
     if (!isSessionCurrent()) return { changed: false };
@@ -45,6 +46,7 @@ export function useSessionMediaTriage({ store, mediaLibraryPathsRef, setMediaLib
       project,
       mediaLibraryPaths: mediaLibraryPathsRef.current,
       mediaTags: liveStoreRef.current.mediaTags,
+      audioRecipes,
       sessionDir,
       excludeKeys: replacements,
     });
@@ -117,8 +119,10 @@ export function useSessionMediaTriage({ store, mediaLibraryPathsRef, setMediaLib
       mediaTags: liveStoreRef.current.mediaTags,
       replacements,
       droppedPaths,
+      audioRecipes,
     });
     const changed = droppedPaths.length > 0
+      || (audioRecipes && next.audioRecipes !== audioRecipes)
       || JSON.stringify(next.mediaLibraryPaths) !== JSON.stringify(mediaLibraryPathsRef.current)
       || JSON.stringify(next.mediaTags) !== JSON.stringify(liveStoreRef.current.mediaTags);
     if (!changed) return { changed: false };
@@ -133,6 +137,7 @@ export function useSessionMediaTriage({ store, mediaLibraryPathsRef, setMediaLib
       mediaLibraryPaths: next.mediaLibraryPaths,
       mediaTags: next.mediaTags,
       replacements,
+      droppedPaths,
     };
   }, [mediaLibraryPathsRef, setMediaLibraryPaths, showChoiceDialog, store]);
 

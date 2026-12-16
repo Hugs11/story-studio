@@ -52,19 +52,28 @@ const visible = html => ({
 });
 // Valeurs techniques nominatives uniquement : marques, symboles et combinaisons clavier.
 export function assertPseudoValues(values) {
-  const names = { marian: 'marian-m12l', jersou: 'Jersou', dantsu: 'Dantsu', daneel: 'o.Daneel', lucky: 'LuckyTheCookie', studio: 'STUdio', luniiQt: 'Lunii.QT' };
+  const names = { marian: 'marian-m12l', jersou: 'Jersou', dantsu: 'Dantsu', daneel: 'o.Daneel', lucky: 'LuckyTheCookie', nico: 'nicorominet', studio: 'STUdio', spg: 'Studio-Pack-Generator', luniiQt: 'Lunii.QT' };
   const richFragments = new Set(pseudoText(fr['credits.thanks.message']).replace(/{{(\w+)}}/g, (_, key) => names[key]).split(/<[^>]+>/).map(v => v.trim()));
   for (const value of values.map(v => v.trim()).filter(Boolean)) {
     if (richFragments.has(value)) continue;
-    if (['Story Studio', 'v_VERSION_', '?', '✕', 'marian-m12l', 'Jersou', 'Dantsu', 'o.Daneel', 'LuckyTheCookie'].includes(value)) continue;
+    if (['Story Studio', 'v_VERSION_', '?', '✕', 'marian-m12l', 'Jersou', 'Dantsu', 'o.Daneel', 'LuckyTheCookie', 'nicorominet'].includes(value)) continue;
     if (/^(?:(?:Ctrl|⌘|Shift|Alt|Meta)\+)*(?:[A-Z0-9]|F2|[+−=,;.'\[\]←→↑↓⌫-]|Home|End|Tab|Page[↑↓])$/.test(value)) continue;
     assert.ok(value.includes('['), `hors catalogue : ${value}`);
   }
 }
 
+// Lignes ajoutées au modal des raccourcis par les commandes de l’atelier audio (libellé FR, touche affichée).
+const WORKSHOP_ROWS = [
+  ['Rétablir la modification', 'Ctrl+Y'], ['Poser à la fin de la piste cible', 'E'], ['Insérer au point d’entrée ou à l’aiguille', 'W'],
+  ['Écraser au point d’entrée ou à l’aiguille', 'D'], ['Couper au curseur', 'S'], ['Supprimer la sélection (laisse un vide) ou refermer le vide', 'Suppr'],
+  ['Copier le bloc sélectionné', 'Ctrl+C'], ['Couper les blocs sélectionnés en laissant un vide', 'Ctrl+X'], ['Coller le bloc à l’aiguille', 'Ctrl+V'], ['Poser un repère à l’aiguille', 'M'],
+  ['Aller au repère précédent', 'Alt+←'], ['Aller au repère suivant', 'Alt+→'], ['Zoomer sur la plage, la sélection ou tout voir', 'Z'],
+  ['Reculer de 10 s', 'Maj+←'], ['Avancer de 10 s', 'Maj+→'],
+];
+
 test('aides : catalogues, paramètres, métadonnées, formes neutres et mutation FR détectée', () => {
   assert.equal(BASE, 'b7f3903925285e37cf5dd8b184ed956db93d0e31');
-  assert.equal(Object.keys(fr).length, 121); // Titre de l’encadré Aide supprimé.
+  assert.equal(Object.keys(fr).length, 134); // Ctrl+X atelier conservé ; seul Garder la sélection est retiré.
   assert.equal(SAVE_AS_FALLBACK, 'Enregistrer sous...');
   // repli affiché, « ... » de la source corrigé en « … ».
   assert.equal(commonFr['project.saveAs.fallbackLabel'], SAVE_AS_FALLBACK.replace('...', '…'));
@@ -115,11 +124,25 @@ test('aides : équivalence FR avec git show, tables et touches résolues à la l
     // Évolution voulue : retrait du titre « Aide », les accès restent directement visibles.
     assert.ok(baseline.credits.text.includes(' Aide Documentation '));
     baseline.credits.text = baseline.credits.text.replace(' Aide Documentation ', ' Documentation ');
+    // Évolution voulue : remerciements précisés (fork de STUdio, Studio-Pack-Generator, convention de
+    // nommage) et nicorominet ajouté comme contributeur Lunii V2.
+    const oldThanks = 'marian-m12l (créateur de STUdio), Jersou , Dantsu , o.Daneel (créateur de Lunii.QT) et LuckyTheCookie';
+    assert.ok(baseline.credits.text.includes(oldThanks));
+    baseline.credits.text = baseline.credits.text.replace(oldThanks, 'marian-m12l (créateur de STUdio), Dantsu (créateur d’un fork de STUdio), Jersou (créateur de Studio-Pack-Generator), o.Daneel (créateur de Lunii.QT), LuckyTheCookie (convention de nommage) et nicorominet (contributeur : Lunii V2)');
     // LUh restores the original creator signature, already present in the git-show baseline.
     // Catalogue shortcuts: explicit additive surface, kept separate from the git-show baseline.
     baseline.shortcuts.text = baseline.shortcuts.text.replace('Navigation standard lecture seule', `Catalogue des packs Réinitialiser Actifs dans l’écran Catalogue, hors menus et fiche ouverte. Annuler la dernière modification multiple Défaut : ${command}+Z ${command}+Z Rechercher dans le catalogue Défaut : ${command}+F ${command}+F Sélectionner toutes les fiches affichées Défaut : ${command}+A ${command}+A Vider la sélection du catalogue Défaut : Échap Échap Navigation standard lecture seule`);
     baseline.shortcuts.text = baseline.shortcuts.text.replace(`Retour à l’accueil Défaut : ${command}+N`, `Retour au catalogue Défaut : ${command}+Alt+C ${command}+Alt+C Retour à l’accueil Défaut : ${command}+N`);
+    // Commandes de l’atelier, dont Ctrl+X conservé pour couper les blocs en laissant un vide.
+    baseline.shortcuts.text = baseline.shortcuts.text.replace(`Annuler la modification Défaut : ${command}+Z ${command}+Z `, `Annuler la modification Défaut : ${command}+Z ${command}+Z ${WORKSHOP_ROWS.map(([label, key]) => `${label} Défaut : ${key.replace('Ctrl', command)} ${key.replace('Ctrl', command)} `).join('')}`);
     baseline.shortcuts.attributes.push(['title', 'Restaurer les valeurs par défaut pour « Catalogue des packs »']);
+    // Retirer les deux anciennes lignes ; Ctrl+X est réintroduit ci-dessus avec le texte atelier.
+    for (const [label, shortcut] of [['Garder la sélection', 'K'], ['Supprimer la sélection', 'X']]) {
+      baseline.shortcuts.text = baseline.shortcuts.text.replace(`${label} Défaut : ${command}+${shortcut} ${command}+${shortcut} `, '');
+    }
+    baseline.shortcuts.text = baseline.shortcuts.text.replace('Éditeur audio', 'Atelier audio')
+      .replace('Actifs uniquement dans la fenêtre d’édition audio.', 'Actifs uniquement dans l’atelier audio.');
+    baseline.shortcuts.attributes = baseline.shortcuts.attributes.map(([name, value]) => [name, value.replace('Éditeur audio', 'Atelier audio')]);
     originalScopes = old.keyboard.SHORTCUT_SCOPES; originalDefinitions = old.keyboard.SHORTCUT_DEFINITIONS;
   } finally { await old.server.close(); }
   const h = await helpHarness();
@@ -127,9 +150,24 @@ test('aides : équivalence FR avec git show, tables et touches résolues à la l
     for (const type of ['credits', 'hint', 'shortcuts']) assert.deepEqual(visible(render(h, type)), baseline[type], type);
     for (const [current, originals] of [[h.keyboard.SHORTCUT_SCOPES, originalScopes], [h.keyboard.SHORTCUT_DEFINITIONS, originalDefinitions]]) {
       for (const entry of current) {
-        const original = originals.find(o => o.id === entry.id);
+        const original = originals.find(o => o.id === (entry.id === 'audioWorkshop' ? 'audioEditor' : entry.id));
         if (!original) {
+          const workshop = (id, defaultShortcut, aliases) => ({ id, scope: 'audioWorkshop', labelKey: `help:shortcut.${id}.label`, defaultShortcut, ...(aliases ? { aliases } : {}) });
           const additions = {
+            audioRedo: workshop('audioRedo', { ctrl: true, key: 'y', code: 'KeyY' }, [{ ctrl: true, shift: true, key: 'z', code: 'KeyZ' }]),
+            audioPlaceEnd: workshop('audioPlaceEnd', { key: 'e', code: 'KeyE' }),
+            audioPlaceInsert: workshop('audioPlaceInsert', { key: 'w', code: 'KeyW' }),
+            audioPlaceOverwrite: workshop('audioPlaceOverwrite', { key: 'd', code: 'KeyD' }),
+            audioSplit: workshop('audioSplit', { key: 's', code: 'KeyS' }),
+            audioDeleteBlock: workshop('audioDeleteBlock', { key: 'Delete', code: 'Delete' }, [{ key: 'Backspace', code: 'Backspace' }]),
+            audioCopyBlock: workshop('audioCopyBlock', { ctrl: true, key: 'c', code: 'KeyC' }),
+            audioPasteBlock: workshop('audioPasteBlock', { ctrl: true, key: 'v', code: 'KeyV' }),
+            audioMarker: workshop('audioMarker', { key: 'm', code: 'KeyM' }),
+            audioMarkerPrev: workshop('audioMarkerPrev', { alt: true, key: 'ArrowLeft', code: 'ArrowLeft' }),
+            audioMarkerNext: workshop('audioMarkerNext', { alt: true, key: 'ArrowRight', code: 'ArrowRight' }),
+            audioZoomRange: workshop('audioZoomRange', { key: 'z', code: 'KeyZ' }),
+            audioNudgeBackFar: workshop('audioNudgeBackFar', { shift: true, key: 'ArrowLeft', code: 'ArrowLeft' }),
+            audioNudgeFwdFar: workshop('audioNudgeFwdFar', { shift: true, key: 'ArrowRight', code: 'ArrowRight' }),
             returnToCatalogue: { id: 'returnToCatalogue', scope: 'general', labelKey: 'catalogue:open.return.label', defaultShortcut: { ctrl: true, alt: true, key: 'c', code: 'KeyC' } },
             catalogue: { id: 'catalogue', contexts: ['catalogue'], labelKey: 'help:scope.catalogue.label', descriptionKey: 'help:scope.catalogue.description' },
             catalogueUndo: { id: 'catalogueUndo', scope: 'catalogue', labelKey: 'catalogue:data.undo.title', defaultShortcut: { ctrl: true, key: 'z', code: 'KeyZ' } },
@@ -140,9 +178,14 @@ test('aides : équivalence FR avec git show, tables et touches résolues à la l
           assert.deepEqual(entry, additions[entry.id], entry.id + ': ajout catalogue explicite');
           continue;
         }
-        for (const field of ['label', 'description', 'readOnlyReason']) if (original[field]) assert.equal(h.engine.t(entry[field + 'Key']), applyFrenchSourceCorrections(original[field]), entry.id + ':' + field);
+        for (const field of ['label', 'description', 'readOnlyReason']) if (original[field] && !['audioWorkshop', 'audioCutSelection'].includes(entry.id)) assert.equal(h.engine.t(entry[field + 'Key']), applyFrenchSourceCorrections(original[field]), entry.id + ':' + field);
+        if (entry.id === 'audioCutSelection') assert.equal(h.engine.t(entry.labelKey), 'Couper les blocs sélectionnés en laissant un vide');
         const stripped = Object.fromEntries(Object.entries(entry).filter(([key]) => !key.endsWith('Key')));
         const oldStripped = Object.fromEntries(Object.entries(original).filter(([key]) => !['label', 'description', 'readOnlyReason'].includes(key)));
+        if (oldStripped.scope === 'audioEditor') oldStripped.scope = 'audioWorkshop';
+        if (oldStripped.id === 'audioEditor') { oldStripped.id = 'audioWorkshop'; oldStripped.contexts = ['audioWorkshop']; }
+        // D6 (parcours Hayate) : Ctrl+Y rétablit aussi dans l’arbre, en alias du défaut Ctrl+Maj+Z.
+        if (entry.id === 'redo') oldStripped.aliases = [{ ctrl: true, key: 'y', code: 'KeyY' }];
         assert.deepEqual(stripped, oldStripped, entry.id + ': contrat clavier intact');
       }
     }

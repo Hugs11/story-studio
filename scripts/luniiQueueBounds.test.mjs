@@ -47,6 +47,22 @@ async function fixture(overrides = {}) {
 const device = () => (store => store.getSnapshot().luniiDevices[0]);
 const report = store => store.getQueueReport().d.map(entry => entry.state);
 
+test('explicit replacement recovery uses the queue and allows full payload verification time', async () => {
+  let answer;
+  const pending = { ...detail(), state: 'replacementPending', replacementPending: true };
+  const { store, time } = await fixture({
+    inspect: async () => pending,
+    resumeReplacement: () => new Promise(resolve => { answer = resolve; }),
+  });
+  const recovery = store.mutate('d', 'resumeReplacement');
+  await tick();
+  assert.equal(time.armed(LUNII_OPERATION_SILENCE_MS), 1);
+  assert.equal(time.armed(LUNII_COMMAND_LIMIT_MS), 0);
+  answer({ device: detail() });
+  await recovery;
+  assert.deepEqual(report(store), ['done']);
+});
+
 test('the bounds are the ones decided: 10 min of silence, 2 min to cancel or to answer, notice at 1 min', () => {
   assert.equal(LUNII_OPERATION_SILENCE_MS, 10 * 60 * 1000);
   assert.equal(LUNII_CANCEL_LIMIT_MS, 2 * 60 * 1000);

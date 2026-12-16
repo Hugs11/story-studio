@@ -105,9 +105,15 @@ pub struct NightModeSummary {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AudioValidationItem {
+    #[serde(skip)]
+    pub(crate) downmix: crate::support::audio_norm::analysis::DownmixLaw,
     // Planning data only; measured source edges remain the public report values.
     #[serde(skip)]
     pub(crate) edges_after_gain: Option<(f64, f64)>,
+    // Planning data only: the unrounded duration the diagnostic measured (the public
+    // `duration_secs` is rounded to 10 ms and could change the measurement chain).
+    #[serde(skip)]
+    pub(crate) measured_duration_secs: Option<f64>,
     pub file_path: String,
     pub label: String,
     pub item_type: String,
@@ -203,6 +209,8 @@ pub struct PackMetadataPatch {
     pub naming_mode: Option<String>,
     /// Nom sans extension calculé par l'aperçu ; absent chez les anciens appelants.
     pub export_name: Option<String>,
+    /// Repli traduit par l'interface si le titre et le nom source sont inutilisables.
+    pub fallback_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

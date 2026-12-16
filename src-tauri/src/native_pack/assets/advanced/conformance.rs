@@ -210,7 +210,7 @@ fn decode_pcm_mono(ffmpeg: &Path, input: &Path) -> Result<Vec<i16>, String> {
             "-i",
             &input.to_string_lossy(),
             "-map",
-            "0:a:0",
+            &crate::support::ffmpeg::audio_stream_specifier(None),
             "-ac",
             "1",
             "-ar",

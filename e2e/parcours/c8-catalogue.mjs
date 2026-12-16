@@ -105,6 +105,10 @@ export async function run() {
     }
     await answerNext(page, 'open', fixtures.directory);
     await add.click();
+    if (!viaPreferences) {
+      const notice = page.locator('.notification-toast--success').filter({ hasText: 'Dossier ajouté au catalogue' });
+      await notice.getByRole('button', { name: 'Ajouter d’autres dossiers', exact: true }).waitFor();
+    }
     events.setStep('analyse');
     const scans = await until(page, async () => {
       await page.drain();

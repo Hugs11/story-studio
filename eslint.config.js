@@ -174,7 +174,6 @@ const config = [
       "src/components/diagram/diagram/diagramSelection.js",
       "src/components/diagram/diagram/localEndStepPresentation.js",
       "src/components/diagram/diagram/navigationPresentation.js",
-      "src/components/diagram/diagram/storyGroupLayout.js",
       "src/components/diagram/diagram/structureLevelLayout.js",
       "src/components/diagram/diagram/structurePresentation.js",
       "src/store/projectModel/menuDepth.js",
@@ -292,12 +291,6 @@ const importLiteralConfig = { files: importFiles, plugins: { i18next }, rules: {
 // Domaine Médias. Exceptions fermées : identifiants, chemins, codes et glyphes.
 const mediaFiles = [
   'src/components/AudioAssemblyModal/AudioAssemblyModal.jsx',
-  'src/components/AudioEditorModal/AudioEditorFadeOverlays.jsx',
-  'src/components/AudioEditorModal/AudioEditorModal.jsx',
-  'src/components/AudioEditorModal/AudioEditorTransportBar.jsx',
-  'src/components/AudioEditorModal/fadeUtils.js',
-  'src/components/AudioEditorModal/useStagedAudioEdit.js',
-  'src/components/AudioEditorModal/useWaveformViewport.js',
   'src/components/AudioSplitterModal/AudioSplitterModal.jsx',
   'src/components/ImageEditorModal/ImageEditorModal.jsx',
   'src/components/ImageEditorModal/LevelsControl.jsx',
@@ -307,6 +300,7 @@ const mediaFiles = [
   'src/components/MediaExplorer/MediaDeleteDialog.jsx',
   'src/components/MediaExplorer/MediaExplorerContent.jsx',
   'src/components/MediaExplorer/MediaExplorerImpl.jsx',
+  'src/components/MediaExplorer/MediaExplorerActions.jsx',
   'src/components/MediaExplorer/MediaPopover.jsx',
   'src/components/MediaExplorer/MediaSelectionBar.jsx',
   'src/components/MediaExplorer/MediaThumb.jsx',

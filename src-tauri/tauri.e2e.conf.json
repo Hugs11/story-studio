@@ -14,7 +14,7 @@
         "maximized": true,
         "decorations": false,
         "zoomHotkeysEnabled": false,
-        "additionalBrowserArgs": "--remote-debugging-port=9222 --use-fake-ui-for-media-stream --use-fake-device-for-media-stream --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection"
+        "additionalBrowserArgs": "--remote-debugging-port=9222 --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection"
       }
     ]
   }

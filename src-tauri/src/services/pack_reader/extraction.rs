@@ -1034,14 +1034,6 @@ fn end_home_or_night_gap_is_tolerated(fidelity: &FidelityReport) -> bool {
         .all(|gap| gap.is_end_home_or_night())
 }
 
-/// Teste « à sec » si un pack est éditable par Story Studio. Retourne :
-///  - `Ok(true)`  : pack authoring-editable → ouvrable en édition.
-///  - `Ok(false)` : pack valide mais non authoring-editable → simulable seulement.
-///  - `Err(_)`    : archive invalide / illisible (ni éditable ni simulable).
-pub fn check_pack_editability(zip_path: &str) -> Result<bool, String> {
-    classify_pack_editability(zip_path).map(|report| report.authoring_editable)
-}
-
 fn presence_faithful_asset_map(doc: &serde_json::Value) -> HashMap<String, PathBuf> {
     let mut map = HashMap::new();
     let Some(stages) = doc.get("stageNodes").and_then(|value| value.as_array()) else {
@@ -1712,8 +1704,8 @@ pub(crate) fn import_pack_as_advanced_document(
 #[cfg(test)]
 mod tests {
     use super::{
-        check_pack_editability, classify_pack_editability, decode_imported_pack,
-        extract_all_zip_assets, extract_zip_thumbnail, graph_projection_is_authoring_compatible,
+        classify_pack_editability, decode_imported_pack, extract_all_zip_assets,
+        extract_zip_thumbnail, graph_projection_is_authoring_compatible,
         project_from_imported_entries, read_story_json_from_zip, unpack_zip_to_entries,
         unpack_zip_to_entries_unchecked,
     };
@@ -3439,8 +3431,6 @@ mod tests {
         let zip_path = dir.join("pack.zip");
         write_story_zip(&zip_path, &editable_story_json());
 
-        let editable = check_pack_editability(zip_path.to_str().expect("utf8")).expect("ok");
-        assert!(editable);
         let report = classify_pack_editability(zip_path.to_str().expect("utf8")).expect("ok");
         assert!(report.round_trip_faithful);
         assert!(report.authoring_editable);
@@ -4127,7 +4117,7 @@ mod tests {
         let zip_path = dir.join("pack.zip");
         write_zip(&zip_path, &[("readme.txt", b"not a pack")]);
 
-        assert!(check_pack_editability(zip_path.to_str().expect("utf8")).is_err());
+        assert!(classify_pack_editability(zip_path.to_str().expect("utf8")).is_err());
 
         fs::remove_dir_all(dir).expect("cleanup");
     }

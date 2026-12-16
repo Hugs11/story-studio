@@ -1,10 +1,17 @@
+#[cfg(test)]
 use crate::support::user_message;
+#[cfg(test)]
 use crate::support::user_message::codes;
+#[cfg(test)]
 use std::path::Path;
+#[cfg(test)]
 use std::process::{Command, Stdio};
 
-use crate::support::ffmpeg::apply_no_window;
+#[cfg(test)]
+use crate::support::ffmpeg::{apply_no_window, audio_stream_specifier};
 
+#[cfg(test)]
+use super::device_profile::DEVICE_DOWNMIX_FILTER;
 use super::filters::format_filter_num;
 use super::types::EDGE_SILENCE_SEC;
 
@@ -53,9 +60,11 @@ impl EdgeSilenceSelection {
 /// tout en portant sa propre invocation : il doit classer l'issue d'un outil
 /// par phase et par opération, ce qu'un `Result<_, String>` ne sait pas rendre.
 /// La mesure, elle, ne doit pas exister en deux exemplaires.
+#[cfg(test)]
 pub(crate) fn edge_envelope_args(input: &Path) -> Vec<String> {
     let envelope_filter = format!(
-        "aformat=channel_layouts=mono,asetnsamples=n={}:p=0,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level",
+        "{},asetnsamples=n={}:p=0,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level",
+        DEVICE_DOWNMIX_FILTER,
         EDGE_RMS_WINDOW_SAMPLES
     );
     vec![
@@ -64,7 +73,7 @@ pub(crate) fn edge_envelope_args(input: &Path) -> Vec<String> {
         "-i".to_string(),
         input.to_string_lossy().to_string(),
         "-map".to_string(),
-        "0:a:0".to_string(),
+        audio_stream_specifier(None),
         "-af".to_string(),
         envelope_filter,
         "-f".to_string(),
@@ -73,10 +82,13 @@ pub(crate) fn edge_envelope_args(input: &Path) -> Vec<String> {
     ]
 }
 
+// Mesure de référence des tests de parité : plus d'appelant de production.
+#[cfg(test)]
 pub(crate) fn measure_edge_silence(ffmpeg: &Path, input: &Path) -> Result<EdgeMeasure, String> {
     Ok(edges_from_envelope(&measure_edge_envelope(ffmpeg, input)?))
 }
 
+#[cfg(test)]
 pub(crate) fn measure_edge_envelope(
     ffmpeg: &Path,
     input: &Path,
@@ -334,6 +346,7 @@ fn format_seconds(value: f64) -> String {
     format_filter_num(value)
 }
 
+#[cfg(test)]
 fn compact_ffmpeg_error(stderr: &[u8]) -> String {
     let text = String::from_utf8_lossy(stderr);
     let lines: Vec<&str> = text

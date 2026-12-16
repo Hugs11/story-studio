@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { createElement } from 'react';
+import { createElement, Fragment } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nextProvider } from 'react-i18next';
 import i18next from 'i18next';
 import { mountSurface } from './chromeBench.mjs';
@@ -41,13 +42,18 @@ test('fenêtre réelle : version courante traduite ; notes antérieures à 0.9.1
     assert.equal((html.match(/release-notes-badge--fix/g) ?? []).length, RELEASE_NOTES.fixes.length, 'une ligne FIX par entrée de correctifs');
     assert.equal((html.match(/release-notes-badge--new/g) ?? []).length, RELEASE_NOTES.highlights.length, 'une ligne NEW par nouveauté');
     for (const key of [...RELEASE_NOTES.highlights.flat(), ...RELEASE_NOTES.fixes.flat(), ...RELEASE_NOTES.chores.flat()]) {
-      assert.ok(html.includes(i18next.t(key)), `${language} ${key}`);
+      const escapedText = renderToStaticMarkup(createElement(Fragment, null, i18next.t(key)));
+      assert.ok(html.includes(escapedText), `${language} ${key}`);
     }
     assert.equal(render('0.9.8'), '');
     assert.equal(render('0.9.9'), '');
     assert.equal(render('0.9.10-beta.1'), '');
+    assert.equal(render('0.9.14-beta.1'), '');
     const historical = render('0.9.9', HistoricalReleaseNotesModal);
-    if (language === 'fr') assert.ok(historical.includes(i18next.t(RELEASE_NOTES.fixes[0][0])));
+    if (language === 'fr') {
+      const escapedText = renderToStaticMarkup(createElement(Fragment, null, i18next.t(RELEASE_NOTES.fixes[0][0])));
+      assert.ok(historical.includes(escapedText));
+    }
     else assert.equal(historical, '');
   }
 });

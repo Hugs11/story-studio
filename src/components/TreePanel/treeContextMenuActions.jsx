@@ -1,5 +1,5 @@
 import { translateTree as t } from '../../i18n/treePresentation.js';
-import { revealItemInDir } from '@tauri-apps/plugin-opener';
+import { revealOrNotify } from '../../utils/openOrNotify.js';
 import { audioClipboard, imageClipboard } from '../../store/fieldClipboard';
 import { NodeColorPicker } from '../tree/NodeColorPicker.jsx';
 import { hasVisibleEndNode } from '../../store/generatedNavigation';
@@ -64,6 +64,8 @@ export function buildTreeContextActions({
   onBulkUpdateItems,
   onSetNodeColor,
   onOpenMediaAudioTool,
+  onMergeStories,
+  mergeRunning = false,
   closeContextMenu,
   // Relire les raccourcis à l’affichage : une action peut survivre au changement de langue.
   shortcutLabels = {},
@@ -210,7 +212,7 @@ export function buildTreeContextActions({
       if (audioContext.stories.length === 1) {
         actions.push({
           icon: <Scissors />,
-          label: t("tree:context.audio.split"),
+          label: t("workshop:entry.extracts"),
           fn: () => {
             closeContextMenu();
             onOpenMediaAudioTool({
@@ -220,13 +222,20 @@ export function buildTreeContextActions({
             });
           },
         });
-      } else {
-        const replacementEligibility = getAssemblyReplacementEligibility(project, audioContext.entryIds);
+      } else if (onMergeStories && getAssemblyReplacementEligibility(project, audioContext.entryIds).valid) {
         actions.push({
           icon: <Music />,
-          label: replacementEligibility.valid
-            ? t("tree:context.audio.assembleReplace")
-            : t("tree:context.audio.assembleCount", { count: audioContext.stories.length }),
+          label: t("workshop:entry.merge"),
+          ...(mergeRunning ? { disabledReason: t("workshop:merge.running") } : {}),
+          fn: () => {
+            closeContextMenu();
+            void onMergeStories(audioContext.entryIds);
+          },
+        });
+      } else {
+        actions.push({
+          icon: <Music />,
+          label: t("tree:context.audio.assembleCount", { count: audioContext.stories.length }),
           fn: () => {
             closeContextMenu();
             onOpenMediaAudioTool({
@@ -326,10 +335,10 @@ export function buildTreeContextActions({
   if (revealFiles.length > 0) {
     actions.push('sep');
     if (revealFiles.length === 1) {
-      actions.push({ icon: <FolderOpen />, label: t("tree:media.file.reveal"), fn: () => revealItemInDir(revealFiles[0].path) });
+      actions.push({ icon: <FolderOpen />, label: t("tree:media.file.reveal"), fn: () => revealOrNotify(revealFiles[0].path) });
     } else {
       revealFiles.forEach(rf => {
-        actions.push({ icon: <FolderOpen />, label: t("tree:context.file.revealNamed", { label: rf.label }), fn: () => revealItemInDir(rf.path) });
+        actions.push({ icon: <FolderOpen />, label: t("tree:context.file.revealNamed", { label: rf.label }), fn: () => revealOrNotify(rf.path) });
       });
     }
   }

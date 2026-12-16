@@ -368,6 +368,7 @@ fn with_ipc(
 ) {
     let app = tauri::test::mock_builder()
         .manage(std::mem::take(&mut fixture.catalogue))
+        .manage(crate::support::audio_norm::analysis::SoundAnalysisState::default())
         .invoke_handler(tauri::generate_handler![
             crate::commands::pack::load_pack_zip,
             crate::commands::pack::unpack_zip_to_entries,

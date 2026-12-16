@@ -193,6 +193,14 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 18%, transparent);
 }
 
+.chrome-titlebar-status.is-failed {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--danger-text);
+}
+
 .chrome-titlebar-spacer {
   flex: 1 1 40px;
   min-width: 12px;

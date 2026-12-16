@@ -208,5 +208,9 @@
   "aggregate.packs.dropped": "Rilasciato: {{name}}.",
   "aggregate.packs.cancelled": "Spostamento annullato: {{name}}.",
   "aggregate.editor.continue": "Prosegui nell’editor a menu",
-  "aggregate.audio.editorHint": "Puoi anche proseguire nell’editor a menu: ciò che hai già scelto verrà mantenuto."
+  "aggregate.audio.editorHint": "Puoi anche proseguire nell’editor a menu: ciò che hai già scelto verrà mantenuto.",
+  "packName.send.action": "Invia alla Lunii",
+  "packName.send.missingTitle": "Dai un nome a questa storia prima di inviarla alla Lunii.",
+  "packName.send.blocked": "Apri «Da correggere» e risolvi i problemi prima di inviare l’audiolibro.",
+  "packName.send.hint": "Applica la scheda dell’audiolibro, salva il progetto, poi invialo alla Lunii."
 }

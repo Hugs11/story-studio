@@ -10,10 +10,10 @@ import { tagPopoverAt } from './tagPopover.js';
  * @param {object|null} options.card fiche affichée
  * @param {boolean} [options.selectionTargets] le sélecteur d'étiquettes vise toute la sélection multiple (panneau)
  * @param {(trigger: HTMLElement|null) => string|null} options.returnFocusId focus rendu après Simuler / Éditer
- * @param {() => void} [options.onTrashSettled] appelé avant l'annonce de fin de corbeille
+ * @param {() => void} [options.onTrashSettled] appelé à la fin de la corbeille
  * @returns {object|null} props à étaler sur `FichePanel` / `FicheModal`
  */
-export function ficheActionHandlers({ card, revision, data, actions, setTagPopover, actionFocus, simulate, edit, onFilterTag, onAnnounce, onRefresh, onError,
+export function ficheActionHandlers({ card, revision, data, actions, setTagPopover, actionFocus, simulate, edit, onFilterTag, onRefresh, onError,
   selectionTargets = false, returnFocusId = trigger => trigger?.id ?? null, onTrashSettled }) {
   if (!card) return null;
   const open = (kind, command, trigger) => {
@@ -38,7 +38,7 @@ export function ficheActionHandlers({ card, revision, data, actions, setTagPopov
       actionFocus.current = trigger;
       if (action.id === 'reveal') void actions.reveal({ card, revision }, exemplar);
     },
-    onTrashDone: notice => { onTrashSettled?.(); onAnnounce(notice); void onRefresh?.(); },
+    onTrashDone: () => { onTrashSettled?.(); void onRefresh?.(); },
     onTrashFailed: error => onError(error),
     onEdit: (command, trigger) => open('edit', command, trigger),
     onSimulate: (command, trigger) => open('simulate', command, trigger),

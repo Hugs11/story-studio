@@ -20,6 +20,12 @@ pub(crate) fn file_ext(path: &str) -> &str {
     path.rsplit('.').next().unwrap_or("bin")
 }
 
+/// Le rang est relatif aux seuls flux audio. Sans choix enregistré, le
+/// premier flux prime sur la disposition « default » du conteneur.
+pub(crate) fn audio_stream_specifier(recorded_rank: Option<u32>) -> String {
+    format!("0:a:{}", recorded_rank.unwrap_or(0))
+}
+
 pub(crate) fn now_millis() -> u128 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -89,17 +95,26 @@ fn ffmpeg_candidates(context: &FfmpegResolutionContext<'_>) -> Vec<PathBuf> {
     candidates
 }
 
-pub(crate) fn get_ffmpeg_path() -> Result<PathBuf, String> {
-    let context = FfmpegResolutionContext {
+/// Le chemin de développement (variable `STORY_STUDIO_FFMPEG_PATH`, dossier `tools` du dépôt,
+/// `PATH`) vaut pour les builds de débogage et pour les binaires de test, même optimisés (les
+/// bancs de mesure tournent en `--release`). Une application livrée ne le suit jamais.
+const DEVELOPMENT_RESOLUTION: bool = cfg!(any(debug_assertions, test));
+
+fn process_context(override_path: Option<PathBuf>) -> FfmpegResolutionContext<'static> {
+    FfmpegResolutionContext {
         platform: std::env::consts::OS,
         architecture: std::env::consts::ARCH,
-        debug: cfg!(debug_assertions),
-        override_path: std::env::var_os("STORY_STUDIO_FFMPEG_PATH").map(PathBuf::from),
+        debug: DEVELOPMENT_RESOLUTION,
+        override_path,
         resource_dir: resource_dir(),
         current_exe: std::env::current_exe().ok(),
         cwd: std::env::current_dir().ok(),
         path_dirs: path_dirs(std::env::var_os("PATH")),
-    };
+    }
+}
+
+pub(crate) fn get_ffmpeg_path() -> Result<PathBuf, String> {
+    let context = process_context(std::env::var_os("STORY_STUDIO_FFMPEG_PATH").map(PathBuf::from));
     resolve_regular_file("FFmpeg", ffmpeg_candidates(&context))
 }
 
@@ -128,6 +143,14 @@ mod tests {
             cwd: None,
             path_dirs: Vec::new(),
         }
+    }
+
+    #[test]
+    fn a_test_binary_follows_the_development_override_even_when_optimised() {
+        // Les bancs de mesure compilent en `--release` : sans ceci, la variable n'y est pas lue.
+        let override_path = PathBuf::from("bench-ffmpeg");
+        let candidates = ffmpeg_candidates(&process_context(Some(override_path.clone())));
+        assert_eq!(candidates.first(), Some(&override_path));
     }
 
     #[test]

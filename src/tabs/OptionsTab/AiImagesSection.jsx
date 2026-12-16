@@ -124,7 +124,7 @@ export function AiImagesSection({ className, sectionRef, sdSettings, onUpdateSdS
           </div>
 
           {sdProbe.state !== 'idle' && (
-            <div className={`info-box ${sdProbe.state === 'error' ? 'warn' : ''}`}>
+            <div className={`info-box ${sdProbe.state === 'error' ? 'warn' : ''}`} role={sdProbe.state === 'error' ? 'alert' : 'status'}>
               {presentStoredError(sdProbe.message)}
               {sdProbe.state === 'error' && <TechnicalDetail value={presentUserMessage(sdProbe.message?.params?.message?.userMessage ?? sdProbe.message?.userMessage).technicalDetail} />}
             </div>

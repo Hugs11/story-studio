@@ -198,5 +198,9 @@
   "aggregate.packs.dropped": "Dropped: {{name}}.",
   "aggregate.packs.cancelled": "Move cancelled: {{name}}.",
   "aggregate.editor.continue": "Continue in the menu editor",
-  "aggregate.audio.editorHint": "You can also continue in the menu editor: what you have already chosen will be kept."
+  "aggregate.audio.editorHint": "You can also continue in the menu editor: what you have already chosen will be kept.",
+  "packName.send.action": "Send to Lunii",
+  "packName.send.missingTitle": "Give this story a name before sending it to Lunii.",
+  "packName.send.blocked": "Open “To fix” and resolve the issues before sending the audiobook.",
+  "packName.send.hint": "Apply the audiobook details, save the project, then send it to Lunii."
 }

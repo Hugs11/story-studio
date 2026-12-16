@@ -1,3 +1,4 @@
+import { createSequenceMediaUpdate, createHomeStepMediaUpdate } from '../../../store/mediaFieldUpdates.js';
 import { TreeText, useTreeTranslation } from "../../../i18n/useTreeTranslation.jsx";
 import { translateTree as t } from "../../../i18n/treePresentation.js";
 import { AudioField } from '../AudioField';
@@ -166,7 +167,7 @@ export function EndSequenceEditor({
                 // eslint-disable-next-line i18next/no-literal-string -- repli technique du nom de fichier audio, pas un libellé UI
                 ttsFilenameHint={`fin-${index + 1}-${node.name || 'histoire'}`}
                 xttsTarget={{ kind: 'storySequence', entryId: node.id, stepId: step.id, field: 'audio' }}
-                onPick={(file) => updateStep(index, { audio: file })}
+                onPick={(file) => onUpdate(createSequenceMediaUpdate(steps, step.id, file))}
                 onClear={() => updateStep(index, { audio: null })}
               />
 
@@ -295,7 +296,7 @@ export function EndSequenceEditor({
             // eslint-disable-next-line i18next/no-literal-string -- repli technique du nom de fichier audio, pas un libellé UI
             ttsFilenameHint={`attente-${node.name || 'histoire'}`}
             xttsTarget={{ kind: 'storyHomeStep', entryId: node.id, field: 'audio' }}
-            onPick={(file) => updateHomeStep({ audio: file })}
+            onPick={(file) => onUpdate(createHomeStepMediaUpdate(homeStep, 'audio', file))}
             onClear={() => updateHomeStep({ audio: null })}
           />
           <ImageField
@@ -303,7 +304,7 @@ export function EndSequenceEditor({
             mediaTarget={{ kind: 'storyHomeStep', entryId: node.id, field: 'image' }}
             label={{ key: "tree:story.home.imageLabel" }}
             file={homeStep.image}
-            onPick={(file) => updateHomeStep({ image: file })}
+            onPick={(file) => onUpdate(createHomeStepMediaUpdate(homeStep, 'image', file))}
             onClear={() => updateHomeStep({ image: null })}
           />
           <div className="sequence-controls">

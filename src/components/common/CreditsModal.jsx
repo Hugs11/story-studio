@@ -70,10 +70,11 @@ export function CreditsModal({ appVersion, onClose, onOpenReleaseNotes }) {
             {t('help:credits.thanks.title')}<br />
             <Trans t={t} i18nKey="help:credits.thanks.message" values={{
               marian: 'marian-m12l', jersou: 'Jersou', dantsu: 'Dantsu',
-              daneel: 'o.Daneel', lucky: 'LuckyTheCookie', studio: 'STUdio', luniiQt: 'Lunii.QT',
+              daneel: 'o.Daneel', lucky: 'LuckyTheCookie', nico: 'nicorominet',
+              studio: 'STUdio', spg: 'Studio-Pack-Generator', luniiQt: 'Lunii.QT',
             }} components={{
               marian: <strong />, jersou: <strong />, dantsu: <strong />,
-              daneel: <strong />, lucky: <strong />,
+              daneel: <strong />, lucky: <strong />, nico: <strong />,
             }} />
           </div>
         </div>

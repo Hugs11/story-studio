@@ -1,0 +1,368 @@
+/* Atelier audio : portage de la maquette, valeurs finales de sa cascade. Tout est rangé sous
+   `.aw-ov` / `.atelier` : les noms courts de la maquette (zone, zbar, zb…) ne fuient pas dans l'app. */
+
+.aw-ov {
+  position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 8px;
+  background: var(--overlay-backdrop); backdrop-filter: blur(2px);
+}
+
+.atelier {
+  --accent: var(--accent-2);
+  --accent-dim: var(--accent-2-dim);
+  --accent-border: var(--accent-2-border);
+  --accent-text: var(--accent-2-text);
+  position: relative; display: flex; flex-direction: column; max-width: 100%; max-height: 100%; min-width: 0; min-height: 0;
+  overflow: hidden; background: var(--bg1); border: 1px solid var(--borderLt); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay);
+  color: var(--text); font-family: var(--font-sans); font-size: 13px;
+}
+.atelier .aw-edge { position: absolute; z-index: 10; touch-action: none; }
+.aw-edge-n, .aw-edge-s { left: 10px; right: 10px; height: 5px; }
+.aw-edge-e, .aw-edge-w { top: 10px; bottom: 10px; width: 5px; }
+.aw-edge-ne, .aw-edge-se, .aw-edge-sw, .aw-edge-nw { width: 11px; height: 11px; }
+.aw-edge-n, .aw-edge-ne, .aw-edge-nw { top: 0; }
+.aw-edge-e, .aw-edge-ne, .aw-edge-se { right: 0; }
+.aw-edge-s, .aw-edge-se, .aw-edge-sw { bottom: 0; }
+.aw-edge-w, .aw-edge-nw, .aw-edge-sw { left: 0; }
+
+.atelier.is-dragging, .atelier.is-dragging * { cursor: grabbing !important; }
+.atelier button { font-family: inherit; }
+
+/* Boutons du pied et de l'en-tête (maquette `.btn`). */
+.atelier .aw-btn {
+  min-height: 32px; padding: 0 14px; border-radius: var(--radius-md); border: 1px solid var(--control-border);
+  background: var(--control-bg); color: var(--control-text); cursor: pointer; display: inline-flex; align-items: center;
+  justify-content: center; gap: 8px; font-size: 12.5px; font-weight: 600; line-height: 1.4; white-space: nowrap;
+  transition: background .12s, border-color .12s, color .12s;
+}
+.atelier .aw-btn:hover:not(:disabled) { background: var(--control-bg-hover); border-color: var(--control-border-hover); }
+.atelier .aw-btn:disabled { background: var(--control-disabled-bg); border-color: var(--control-disabled-border); color: var(--control-disabled-text); cursor: not-allowed; }
+.atelier .aw-btn-violet { background: var(--accent-2); color: var(--accent-2-contrast); border-color: color-mix(in srgb, var(--accent-2) 82%, black); }
+.atelier .aw-btn-violet:hover:not(:disabled) { background: color-mix(in srgb, var(--accent-2) 90%, white); }
+.atelier .aw-btn-icon { width: 30px; min-width: 30px; min-height: 30px; padding: 0; background: transparent; border-color: transparent; color: var(--muted); font-size: 16px; }
+.atelier .aw-btn-icon:hover:not(:disabled) { background: var(--bg3); border-color: transparent; color: var(--text); }
+
+/* En-tête */
+.at-head { display: flex; align-items: center; gap: 10px; padding: 6px 16px; border-bottom: 1px solid var(--border); flex: none; }
+.at-head h2 { margin: 0; font-family: var(--font-display, var(--font-sans)); font-size: 15px; font-weight: 600; }
+.at-head .sub { flex: 1; min-width: 0; color: var(--text-secondary); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.at-head .sub b { color: var(--text); font-weight: 600; }
+/* Voix en cours depuis l'atelier : petit indicateur qui tourne (les messages passent par les notifications). */
+.at-head .aw-waiting { flex: none; display: inline-flex; align-items: center; color: var(--accent-text); }
+.at-head .aw-waiting svg { width: 16px; height: 16px; }
+@media (prefers-reduced-motion: reduce) { .at-head .aw-waiting .aw-spin { animation: none; } }
+/* Notifications (pile commune `NotificationToast`, celle d'Annuler / Rétablir) au-dessus de l'atelier modal. */
+body:has(.aw-ov[data-notifications-uncovered]) .notification-toast-stack { z-index: 1001; }
+/* L’atelier d’agrégation est dans le contexte d’empilement du portail du funnel (10000). */
+body:has(.app-modal-overlay .aw-ov[data-notifications-uncovered]) .notification-toast-stack { z-index: 10001; }
+
+/* Corps : colonne source + montage, panneau Médias en bas ou à droite */
+.at-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.at-body.dock-right { flex-direction: row; }
+.aw-media-resize {
+  position: relative; z-index: 2; flex: 0 0 8px; margin: 0 -4px; cursor: ew-resize; touch-action: none;
+}
+.aw-media-resize:hover, .aw-media-resize:focus-visible { background: var(--accent-dim); outline: 1px solid var(--accent); }
+.at-col { flex: 0 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 8px 14px; gap: 8px; overflow: hidden; }
+.at-body.dock-right .at-col { flex: 1 1 0; }
+
+/* Zones symétriques */
+.atelier .zone {
+  position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 0 0 auto;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--bg2); container-type: inline-size;
+}
+.atelier .zone.act { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-dim); }
+.atelier .zone.tl-sec { flex: 0 1 auto; }
+.at-body.dock-right .zone.tl-sec { flex: 1 1 auto; }
+.atelier .zh { display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 10px 0 12px; flex: none; border-bottom: 1px solid var(--border); min-width: 0; }
+.atelier .zh .zt { flex: none; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; font-weight: 700; color: var(--muted); }
+.atelier .zone.act .zh .zt { display: flex; align-items: center; color: var(--accent-text); }
+.atelier .zone.act .zh .zt::before {
+  content: ''; width: 3px; height: 12px; border-radius: 2px; background: var(--accent); margin-right: 7px;
+}
+.atelier .zh .zn { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.atelier .zh .zn small { font-weight: 400; color: var(--muted); margin-left: 8px; font-size: 11.5px; }
+.atelier .zh .zr { display: flex; align-items: center; gap: 8px; flex: none; min-width: 0; }
+.atelier .zbody { display: flex; flex: 0 0 auto; min-width: 0; min-height: 0; }
+.atelier .zgut {
+  flex: none; width: 156px; position: relative; display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; overflow: hidden;
+  border-right: 1px solid var(--border); background: var(--aw-cv-ruler-bg); font-size: 11px; color: var(--muted);
+}
+.atelier .zgut .gd { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); }
+.atelier .zgut .gm { font-size: 10.5px; line-height: 1.35; }
+.atelier .cvwrap { position: relative; flex: 1; min-width: 0; }
+.atelier .src-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--text-secondary); font-size: 12.5px; pointer-events: none; }
+.atelier .zone.src-sec.empty .zbody, .atelier .zone.src-sec.empty .cvwrap { height: 40px; }
+.atelier .piece {
+  display: inline-flex; align-items: center; gap: 8px; height: 24px; padding: 0 10px; min-width: 0; flex: 0 1 auto; white-space: nowrap;
+  border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--text); font-size: 11.5px; user-select: none;
+}
+.atelier .piece .lbl { color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; }
+.atelier .piece .lbl b { color: var(--text); font-weight: 500; font-family: var(--font-mono); font-size: 11px; }
+.atelier .piece.dis { opacity: .45; }
+.atelier .rz { position: absolute; left: 0; right: 0; bottom: -9px; height: 10px; cursor: ns-resize; z-index: 6; }
+.atelier .rz::after {
+  content: ''; position: absolute; top: 4px; left: 50%; transform: translateX(-50%); width: 32px; height: 2px; border-radius: 1px;
+  background: var(--borderLt); opacity: .5; transition: opacity .15s;
+}
+.atelier .rz:hover::after { opacity: 1; }
+
+/* Ligne de temps */
+.atelier .tl-body { position: relative; display: flex; flex: 0 1 auto; min-height: 0; }
+.atelier .tl-gut { flex: none; width: 156px; position: relative; overflow: hidden; border-right: 1px solid var(--border); background: var(--bg1); }
+.atelier .tl-gut .rl {
+  position: relative; z-index: 3; height: 26px; display: flex; align-items: center; padding: 0 10px; background: var(--aw-cv-ruler-bg);
+  font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
+}
+.atelier .th { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 5px 8px 5px 6px; border-top: 1px solid var(--border); }
+.atelier .th.target { background: var(--accent-dim); box-shadow: inset 3px 0 0 var(--accent); }
+.atelier .th.tight { padding-top: 3px; padding-bottom: 3px; gap: 2px; }
+.atelier .th.sm { padding-top: 2px; padding-bottom: 2px; }
+/* Bord bas d'une piste : on le tire pour régler sa hauteur (en-tête ou ligne de temps, ±3 px). */
+.atelier .th-rz { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; cursor: ns-resize; z-index: 2; }
+.atelier .tl-rz { position: absolute; left: 0; right: 0; cursor: ns-resize; z-index: 4; }
+.atelier .th .r1 { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.atelier .th .nm { flex: 1; font-weight: 600; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atelier .th .chain {
+  width: 24px; height: 22px; min-width: 24px; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer;
+  border-radius: 5px; border: 1px solid transparent; background: transparent; color: var(--warning-text);
+}
+.atelier .th .chain svg { width: 15px; height: 15px; }
+.atelier .th .chain.on { color: var(--accent-text); background: var(--accent-dim); border-color: var(--accent-border); }
+.atelier .th .r2 { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 10.5px; }
+.atelier .th .r2 > span:first-child { flex: 1; min-width: 0; display: flex; }
+.atelier .th .r2 input { flex: 1; min-width: 0; width: 50px; accent-color: var(--accent-2); }
+.atelier .th .r2 .db { font-family: var(--font-mono); width: 38px; text-align: right; color: var(--text-secondary); }
+.atelier .th .tx {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px;
+  padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; opacity: 1;
+}
+.atelier .th .tx:hover { color: var(--danger-text); background: var(--bg3); }
+.atelier .th-add { position: absolute; left: 0; right: 0; display: flex; align-items: center; padding: 0 6px; border-top: 1px solid var(--border); }
+.atelier .th-add .zb { height: 20px; min-width: 24px; opacity: .7; }
+.atelier .th-add .zb:hover { opacity: 1; }
+.atelier .th-add .zb svg { width: 13px; height: 13px; }
+.atelier .tlc { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+.atelier .banner {
+  display: flex; align-items: center; gap: 10px; margin: 6px 10px; padding: 7px 10px; border-radius: 7px;
+  border: 1px solid var(--warning-border); background: var(--warning-bg); color: var(--warning-text); font-size: 12px;
+}
+.atelier .banner span { flex: 1; }
+
+/* Canevas zoomable (défilement natif, barre masquée comme la maquette) */
+.atelier .aw-wave { position: absolute; inset: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; cursor: default; }
+.atelier .aw-wave::-webkit-scrollbar { display: none; }
+.atelier .aw-src-wave { cursor: grab; }
+.atelier .aw-wave-spacer { position: relative; height: 100%; }
+.atelier .aw-wave-canvas { position: sticky; left: 0; display: block; }
+.atelier .aw-wave-overlay { pointer-events: none; }
+.atelier .aw-wave-note { position: absolute; inset: 26px 0 0; display: flex; align-items: center; justify-content: center; color: var(--text-secondary); font-size: 12px; pointer-events: none; }
+
+/* Barres d'icônes symétriques */
+.atelier .zbar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 4px 0; min-height: 40px; padding: 5px 12px; flex: none;
+  min-width: 0; border-top: 1px solid var(--border); background: var(--bg2); border-radius: 0 0 9px 9px;
+}
+.atelier .zg { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.atelier .zbar > .zg { position: relative; padding: 0 10px; }
+.atelier .zbar > .zg:first-child { padding-left: 0; }
+.atelier .zbar > .zg + .zg::before { content: ''; position: absolute; left: 0; top: 50%; height: 18px; margin-top: -9px; width: 1px; background: var(--borderLt); }
+.atelier .zbar > .zg.zm { margin-left: auto; padding-right: 0; }
+.atelier .zb {
+  height: 28px; min-width: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none;
+  border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--control-text-muted, var(--text-secondary));
+  cursor: pointer; font-size: 12px; white-space: nowrap;
+}
+.atelier .zb svg { width: 16px; height: 16px; flex: none; pointer-events: none; }
+.atelier .zb:hover:not(:disabled) { background: var(--bg3); border-color: transparent; color: var(--text); }
+.atelier .zb:disabled { background: transparent; border-color: transparent; color: var(--control-disabled-text); opacity: .55; cursor: not-allowed; }
+.atelier .zb:focus-visible,
+.atelier .th .chain:focus-visible,
+.atelier .th .tx:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.atelier .zone:not(.act) .zb.go { color: var(--text); }
+.atelier .zone.act .zb.go:not(:disabled),
+.atelier .zone.act .zb.go[aria-pressed="true"]:not(:disabled) {
+  background: var(--accent-2); color: var(--accent-2-contrast); border: 0; box-shadow: none;
+}
+.atelier .zone.act .zb.go:hover:not(:disabled) { background: color-mix(in srgb, var(--accent-2) 90%, white); }
+.atelier .zb.aw-listen[aria-pressed="true"] { color: var(--accent-text); background: var(--accent-dim); }
+.atelier .zb.chv { min-width: 40px; gap: 1px; }
+.atelier .zb.chv:not(:disabled) { background: var(--accent-dim); color: var(--accent-text); }
+.atelier .zb.chv:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+.atelier .zb.chv svg:last-child { width: 9px; height: 9px; }
+.atelier .zb.lab { padding: 0 10px 0 8px; border-color: var(--control-border); background: var(--control-bg); color: var(--control-text); }
+.atelier .zb.lab svg { width: 14px; height: 14px; }
+.atelier .zh .zb.warn {
+  height: 24px; margin-right: 6px; border-radius: 12px;
+  background: var(--warning-bg); border: 1px solid var(--warning-border); color: var(--warning-text);
+}
+.atelier .zh .zb.warn svg { width: 15px; height: 15px; }
+.atelier .zh .zb.warn:hover:not(:disabled) { background: color-mix(in srgb, var(--warning) 18%, transparent); }
+.atelier .tcode { font-family: var(--font-mono); font-size: 12px; color: var(--muted); white-space: nowrap; margin-left: 6px; }
+.atelier .tcode b { color: var(--text); font-weight: 500; }
+.atelier .zb-zoom { display: flex; align-items: center; gap: 4px; color: var(--muted); }
+.atelier .zb-zoom svg { width: 14px; height: 14px; }
+.atelier .zb-zoom input { width: 78px; accent-color: var(--accent-2); }
+[data-theme="dark"] .atelier .zb-zoom input {
+  appearance: none; height: 16px; background: linear-gradient(var(--wave-rest), var(--wave-rest)) center / 100% 6px no-repeat;
+}
+[data-theme="dark"] .atelier .zb-zoom input::-webkit-slider-thumb {
+  appearance: none; width: 15px; height: 15px; border-radius: 50%; background: var(--accent-2);
+}
+.atelier .aw-shuttle-live { font-size: 12px; }
+.atelier .aw-shuttle { margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: var(--accent-dim); color: var(--accent-text); font-family: var(--font-mono); }
+
+/* Pied */
+.atelier .produce {
+  flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 14px; min-height: 46px; padding: 6px 16px;
+  border-top: 1px solid var(--borderLt); background: var(--bg0);
+}
+.atelier .produce .acts { display: flex; gap: 8px; align-items: center; flex: none; }
+.atelier .produce .nmin {
+  height: 30px; width: 240px; padding: 0 9px; border: 1px solid var(--control-border); border-radius: 6px; background: var(--bg2);
+  color: var(--text); font-size: 12px; font-family: var(--font-sans);
+}
+
+/* Panneau Médias de l'atelier (maquette `.wpanel`) ; la liste reprend `MediaExplorer.css`. */
+.atelier .wpanel { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: clamp(132px, 100vh - 588px, 200px); flex: 1 1 0; background: var(--bg1); border-top: .5px solid var(--border); }
+.atelier .wpanel.closed { flex: 0 0 34px; min-height: 34px; }
+.atelier .wpanel.right { flex: 0 0 var(--aw-media-width); width: var(--aw-media-width); min-height: 0; border-top: 0; border-left: .5px solid var(--border); }
+.atelier .wpanel.right.closed { flex: 0 0 34px; width: 34px; }
+.atelier .wp-tabs { height: 34px; display: flex; align-items: flex-end; gap: 2px; padding: 0 8px; flex: none; background: var(--bg1); border-bottom: .5px solid var(--border); }
+.atelier .wp-tabs > button {
+  height: 30px; padding: 0 13px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; border-bottom: 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0; background: transparent; color: var(--text-secondary); font-size: 11px; font-weight: 500; cursor: pointer;
+}
+.atelier .wp-tabs > button.is-active { background: var(--bg3); border-color: var(--borderLt); border-bottom-color: var(--bg3); color: var(--text); }
+.atelier .wp-tabs > button span {
+  min-width: 16px; height: 16px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px;
+  background: var(--accent-2-dim); color: var(--accent-2-text); border: 1px solid var(--accent-2-border); font-size: 10px; font-family: var(--font-mono);
+}
+.atelier .wp-tabs .wp-sp { flex: 1; }
+.atelier .wp-tabs .wp-dock, .atelier .wp-tabs .wp-close {
+  width: 28px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 4px;
+  border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--muted); cursor: pointer;
+}
+.atelier .wp-tabs .wp-dock:hover, .atelier .wp-tabs .wp-close:hover { background: var(--bg3); color: var(--text); }
+.atelier .wp-tabs .wp-dock svg { width: 15px; height: 15px; }
+.atelier .wp-tabs .wp-close svg { width: 14px; height: 14px; }
+.atelier .wp-vtxt { display: none; }
+.atelier .wpanel.right.closed .wp-tabs { flex-direction: column; height: auto; align-items: center; padding: 6px 0; border: 0; gap: 8px; flex: 1; }
+.atelier .wpanel.right.closed .wp-tabs > button, .atelier .wpanel.right.closed .wp-sp { display: none; }
+.atelier .wpanel.right.closed .wp-vtxt { display: block; writing-mode: vertical-rl; transform: rotate(180deg); font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.atelier .wp-body { flex: 1; min-height: 0; overflow: hidden; display: flex; }
+/* En bas, les huit choix doivent rester accessibles même avec le panneau réduit à 200 px. */
+.atelier .wp-body:has(.me-col-picker-panel) { overflow: visible; }
+.atelier .wpanel:not(.right) .me-col-picker-panel { top: auto; bottom: calc(100% + 6px); }
+.atelier .pills-wrap { position: relative; display: flex; align-items: center; min-width: 0; }
+.atelier .pills-wrap .media-filter-pills { flex: 1; }
+.atelier .media-filter:disabled { opacity: .42; cursor: default; }
+.atelier .media-filter .tdot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.atelier .me-list-row { cursor: grab; }
+.atelier .me-list-row.is-insrc .media-name-col { color: var(--accent-text); }
+.atelier .media-col--usage .us.none { color: var(--accent-text); }
+.atelier .media-col--usage .us.miss { color: var(--danger-text); }
+.atelier .media-explorer.narrow .me-list-row { column-gap: 6px; padding: 3px 7px; }
+.atelier .media-explorer.narrow .media-thumb-wrap { width: 44px; }
+.atelier .me-ibtn:disabled, .atelier .media-view-switch button:disabled { opacity: .5; cursor: not-allowed; }
+
+.atelier .drag-chip {
+  position: fixed; z-index: 48000; pointer-events: none; height: 26px; padding: 0 10px; display: flex; align-items: center; white-space: nowrap;
+  border-radius: 6px; border: 1px solid var(--accent-2-border); background: color-mix(in srgb, var(--accent-2) 36%, var(--bg2)); color: var(--text); font-size: 12px; opacity: .92;
+}
+
+.aw-error { color: var(--danger-text); font-size: 12px; padding: 4px 12px; }
+.aw-spin { animation: aw-spin 1s linear infinite; }
+@keyframes aw-spin { to { transform: rotate(360deg); } }
+
+/* Questions (nom de l'extrait, fermeture sans valider) */
+.aw-ask-backdrop { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: var(--overlay-backdrop); }
+.aw-ask {
+  display: flex; flex-direction: column; gap: 10px; width: min(440px, 92%); padding: 18px 20px; border: 1px solid var(--borderLt);
+  border-radius: 12px; background: var(--bg1); box-shadow: var(--shadow-overlay);
+}
+.aw-ask h3 { margin: 0; font-family: var(--font-display, var(--font-sans)); font-size: 16px; font-weight: 600; }
+.aw-ask p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.aw-ask-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* Barre du panneau Médias : éléments de la maquette absents de `MediaExplorer.css`. */
+.atelier .media-toolbar { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
+.atelier .media-filter { flex: none; white-space: nowrap; }
+.atelier .media-search-wrap { width: min(210px, 19vw); min-width: 130px; }
+.atelier .media-search-icon svg { width: 12px; height: 12px; }
+.atelier .me-toolbar-right { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.atelier .media-view-switch { display: inline-flex; border: .5px solid var(--control-border); border-radius: 6px; overflow: hidden; background: var(--control-bg); }
+.atelier .media-view-switch button {
+  width: 26px; height: 26px; padding: 0; border: 0; display: flex; align-items: center; justify-content: center; background: transparent;
+  color: var(--control-text-muted); cursor: pointer;
+}
+.atelier .media-view-switch button svg { width: 13px; height: 13px; }
+.atelier .media-view-switch button.is-active { background: var(--accent-dim); color: var(--accent); }
+.atelier .me-ibtn {
+  width: 26px; height: 26px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 6px;
+  border: .5px solid var(--control-border); background: var(--control-bg); color: var(--control-text-muted); cursor: pointer;
+}
+.atelier .me-ibtn svg { width: 13px; height: 13px; }
+.atelier .me-ibtn:hover:not(:disabled) { background: var(--control-bg-hover); color: var(--text); }
+.atelier .media-col--tags { display: flex; gap: 4px; overflow: hidden; }
+.atelier .media-recipe-badge {
+  position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; display: flex; align-items: center; justify-content: center; border-radius: 3px;
+  background: var(--accent-2-dim); color: var(--accent-2-text); border: .5px solid var(--accent-2-border);
+}
+.atelier .media-recipe-badge svg { width: 10px; height: 10px; }
+.atelier .media-name-col { font-size: 12px; font-weight: 600; }
+.atelier .media-col--usage { font-size: 11px; color: var(--text-secondary); font-family: inherit; display: flex; min-width: 0; }
+.atelier .media-col--usage .us { display: flex; min-width: 0; padding: 2px 4px; margin-left: -4px; border-radius: 4px; font-size: 11px; }
+.atelier .media-col--usage .us .a { overflow: hidden; text-overflow: ellipsis; white-space: pre; min-width: 0; }
+.atelier .media-col--usage .us em { font-style: normal; color: var(--muted); }
+
+/* Médiathèque à droite (maquette : puces sur la 1re ligne, recherche et icônes sur la 2e ; le montage prend la hauteur). */
+.atelier .wpanel.right .media-toolbar { grid-template-columns: minmax(0, 1fr) auto; row-gap: 5px; }
+.atelier .wpanel.right .pills-wrap { grid-column: 1 / 3; grid-row: 1; }
+.atelier .wpanel.right .media-search-wrap { grid-row: 2; width: auto; min-width: 0; }
+.atelier .wpanel.right .me-toolbar-right { grid-row: 2; }
+.atelier .media-explorer.narrow .me-list-row .media-thumb-wrap { width: 44px; min-width: 44px; max-width: 44px; }
+.atelier .media-explorer.narrow .media-list-scroll { padding: 4px 8px 10px; }
+.at-body.dock-right .tl-body { flex: 1 1 auto; height: auto !important; min-height: 0; }
+
+/* Médiathèque à droite : la vignette tient dans sa colonne (les noms ne sont plus rognés) et la barre du montage reste sur une ligne. */
+.atelier .media-explorer.narrow .me-list-row .media-thumb-img,
+.atelier .media-explorer.narrow .me-list-row .media-thumb-fallback { width: 44px; }
+.at-body.dock-right .zbar { flex-wrap: nowrap; }
+.at-body.dock-right .zbar > .zg { padding: 0 6px; }
+.at-body.dock-right .zbar > .zg.zm { flex: 1 1 auto; min-width: 0; justify-content: flex-end; }
+.at-body.dock-right .zb-zoom { flex: 0 1 auto; min-width: 0; }
+.at-body.dock-right .zb-zoom input { width: auto; flex: 1 1 56px; min-width: 24px; max-width: 78px; }
+
+/* Menus flottants (maquette `.menu`) : clic droit sur la ligne de temps, « Poser ▾ ». */
+.atelier .aw-menu {
+  position: fixed; z-index: 30000; min-width: 200px; padding: 4px; background: var(--bg1); border: 1px solid var(--borderLt);
+  border-radius: 8px; box-shadow: 0 12px 28px rgba(0,0,0,.5);
+}
+.atelier .aw-menu .it {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 28px; padding: 4px 10px; border: 0; background: transparent;
+  color: var(--text); border-radius: 5px; font-size: 12px; text-align: left; cursor: pointer;
+}
+.atelier .aw-menu .it:hover:not(.dis) { background: var(--control-bg-hover); }
+.atelier .aw-menu .it.dis { color: var(--control-disabled-text); cursor: not-allowed; }
+.atelier .aw-menu .it .tt { flex: 1; min-width: 0; }
+.atelier .aw-menu .it .sb { display: block; font-size: 10.5px; color: var(--muted); }
+.atelier .aw-menu .it .k { margin-left: auto; color: var(--muted); font-family: var(--font-mono); font-size: 11px; padding-left: 14px; }
+.atelier .aw-menu .hd { padding: 4px 10px; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+
+/* Fenêtres Utilisation / Associer à… (maquette `.pop`) : même habillage que les menus, avec recherche et liste défilante. */
+.atelier .aw-pop { min-width: 340px; max-width: 420px; padding: 8px 10px; }
+.atelier .aw-pop .hd { padding: 2px 0 6px; }
+.atelier .aw-pop .li { padding: 3px 0; color: var(--text-secondary); font-size: 12.5px; }
+.atelier .aw-pop .row { display: flex; gap: 8px; margin-top: 8px; justify-content: flex-end; }
+.atelier .aw-pop input { width: 100%; height: 28px; border: 1px solid var(--control-border); border-radius: 6px; background: var(--bg2); color: var(--text); padding: 0 9px; font-size: 12.5px; font-family: var(--font-sans); }
+.atelier .aw-pop-list { margin-top: 4px; max-height: min(300px, calc(100vh - 220px)); overflow: auto; }
+.atelier .aw-menu .it.sug { background: var(--accent-dim); }
+.atelier .aw-menu .pillm { font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent-text); border: 1px solid var(--accent-border); border-radius: 3px; padding: 0 4px; }
+.atelier .aw-menu .it.dis { pointer-events: auto; }
+.atelier .media-col--usage .us { cursor: pointer; }
+
+/* Pied : dernier geste annulable. */
+
+.aw-menu .sep{height:1px;margin:4px 6px;background:var(--aw-border,#2a2a36)}
+
+.atelier .zb[aria-pressed="true"] { background: var(--accent-dim); color: var(--accent-text); border-color: var(--accent); box-shadow: inset 0 2px 4px var(--border); }

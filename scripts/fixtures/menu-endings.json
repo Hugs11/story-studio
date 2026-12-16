@@ -1,0 +1,695 @@
+{
+  "comment": "Fixture partagée JS/Rust (menu_endings.rs, generatedNavigation.test.mjs). Attendus écrits à la main d'après les règles documentées (cartographie §18, fins sans sortie refusées), jamais copiés du code vérifié. 'play' : réglages de l'écran de lecture de l'histoire « a » ; 'refused' : le générateur et la validation refusent une fin sans sortie.",
+  "cases": [
+    {
+      "name": "root, Accueil actif, aucun mode de fin",
+      "project": {
+        "name": "Essai",
+        "projectType": "pack",
+        "rootAudio": "r.mp3",
+        "rootImage": "r.png",
+        "rootEntries": [
+          {
+            "type": "story",
+            "id": "a",
+            "name": "a",
+            "audio": "s.mp3",
+            "itemAudio": "i.mp3",
+            "itemImage": "i.png"
+          },
+          {
+            "type": "story",
+            "id": "b",
+            "name": "b",
+            "audio": "s.mp3",
+            "itemAudio": "i.mp3",
+            "itemImage": "i.png"
+          }
+        ],
+        "globalOptions": {
+          "autoNext": false,
+          "nightMode": false
+        }
+      },
+      "refused": false,
+      "play": {
+        "ok": false,
+        "autoplay": false,
+        "home": true
+      }
+    },
+    {
+      "name": "racine sans Accueil ni mode de fin : refusée",
+      "project": {
+        "name": "Essai",
+        "projectType": "pack",
+        "rootAudio": "r.mp3",
+        "rootImage": "r.png",
+        "rootEntries": [
+          {
+            "type": "story",
+            "id": "a",
+            "name": "a",
+            "audio": "s.mp3",
+            "itemAudio": "i.mp3",
+            "itemImage": "i.png",
+            "controlSettings": {
+              "home": false
+            },
+            "returnOnHome": null,
+            "returnOnHomeNone": true
+          },
+          {
+            "type": "story",
+            "id": "b",
+            "name": "b",
+            "audio": "s.mp3",
+            "itemAudio": "i.mp3",
+            "itemImage": "i.png"
+          }
+        ],
+        "globalOptions": {
+          "autoNext": false,
+          "nightMode": false
+        }
+      },
+      "refused": true,
+      "play": null
+    },
+    {
+      "name": "racine sans Accueil, Enchaîner",
+      "project": {
+        "name": "Essai",
+        "projectType": "pack",
+        "rootAudio": "r.mp3",
+        "rootImage": "r.png",
+        "rootEntries": [
+          {
+            "type": "story",
+            "id": "a",
+            "name": "a",
+            "audio": "s.mp3",
+            "itemAudio": "i.mp3",
+            "itemImage": "i.png",
+            "controlSettings": {
+              "home": false,
+              "autoplay": true,
+              "ok": false
+            },
+            "returnOnHome": null,
+            "returnOnHomeNone": true
+          },
+          {
+            "type": "story",
+            "id": "b",
+            "name": "b",
+            "audio": "s.mp3",
+            "itemAudio": "i.mp3",
+            "itemImage": "i.png"
+          }
+        ],
+        "globalOptions": {
+          "autoNext": false,
+          "nightMode": false
+        }
+      },
+      "refused": false,
+      "play": {
+        "ok": false,
+        "autoplay": true,
+        "home": false
+      }
+    },
+    {
+      "name": "racine sans Accueil, Rester sur l'écran",
+      "project": {
+        "name": "Essai",
+        "projectType": "pack",
+        "rootAudio": "r.mp3",
+        "rootImage": "r.png",
+        "rootEntries": [
+          {
+            "type": "story",
+            "id": "a",
+            "name": "a",
+            "audio": "s.mp3",
+            "itemAudio": "i.mp3",
+            "itemImage": "i.png",
+            "controlSettings": {
+              "home": false,
+              "autoplay": false,
+              "ok": true
+            },
+            "returnOnHome": null,
+            "returnOnHomeNone": true
+          },
+          {
+            "type": "story",
+            "id": "b",
+            "name": "b",
+            "audio": "s.mp3",
+            "itemAudio": "i.mp3",
+            "itemImage": "i.png"
+          }
+        ],
+        "globalOptions": {
+          "autoNext": false,
+          "nightMode": false
+        }
+      },
+      "refused": false,
+      "play": {
+        "ok": true,
+        "autoplay": false,
+        "home": false
+      }
+    },
+    {
+      "name": "auto-next global",
+      "project": {
+        "name": "Essai",
+        "projectType": "pack",
+        "rootAudio": "r.mp3",
+        "rootImage": "r.png",
+        "rootEntries": [
+          {
+            "type": "story",
+            "id": "a",
+            "name": "a",
+            "audio": "s.mp3",
+            "itemAudio": "i.mp3",
+            "itemImage": "i.png"
+          },
+          {
+            "type": "story",
+            "id": "b",
+            "name": "b",
+            "audio": "s.mp3",
+            "itemAudio": "i.mp3",
+            "itemImage": "i.png"
+          }
+        ],
+        "globalOptions": {
+          "autoNext": true,
+          "nightMode": false
+        }
+      },
+      "refused": false,
+      "play": {
+        "ok": false,
+        "autoplay": true,
+        "home": true
+      }
+    },
+    {
+      "name": "dossier, histoire sans Accueil ni destination : lecture auto forcée",
+      "project": {
+        "name": "Essai",
+        "projectType": "pack",
+        "rootAudio": "r.mp3",
+        "rootImage": "r.png",
+        "rootEntries": [
+          {
+            "type": "menu",
+            "id": "m",
+            "name": "m",
+            "audio": "m.mp3",
+            "image": "m.png",
+            "children": [
+              {
+                "type": "story",
+                "id": "a",
+                "name": "a",
+                "audio": "s.mp3",
+                "itemAudio": "i.mp3",
+                "itemImage": "i.png",
+                "controlSettings": {
+                  "home": false
+                },
+                "returnOnHome": null,
+                "returnOnHomeNone": true
+              },
+              {
+                "type": "story",
+                "id": "b",
+                "name": "b",
+                "audio": "s.mp3",
+                "itemAudio": "i.mp3",
+                "itemImage": "i.png"
+              }
+            ]
+          }
+        ],
+        "globalOptions": {
+          "autoNext": false,
+          "nightMode": false
+        }
+      },
+      "refused": false,
+      "play": {
+        "ok": false,
+        "autoplay": true,
+        "home": false
+      }
+    },
+    {
+      "name": "dossier avec destination de fin : lecture auto, OK inchangé",
+      "project": {
+        "name": "Essai",
+        "projectType": "pack",
+        "rootAudio": "r.mp3",
+        "rootImage": "r.png",
+        "rootEntries": [
+          {
+            "type": "menu",
+            "id": "m",
+            "name": "m",
+            "audio": "m.mp3",
+            "image": "m.png",
+            "children": [
+              {
+                "type": "story",
+                "id": "a",
+                "name": "a",
+                "audio": "s.mp3",
+                "itemAudio": "i.mp3",
+                "itemImage": "i.png"
+              },
+              {
+                "type": "story",
+                "id": "b",
+                "name": "b",
+                "audio": "s.mp3",
+                "itemAudio": "i.mp3",
+                "itemImage": "i.png"
+              }
+            ],
+            "returnAfterPlay": "root"
+          },
+          {
+            "type": "story",
+            "id": "c",
+            "name": "c",
+            "audio": "s.mp3",
+            "itemAudio": "i.mp3",
+            "itemImage": "i.png"
+          }
+        ],
+        "globalOptions": {
+          "autoNext": false,
+          "nightMode": false
+        }
+      },
+      "refused": false,
+      "play": {
+        "ok": false,
+        "autoplay": true,
+        "home": true
+      }
+    },
+    {
+      "name": "dossier, destination propre vide traitée comme absente",
+      "project": {
+        "name": "Essai",
+        "projectType": "pack",
+        "rootAudio": "r.mp3",
+        "rootImage": "r.png",
+        "rootEntries": [
+          {
+            "type": "menu",
+            "id": "m",
+            "name": "m",
+            "audio": "m.mp3",
+            "image": "m.png",
+            "children": [
+              {
+                "type": "story",
+                "id": "a",
+                "name": "a",
+                "audio": "s.mp3",
+                "itemAudio": "i.mp3",
+                "itemImage": "i.png",
+                "controlSettings": {
+                  "home": false
+                },
+                "returnOnHome": null,
+                "returnOnHomeNone": true,
+                "returnAfterPlay": ""
+              },
+              {
+                "type": "story",
+                "id": "b",
+                "name": "b",
+                "audio": "s.mp3",
+                "itemAudio": "i.mp3",
+                "itemImage": "i.png"
+              }
+            ]
+          }
+        ],
+        "globalOptions": {
+          "autoNext": false,
+          "nightMode": false
+        }
+      },
+      "refused": false,
+      "play": {
+        "ok": false,
+        "autoplay": true,
+        "home": false
+      }
+    },
+    {
+      "name": "dossier, destination propre blanche traitée comme absente",
+      "project": {
+        "name": "Essai",
+        "projectType": "pack",
+        "rootAudio": "r.mp3",
+        "rootImage": "r.png",
+        "rootEntries": [
+          {
+            "type": "menu",
+            "id": "m",
+            "name": "m",
+            "audio": "m.mp3",
+            "image": "m.png",
+            "children": [
+              {
+                "type": "story",
+                "id": "a",
+                "name": "a",
+                "audio": "s.mp3",
+                "itemAudio": "i.mp3",
+                "itemImage": "i.png",
+                "controlSettings": {
+                  "home": false
+                },
+                "returnOnHome": null,
+                "returnOnHomeNone": true,
+                "returnAfterPlay": "  "
+              },
+              {
+                "type": "story",
+                "id": "b",
+                "name": "b",
+                "audio": "s.mp3",
+                "itemAudio": "i.mp3",
+                "itemImage": "i.png"
+              }
+            ]
+          }
+        ],
+        "globalOptions": {
+          "autoNext": false,
+          "nightMode": false
+        }
+      },
+      "refused": false,
+      "play": {
+        "ok": false,
+        "autoplay": true,
+        "home": false
+      }
+    },
+    {
+      "name": "dossier, OK explicite sans Accueil",
+      "project": {
+        "name": "Essai",
+        "projectType": "pack",
+        "rootAudio": "r.mp3",
+        "rootImage": "r.png",
+        "rootEntries": [
+          {
+            "type": "menu",
+            "id": "m",
+            "name": "m",
+            "audio": "m.mp3",
+            "image": "m.png",
+            "children": [
+              {
+                "type": "story",
+                "id": "a",
+                "name": "a",
+                "audio": "s.mp3",
+                "itemAudio": "i.mp3",
+                "itemImage": "i.png",
+                "controlSettings": {
+                  "home": false,
+                  "autoplay": false,
+                  "ok": true
+                },
+                "returnOnHome": null,
+                "returnOnHomeNone": true
+              },
+              {
+                "type": "story",
+                "id": "b",
+                "name": "b",
+                "audio": "s.mp3",
+                "itemAudio": "i.mp3",
+                "itemImage": "i.png"
+              }
+            ]
+          }
+        ],
+        "globalOptions": {
+          "autoNext": false,
+          "nightMode": false
+        }
+      },
+      "refused": false,
+      "play": {
+        "ok": true,
+        "autoplay": false,
+        "home": false
+      }
+    },
+    {
+      "name": "dossier unique à un enfant, returnOnHome vide : passage linéaire",
+      "project": {
+        "name": "Essai",
+        "projectType": "pack",
+        "rootAudio": "r.mp3",
+        "rootImage": "r.png",
+        "rootEntries": [
+          {
+            "type": "menu",
+            "id": "m",
+            "name": "m",
+            "audio": "m.mp3",
+            "image": "m.png",
+            "children": [
+              {
+                "type": "story",
+                "id": "a",
+                "name": "a",
+                "audio": "s.mp3",
+                "itemAudio": "i.mp3",
+                "itemImage": "i.png"
+              }
+            ],
+            "returnOnHome": ""
+          }
+        ],
+        "globalOptions": {
+          "autoNext": false,
+          "nightMode": false
+        }
+      },
+      "refused": false,
+      "play": {
+        "ok": false,
+        "autoplay": true,
+        "home": true
+      },
+      "menu": {
+        "id": "m",
+        "wheel": false,
+        "autoplay": true
+      }
+    },
+    {
+      "name": "dossier unique à un enfant, returnOnHome blanc : passage linéaire",
+      "project": {
+        "name": "Essai",
+        "projectType": "pack",
+        "rootAudio": "r.mp3",
+        "rootImage": "r.png",
+        "rootEntries": [
+          {
+            "type": "menu",
+            "id": "m",
+            "name": "m",
+            "audio": "m.mp3",
+            "image": "m.png",
+            "children": [
+              {
+                "type": "story",
+                "id": "a",
+                "name": "a",
+                "audio": "s.mp3",
+                "itemAudio": "i.mp3",
+                "itemImage": "i.png"
+              }
+            ],
+            "returnOnHome": "  "
+          }
+        ],
+        "globalOptions": {
+          "autoNext": false,
+          "nightMode": false
+        }
+      },
+      "refused": false,
+      "play": {
+        "ok": false,
+        "autoplay": true,
+        "home": true
+      },
+      "menu": {
+        "id": "m",
+        "wheel": false,
+        "autoplay": true
+      }
+    },
+    {
+      "name": "invite locale à la racine : enchaîne",
+      "project": {
+        "name": "Essai",
+        "projectType": "pack",
+        "rootAudio": "r.mp3",
+        "rootImage": "r.png",
+        "rootEntries": [
+          {
+            "type": "story",
+            "id": "a",
+            "name": "a",
+            "audio": "s.mp3",
+            "itemAudio": "i.mp3",
+            "itemImage": "i.png",
+            "afterPlaybackPromptAudio": "p.mp3"
+          },
+          {
+            "type": "story",
+            "id": "b",
+            "name": "b",
+            "audio": "s.mp3",
+            "itemAudio": "i.mp3",
+            "itemImage": "i.png"
+          }
+        ],
+        "globalOptions": {
+          "autoNext": false,
+          "nightMode": false
+        }
+      },
+      "refused": false,
+      "play": {
+        "ok": false,
+        "autoplay": true,
+        "home": true
+      }
+    },
+    {
+      "name": "séquence de fin de deux étapes : enchaîne",
+      "project": {
+        "name": "Essai",
+        "projectType": "pack",
+        "rootAudio": "r.mp3",
+        "rootImage": "r.png",
+        "rootEntries": [
+          {
+            "type": "story",
+            "id": "a",
+            "name": "a",
+            "audio": "s.mp3",
+            "itemAudio": "i.mp3",
+            "itemImage": "i.png",
+            "afterPlaybackSequence": [
+              {
+                "id": "a-e1",
+                "name": "a-e1",
+                "audio": "e1.mp3",
+                "controlSettings": {
+                  "autoplay": true,
+                  "ok": true,
+                  "home": true,
+                  "pause": false,
+                  "wheel": false
+                }
+              },
+              {
+                "id": "a-e2",
+                "name": "a-e2",
+                "audio": "e2.mp3",
+                "controlSettings": {
+                  "autoplay": true,
+                  "ok": true,
+                  "home": true,
+                  "pause": false,
+                  "wheel": false
+                }
+              }
+            ]
+          },
+          {
+            "type": "story",
+            "id": "b",
+            "name": "b",
+            "audio": "s.mp3",
+            "itemAudio": "i.mp3",
+            "itemImage": "i.png"
+          }
+        ],
+        "globalOptions": {
+          "autoNext": false,
+          "nightMode": false
+        }
+      },
+      "refused": false,
+      "play": {
+        "ok": false,
+        "autoplay": true,
+        "home": true
+      }
+    },
+    {
+      "name": "mode nuit actif : enchaîne",
+      "project": {
+        "name": "Essai",
+        "projectType": "pack",
+        "rootAudio": "r.mp3",
+        "rootImage": "r.png",
+        "rootEntries": [
+          {
+            "type": "story",
+            "id": "a",
+            "name": "a",
+            "audio": "s.mp3",
+            "itemAudio": "i.mp3",
+            "itemImage": "i.png"
+          },
+          {
+            "type": "story",
+            "id": "b",
+            "name": "b",
+            "audio": "s.mp3",
+            "itemAudio": "i.mp3",
+            "itemImage": "i.png"
+          }
+        ],
+        "globalOptions": {
+          "autoNext": false,
+          "nightMode": false
+        },
+        "nightModeAudio": "n.mp3"
+      },
+      "refused": false,
+      "play": {
+        "ok": false,
+        "autoplay": true,
+        "home": true
+      }
+    }
+  ]
+}

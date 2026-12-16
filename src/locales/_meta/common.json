@@ -32,6 +32,28 @@
       "sourceHash": "ed2c29aacdf2"
     }
   },
+  "file.reveal.failed": {
+    "context": "Notification d’avertissement : « Afficher dans l’explorateur » a échoué (fichier absent, volume débranché). {{name}} : nom du fichier ; la cause suit dans le détail.",
+    "en": {
+      "sourceHash": "81482975ec19",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "81482975ec19",
+      "status": "ai-reviewed"
+    }
+  },
+  "file.open.failed": {
+    "context": "Notification d’avertissement ou message d’un tunnel : l’ouverture d’un fichier ou d’un dossier par le système a échoué. {{name}} : nom du fichier ou du dossier ; la cause suit.",
+    "en": {
+      "sourceHash": "6968c4002bff",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6968c4002bff",
+      "status": "ai-reviewed"
+    }
+  },
   "dialog.error.title": {
     "context": "Dialogue global ; titre de repli pour une erreur sans titre.",
     "maxLength": 20,
@@ -53,6 +75,17 @@
     },
     "it": {
       "sourceHash": "711e5f2e198d",
+      "status": "ai-reviewed"
+    }
+  },
+  "notification.close.label": {
+    "context": "Libellé accessible du bouton qui ferme une notification.",
+    "en": {
+      "sourceHash": "3ed122ecf93d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3ed122ecf93d",
       "status": "ai-reviewed"
     }
   },
@@ -483,6 +516,28 @@
       "status": "ai-reviewed"
     }
   },
+  "toolbar.sendLunii.send": {
+    "context": "Barre d’outils > bouton principal quand la destination est une Lunii branchée : envoie le projet enregistré sur la Lunii. Libellé court de bouton.",
+    "en": {
+      "sourceHash": "09a34a6dd5d0",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "09a34a6dd5d0",
+      "status": "ai-reviewed"
+    }
+  },
+  "toolbar.sendLunii.sendTooltip": {
+    "context": "Infobulle du bouton « Envoyer sur la Lunii ». name : nom de la Lunii.",
+    "en": {
+      "sourceHash": "5f03b5e4308f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5f03b5e4308f",
+      "status": "ai-reviewed"
+    }
+  },
   "toolbar.preferences.label": {
     "context": "Commande application ; ouvre les préférences globales, distinctes des réglages de l’élément.",
     "maxLength": 23,
@@ -514,17 +569,6 @@
     },
     "it": {
       "sourceHash": "7d888db4efb1",
-      "status": "ai-reviewed"
-    }
-  },
-  "toolbar.issues.empty": {
-    "context": "Toast barre ; confirme que le dernier problème vient d’être résolu.",
-    "en": {
-      "sourceHash": "3d642b676168",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "3d642b676168",
       "status": "ai-reviewed"
     }
   },
@@ -699,6 +743,39 @@
       "status": "ai-reviewed"
     }
   },
+  "workspace.queue.error.label": {
+    "context": "Libellé accessible de la marque d’erreur sur le bouton de la barre du bas et sur l’onglet de la file (génération ou IA) : un travail en échec reste dans la file.",
+    "en": {
+      "sourceHash": "1fbb964e4ddc",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1fbb964e4ddc",
+      "status": "ai-reviewed"
+    }
+  },
+  "workspace.renderQueue.failed.title": {
+    "context": "common:workspace.renderQueue.failed.title ; titre de la notification d’erreur quand une génération de pack échoue alors que la file de génération n’est pas visible (panneau du bas fermé ou sur un autre onglet). Surface : src/components/BottomWorkspacePanel/GenerationFailureNotice.jsx.",
+    "en": {
+      "sourceHash": "65b909317f38",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "65b909317f38",
+      "status": "ai-reviewed"
+    }
+  },
+  "workspace.renderQueue.failed.show": {
+    "context": "common:workspace.renderQueue.failed.show ; action de la notification « La génération du pack a échoué » (common:workspace.renderQueue.failed.title) : ouvre le panneau du bas sur la file de génération. Surface : src/components/BottomWorkspacePanel/GenerationFailureNotice.jsx.",
+    "en": {
+      "sourceHash": "4a1e847ec470",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4a1e847ec470",
+      "status": "ai-reviewed"
+    }
+  },
   "workspace.empty.title": {
     "context": "Workspace ; titre quand les trois vues de l’éditeur par menus sont masquées.",
     "maxLength": 33,
@@ -867,17 +944,6 @@
     },
     "it": {
       "sourceHash": "b19967c54c7e",
-      "status": "ai-reviewed"
-    }
-  },
-  "structure.media.import": {
-    "context": "Structure graphe ; importe des fichiers dans la bibliothèque médias.",
-    "en": {
-      "sourceHash": "1947e13d97a4",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "1947e13d97a4",
       "status": "ai-reviewed"
     }
   },
@@ -1419,7 +1485,7 @@
     }
   },
   "app.imageCache.title": {
-    "context": "Dialogue stockage image ; destination inaccessible, image conservée dans le cache.",
+    "context": "Notification d’avertissement stockage image (une par lot) ; destination inaccessible, image conservée dans le cache.",
     "maxLength": 42,
     "en": {
       "sourceHash": "e7136f190155",
@@ -1431,7 +1497,7 @@
     }
   },
   "app.imageCache.message": {
-    "context": "Dialogue stockage image ; invite à sauvegarder le projet pour préserver l’image.",
+    "context": "Notification d’avertissement stockage image, détail ; invite à sauvegarder le projet pour préserver l’image.",
     "en": {
       "sourceHash": "f7b6047fbaa1",
       "status": "ai-reviewed"
@@ -1888,50 +1954,6 @@
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.nightGraph.title": {
-    "context": "Notes de version 0.9.13 > ligne NEW « Mode nuit dans l’éditeur graphe » : titre court en gras.",
-    "en": {
-      "sourceHash": "5165e95c3b6d",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "5165e95c3b6d",
-      "status": "ai-reviewed"
-    }
-  },
-  "releaseNotes.current.nightGraph.detail": {
-    "context": "Notes de version 0.9.13 > ligne NEW « Mode nuit dans l’éditeur graphe » : détail, après le tiret.",
-    "en": {
-      "sourceHash": "0826ce36c54d",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "0826ce36c54d",
-      "status": "ai-reviewed"
-    }
-  },
-  "releaseNotes.current.save.title": {
-    "context": "Notes de version 0.9.13 > ligne FIX « Enregistrer un nouveau projet » : titre court en gras.",
-    "en": {
-      "sourceHash": "080a7b7c6192",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "080a7b7c6192",
-      "status": "ai-reviewed"
-    }
-  },
-  "releaseNotes.current.save.detail": {
-    "context": "Notes de version 0.9.13 > ligne FIX « Enregistrer un nouveau projet » : détail, après le tiret ; cite le message d’erreur de la 0.9.12.",
-    "en": {
-      "sourceHash": "d43363fbfb18",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "d43363fbfb18",
-      "status": "ai-reviewed"
-    }
-  },
   "releaseNotes.open.label": {
     "context": "About dialog: button reopening the current release notes, even after dismissal.",
     "en": {
@@ -1951,18 +1973,6 @@
     },
     "it": {
       "sourceHash": "deecc555d2ce",
-      "status": "ai-reviewed"
-    }
-  },
-  "app.luniiClose.dismiss": {
-    "context": "Notification de fermeture impossible ; ferme la notification.",
-    "maxLength": 8,
-    "en": {
-      "sourceHash": "565339bc4d33",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "565339bc4d33",
       "status": "ai-reviewed"
     }
   },
@@ -1996,6 +2006,325 @@
     },
     "it": {
       "sourceHash": "2c27f95809aa",
+      "status": "ai-reviewed"
+    }
+  },
+  "releaseNotes.current.audioWorkshop.title": {
+    "context": "Notes de version 0.9.14 (NEW) ; titre court : Un nouvel atelier audio.",
+    "en": {
+      "sourceHash": "b77fee7e77b1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b77fee7e77b1",
+      "status": "ai-reviewed"
+    }
+  },
+  "releaseNotes.current.audioWorkshop.detail": {
+    "context": "Notes de version 0.9.14 (NEW) ; détail, commence en minuscule après le titre : Un nouvel atelier audio.",
+    "en": {
+      "sourceHash": "f882db784261",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f882db784261",
+      "status": "ai-reviewed"
+    }
+  },
+  "releaseNotes.current.luniiSend.title": {
+    "context": "Notes de version 0.9.14 (NEW) ; titre court : Envoyer et mettre à jour sur la Lunii depuis les éditeurs.",
+    "en": {
+      "sourceHash": "a8c51d0c4ac6",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a8c51d0c4ac6",
+      "status": "ai-reviewed"
+    }
+  },
+  "releaseNotes.current.luniiSend.detail": {
+    "context": "Notes de version 0.9.14 (NEW) ; détail, commence en minuscule après le titre : Envoyer et mettre à jour sur la Lunii depuis les éditeurs.",
+    "en": {
+      "sourceHash": "a5795fbdde3e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a5795fbdde3e",
+      "status": "ai-reviewed"
+    }
+  },
+  "releaseNotes.current.luniiV2.title": {
+    "context": "Notes de version 0.9.14 (NEW) ; titre court : Prise en charge de la Lunii V2.",
+    "en": {
+      "sourceHash": "cb81bb978f80",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "cb81bb978f80",
+      "status": "ai-reviewed"
+    }
+  },
+  "releaseNotes.current.luniiV2.detail": {
+    "context": "Notes de version 0.9.14 (NEW) ; détail, commence en minuscule après le titre : Prise en charge de la Lunii V2.",
+    "en": {
+      "sourceHash": "0e2b40fb6d22",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0e2b40fb6d22",
+      "status": "ai-reviewed"
+    }
+  },
+  "releaseNotes.current.microphone.title": {
+    "context": "Notes de version 0.9.14 (NEW) ; titre court : Micro : enregistrement sans perte et nettoyé.",
+    "en": {
+      "sourceHash": "fc39f9bb49ef",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fc39f9bb49ef",
+      "status": "ai-reviewed"
+    }
+  },
+  "releaseNotes.current.microphone.detail": {
+    "context": "Notes de version 0.9.14 (NEW) ; détail, commence en minuscule après le titre : Micro : enregistrement sans perte et nettoyé.",
+    "en": {
+      "sourceHash": "e157a59539b0",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e157a59539b0",
+      "status": "ai-reviewed"
+    }
+  },
+  "releaseNotes.current.mergeStories.title": {
+    "context": "Notes de version 0.9.14 (NEW) ; titre court : Fusionner les histoires.",
+    "en": {
+      "sourceHash": "2a5365214a12",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2a5365214a12",
+      "status": "ai-reviewed"
+    }
+  },
+  "releaseNotes.current.mergeStories.detail": {
+    "context": "Notes de version 0.9.14 (NEW) ; détail, commence en minuscule après le titre : Fusionner les histoires.",
+    "en": {
+      "sourceHash": "47b817d36933",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "47b817d36933",
+      "status": "ai-reviewed"
+    }
+  },
+  "releaseNotes.current.audioLevels.title": {
+    "context": "Notes de version 0.9.14 (FIX) ; titre court : Des niveaux sonores plus justes.",
+    "en": {
+      "sourceHash": "3ec016fc7c9f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3ec016fc7c9f",
+      "status": "ai-reviewed"
+    }
+  },
+  "releaseNotes.current.audioLevels.detail": {
+    "context": "Notes de version 0.9.14 (FIX) ; détail, commence en minuscule après le titre : Des niveaux sonores plus justes.",
+    "en": {
+      "sourceHash": "b209eb83ce62",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b209eb83ce62",
+      "status": "ai-reviewed"
+    }
+  },
+  "releaseNotes.current.speed.title": {
+    "context": "Notes de version 0.9.14 (FIX) ; titre court : Moins d'attente.",
+    "en": {
+      "sourceHash": "41f752512a89",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "41f752512a89",
+      "status": "ai-reviewed"
+    }
+  },
+  "releaseNotes.current.speed.detail": {
+    "context": "Notes de version 0.9.14 (FIX) ; détail, commence en minuscule après le titre : Moins d'attente.",
+    "en": {
+      "sourceHash": "1ab354a5556f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1ab354a5556f",
+      "status": "ai-reviewed"
+    }
+  },
+  "releaseNotes.current.luniiNames.title": {
+    "context": "Notes de version 0.9.14 (FIX) ; titre court : Les noms d'histoires suivent la Lunii.",
+    "en": {
+      "sourceHash": "2a306bd08472",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2a306bd08472",
+      "status": "ai-reviewed"
+    }
+  },
+  "releaseNotes.current.luniiNames.detail": {
+    "context": "Notes de version 0.9.14 (FIX) ; détail, commence en minuscule après le titre : Les noms d'histoires suivent la Lunii.",
+    "en": {
+      "sourceHash": "1489d1feb461",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1489d1feb461",
+      "status": "ai-reviewed"
+    }
+  },
+  "releaseNotes.current.notificationsUnified.title": {
+    "context": "Notes de version 0.9.14 (FIX) ; titre court : Notifications unifiées.",
+    "en": {
+      "sourceHash": "95d563c415fa",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "95d563c415fa",
+      "status": "ai-reviewed"
+    }
+  },
+  "releaseNotes.current.notificationsUnified.detail": {
+    "context": "Notes de version 0.9.14 (FIX) ; détail, commence en minuscule après le titre : Notifications unifiées.",
+    "en": {
+      "sourceHash": "7a0f5afd9b28",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7a0f5afd9b28",
+      "status": "ai-reviewed"
+    }
+  },
+  "titleBar.save.failed.title": {
+    "context": "Indicateur durable et notification de l’échec de sauvegarde du projet.",
+    "en": {
+      "sourceHash": "597ea0385349",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "597ea0385349",
+      "status": "ai-reviewed"
+    }
+  },
+  "titleBar.save.failed.lastSaved": {
+    "context": "Indicateur durable et notification de l’échec de sauvegarde du projet.",
+    "en": {
+      "sourceHash": "d813730285a5",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d813730285a5",
+      "status": "ai-reviewed"
+    }
+  },
+  "titleBar.save.failed.retry": {
+    "context": "Indicateur durable et notification de l’échec de sauvegarde du projet.",
+    "en": {
+      "sourceHash": "8b3dc65cc5e0",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "8b3dc65cc5e0",
+      "status": "ai-reviewed"
+    }
+  },
+  "saveFailure.notice.title": {
+    "context": "Indicateur durable et notification de l’échec de sauvegarde du projet.",
+    "en": {
+      "sourceHash": "7acff0774a2b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7acff0774a2b",
+      "status": "ai-reviewed"
+    }
+  },
+  "saveFailure.notice.detail": {
+    "context": "Indicateur durable et notification de l’échec de sauvegarde du projet.",
+    "en": {
+      "sourceHash": "a44412745c30",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a44412745c30",
+      "status": "ai-reviewed"
+    }
+  },
+  "saveFailure.notice.saveAs": {
+    "context": "Indicateur durable et notification de l’échec de sauvegarde du projet.",
+    "en": {
+      "sourceHash": "d8f8fcae37ff",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d8f8fcae37ff",
+      "status": "ai-reviewed"
+    }
+  },
+  "toolbar.sendLunii.current": {
+    "context": "toolbar.sendLunii.current : bouton inactif quand la version sur la Lunii est à jour ; la Lunii est nommée par la puce de destination voisine. Doit se distinguer nettement du bouton actif toolbar.sendLunii.update : IT « Già aggiornata », et non « Aggiornata sulla Lunii » (presque identique à « Aggiorna sulla Lunii ») ni « Già aggiornata sulla Lunii » (trop large pour la barre d’outils).",
+    "en": {
+      "sourceHash": "9697f063a24f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9697f063a24f",
+      "status": "ai-reviewed"
+    }
+  },
+  "toolbar.sendLunii.update": {
+    "context": "Mise à jour sur la Lunii : bouton, confirmation commune, reprise et bilan.",
+    "en": {
+      "sourceHash": "9d339f620b93",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9d339f620b93",
+      "status": "ai-reviewed"
+    }
+  },
+  "toolbar.sendLunii.sending": {
+    "context": "Bouton de production pendant le transfert vers la Lunii.",
+    "en": {
+      "sourceHash": "33131e9caf96",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "33131e9caf96",
+      "status": "ai-reviewed"
+    }
+  },
+  "toolbar.sendLunii.updating": {
+    "context": "Bouton de production pendant le transfert vers la Lunii.",
+    "en": {
+      "sourceHash": "8958142671ab",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "8958142671ab",
+      "status": "ai-reviewed"
+    }
+  },
+  "toolbar.sendLunii.saveNotice": {
+    "context": "Confirmation d’envoi depuis un projet modifié.",
+    "en": {
+      "sourceHash": "6f38be089a68",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6f38be089a68",
       "status": "ai-reviewed"
     }
   }

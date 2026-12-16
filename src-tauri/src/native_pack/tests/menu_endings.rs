@@ -194,6 +194,116 @@ fn a_folder_story_without_home_uses_its_folder_return() {
     assert!(build(pack(json!([with_return, story("c")]))).is_ok());
 }
 
+/// Même fixture que `scripts/generatedNavigation.test.mjs` : les deux côtés rendent le même
+/// verdict (refus de génération) et les mêmes réglages sur l'écran de lecture de « a ».
+#[test]
+fn shared_fixture_gives_the_same_verdict_as_the_js_mirror() {
+    let fixtures: Value = serde_json::from_str(include_str!(
+        "../../../../scripts/fixtures/menu-endings.json"
+    ))
+    .expect("fixture lisible");
+    for case in fixtures["cases"].as_array().expect("cas") {
+        let name = case["name"].as_str().unwrap();
+        let result = build(case["project"].clone());
+        if case["refused"].as_bool().unwrap() {
+            let error = result
+                .err()
+                .unwrap_or_else(|| panic!("{name} : refus attendu"));
+            assert!(
+                crate::support::user_message::contains_code(
+                    &error,
+                    "VALIDATION_STAGE_EXIT_UNUSABLE"
+                ),
+                "{name} : {error}"
+            );
+            continue;
+        }
+        let document = result.unwrap_or_else(|error| panic!("{name} : {error}"));
+        let play = document
+            .stage_nodes
+            .iter()
+            .find(|s| s.label() == "Histoire - a")
+            .unwrap_or_else(|| panic!("{name} : écran de lecture introuvable"));
+        if let Some(menu) = case.get("menu") {
+            let id = menu["id"].as_str().unwrap();
+            let stage = document
+                .stage_nodes
+                .iter()
+                .find(|s| s.label() == id)
+                .unwrap_or_else(|| panic!("{name} : écran du menu introuvable"));
+            assert_eq!(
+                stage.control_settings.wheel(),
+                menu["wheel"].as_bool().unwrap(),
+                "{name} : menu wheel"
+            );
+            assert_eq!(
+                stage.control_settings.autoplay(),
+                menu["autoplay"].as_bool().unwrap(),
+                "{name} : menu autoplay"
+            );
+        }
+        let expected = &case["play"];
+        assert_eq!(
+            play.control_settings.ok(),
+            expected["ok"].as_bool().unwrap(),
+            "{name} : ok"
+        );
+        assert_eq!(
+            play.control_settings.autoplay(),
+            expected["autoplay"].as_bool().unwrap(),
+            "{name} : autoplay"
+        );
+        assert_eq!(
+            play.control_settings.home(),
+            expected["home"].as_bool().unwrap(),
+            "{name} : home"
+        );
+    }
+}
+
+#[test]
+fn a_blank_return_on_home_does_not_force_a_menu_into_a_choice() {
+    for blank in ["", "  "] {
+        let mut menu = folder("m", json!([story("a")]));
+        menu["returnOnHome"] = json!(blank);
+        let document = build(pack(json!([menu]))).expect("pack généré");
+        let stage = document
+            .stage_nodes
+            .iter()
+            .find(|s| s.label() == "m")
+            .expect("écran du menu");
+        assert!(!stage.control_settings.wheel(), "{blank:?} : pas de roue");
+        assert!(
+            stage.control_settings.autoplay(),
+            "{blank:?} : passage linéaire"
+        );
+    }
+}
+
+#[test]
+fn blank_navigation_and_prompt_fields_count_as_absent() {
+    // Un fichier ancien ou édité à la main peut porter des chaînes vides : elles se lisent
+    // comme `null`, ainsi que le font la validation et les miroirs JS.
+    for blank in ["", "  "] {
+        let mut own = without_home(story("a"));
+        own["returnAfterPlay"] = json!(blank);
+        let document = build(pack(json!([folder("m", json!([own, story("b")]))])))
+            .unwrap_or_else(|error| panic!("{blank:?} : {error}"));
+        let play = document
+            .stage_nodes
+            .iter()
+            .find(|s| s.label() == "Histoire - a")
+            .unwrap();
+        assert!(play.control_settings.autoplay(), "{blank:?}");
+    }
+    let plain = build(pack(json!([story("a")]))).expect("pack de référence");
+    let mut blank_prompt = story("a");
+    blank_prompt["afterPlaybackPromptAudio"] = json!(" ");
+    blank_prompt["returnOnHome"] = json!("");
+    let document = build(pack(json!([blank_prompt]))).expect("invite blanche ignorée");
+    assert_eq!(document.stage_nodes.len(), plain.stage_nodes.len());
+}
+
 #[test]
 fn end_steps_and_selection_screens_with_every_button_off_are_normalized() {
     let off =

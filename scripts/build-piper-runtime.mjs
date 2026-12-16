@@ -53,6 +53,7 @@ const TOOLS_ROOT = join(REPO_ROOT, 'src-tauri', 'tools');
 const PATCH_PATH = join(SCRIPT_DIR, 'patches', 'piper-1.6.0-story-studio.patch');
 const NOTICES_PATH = join(REPO_ROOT, 'THIRD_PARTY_NOTICES.md');
 const DOWNLOAD_CACHE = join(TOOLS_ROOT, '.download-cache');
+const TAURI_MACOS_CONFIG_PATH = join(REPO_ROOT, 'src-tauri', 'tauri.macos.conf.json');
 const MAX_ARCHIVE_ENTRIES = 100_000;
 const MAX_COMMAND_OUTPUT = 16 * 1024 * 1024;
 
@@ -69,6 +70,30 @@ export function piperBuildRoot({
   // phonemes. Keep intermediates short even when the repository path is long.
   const joinForTarget = platform === 'win32' ? win32.join : posix.join;
   return joinForTarget(temporaryRoot, `story-studio-piper-${repositoryKey}`);
+}
+
+// Each Mach-O carries its own minimum macOS version (minos). Without an explicit
+// target, clang uses the runner SDK's version, so libpiper.dylib would refuse to
+// load on older systems than the SDK even though the app declares a lower
+// minimum. The app minimum in tauri.macos.conf.json stays the single source of
+// truth; the CI step "Check macOS deployment targets" enforces it on every dylib.
+export async function readMacosMinimumSystemVersion(configPath = TAURI_MACOS_CONFIG_PATH) {
+  const config = JSON.parse(await readFile(configPath, 'utf8'));
+  const version = config?.bundle?.macOS?.minimumSystemVersion;
+  if (typeof version !== 'string' || !/^\d+(\.\d+){0,2}$/.test(version)) {
+    throw new Error(`${configPath} has no valid bundle.macOS.minimumSystemVersion.`);
+  }
+  return version;
+}
+
+export function macosDeploymentTarget(key, minimumSystemVersion) {
+  if (key !== 'darwin-arm64') return { configureArgs: [], env: {} };
+  return {
+    configureArgs: [`-DCMAKE_OSX_DEPLOYMENT_TARGET=${minimumSystemVersion}`],
+    // eSpeak NG is an ExternalProject configured during the build step: it does
+    // not receive the parent cache, but clang and CMake both read this variable.
+    env: { MACOSX_DEPLOYMENT_TARGET: minimumSystemVersion },
+  };
 }
 
 function cmakePath(path) {
@@ -426,6 +451,11 @@ export async function buildPiperRuntime({
   await rm(workspace, { recursive: true, force: true });
   await mkdir(workspace, { recursive: true });
   const sources = await prepareSources(cmake, workspace, target);
+  const deploymentTarget = macosDeploymentTarget(
+    key,
+    key === 'darwin-arm64' ? await readMacosMinimumSystemVersion() : null,
+  );
+  const buildEnv = { ...process.env, ...deploymentTarget.env };
   const configureArgs = [
     '-S',
     cmakePath(join(sources.piperSource, 'libpiper')),
@@ -445,14 +475,15 @@ export async function buildPiperRuntime({
     `-DONNXRUNTIME_DIR=${cmakePath(sources.onnxSource)}`,
     `-DFETCHCONTENT_SOURCE_DIR_GOOGLETEST=${cmakePath(sources.googletestSource)}`,
     `-DPIPER_TEST_MODEL_DIR=${cmakePath(sources.modelDir)}`,
+    ...deploymentTarget.configureArgs,
   ];
   if (target.installRpath) {
     configureArgs.push(`-DCMAKE_INSTALL_RPATH=${target.installRpath}`);
   }
 
   process.stdout.write(`Configuring Piper ${PIPER_VERSION} for ${target.platformName}…\n`);
-  run(cmake, configureArgs);
-  run(cmake, ['--build', buildDir, '--config', 'Release', '--parallel']);
+  run(cmake, configureArgs, { env: buildEnv });
+  run(cmake, ['--build', buildDir, '--config', 'Release', '--parallel'], { env: buildEnv });
   run(ctest, [
     '--test-dir',
     buildDir,

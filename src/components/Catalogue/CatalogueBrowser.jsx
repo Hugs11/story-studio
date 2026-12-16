@@ -77,7 +77,7 @@ export function CatalogueBrowser({ abandonGuard, lunii, sendBridge, renderLunii,
   const tags = useCatalogueTags();
   useEffect(() => { void tags.reload(); }, [revision, tags.reload]);
   const undo = useCatalogueUndo(revision, onError);
-  const removeOffline = useCatalogueRemoval({ onRemoved: onRefresh, onAnnounce, onError });
+  const removeOffline = useCatalogueRemoval({ onRemoved: onRefresh, onError });
   const [tagPopover, setTagPopover] = useState(null);
   useMessageLanguage();
   const language = i18next.resolvedLanguage ?? 'fr';
@@ -85,7 +85,7 @@ export function CatalogueBrowser({ abandonGuard, lunii, sendBridge, renderLunii,
   const order = useMemo(() => view.items.map((item) => item.card.id), [view.items]);
   const selection = useCatalogueSelection(order, cards, ready, lunii);
   const assembly = useCatalogueAssembly();
-  const data = useCatalogueSelectionActions({ ids: selection.ids, cards, visibleIds: order, revision, onAnnounce, onError, onOutcome: undo.remember, onFailure: undo.fail,
+  const data = useCatalogueSelectionActions({ ids: selection.ids, cards, visibleIds: order, revision, onError, onOutcome: undo.remember, onFailure: undo.fail,
     onReload: async () => { await Promise.all([onRefresh?.(), tags.reload()]); },
     optimistic: favoriteOverrides, applyLocal: (mutation, outcome) => mutation.kind === 'setFavorite' && onFavoritePatch?.({ ids: outcome.affectedCardIds, value: mutation.value, revision: outcome.catalogueRevision }) === true });
   useEffect(() => { const error = tags.error; if (error) onError(error); }, [tags.error, onError]);
@@ -404,7 +404,7 @@ export function CatalogueBrowser({ abandonGuard, lunii, sendBridge, renderLunii,
     else if (id === 'removeFromCatalogue') void removeOffline(data.targets);
     else if (id === 'favorite') void data.favorite();
   };
-  const ficheServices = { revision, data, actions, setTagPopover, actionFocus, simulate: simulation.simulate, edit: editor.edit, onFilterTag: viewProps.onFilterTag, onAnnounce, onRefresh, onError };
+  const ficheServices = { revision, data, actions, setTagPopover, actionFocus, simulate: simulation.simulate, edit: editor.edit, onFilterTag: viewProps.onFilterTag, onRefresh, onError };
   const panelHandlers = ficheActionHandlers({ ...ficheServices, card: ficheCard, selectionTargets: true, onTrashSettled: () => setTrashCard(null) });
 
   const floatingSelectionVisible = showSelectionBar(view.fichePanelVisible, data.targets.length);
@@ -419,7 +419,7 @@ export function CatalogueBrowser({ abandonGuard, lunii, sendBridge, renderLunii,
   const View = VIEWS[view.view];
   return <LuniiDndFrame dnd={dnd} send={lunii?.send} cardsById={cardsById}><SelectionControlsContext.Provider value={selectionControls}><section className="catalogue-browser" aria-labelledby="catalogue-title">
     <CatalogueToolbar tags={tags.items} view={{ ...view, toggleFichePanel: () => { void beforeFicheAbandon(ficheAbandon, view.toggleFichePanel); } }} cards={cards} sources={sources} searchRef={searchRef} renderChrome={renderHeader ? controls => renderHeader({ view, onDuplicates: () => setDuplicateScope(null), ...controls }) : undefined} />
-    <UndoNotice noticeToken={undo.noticeToken} state={undo.state} busy={data.busy} onUndo={undoLast} />
+    <UndoNotice notice={undo.notice} state={undo.state} busy={data.busy} onUndo={undoLast} onClose={undo.dismiss} />
     {duplicateScope !== undefined && <DuplicateDialog ficheId={duplicateScope} cards={cards} onClose={() => { setDuplicateScope(undefined); restoreActionFocus(); }} />}
     {checkerTarget && <CheckerEntry {...checkerTarget} onClose={() => { setCheckerTarget(null); restoreActionFocus(); void onRefresh?.(); }} />}
     {fileChoice && <FileExemplarChoice card={fileChoice.target.card} command={fileChoice.action.id}

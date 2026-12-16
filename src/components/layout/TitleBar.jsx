@@ -1,10 +1,11 @@
 import { basenameNoExt } from '../../utils/fileUtils.js';
 import { packTitleBarName } from '../../store/packMetadataModel.js';
+import { presentUserMessage } from '../../i18n/userMessage.js';
 import { useCommonTranslation } from '../../i18n/commonPresentation.js';
 import { useMemo, useState } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { isTauriRuntime } from '../../utils/tauriRuntime';
-import { CircleHelp, Image as ImageIcon, Settings } from '../icons/LucideLocal';
+import { CircleHelp, CircleX, Image as ImageIcon, Settings } from '../icons/LucideLocal';
 import { useLocalFile } from '../../hooks/useLocalFile';
 import { Tooltip } from '../common/Tooltip';
 import { DEFAULT_SHORTCUT_LABELS } from '../../store/keyboardShortcuts';
@@ -60,8 +61,8 @@ function ChevronIcon() {
 // dans sa structure ; aucun âge n'est inventé.
 // `section` remplace la méta projet par le nom d'un écran hors projet (le
 // Catalogue) : « Story Studio › Catalogue ».
-export function TitleBar({ section = null, projectName, projectFilePath = null, packRecap = null, packCoverImage = null, isDirty, hasSavePath = false, saveState = null, showProjectMeta = true, onOpenPackMetadata = null, onOpenCredits = null, onOpenPreferences = null, preferencesShortcut = DEFAULT_SHORTCUT_LABELS.tabOptions }) {
-  const { t } = useCommonTranslation();
+export function TitleBar({ section = null, projectName, projectFilePath = null, packRecap = null, packCoverImage = null, isDirty, hasSavePath = false, saveState = null, saveFailure = null, lastSavedAt = null, saveShortcut = DEFAULT_SHORTCUT_LABELS.saveProject, showProjectMeta = true, onOpenPackMetadata = null, onOpenCredits = null, onOpenPreferences = null, preferencesShortcut = DEFAULT_SHORTCUT_LABELS.tabOptions }) {
+  const { t, language } = useCommonTranslation();
   const currentWindow = useMemo(() => (isTauriRuntime() ? getCurrentWindow() : null), []);
   const [isMaximizing, setIsMaximizing] = useState(false);
   const packCoverUrl = useLocalFile(packCoverImage);
@@ -80,6 +81,17 @@ export function TitleBar({ section = null, projectName, projectFilePath = null, 
   const saveIndicatorTitle = !hasSavePath
     ? t('common:titleBar.save.neverSaved')
     : (isDirty && saveState !== 'ok') ? t('common:saveBeforeLeave.dirty.title') : t('common:titleBar.save.saved');
+
+  const failureTitle = t('common:titleBar.save.failed.title');
+  const failureTooltip = saveFailure && <>
+    <strong>{failureTitle}</strong><br />
+    {presentUserMessage(saveFailure.reason, { t, language }).message}
+    {lastSavedAt !== null && <>
+      <br />
+      {t('common:titleBar.save.failed.lastSaved', { time: new Intl.DateTimeFormat(language, { timeStyle: 'short' }).format(lastSavedAt) })}
+    </>}
+    {saveShortcut && <><br />{t('common:titleBar.save.failed.retry', { shortcut: saveShortcut })}</>}
+  </>;
 
   const preferencesLabel = t('common:titleBar.preferences.tooltip');
   const preferencesTooltip = preferencesShortcut
@@ -110,7 +122,13 @@ export function TitleBar({ section = null, projectName, projectFilePath = null, 
               <Tooltip text={projectTooltip} className="chrome-titlebar-project-tip">
                 <span className="chrome-titlebar-project">{displayProjectName}</span>
               </Tooltip>
-              {showSaveIndicator && (
+              {saveFailure ? (
+                <Tooltip text={failureTooltip} asChild wrap>
+                  <span className="chrome-titlebar-status is-failed" role="img" aria-label={failureTitle} tabIndex={0}>
+                    <CircleX size={16} aria-hidden="true" />
+                  </span>
+                </Tooltip>
+              ) : showSaveIndicator && (
                 <Tooltip text={saveIndicatorTitle}>
                   <span className={saveIndicatorClass} />
                 </Tooltip>

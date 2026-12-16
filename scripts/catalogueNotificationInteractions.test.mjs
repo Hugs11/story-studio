@@ -14,9 +14,118 @@ registerHooks({ load(url, context, next) {
 const { useCatalogueActions } = await import('../src/hooks/useCatalogueActions.js');
 const { CatalogueMenuItem, CatalogueMenuPanel } = await import('../src/components/Catalogue/menus/CatalogueMenu.jsx');
 const { CLOSED_MENU } = await import('../src/store/catalogue/menuState.js');
+const { activityItems, CatalogueActivity } = await import('../src/components/Catalogue/activity/CatalogueActivity.jsx');
+const { LuniiRepairNotice } = await import('../src/components/Catalogue/lunii/LuniiRepairNotice.jsx');
+const { ficheActionHandlers } = await import('../src/store/catalogue/ficheActionHandlers.js');
+const { createLuniiDevices } = await import('../src/store/catalogue/luniiDevices.js');
+const { queueReports } = await import('../src/store/catalogue/luniiQueueView.js');
+const { presentCatalogueError } = await import('../src/store/catalogue/catalogueApi.js');
+const { ErrorDialogProvider } = await import('../src/components/common/Dialog.jsx');
+const { useCatalogueRemoval } = await import('../src/hooks/useCatalogueRemoval.js');
 const { card } = await import('./catalogueFixtures.mjs');
 const elements = node => !node || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(elements) : [node, ...elements(node.props?.children)];
 const find = (tree, predicate) => { const found = elements(tree).find(predicate); assert.ok(found); return found; };
+
+test('adding a source leaves no duplicate activity entry; source refusals remain available', () => {
+  const line = notice => notice.key;
+  assert.deepEqual(activityItems(line, line, { sourceNotice: { key: 'catalogue:sources.added.message' } }), []);
+  for (const key of ['catalogue:sources.duplicate.message', 'catalogue:sources.nested.message']) {
+    assert.equal(activityItems(line, line, { sourceNotice: { key } })[0].label, key);
+  }
+});
+
+test('trash and exemplar removal refresh both fiche surfaces without an activity announcement', () => {
+  const calls = [];
+  for (const selectionTargets of [false, true]) {
+    const handlers = ficheActionHandlers({ card: { id: 'a' }, data: {}, selectionTargets,
+      onTrashSettled: () => calls.push('settled'), onRefresh: () => calls.push('refresh'),
+      onAnnounce: () => assert.fail('visible removal needs no second confirmation') });
+    for (const key of ['catalogue:trash.trashed', 'catalogue:trash.deleted', 'catalogue:fiche.copies.remove.done']) handlers.onTrashDone({ key });
+  }
+  assert.deepEqual(calls, Array(6).fill(['settled', 'refresh']).flat());
+});
+
+test('confirmed catalogue removal refreshes the visible list silently; cancellation removes nothing', async () => {
+  const provider = runner(() => ErrorDialogProvider({}));
+  const context = provider.render().type;
+  const previous = context._currentValue;
+  const calls = [];
+  let confirmed = false;
+  context._currentValue = { showChoiceDialog: async () => confirmed };
+  const hook = runner(() => useCatalogueRemoval({
+    api: { previewRemoveCards: async ids => ({ ficheIds: ids, count: ids.length, catalogueRevision: 7 }),
+      removeCards: async (...args) => calls.push(args) },
+    onRemoved: () => calls.push('refresh'), onAnnounce: () => assert.fail('visible removal stays silent'),
+    onError: error => { throw error; },
+  }));
+  try {
+    assert.equal(await hook.render()([{ id: 'a' }]), false);
+    assert.deepEqual(calls, []);
+    confirmed = true;
+    assert.equal(await hook.render()([{ id: 'a' }]), true);
+    assert.deepEqual(calls, [[['a'], 7], 'refresh']);
+  } finally { hook.unmount(); provider.unmount(); context._currentValue = previous; }
+});
+
+for (const orphans of [[], [{ key: 'orphan' }]]) test(`Lunii repair with ${orphans.length} orphan: one common notice and no activity opening`, async () => {
+  const device = { id: 'd', state: 'ready', stories: [], orphans, banner: [] };
+  const store = createLuniiDevices({ inspect: async () => device,
+    repair: async () => ({ device, outcomes: [{ status: 'repaired', kept: 3, removed: ['bad'], truncated: true }] }),
+  }, { read() {}, write() {} });
+  store.reconcile([{ id: 'd', state: 'detected' }]);
+  await store.inspect('d');
+  await store.mutate('d', 'repair', []);
+  const notice = store.getSnapshot().notice;
+  assert.deepEqual(notice, { key: 'catalogue:lunii.repairResult', params: { kept: 3, removed: 2, orphans: orphans.length } });
+  const view = runner(() => LuniiRepairNotice({ notice: store.getSnapshot().notice, onClose: store.dismissNotice }));
+  const tree = view.render();
+  assert.equal(tree.props.severity, orphans.length ? 'warning' : 'success');
+  assert.equal(tree.props.autoCloseMs, undefined, 'durée et pauses du composant commun');
+  assert.match(tree.props.title, /3.*2/);
+  // The screen gives the repair only to the card, never to browserNotice.
+  const screen = readFileSync(new URL('../src/components/Catalogue/CatalogueScreen.jsx', import.meta.url), 'utf8');
+  assert.match(screen, /<LuniiRepairNotice notice=\{lunii.notice\}/);
+  assert.doesNotMatch(screen, /browserNotice: lunii.notice/);
+  const activity = runner(() => CatalogueActivity({}));
+  assert.equal(activity.render(), null);
+  activity.flush();
+  assert.equal(activity.render(), null);
+  tree.props.onClose();
+  assert.equal(view.render(), null);
+  view.unmount(); activity.unmount();
+});
+
+for (const orphans of [[], [{ key: 'orphan' }]]) test(`non-durable Lunii repair with ${orphans.length} orphan: only the write error is visible`, async () => {
+  const device = { id: 'd', state: 'ready', stories: [], orphans, banner: [] };
+  const store = createLuniiDevices({ inspect: async () => device,
+    repair: async () => ({ device, outcomes: [{ status: 'repairedNotDurable', kept: 3, removed: ['bad'], empty: false, truncated: true }] }),
+  }, { read() {}, write() {} });
+  store.reconcile([{ id: 'd', state: 'detected' }]);
+  await store.inspect('d');
+  const notices = [];
+  const unsubscribe = store.subscribe(() => { if (store.getSnapshot().notice) notices.push(store.getSnapshot().notice); });
+  try {
+    await store.mutate('d', 'repair', []);
+    const state = store.getSnapshot();
+    assert.deepEqual(notices, [], 'no repair success is published, even transiently');
+    assert.equal(state.notice, null);
+    assert.equal(state.error, null, 'the queue report carries the error without a duplicate entry');
+    const view = runner(() => LuniiRepairNotice({ notice: state.notice, onClose: store.dismissNotice }));
+    try { assert.equal(view.render(), null); } finally { view.unmount(); }
+    const line = notice => notice.key;
+    const reports = queueReports(state.luniiQueue);
+    const items = activityItems(line, line, {
+      errors: state.error ? [{ error: state.error, onDismiss: store.dismissError }] : [],
+      luniiQueue: { entries: state.luniiQueue, reports, onDismiss: store.dismissQueueReport },
+    });
+    assert.equal(items.length, 1);
+    assert.equal(items[0].kind, 'summary');
+    assert.equal(items[0].tone, 'issue');
+    assert.equal(reports[0].failed.length, 1);
+    assert.equal(reports[0].failed[0].reason.code, 'STORYTELLER_DEVICE_WRITE_FAILED');
+    assert.match(presentCatalogueError(reports[0].failed[0].reason).message, /Réessaie/);
+  } finally { unsubscribe(); }
+});
 
 test('copies and successful reveals stay silent; fallback and failures are still reported', async () => {
   const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator');

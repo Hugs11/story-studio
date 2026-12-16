@@ -1,4 +1,4 @@
-import { reportDisplayIssues, reportStructureOk, reportHasBlockingVerdict, isGraphEditorInformation, issueDisplayText, issueDisplaySeverity, issueRoleLabel, reportPresentationCounts } from './packCheckerIssueClassification.js';
+import { reportDisplayIssues, reportStructureOk, reportHasBlockingVerdict, isGraphEditorInformation, issueDisplayText, issueDisplaySeverity, issueSeverityLabel, issueRoleLabel, reportPresentationCounts } from './packCheckerIssueClassification.js';
 import { measuredIssueSummary, saturatedSummary, silenceSummaryParts, volumeSummary } from './packCheckerIssueClassification.js';
 import { CheckerTrans, useCheckerTranslation } from '../../i18n/useCheckerTranslation.js';
 import { translateChecker } from '../../i18n/checkerPresentation.js';
@@ -145,21 +145,6 @@ const PROBLEM_SECTIONS = [
 
 function IconFrame({ Icon }) {
   return <Icon className="checker-icon" aria-hidden="true" strokeWidth={2} absoluteStrokeWidth />;
-}
-
-function severityLabel(severity) {
-  switch (severity) {
-    case 'error':
-      return translateChecker('checker:severity.error.label');
-    case 'warning':
-      return translateChecker('checker:severity.warning.label');
-    case 'info':
-      return translateChecker('checker:severity.info.label');
-    case 'ok':
-      return translateChecker('checker:severity.ok.label');
-    default:
-      return severity || translateChecker('checker:severity.info.label');
-  }
 }
 
 // Texte affiché d'une section : résolu au rendu, dans la langue active.
@@ -450,7 +435,7 @@ function MiniFile({ record, open, onToggle }) {
           {issueSummary}
         </span>
         <span className={`checker-mini-severity checker-mini-severity--${issueDisplaySeverity(firstIssue)}`}>
-          {severityLabel(issueDisplaySeverity(firstIssue))}
+          {issueSeverityLabel(firstIssue, translateChecker)}
         </span>
         <ChevronDown className={`checker-mini-chevron ${open ? 'is-open' : ''}`} aria-hidden="true" />
       </button>

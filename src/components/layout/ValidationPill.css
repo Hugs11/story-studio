@@ -291,32 +291,6 @@
   font-size: 12px;
 }
 
-/* Success toast positioned above the generate split button */
-.validation-success-toast {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  right: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 12px;
-  background: var(--bg1);
-  border: 1px solid var(--success-border);
-  border-radius: var(--radius-md);
-  color: var(--success);
-  font-size: 11.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  box-shadow: var(--shadow-md);
-  z-index: 150;
-  animation: validation-success-toast-in 0.18s ease-out;
-}
-
-@keyframes validation-success-toast-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
 @media (max-width: 1180px) {
   .validation-pill {
     gap: 6px;

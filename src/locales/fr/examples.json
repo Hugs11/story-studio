@@ -371,5 +371,6 @@
   "train.exit.stage": "Rentrer à la gare.",
   "train.exit.farewell": "Le train rentre doucement à la gare. Merci pour cette promenade ! Appuie sur OK pour retrouver les stations.",
   "train.exit.action": "Rentrer à la gare après le voyage",
-  "train.wheel.choose": "Choisir parmi les dix stations ou rentrer à la gare"
+  "train.wheel.choose": "Choisir parmi les dix stations ou rentrer à la gare",
+  "error.paste.identifiers": "Le collage n’a pas rendu les identifiants des nœuds créés."
 }

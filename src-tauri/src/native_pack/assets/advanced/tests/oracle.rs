@@ -315,7 +315,8 @@ fn a_task_that_left_no_output_is_a_defect_and_the_registry_says_so() {
 #[test]
 fn every_plan_parameter_enters_the_task_key() {
     let sha = "a".repeat(64);
-    let verbatim = ConversionTask::new(sha.clone(), ConversionPlan::AudioVerbatim);
+    let verbatim =
+        ConversionTask::new(sha.clone(), ConversionPlan::AudioVerbatim { silent: false });
     let png = ConversionTask::new(sha.clone(), ConversionPlan::ImageResizePng);
     let image_verbatim = ConversionTask::new(
         sha.clone(),
@@ -331,15 +332,17 @@ fn every_plan_parameter_enters_the_task_key() {
     // Deux chaînes de filtres qui ne diffèrent que par une durée de bord — le
     // cas T5b — sont deux tâches.
     for filters in [
-        "aformat=channel_layouts=mono,adelay=400",
-        "aformat=channel_layouts=mono,adelay=500",
-        "aformat=channel_layouts=mono,volume=2dB",
-        "aformat=channel_layouts=mono,volume=2dB,alimiter=limit=0.794328:level=disabled",
+        "aresample=ochl=mono:rematrix_maxval=1.0,adelay=400",
+        "aresample=ochl=mono:rematrix_maxval=1.0,adelay=500",
+        "aresample=ochl=mono:rematrix_maxval=1.0,volume=2dB",
+        "aresample=ochl=mono:rematrix_maxval=1.0,volume=2dB,alimiter=limit=0.794328:level=disabled",
     ] {
         keys.push(
             ConversionTask::new(
                 sha.clone(),
                 ConversionPlan::AudioEncode {
+                    mono: crate::support::audio_norm::mono_compat::MonoVerdict::Unknown,
+                    downmix: crate::support::audio_norm::analysis::DownmixLaw::Ordinary,
                     silent: false,
                     filters: filters.to_string(),
                     applied: vec![PlanStep::MonoDownmix, PlanStep::Mp3Encode],
@@ -361,7 +364,11 @@ fn every_plan_parameter_enters_the_task_key() {
     // même clé, à chaque appel.
     assert_eq!(verbatim.task_key(), verbatim.task_key());
     assert_ne!(
-        ConversionTask::new("b".repeat(64), ConversionPlan::AudioVerbatim).task_key(),
+        ConversionTask::new(
+            "b".repeat(64),
+            ConversionPlan::AudioVerbatim { silent: false }
+        )
+        .task_key(),
         verbatim.task_key(),
         "l'instantané entre dans la clé"
     );

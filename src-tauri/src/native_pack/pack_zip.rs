@@ -114,6 +114,9 @@ pub(super) fn write_pack_zip(
         fs::File::create(zip_path).map_err(|error| ZipWriteError::at(zip_path, error))?;
     let mut out_zip = zip::ZipWriter::new(out_file);
     let opts = zip::write::SimpleFileOptions::default()
+        // Le même contenu produit la même archive, indépendamment de l'heure
+        // et de la durée de préparation (notamment avec un cache chaud).
+        .last_modified_time(zip::DateTime::default())
         .compression_method(zip::CompressionMethod::Deflated);
 
     add_entry(&mut out_zip, opts, zip_path, "story.json", |writer| {

@@ -26,6 +26,7 @@ import { readAuthoringRevision } from '../store/projectModel/authoringRevision.j
 import { createAdvancedViewBridge } from '../store/advancedGraphView/advancedViewBridge.js';
 import { logger } from '../utils/logger.js';
 import { prepareExampleInsertion } from '../store/advancedExamples/transaction.js';
+import { graphHistoryAction } from '../store/historyActions.js';
 
 // Les deux états que l'interface a besoin de distinguer : un refus ferme les
 // dialogues autrement qu'un succès, et rend au canvas la position du document ;
@@ -73,12 +74,12 @@ export function useAdvancedAuthoring({ store, applyGesture = applyAdvancedGestur
     // commit (médias d'un exemple, voir `advancedExamples/exampleHistory.js`).
     // `projectRef` tient encore ici le document dont le geste est parti : la
     // session vient de vérifier que sa révision n'a pas bougé.
-    commit: ({ project, intent }) => {
+    commit: ({ project, intent, gesture }) => {
       const from = projectRef.current;
       projectRef.current = project;
       const historyMark = store.readHistoryMark?.();
       if (commitWithHistory(intent, { from, to: project, canRedo: canRedoRef.current, historyMark })) {
-        store.setProject(project);
+        store.setProject(project, { action: graphHistoryAction(gesture, intent) });
         // Une nouvelle étape vide la pile de rétablissement, avant même le rendu.
         canRedoRef.current = false;
       } else store.syncProjectWithoutHistory(project);

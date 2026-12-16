@@ -1,0 +1,59 @@
+.icon-action-bar {
+  --icon-action-divider: color-mix(in srgb, var(--borderLt) 62%, transparent);
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--control-text-muted);
+}
+
+.icon-action-group {
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+  border-inline-start: 1px solid var(--icon-action-divider);
+}
+
+.icon-action-button {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 24px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: currentColor;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast),
+    border-color var(--dur-fast),
+    color var(--dur-fast),
+    box-shadow var(--dur-fast);
+}
+
+.icon-action-button:hover:not(:disabled),
+.icon-action-button:focus-visible,
+.icon-action-button.is-active,
+.icon-action-button[aria-pressed="true"],
+.icon-action-button[aria-expanded="true"] {
+  color: var(--text);
+  background: var(--control-bg-hover);
+}
+
+.icon-action-button:focus-visible {
+  outline: 1px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: var(--ring);
+}
+
+.icon-action-button:disabled {
+  color: var(--control-disabled-text);
+  cursor: not-allowed;
+}
+
+.icon-action-glyph {
+  width: 15px;
+  height: 15px;
+}

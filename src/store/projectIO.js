@@ -1,5 +1,5 @@
 import { claimProjectAccess, releaseProjectAccess, withProjectSaveAccess } from './projectSessionAccess.js';
-import { readPathExistence } from './fileMetadataCache.js';
+import { FILE_REFRESH_THROTTLE_MS, readPathExistence, readPathSnapshot } from './fileMetadataCache.js';
 import { translateImport as t, importPresentationError } from '../i18n/importPresentation.js';
 import { presentUserMessage } from '../i18n/userMessage.js';
 import { withProjectMediaOutput } from './projectMediaOutput';
@@ -32,6 +32,7 @@ import {
 } from './projectModel';
 import {
   fromProjectRelativeMediaPath,
+  mapProjectMediaPaths,
   relativizeProjectMediaPaths,
   toProjectRelativeMediaPath,
 } from './projectMediaPaths';
@@ -47,9 +48,12 @@ import {
   VERSIONS_SECURITE,
   ZIPS_EXTRAITS,
 } from './workspaceDirs';
-import { chooseCompatibleProjectPath, workspaceFallbackForProjectRelativePath } from './projectPathCompatibility';
+import { chooseCompatibleProjectPath, storedFolderCandidateForLegacyPath, workspaceFallbackForProjectRelativePath } from './projectPathCompatibility';
+import { audioRecipePaths, audioRecipeProductPaths, hasAudioRecipes, mapAudioRecipePaths } from './audioRecipes.js';
+import { prepareOpaqueRecipeActivation } from './projectModel/opaqueRecipeBytes.js';
 import { reconcileMediaLibraryPaths } from './mediaLibrary';
 import { collectSessionBoundReferences } from './sessionMediaTriage';
+import { isAudioExtension } from '../utils/mediaFormats';
 import {
   imageEditMetadataPath,
   readImageEditMetadata,
@@ -271,6 +275,16 @@ async function resolveLoadedProjectPath(maybeRelativePath, mbahDir, workspaceDir
   return resolvedPath;
 }
 
+// Entrée du catalogue restée à l'emplacement d'avant le rangement du projet dans son dossier (voir
+// `storedFolderCandidateForLegacyPath`) : sans cette reprise, « Associer à… » ou un glisser depuis la médiathèque
+// écrivaient dans le projet un chemin absent, aussitôt signalé « introuvable ».
+async function resolveLegacyLibraryPath(path, workspaceDir, folder) {
+  const candidate = storedFolderCandidateForLegacyPath(path, workspaceDir, folder);
+  if (!candidate) return path;
+  const [previousExists, candidateExists] = await Promise.all([readPathExistence(path), readPathExistence(candidate)]);
+  return previousExists === false && candidateExists === true ? candidate : path;
+}
+
 async function resolveLoadedProjectPaths(project, mbahDir, workspaceDir, cache) {
   const cloned = structuredClone(project);
   for (const ref of walkProjectMediaReferences(cloned, { includeRelativeZipCovers: true })) {
@@ -312,28 +326,70 @@ function shouldTransferProjectPath(path, savePath, statusByPath = null) {
   return !isManagedProjectPath(path, savePath);
 }
 
-// Construit la liste mutable des references a transferer, sur un clone du projet.
-// L'appelant peut muter `ref.obj[ref.key]` pour rediriger les chemins.
-function collectTransferTargets(project, savePath, statusByPath = null) {
+function* recipeMediaReferences(audioRecipes, excludedKeys) {
+  for (const path of audioRecipePaths(audioRecipes)) {
+    if (hasPath(path) && !excludedKeys?.has(pathKey(path))) yield { path, label: basename(path) || path };
+  }
+}
+
+// Médiathèque : candidats au même titre que l'arbre ; les copies réécrivent
+// `mediaLibraryPaths` et `mediaTags` chez l'appelant.
+function* libraryMediaReferences(mediaLibraryPaths) {
+  for (const path of mediaLibraryPaths) {
+    if (hasPath(path)) yield { path, label: basename(path) || path };
+  }
+}
+
+// Réutiliser les statuts du hook, y compris inconnus : ils restent candidats.
+// Avant sa publication, compléter avec le cache et des lectures bornées.
+export async function auditTransferLibraryPaths(mediaLibraryPaths, savePath, statusByPath = null) {
+  const audited = { ...statusByPath };
+  const paths = [...new Set([...libraryMediaReferences(mediaLibraryPaths)].map(({ path }) => path))]
+    .filter(path => !Object.hasOwn(audited, path) && shouldTransferProjectPath(path, savePath, audited));
+  let nextPathIndex = 0;
+  await Promise.all(Array.from({ length: Math.min(16, paths.length) }, async () => {
+    while (nextPathIndex < paths.length) {
+      const path = paths[nextPathIndex++];
+      const snapshot = await readPathSnapshot(path, { maxAgeMs: FILE_REFRESH_THROTTLE_MS });
+      audited[path] = snapshot.exists;
+    }
+  }));
+  return audited;
+}
+
+// Construit la liste mutable des références à transférer, sur un clone.
+// Les références de l'arbre ou du graphe portent l'objet à modifier.
+function collectTransferTargets(project, savePath, statusByPath, audioRecipes, excludedRecipeKeys, mediaLibraryPaths) {
   const updated = projectFileBody(project);
   const refs = [];
   for (const ref of walkProjectMediaReferences(updated)) {
+    if (excludedRecipeKeys?.has(pathKey(ref.path))) continue;
     if (!shouldTransferProjectPath(ref.path, savePath, statusByPath)) continue;
     refs.push(ref);
+  }
+  const referenced = new Set(refs.map(({ path }) => normalizePath(path)));
+  for (const ref of [...recipeMediaReferences(audioRecipes, excludedRecipeKeys), ...libraryMediaReferences(mediaLibraryPaths)]) {
+    if (excludedRecipeKeys?.has(pathKey(ref.path))) continue;
+    const key = normalizePath(ref.path);
+    if (!referenced.has(key) && shouldTransferProjectPath(ref.path, savePath, statusByPath)) {
+      refs.push(ref);
+      referenced.add(key);
+    }
   }
   return { updated, refs };
 }
 
 // Vue lecture-seule pour l'UI : candidates uniques (path/label/filename)
 // que l'utilisateur peut accepter ou refuser de copier dans le projet.
-export function collectTransferableProjectFiles(project, savePath, statusByPath = null) {
+export function collectTransferableProjectFiles(project, savePath, statusByPath = null, audioRecipes, excludedRecipeKeys, mediaLibraryPaths = []) {
   if (!hasPath(savePath)) return [];
   // Le mode Avancé passe par la même vue : une liaison média déclarée est une
   // candidate au même titre qu'une référence d'arbre, et `assetRef` n'est jamais
   // proposé au transfert — seul son `path` l'est.
   const seen = new Set();
   const candidates = [];
-  for (const ref of walkProjectMediaReferences(projectFileBody(project))) {
+  for (const ref of [...walkProjectMediaReferences(projectFileBody(project)), ...recipeMediaReferences(audioRecipes, excludedRecipeKeys), ...libraryMediaReferences(mediaLibraryPaths)]) {
+    if (excludedRecipeKeys?.has(pathKey(ref.path))) continue;
     if (!shouldTransferProjectPath(ref.path, savePath, statusByPath)) continue;
     const key = normalizePath(ref.path);
     if (seen.has(key)) continue;
@@ -347,8 +403,9 @@ export function collectTransferableProjectFiles(project, savePath, statusByPath 
   return candidates;
 }
 
-export async function transferProjectFilesToProject(project, savePath, copyToProject, statusByPath = null) {
-  const { updated, refs } = collectTransferTargets(project, savePath, statusByPath);
+export async function transferProjectFilesToProject(project, savePath, copyToProject, statusByPath = null, audioRecipes, excludedRecipeKeys, mediaLibraryPaths = []) {
+  const audited = await auditTransferLibraryPaths(mediaLibraryPaths, savePath, statusByPath);
+  const { updated, refs } = collectTransferTargets(project, savePath, audited, audioRecipes, excludedRecipeKeys, mediaLibraryPaths);
   if (refs.length === 0) {
     return { project: updated, copiedCount: 0, copies: [], errors: [] };
   }
@@ -380,7 +437,7 @@ export async function transferProjectFilesToProject(project, savePath, copyToPro
       }
     }
 
-    ref.obj[ref.key] = nextPath;
+    if (ref.obj) ref.obj[ref.key] = nextPath;
   }
 
   return {
@@ -537,11 +594,54 @@ export async function discardMediaCopies(copies = [], { keepPaths = [] } = {}) {
   }
 }
 
+function recipeFileField(audioRecipes, dir) {
+  if (!hasAudioRecipes(audioRecipes)) return {};
+  return { audioRecipes: mapAudioRecipePaths(audioRecipes, (path) => toProjectRelativeMediaPath(path, dir)) };
+}
+
+// Une copie dans un autre dossier doit rester éditable avec l'ancien dossier
+// débranché. Les chemins déjà dans la destination servent aux deux projets.
+// `copyMedia(path)` est la copie média de l'application (`copy_project_media` :
+// fichier, métadonnées d'édition et original de restauration, atomiques).
+// Seules les dépendances situées dans un dossier de `lostDirs` (l'ancien dossier
+// du projet, une session temporaire) sont copiées : ce qui serait perdu sinon.
+// Un original rangé ailleurs reste en place, comme tout import ; l'empreinte
+// de la recette permet de le retrouver s'il est déplacé.
+export async function copyAudioRecipeDependencies(project, savePath, audioRecipes, attemptedPaths = new Set(), { copyMedia, lostDirs = [], extraCopies = [] } = {}) {
+  const copies = [];
+  const copied = new Map();
+  const destination = getProjectDir(savePath);
+  const origins = lostDirs.filter(Boolean);
+  try {
+    for (const path of audioRecipePaths(audioRecipes)) {
+      const key = normalizePath(path);
+      if (copied.has(key) || attemptedPaths.has(pathKey(path)) || isPathInside(path, destination)) continue;
+      if (!origins.some((dir) => isPathInside(path, dir)) || !(await exists(path))) continue;
+      // Déjà dans l'emplacement de travail : sert à tous les projets, rien à copier.
+      if (isManagedProjectPath(path, savePath)) continue;
+      const target = await copyMedia(path);
+      copies.push({ from: path, to: target });
+      copied.set(key, target);
+    }
+  } catch (error) {
+    await discardMediaCopies([...copies, ...extraCopies]);
+    throw error;
+  }
+  if (copies.length === 0) return { project, audioRecipes, copies };
+  const relocate = (path) => copied.get(normalizePath(path)) ?? path;
+  return {
+    project: resolveMediaBindingStatuses(mapProjectMediaPaths(project, relocate), Object.fromEntries(copies.map(({ to }) => [to, true]))),
+    audioRecipes: mapAudioRecipePaths(audioRecipes, relocate),
+    copies,
+  };
+}
+
 export async function saveProject(project, existingPath = null, onProgress = null, options = {}) {
   if (existingPath && !options.publishProjectFile) return withProjectSaveAccess(existingPath, () => saveProjectInner(project, existingPath, onProgress, options));
   return saveProjectInner(project, existingPath, onProgress, options);
 }
 async function saveProjectInner(project, existingPath, onProgress, options) {
+  const { audioRecipes = {} } = options;
   let path = existingPath;
 
   if (!path) {
@@ -562,7 +662,7 @@ async function saveProjectInner(project, existingPath, onProgress, options) {
   }
 
   if (options.autosave
-    && !isProjectWorthAutosaving(project, options.mediaLibraryPaths ?? [], options.totalMediaCount ?? 0)
+    && !isProjectWorthAutosaving(project, options.mediaLibraryPaths ?? [], options.totalMediaCount ?? 0, audioRecipes)
     && Object.keys(options.mediaTags ?? {}).length === 0) {
     throw importPresentationError('import:project.autosave.empty', {}, { code: 'IMPORT_AUTOSAVE_EMPTY' });
   }
@@ -600,6 +700,7 @@ async function saveProjectInner(project, existingPath, onProgress, options) {
       // to survive project-folder moves; content-hash tags would be a future
       // migration if we need to track renamed files inside the workspace.
       mediaTags: relativizeTagKeys(options.mediaTags ?? {}, mbahDir),
+      ...recipeFileField(audioRecipes, mbahDir),
       mediaLibraryPaths: reconciledMediaLibraryPaths
         .map((p) => toProjectRelativeMediaPath(p, mbahDir)),
     };
@@ -624,7 +725,7 @@ async function saveProjectInner(project, existingPath, onProgress, options) {
   if (!options.autosave || options.announceSubscriptions) announceSavedSubscriptions(path, projectWithImages);
   onProgress?.({ key: 'import:project.save.done' });
   // Return the project with absolute paths for in-memory use
-  return { path, project: projectWithImages, mediaLibraryPaths: reconciledMediaLibraryPaths };
+  return { path, project: projectWithImages, mediaLibraryPaths: reconciledMediaLibraryPaths, audioRecipes };
 }
 
 /**
@@ -656,6 +757,7 @@ export async function writeNewProjectFile(project, path) {
 }
 
 export async function saveProjectAs(project, currentSavePath, onProgress = null, mediaTags = {}, options = {}, mediaLibraryPaths = []) {
+  let { audioRecipes = {} } = options;
   const safeCurrentName = await projectSaveFilename(project, currentSavePath);
   const ws = options.workspaceDir || readSetting(KEYS.WORKSPACE_DIR) || null;
   const workspaceAutosaveDir = ws ? joinPath(ws, SAUVEGARDES) : null;
@@ -693,6 +795,7 @@ export async function saveProjectAs(project, currentSavePath, onProgress = null,
       path: newPath,
       project: projectBody,
       mediaLibraryPaths: reconcileMediaLibraryPaths(projectBody, catalogPathsForSave),
+      audioRecipes,
       written: false,
     };
   }
@@ -700,11 +803,15 @@ export async function saveProjectAs(project, currentSavePath, onProgress = null,
   let projectWithImages;
   let reconciledMediaLibraryPaths;
   try {
+    // Les sources de recette ne sont pas copiées ici : le hook d'enregistrement
+    // les copie avec la copie média de l'application, seulement si elles
+    // viendraient à manquer (ancien dossier du projet, session temporaire).
     projectWithImages = await persistTempImages(projectForPath, newPath, resolvedWs, createdCopies, options.mediaStorage);
     reconciledMediaLibraryPaths = reconcileMediaLibraryPaths(projectWithImages, catalogPathsForSave);
     const projectToSave = {
       ...relativizeProjectMediaPaths(projectWithImages, newProjectDir),
-      mediaTags: relativizeTagKeys(mediaTags, newProjectDir),
+      mediaTags: relativizeTagKeys(mediaTags ?? {}, newProjectDir),
+      ...recipeFileField(audioRecipes, newProjectDir),
       mediaLibraryPaths: reconciledMediaLibraryPaths
         .map((p) => toProjectRelativeMediaPath(p, newProjectDir)),
     };
@@ -721,6 +828,7 @@ export async function saveProjectAs(project, currentSavePath, onProgress = null,
     path: newPath,
     project: projectWithImages,
     mediaLibraryPaths: reconciledMediaLibraryPaths,
+    audioRecipes,
     written: true,
   };
 }
@@ -763,10 +871,23 @@ async function readProjectFromPath(path, { preserveEmptyProjectName = false, inc
   // en mémoire : le catalogue et ses tags sont rendus à part, résolus avec le
   // repli workspace. Les laisser dans le projet dupliquerait un état que le
   // normaliseur Libre supprime déjà, aux deux modes cette fois.
-  const { mediaTags: fileMediaTags, mediaLibraryPaths: fileMediaLibraryPaths, ...data } = project;
+  const { mediaTags: fileMediaTags, mediaLibraryPaths: fileMediaLibraryPaths, audioRecipes: fileRecipes, ...data } = project;
+  const resolvedRecipePaths = new Map();
+  const productKeys = new Set(audioRecipeProductPaths(fileRecipes).map(pathKey));
+  for (const path of audioRecipePaths(fileRecipes)) {
+    // Une source ou une sauvegarde manquante garde son adresse : un homonyme du
+    // workspace n'est qu'un candidat, soumis à la confirmation par empreinte.
+    const keepsAddress = !productKeys.has(pathKey(path)) && hasPath(path) && /^\.\.?\//.test(path);
+    resolvedRecipePaths.set(path, keepsAddress
+      ? fromProjectRelativeMediaPath(path, mbahDir)
+      : await resolveLoadedProjectPath(path, mbahDir, workspaceDir, compatibilityCache));
+  }
+  const audioRecipes = mapAudioRecipePaths(fileRecipes, (path) => resolvedRecipePaths.get(path) ?? path);
   const mediaTags = await absolutizeTagKeysWithCompatibility(fileMediaTags, mbahDir, workspaceDir, compatibilityCache);
   const mediaLibraryPaths = Array.isArray(fileMediaLibraryPaths)
-    ? await Promise.all(fileMediaLibraryPaths.map((p) => resolveLoadedProjectPath(p, mbahDir, workspaceDir, compatibilityCache)))
+    ? await Promise.all(fileMediaLibraryPaths.map(async (p) => resolveLegacyLibraryPath(
+      await resolveLoadedProjectPath(p, mbahDir, workspaceDir, compatibilityCache), workspaceDir, data.storage?.folder,
+    )))
     : [];
   return {
     data,
@@ -774,6 +895,8 @@ async function readProjectFromPath(path, { preserveEmptyProjectName = false, inc
     summary,
     ...(includeSourceText ? { sourceText: text } : {}),
     mediaTags,
+    audioRecipes,
+    activateOpaqueRecipeCache: prepareOpaqueRecipeActivation(text, fileRecipes, audioRecipes),
     mediaLibraryPaths: reconcileMediaLibraryPaths(data, mediaLibraryPaths),
   };
 }
@@ -828,19 +951,19 @@ async function auditMediaBindingStatuses(project) {
 
 function mediaKindForPath(path) {
   const ext = String(path || '').toLowerCase().replace(/^.*\./, '');
-  if (['mp3', 'ogg', 'wav', 'm4a', 'webm', 'flac'].includes(ext)) return 'audio';
+  if (isAudioExtension(ext)) return 'audio';
   if (['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'].includes(ext)) return 'images';
   if (['zip', '7z'].includes(ext)) return 'archives';
   return 'assets';
 }
 
-export async function consolidateProject(project, savePath, destinationDir, onProgress = null) {
+export async function consolidateProject(project, savePath, destinationDir, onProgress = null, audioRecipes) {
   if (!destinationDir) return null;
   // Même vue qu'au transfert : le mode Avancé copie ce que ses liaisons
   // déclarent, jamais ce que le payload d'auteur contient. Un `assetRef` reste
   // une chaîne du dialecte et n'est ni copié, ni réécrit, ni dédoublonné.
   const serializable = projectFileBody(project);
-  const refs = [...walkProjectMediaReferences(serializable)];
+  const refs = [...walkProjectMediaReferences(serializable), ...recipeMediaReferences(audioRecipes)];
 
   await mkdir(destinationDir, { recursive: true });
   const assetsRoot = joinPath(destinationDir, 'assets');
@@ -867,7 +990,7 @@ export async function consolidateProject(project, savePath, destinationDir, onPr
         continue;
       }
     }
-    ref.obj[ref.key] = nextPath;
+    if (ref.obj) ref.obj[ref.key] = nextPath;
   }
 
   const fallbackName = savePath ? basenameNoExt(savePath) : 'projet';
@@ -878,7 +1001,11 @@ export async function consolidateProject(project, savePath, destinationDir, onPr
   // suppression : il est redérivé du disque après les copies, et une liaison
   // sans fichier reste liée, déclarée `missing` avec son dernier chemin connu.
   const consolidated = await auditMediaBindingStatuses(serializable);
-  const projectToSave = relativizeProjectMediaPaths(consolidated, destinationDir);
+  const relocatedRecipes = mapAudioRecipePaths(audioRecipes, (path) => copied.get(normalizePath(path)) ?? path);
+  const projectToSave = {
+    ...relativizeProjectMediaPaths(consolidated, destinationDir),
+    ...recipeFileField(relocatedRecipes, destinationDir),
+  };
   await writeProjectFileAtomic(projectPath, encodeProjectFile(projectToSave, { fileName: basename(projectPath) }));
   return { path: projectPath, project: consolidated, copiedCount, errors };
 }
@@ -889,8 +1016,8 @@ export async function consolidateProject(project, savePath, destinationDir, onPr
 // autonome et la promotion ne doit pas supprimer la session. Une référence dont
 // le fichier a déjà disparu n'en est pas une — un média manquant n'a jamais
 // empêché un enregistrement, et le nettoyage ne lui retire rien.
-export async function collectLiveSessionDependencies(project, sessionDir) {
-  const bound = collectSessionBoundReferences({ project, sessionDir });
+export async function collectLiveSessionDependencies(project, sessionDir, audioRecipes) {
+  const bound = collectSessionBoundReferences({ project, sessionDir, audioRecipes });
   const live = [];
   for (const dependency of bound) {
     if (await exists(dependency.path).catch(() => false)) live.push(dependency);
@@ -925,6 +1052,7 @@ export async function autoSaveNewProject(project, workspaceDir, options = {}) {
     backupLimit: options.backupLimit ?? 0,
     backupDirOverride,
     mediaTags: options.mediaTags ?? {},
+    audioRecipes: options.audioRecipes,
     mediaLibraryPaths: options.mediaLibraryPaths ?? [],
     totalMediaCount: options.totalMediaCount ?? 0,
   });
@@ -937,6 +1065,7 @@ export async function autoSaveEphemeralProject(project, sessionWorkspaceDir, sna
     backupLimit: 0,
     backupDirOverride: null,
     mediaTags: options.mediaTags ?? {},
+    audioRecipes: options.audioRecipes,
     mediaLibraryPaths: options.mediaLibraryPaths ?? [],
     totalMediaCount: options.totalMediaCount ?? 0,
     workspaceDir: sessionWorkspaceDir,

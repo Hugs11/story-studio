@@ -1996,16 +1996,13 @@ fn thumbnails_cache_purge_revision_and_source_integrity() {
     let entries = store.query_entries(10, None, true).unwrap();
     let fiche = entries.items[0]["id"].as_str().unwrap();
     let durable_bytes = std::fs::read(f.0.join("data/catalogue/catalogue.sqlite")).unwrap();
-    let first = store.get_thumbnail(None, Some(fiche), None).unwrap();
+    let first = store.fiche_thumbnail(fiche).unwrap();
     assert_eq!(first.state, "ready");
     let durable = store
         .read(|c| c.query_row("SELECT count(*) FROM fiche", [], |r| r.get::<_, i64>(0)))
         .unwrap();
     std::fs::remove_dir_all(store.thumbnail_root()).unwrap();
-    assert_eq!(
-        store.get_thumbnail(None, Some(fiche), None).unwrap().bytes,
-        first.bytes
-    );
+    assert_eq!(store.fiche_thumbnail(fiche).unwrap().bytes, first.bytes);
     assert_eq!(
         store
             .read(|c| c.query_row("SELECT count(*) FROM fiche", [], |r| r.get::<_, i64>(0)))
@@ -2017,26 +2014,10 @@ fn thumbnails_cache_purge_revision_and_source_integrity() {
         std::fs::read(f.0.join("data/catalogue/catalogue.sqlite")).unwrap(),
         durable_bytes
     );
-    let error = store
-        .get_thumbnail(None, Some(fiche), Some(-1))
-        .unwrap_err();
-    assert_eq!(
-        error.code,
-        crate::support::user_message::codes::CATALOG_TARGET_REVISION_STALE
-    );
-    assert_eq!(
-        store
-            .get_thumbnail(Some("unknown"), None, None)
-            .unwrap()
-            .state,
-        "absent"
-    );
+    assert_eq!(store.exemplar_thumbnail("unknown").unwrap().state, "absent");
     std::fs::write(pack.join("thumbnail.png"), b"broken").unwrap();
     f.scan(&store);
-    assert_eq!(
-        store.get_thumbnail(None, Some(fiche), None).unwrap().state,
-        "absent"
-    );
+    assert_eq!(store.fiche_thumbnail(fiche).unwrap().state, "absent");
     // An unreadable source cover is now absent from the effective card too.
     assert!(store.query_entries(10, None, true).unwrap().items[0]["values"]["cover"].is_null());
 }
@@ -2060,7 +2041,7 @@ fn encrypted_fs_pack_cover_is_deciphered_into_a_ready_thumbnail() {
     let entries = store.query_entries(10, None, true).unwrap();
     assert_eq!(entries.items.len(), 1);
     let thumbnail = store
-        .get_thumbnail(None, entries.items[0]["id"].as_str(), None)
+        .fiche_thumbnail(entries.items[0]["id"].as_str().unwrap())
         .unwrap();
     assert_eq!(thumbnail.state, "ready");
     assert_eq!(snapshot(&f.root()), original);
@@ -2085,7 +2066,7 @@ fn thumbnail_is_served_while_the_heavy_job_is_held() {
         let (sent, received) = std::sync::mpsc::channel();
         let fiche = &fiche;
         scope.spawn(move || {
-            let _ = sent.send(store.get_thumbnail(None, Some(fiche), None));
+            let _ = sent.send(store.fiche_thumbnail(fiche));
         });
         let result = received.recv_timeout(crate::test_support::timeout());
         drop(heavy);
@@ -2151,7 +2132,7 @@ fn thumbnail_archive_members_and_absent_covers() {
     for entry in &entries.items {
         states.push(
             store
-                .get_thumbnail(None, entry["id"].as_str(), None)
+                .fiche_thumbnail(entry["id"].as_str().unwrap())
                 .unwrap()
                 .state,
         );
@@ -2193,7 +2174,7 @@ fn thumbnail_worker_peak_measure() {
         }
         for entry in &entries.items {
             let result = store
-                .get_thumbnail(None, entry["id"].as_str(), None)
+                .fiche_thumbnail(entry["id"].as_str().unwrap())
                 .unwrap();
             assert_eq!(result.state, "ready");
             let status = std::fs::read_to_string("/proc/self/status").unwrap();
@@ -2319,7 +2300,7 @@ fn device_7z_cleartext_and_unknown_key_packs_are_scanned_with_exact_motifs() {
         .find(|e| e.to_string().contains(device))
         .expect("7z entry");
     let thumbnail = store
-        .get_thumbnail(None, seven_entry["id"].as_str(), None)
+        .fiche_thumbnail(seven_entry["id"].as_str().unwrap())
         .unwrap();
     assert_eq!(thumbnail.state, "ready");
     assert_eq!(snapshot(&f.root()), before);
@@ -3836,7 +3817,7 @@ fn assert_listed_and_served_signatures_agree(store: &Arc<store::Store>) -> usize
         for entry in &page.items {
             let id = entry["id"].as_str().unwrap();
             let listed = entry["coverSignature"].as_str().unwrap().to_owned();
-            let served = store.get_thumbnail(None, Some(id), None).unwrap();
+            let served = store.fiche_thumbnail(id).unwrap();
             let relisted = store
                 .query_entries(200, None, true)
                 .unwrap()

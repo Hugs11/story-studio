@@ -37,6 +37,20 @@ function project() {
   };
 }
 
+test('la projection active place les dossiers avant les histoires sans changer leur ordre interne', () => {
+  const rootEntries = [
+    { id: 'story-1', type: 'story' },
+    { id: 'menu-1', type: 'menu' },
+    { id: 'story-2', type: 'story' },
+    { id: 'zip-1', type: 'zip' },
+  ];
+  const projection = buildStructureProjection({ rootEntries }, {
+    expandedStoryGroupIds: new Set([getStoryGroupId('root')]),
+  });
+  assert.deepEqual(projection.children.map(child => child.id), ['menu-1', 'zip-1', 'story-1', 'story-2']);
+  assert.deepEqual(rootEntries.map(child => child.id), ['story-1', 'menu-1', 'story-2', 'zip-1']);
+});
+
 test('la projection structurelle agrège les histoires sœurs au niveau réel', () => {
   const projection = buildStructureProjection(project());
   const menu = projection.children[0];

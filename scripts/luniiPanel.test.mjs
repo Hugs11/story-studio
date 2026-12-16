@@ -54,6 +54,14 @@ test('resume, unknown metadata, read-only volume and orphan banners explain the 
   }
 });
 
+test('metadata versions 1 to 5 use the generic read-only banner when no cause is supplied', () => {
+  for (const metadataVersion of [1, 2, 3, 4, 5]) {
+    const tree = render(LuniiBanner, { kind: 'readOnly', device: { ...device, metadataVersion, firmware: '2.22' } });
+    assert.match(text(tree), new RegExp(createTestI18n('fr').t('catalogue:lunii.readOnly').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    assert.doesNotMatch(text(tree), /abîmées ou inconnues/);
+  }
+});
+
 test('D45: a duplicate copy is not counted as a story the child misses by the orphan banner', () => {
   const copy = { parked: true, duplicateOfListed: true, sizeBytes: 100, complete: true, knownUuid: 'b' };
   const lone = { parked: true, sizeBytes: 300, complete: true };
@@ -80,8 +88,16 @@ test('read-only banner follows the engine cause, never the firmware version', ()
   assert.doesNotMatch(text(render(LuniiBanner, { kind: 'readOnly', device: { ...device, firmware: '3.3.4', metadataVersion: 7 } })), /3\.3\.4|ne connaît pas/);
 });
 
+test('a Lunii V2 is a known model: never called damaged or unknown', () => {
+  // A V2 is writable; read-only only for a cause it shares with a V3.
+  const volume = text(render(LuniiBanner, { kind: 'readOnly', device: { ...device, firmware: '2.22', metadataVersion: 3, readOnlyReason: 'volume' } }));
+  assert.doesNotMatch(volume, /abîmées ou inconnues/);
+  const unspecified = text(render(LuniiBanner, { kind: 'readOnly', device: { ...device, firmware: '2.22', metadataVersion: 3 } }));
+  assert.doesNotMatch(unspecified, /abîmées ou inconnues/);
+});
+
 test('S1 is the only empty state offering an action; S2/S19/S18/S17 have their own text', () => {
-  for (const [state, expected] of [['detected', /Ta Lunii est branchée/], ['opening', /Lecture de la Lunii/], ['unsupported', /mise à jour/], ['ejected', /Tu peux débrancher/], ['disconnected', /Rien n’est perdu/]]) {
+  for (const [state, expected] of [['detected', /Ta Lunii est branchée/], ['opening', /Lecture de la Lunii/], ['ejected', /Tu peux débrancher/], ['disconnected', /Rien n’est perdu/]]) {
     let opened = 0;
     const tree = render(LuniiEmptyState, { state, onOpen: () => opened++ });
     assert.match(text(tree), expected);

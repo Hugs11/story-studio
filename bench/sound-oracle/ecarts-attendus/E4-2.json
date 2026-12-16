@@ -1,0 +1,233 @@
+{
+  "raison": "refus des menus et du Simplifié pour les sons illisibles ; ordre du refus d'une paire",
+  "ecarts": [
+    {
+      "input": "t:empty-0b",
+      "route": "menus",
+      "field": "outcome",
+      "facultatif": true,
+      "condition": "seulement si le refus des menus diffère de la règle du graphe pour ce témoin",
+      "raison": "refus d'un son illisible, vide ou endommagé aligné sur la règle du graphe ; un son gardé sans gain avec avis remplace le refus quand l'analyse de volume échoue"
+    },
+    {
+      "input": "t:empty-0b",
+      "route": "menus",
+      "field": "refusal",
+      "facultatif": true,
+      "condition": "seulement si le refus des menus diffère de la règle du graphe pour ce témoin",
+      "raison": "refus d'un son illisible, vide ou endommagé aligné sur la règle du graphe ; un son gardé sans gain avec avis remplace le refus quand l'analyse de volume échoue"
+    },
+    {
+      "input": "t:empty-0b",
+      "route": "menus",
+      "field": "notices",
+      "facultatif": true,
+      "condition": "seulement si le refus des menus diffère de la règle du graphe pour ce témoin",
+      "raison": "refus d'un son illisible, vide ou endommagé aligné sur la règle du graphe ; un son gardé sans gain avec avis remplace le refus quand l'analyse de volume échoue"
+    },
+    {
+      "input": "t:empty-0b",
+      "route": "menus",
+      "field": "members",
+      "facultatif": true,
+      "condition": "seulement si le refus des menus diffère de la règle du graphe pour ce témoin",
+      "raison": "refus d'un son illisible, vide ou endommagé aligné sur la règle du graphe ; un son gardé sans gain avec avis remplace le refus quand l'analyse de volume échoue"
+    },
+    {
+      "input": "t:random-bytes",
+      "route": "menus",
+      "field": "outcome",
+      "facultatif": true,
+      "condition": "seulement si le refus des menus diffère de la règle du graphe pour ce témoin",
+      "raison": "refus d'un son illisible, vide ou endommagé aligné sur la règle du graphe ; un son gardé sans gain avec avis remplace le refus quand l'analyse de volume échoue"
+    },
+    {
+      "input": "t:random-bytes",
+      "route": "menus",
+      "field": "refusal",
+      "facultatif": true,
+      "condition": "seulement si le refus des menus diffère de la règle du graphe pour ce témoin",
+      "raison": "refus d'un son illisible, vide ou endommagé aligné sur la règle du graphe ; un son gardé sans gain avec avis remplace le refus quand l'analyse de volume échoue"
+    },
+    {
+      "input": "t:random-bytes",
+      "route": "menus",
+      "field": "notices",
+      "facultatif": true,
+      "condition": "seulement si le refus des menus diffère de la règle du graphe pour ce témoin",
+      "raison": "refus d'un son illisible, vide ou endommagé aligné sur la règle du graphe ; un son gardé sans gain avec avis remplace le refus quand l'analyse de volume échoue"
+    },
+    {
+      "input": "t:random-bytes",
+      "route": "menus",
+      "field": "members",
+      "facultatif": true,
+      "condition": "seulement si le refus des menus diffère de la règle du graphe pour ce témoin",
+      "raison": "refus d'un son illisible, vide ou endommagé aligné sur la règle du graphe ; un son gardé sans gain avec avis remplace le refus quand l'analyse de volume échoue"
+    },
+    {
+      "input": "t:truncated-header",
+      "route": "menus",
+      "field": "outcome",
+      "facultatif": true,
+      "condition": "seulement si le refus des menus diffère de la règle du graphe pour ce témoin",
+      "raison": "refus d'un son illisible, vide ou endommagé aligné sur la règle du graphe ; un son gardé sans gain avec avis remplace le refus quand l'analyse de volume échoue"
+    },
+    {
+      "input": "t:truncated-header",
+      "route": "menus",
+      "field": "refusal",
+      "facultatif": true,
+      "condition": "seulement si le refus des menus diffère de la règle du graphe pour ce témoin",
+      "raison": "refus d'un son illisible, vide ou endommagé aligné sur la règle du graphe ; un son gardé sans gain avec avis remplace le refus quand l'analyse de volume échoue"
+    },
+    {
+      "input": "t:truncated-header",
+      "route": "menus",
+      "field": "notices",
+      "facultatif": true,
+      "condition": "seulement si le refus des menus diffère de la règle du graphe pour ce témoin",
+      "raison": "refus d'un son illisible, vide ou endommagé aligné sur la règle du graphe ; un son gardé sans gain avec avis remplace le refus quand l'analyse de volume échoue"
+    },
+    {
+      "input": "t:truncated-header",
+      "route": "menus",
+      "field": "members",
+      "facultatif": true,
+      "condition": "seulement si le refus des menus diffère de la règle du graphe pour ce témoin",
+      "raison": "refus d'un son illisible, vide ou endommagé aligné sur la règle du graphe ; un son gardé sans gain avec avis remplace le refus quand l'analyse de volume échoue"
+    },
+    {
+      "input": "t:empty-0b",
+      "route": "simple",
+      "field": "outcome",
+      "facultatif": true,
+      "condition": "seulement si le refus des menus diffère de la règle du graphe pour ce témoin",
+      "raison": "refus d'un son illisible, vide ou endommagé aligné sur la règle du graphe ; un son gardé sans gain avec avis remplace le refus quand l'analyse de volume échoue"
+    },
+    {
+      "input": "t:empty-0b",
+      "route": "simple",
+      "field": "refusal",
+      "facultatif": true,
+      "condition": "seulement si le refus des menus diffère de la règle du graphe pour ce témoin",
+      "raison": "refus d'un son illisible, vide ou endommagé aligné sur la règle du graphe ; un son gardé sans gain avec avis remplace le refus quand l'analyse de volume échoue"
+    },
+    {
+      "input": "t:empty-0b",
+      "route": "simple",
+      "field": "notices",
+      "facultatif": true,
+      "condition": "seulement si le refus des menus diffère de la règle du graphe pour ce témoin",
+      "raison": "refus d'un son illisible, vide ou endommagé aligné sur la règle du graphe ; un son gardé sans gain avec avis remplace le refus quand l'analyse de volume échoue"
+    },
+    {
+      "input": "t:empty-0b",
+      "route": "simple",
+      "field": "members",
+      "facultatif": true,
+      "condition": "seulement si le refus des menus diffère de la règle du graphe pour ce témoin",
+      "raison": "refus d'un son illisible, vide ou endommagé aligné sur la règle du graphe ; un son gardé sans gain avec avis remplace le refus quand l'analyse de volume échoue"
+    },
+    {
+      "input": "t:random-bytes",
+      "route": "simple",
+      "field": "outcome",
+      "facultatif": true,
+      "condition": "seulement si le refus des menus diffère de la règle du graphe pour ce témoin",
+      "raison": "refus d'un son illisible, vide ou endommagé aligné sur la règle du graphe ; un son gardé sans gain avec avis remplace le refus quand l'analyse de volume échoue"
+    },
+    {
+      "input": "t:random-bytes",
+      "route": "simple",
+      "field": "refusal",
+      "facultatif": true,
+      "condition": "seulement si le refus des menus diffère de la règle du graphe pour ce témoin",
+      "raison": "refus d'un son illisible, vide ou endommagé aligné sur la règle du graphe ; un son gardé sans gain avec avis remplace le refus quand l'analyse de volume échoue"
+    },
+    {
+      "input": "t:random-bytes",
+      "route": "simple",
+      "field": "notices",
+      "facultatif": true,
+      "condition": "seulement si le refus des menus diffère de la règle du graphe pour ce témoin",
+      "raison": "refus d'un son illisible, vide ou endommagé aligné sur la règle du graphe ; un son gardé sans gain avec avis remplace le refus quand l'analyse de volume échoue"
+    },
+    {
+      "input": "t:random-bytes",
+      "route": "simple",
+      "field": "members",
+      "facultatif": true,
+      "condition": "seulement si le refus des menus diffère de la règle du graphe pour ce témoin",
+      "raison": "refus d'un son illisible, vide ou endommagé aligné sur la règle du graphe ; un son gardé sans gain avec avis remplace le refus quand l'analyse de volume échoue"
+    },
+    {
+      "input": "t:truncated-header",
+      "route": "simple",
+      "field": "outcome",
+      "facultatif": true,
+      "condition": "seulement si le refus des menus diffère de la règle du graphe pour ce témoin",
+      "raison": "refus d'un son illisible, vide ou endommagé aligné sur la règle du graphe ; un son gardé sans gain avec avis remplace le refus quand l'analyse de volume échoue"
+    },
+    {
+      "input": "t:truncated-header",
+      "route": "simple",
+      "field": "refusal",
+      "facultatif": true,
+      "condition": "seulement si le refus des menus diffère de la règle du graphe pour ce témoin",
+      "raison": "refus d'un son illisible, vide ou endommagé aligné sur la règle du graphe ; un son gardé sans gain avec avis remplace le refus quand l'analyse de volume échoue"
+    },
+    {
+      "input": "t:truncated-header",
+      "route": "simple",
+      "field": "notices",
+      "facultatif": true,
+      "condition": "seulement si le refus des menus diffère de la règle du graphe pour ce témoin",
+      "raison": "refus d'un son illisible, vide ou endommagé aligné sur la règle du graphe ; un son gardé sans gain avec avis remplace le refus quand l'analyse de volume échoue"
+    },
+    {
+      "input": "t:truncated-header",
+      "route": "simple",
+      "field": "members",
+      "facultatif": true,
+      "condition": "seulement si le refus des menus diffère de la règle du graphe pour ce témoin",
+      "raison": "refus d'un son illisible, vide ou endommagé aligné sur la règle du graphe ; un son gardé sans gain avec avis remplace le refus quand l'analyse de volume échoue"
+    },
+    {
+      "input": "t:pair-refused",
+      "route": "menus",
+      "role": "pair",
+      "field": "refusal",
+      "facultatif": true,
+      "condition": "permis seulement si un test dédié prouve que le premier refus rapporté est celui de l'ordre d'entrée",
+      "raison": "le refus rapporté pour deux sons refusés d'un même projet vient aujourd'hui de l'ordre d'arrivée des tâches (native_pack/assets/pipeline.rs) : le rôle pair ne conserve que le code, l'oracle ne peut pas le prouver"
+    },
+    {
+      "input": "t:pair-refused-swapped",
+      "route": "menus",
+      "role": "pair",
+      "field": "refusal",
+      "facultatif": true,
+      "condition": "permis seulement si un test dédié prouve que le premier refus rapporté est celui de l'ordre d'entrée",
+      "raison": "le refus rapporté pour deux sons refusés d'un même projet vient aujourd'hui de l'ordre d'arrivée des tâches (native_pack/assets/pipeline.rs) : le rôle pair ne conserve que le code, l'oracle ne peut pas le prouver"
+    },
+    {
+      "input": "t:pair-refused",
+      "route": "simple",
+      "role": "pair",
+      "field": "refusal",
+      "facultatif": true,
+      "condition": "permis seulement si un test dédié prouve que le premier refus rapporté est celui de l'ordre d'entrée",
+      "raison": "le refus rapporté pour deux sons refusés d'un même projet vient aujourd'hui de l'ordre d'arrivée des tâches (native_pack/assets/pipeline.rs) : le rôle pair ne conserve que le code, l'oracle ne peut pas le prouver"
+    },
+    {
+      "input": "t:pair-refused-swapped",
+      "route": "simple",
+      "role": "pair",
+      "field": "refusal",
+      "facultatif": true,
+      "condition": "permis seulement si un test dédié prouve que le premier refus rapporté est celui de l'ordre d'entrée",
+      "raison": "le refus rapporté pour deux sons refusés d'un même projet vient aujourd'hui de l'ordre d'arrivée des tâches (native_pack/assets/pipeline.rs) : le rôle pair ne conserve que le code, l'oracle ne peut pas le prouver"
+    }
+  ]
+}

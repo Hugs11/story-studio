@@ -7,7 +7,7 @@ use std::fs;
 
 use super::*;
 use crate::domain::project::SilenceMode;
-use crate::native_pack::assets::advanced::plan::{plan_audio, ConversionPlan, PlanStep};
+use crate::native_pack::assets::advanced::plan::{plan_snapshot, ConversionPlan, PlanStep};
 use crate::native_pack::assets::advanced::report::Transformation;
 
 fn record<'a>(
@@ -60,7 +60,9 @@ fn conforming_mp3_copy_preserves_frames_with_or_without_id3_tags() {
         );
         assert_eq!(fs::read(&source).unwrap(), tagged, "source intacte");
 
-        use crate::native_pack::assets::audio::{prepare_audio_asset, AudioPreparation};
+        // Adaptateur à un son du chemin actuel des menus (même analyse que le graphe) :
+        // il vérifie que les deux éditeurs conservent les mêmes trames.
+        use crate::native_pack::assets::audio::{menus_single_sound_for_tests, AudioPreparation};
         use crate::native_pack::CanonicalOptions;
         use crate::support::user_message::MessageLabel;
         let options = CanonicalOptions {
@@ -68,7 +70,7 @@ fn conforming_mp3_copy_preserves_frames_with_or_without_id3_tags() {
             harmonize_loudness: false,
             ..Default::default()
         };
-        let menus = prepare_audio_asset(
+        let menus = menus_single_sound_for_tests(
             source.to_str().unwrap(),
             &ffmpeg,
             &run.root,
@@ -96,7 +98,7 @@ fn unexpected_bytes_before_mpeg_frames_fall_back_to_encoding() {
     let source = scratch.write_source("src", "prefix.mp3", &bytes);
     let header = super::super::format::parse_mpeg_frame_header(&bytes);
     assert!(header.unwrap().is_studio_conform());
-    let plan = plan_audio(
+    let plan = plan_snapshot(
         &ffmpeg,
         &source,
         header,
@@ -271,6 +273,7 @@ fn an_entirely_silent_media_is_prepared_and_never_refused() {
         &[binding("silence.wav", &source)],
         &scratch.workspace(),
         &ffmpeg,
+        &crate::native_pack::assets::sound_facts::test_context(),
         &AdvancedAudioOptions {
             silence_mode: SilenceMode::Normalize,
             harmonize_loudness: true,
@@ -306,6 +309,7 @@ fn an_entirely_silent_media_is_prepared_and_never_refused() {
         &[binding("silence.mp3", &verbatim_source)],
         &verbatim_scratch.workspace(),
         &ffmpeg,
+        &crate::native_pack::assets::sound_facts::test_context(),
         &AdvancedAudioOptions::default(),
     )
     .expect("copie verbatim du silence");
@@ -318,6 +322,7 @@ fn an_entirely_silent_media_is_prepared_and_never_refused() {
         &[binding("silence.mp3", &verbatim_source)],
         &Scratch::new("silence-storyteller").workspace(),
         &ffmpeg,
+        &crate::native_pack::assets::sound_facts::test_context(),
         None,
         &mut |_| {},
     )
@@ -398,6 +403,7 @@ fn options_are_the_only_reason_a_conforming_media_gets_reencoded() {
         &bindings,
         &with_silence.workspace(),
         &ffmpeg,
+        &crate::native_pack::assets::sound_facts::test_context(),
         &AdvancedAudioOptions {
             silence_mode: SilenceMode::Add,
             ..AdvancedAudioOptions::default()
@@ -425,7 +431,7 @@ fn the_plan_names_the_limiter_only_when_the_chain_really_carries_it() {
     let snapshot_dir = Scratch::new("limiteur-ws");
     let snapshot = snapshot_dir.write_source("s", "chaud.wav", &fs::read(&source).unwrap());
 
-    let plan = plan_audio(
+    let plan = plan_snapshot(
         &ffmpeg,
         &snapshot,
         None,
@@ -456,6 +462,83 @@ fn the_plan_names_the_limiter_only_when_the_chain_really_carries_it() {
     );
 }
 
+#[test]
+fn off_without_edges_keeps_the_original_filter_chain() {
+    let Some(ffmpeg) = ffmpeg_or_skip("off_without_edges") else {
+        return;
+    };
+    // Au milieu du son, astats dépasse légèrement les -2,0 dB de la mesure EBU.
+    let mut samples = tone(1000.0, 1.0, 0.28);
+    samples.extend(tone(1000.0, 0.01, 0.796));
+    samples.extend(tone(1000.0, 1.0, 0.28));
+    let scratch = Scratch::new("sans-bord");
+    let snapshot = scratch.write_source("s", "continu.wav", &wav_bytes(&samples));
+    let plan = plan_snapshot(
+        &ffmpeg,
+        &snapshot,
+        None,
+        &AdvancedAudioOptions {
+            harmonize_loudness: true,
+            silence_mode: SilenceMode::Off,
+            ..AdvancedAudioOptions::default()
+        },
+        std::time::Duration::from_secs(120),
+    )
+    .expect("plan audio");
+    let ConversionPlan::AudioEncode { filters, .. } = plan else {
+        panic!("WAV attendu, obtenu {plan:?}");
+    };
+    assert_eq!(filters, "aformat=channel_layouts=mono");
+}
+
+/// audio-A1 I2 : un clic bref et fort (10 ms à 0,8 vers 100 ms), une pause, puis
+/// une voix faible (crête ~0,045 dès 600 ms). Le détecteur de bords écarte le clic
+/// de la mesure de volume ; en `Off` et `Add` le clic reste pourtant dans le
+/// signal encodé : la décision du limiteur doit le voir.
+#[test]
+fn an_edge_transient_kept_in_the_output_still_decides_the_limiter() {
+    let Some(ffmpeg) = ffmpeg_or_skip("edge_transient_limiter") else {
+        return;
+    };
+    let mut samples = silence(0.1);
+    samples.extend(tone(1000.0, 0.01, 0.8));
+    samples.extend(silence(0.49));
+    samples.extend(tone(997.0, 3.0, 0.045));
+    let scratch = Scratch::new("clic-bord");
+    let snapshot = scratch.write_source("s", "clic.wav", &wav_bytes(&samples));
+    let plan_for = |silence_mode| {
+        let plan = plan_snapshot(
+            &ffmpeg,
+            &snapshot,
+            None,
+            &AdvancedAudioOptions {
+                harmonize_loudness: true,
+                silence_mode,
+                ..AdvancedAudioOptions::default()
+            },
+            std::time::Duration::from_secs(120),
+        )
+        .expect("plan audio");
+        let ConversionPlan::AudioEncode { filters, .. } = plan else {
+            panic!("un WAV harmonisé est encodé, obtenu {plan:?}");
+        };
+        filters
+    };
+    for mode in [SilenceMode::Off, SilenceMode::Add] {
+        let filters = plan_for(mode);
+        assert!(
+            filters.contains("volume="),
+            "{mode:?} : la voix faible est remontée ({filters})"
+        );
+        assert!(
+            filters.contains("alimiter="),
+            "{mode:?} : le clic gardé dans la sortie doit décider du limiteur ({filters})"
+        );
+    }
+    let filters = plan_for(SilenceMode::Normalize);
+    assert!(!filters.contains("alimiter="), "clic retiré ({filters})");
+}
+
 /// Parité avec l'éditeur par menus : un son presque muet, harmonisé, porte le
 /// même avertissement — même code, même message, mêmes mesures — et le nom de
 /// l'Écran qui le fait entendre.
@@ -478,6 +561,7 @@ fn a_near_mute_sound_is_reported_like_the_menu_editor_does() {
         &[binding("souffle.wav", &source)],
         &scratch.workspace(),
         &ffmpeg,
+        &crate::native_pack::assets::sound_facts::test_context(),
         &AdvancedAudioOptions {
             harmonize_loudness: true,
             ..AdvancedAudioOptions::default()
@@ -719,17 +803,28 @@ fn nothing_is_written_outside_the_workspace() {
 #[test]
 fn audio_planning_without_analysis_options_never_runs_a_tool() {
     for silence_mode in [SilenceMode::Off, SilenceMode::Add] {
-        let plan = plan_audio(
-            std::path::Path::new("missing-ffmpeg-s5c"),
-            std::path::Path::new("missing-audio-s5c"),
-            None,
-            &AdvancedAudioOptions {
-                silence_mode,
-                ..AdvancedAudioOptions::default()
-            },
-            std::time::Duration::ZERO,
+        // Le plan est une fonction pure des faits : sans option d'analyse, aucun fait
+        // de mesure n'est lu, et aucun outil n'est lancé (le chemin n'existe pas).
+        let facts = crate::native_pack::assets::sound_facts::AudioFacts {
+            downmix: crate::support::audio_norm::analysis::DownmixLaw::Ordinary,
+            mono: crate::support::audio_norm::mono_compat::MonoVerdict::Unknown,
+            snapshot: std::path::PathBuf::from("missing-audio-s5c"),
+            decodability: crate::support::audio_norm::analysis::Decodability::Clean,
+            edges: crate::support::audio_norm::EdgeMeasure::Unreadable,
+            level: crate::native_pack::assets::sound_facts::LevelFact::NotRequested,
+            has_mpeg_header: false,
+        };
+        let plan = crate::native_pack::assets::advanced::plan::plan_audio(
+            &facts,
+            &crate::native_pack::assets::advanced::plan::AudioPlanOptions::ordinary(
+                &AdvancedAudioOptions {
+                    silence_mode,
+                    ..AdvancedAudioOptions::default()
+                },
+            ),
         )
-        .expect("no new measurement or rejection");
+        .expect("no new measurement or rejection")
+        .plan;
         assert!(matches!(
             plan,
             ConversionPlan::AudioEncode {

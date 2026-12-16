@@ -21,6 +21,7 @@ import { generateUuid } from '../utils/uuid.js';
 import { loadProjectFromPath } from '../store/projectIO.js';
 import { isTauriRuntime } from '../utils/tauriRuntime.js';
 import { logger } from '../utils/logger.js';
+import { HISTORY_TYPE, historyAction } from '../store/historyActions.js';
 
 // États écrits dans le registre local : des clés stables, jamais une phrase
 // figée dans une langue. Présentées à chaque rendu dans la langue active.
@@ -243,7 +244,7 @@ export function useMediaSubscriptions({ store, openProject, onShowImport, showEr
   function replaceConfig(currentStore, previousId, config) {
     currentStore.setProject((project) => ({ ...project, mediaSubscriptions: [
       ...(project.mediaSubscriptions ?? []).filter((item) => item.id !== previousId && item.id !== config.id), config,
-    ] }));
+    ] }), { action: historyAction(HISTORY_TYPE.MEDIA_FOLLOW) });
   }
 
   function applyRequest(request, importedEpisodeIds = []) {

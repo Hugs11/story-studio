@@ -1,3 +1,4 @@
+import { createRootMediaUpdate } from '../../store/mediaFieldUpdates.js';
 import { useTreeTranslation } from "../../i18n/useTreeTranslation.jsx";
 import { translateTree as t } from "../../i18n/treePresentation.js";
 import { memo, useEffect, useRef, useState } from 'react';
@@ -12,6 +13,7 @@ import { KEYS, read, write } from '../../store/persistentSettings';
 import { basename } from '../../utils/fileUtils';
 import './EditorPanel.css';
 import './RootEditor.css';
+import { AUDIO_EXTENSION_SUFFIX } from '../../utils/mediaFormats';
 
 const AUTO_NEXT_TOOLTIP = "tree:root.autoNext.description";
 
@@ -26,7 +28,6 @@ export const RootEditor = memo(function RootEditor({
   onAutoNextFocusConsumed,
 }) {
   useTreeTranslation();
-  const sameImage = !!node.sameImage;
   const nativeGraph = node.nativeGraph ?? null;
   const nativeGraphStageCount = nativeGraph?.stageCount ?? nativeGraph?.document?.stageNodes?.length ?? 0;
   const nativeGraphActionCount = nativeGraph?.actionCount ?? nativeGraph?.document?.actionNodes?.length ?? 0;
@@ -96,9 +97,7 @@ export const RootEditor = memo(function RootEditor({
     setTextImgModal({
       defaultText: rootTitle,
       onConfirm: (path) => {
-        onUpdateMedia('rootImage', path);
-        if (sameImage) onUpdateMedia('thumbnailImage', path);
-        onUpdateMedia('autoGenerateRootImage', false);
+        onUpdateMedia(createRootMediaUpdate(node, 'rootImage', path));
       },
     });
   }
@@ -117,8 +116,8 @@ export const RootEditor = memo(function RootEditor({
           ttsTextSuggestion={rootTitle}
           ttsFilenameHint={`titre-${rootTitle || 'projet'}`}
           xttsTarget={{ kind: 'root', field: 'rootAudio' }}
-          onPick={(f) => onUpdateMedia('rootAudio', f)}
-          onClear={() => onUpdateMedia('rootAudio', null)}
+          onPick={(f) => onUpdateMedia(createRootMediaUpdate(node, 'rootAudio', f))}
+          onClear={() => onUpdateMedia(createRootMediaUpdate(node, 'rootAudio', null))}
         />
       </div>
     );
@@ -236,14 +235,10 @@ export const RootEditor = memo(function RootEditor({
                   },
                 ]}
                 onPick={(f) => {
-                  onUpdateMedia('rootImage', f);
-                  if (sameImage) onUpdateMedia('thumbnailImage', f);
-                  onUpdateMedia('autoGenerateRootImage', false);
+                  onUpdateMedia(createRootMediaUpdate(node, 'rootImage', f));
                 }}
                 onClear={() => {
-                  onUpdateMedia('rootImage', null);
-                  if (sameImage) onUpdateMedia('thumbnailImage', null);
-                  onUpdateMedia('autoGenerateRootImage', false);
+                  onUpdateMedia(createRootMediaUpdate(node, 'rootImage', null));
                 }}
               />
             </div>
@@ -301,7 +296,7 @@ export const RootEditor = memo(function RootEditor({
             xttsTarget={{ kind: 'rootStory', field: 'audio' }}
             onPick={(f) => {
               const autoName = basename(f)
-                .replace(/\.(mp3|ogg|wav|m4a)$/i, '')
+                .replace(AUDIO_EXTENSION_SUFFIX, '')
                 .replace(/[-_]/g, ' ').trim();
               onUpdateStoryAudio(f);
               if (!simpleStoryName && autoName) handleSimpleNameChange(autoName);

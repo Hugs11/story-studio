@@ -56,7 +56,6 @@ export function ValidationPill({
   open,
   onOpenChange,
   onSelectIssue,
-  onCountZeroTransition,
   shortcutLabel = '',
 }) {
   const { t, language } = useCheckerTranslation();
@@ -86,12 +85,6 @@ export function ValidationPill({
   useEffect(() => {
     if (activeIndex > flat.length - 1) setActiveIndex(Math.max(0, flat.length - 1));
   }, [flat.length, activeIndex]);
-
-  const prevTotalCountRef = useRef(totalCount);
-  useEffect(() => {
-    if (prevTotalCountRef.current > 0 && totalCount === 0) onCountZeroTransition?.();
-    prevTotalCountRef.current = totalCount;
-  }, [totalCount, onCountZeroTransition]);
 
   // Fermeture (Échap, clic extérieur) et survol : le socle commun. Ici, la
   // seule navigation clavier dans la liste.

@@ -381,7 +381,7 @@ impl Store {
                 }
             }
         }
-        let thumbnail = match self.fiche_thumbnail(id, None) {
+        let thumbnail = match self.fiche_thumbnail(id) {
             Ok(thumbnail) => thumbnail,
             Err(reason)
                 if reason.code

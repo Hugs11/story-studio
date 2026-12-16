@@ -10,6 +10,15 @@ pub(crate) const PROJECT_CATEGORIES: [&str; 5] = [
     "zips-extraits",
 ];
 
+/// Win32 réserve ces noms de périphérique, y compris en présence d'une extension.
+pub(super) fn is_windows_device_stem(stem: &str) -> bool {
+    let stem = stem.to_ascii_uppercase();
+    matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || ((stem.starts_with("COM") || stem.starts_with("LPT"))
+            && stem.len() == 4
+            && matches!(stem.as_bytes()[3], b'1'..=b'9'))
+}
+
 pub(crate) fn sanitize_project_folder(value: &str) -> String {
     let replaced: String = value
         .nfc()
@@ -31,12 +40,8 @@ pub(crate) fn sanitize_project_folder(value: &str) -> String {
     if name.trim().is_empty() {
         return "Projet sans titre".into();
     }
-    let stem = name.split('.').next().unwrap_or("").to_uppercase();
-    if ["CON", "PRN", "AUX", "NUL"].contains(&stem.as_str())
-        || ((stem.starts_with("COM") || stem.starts_with("LPT"))
-            && stem.len() == 4
-            && matches!(stem.as_bytes()[3], b'1'..=b'9'))
-    {
+    let stem = name.split('.').next().unwrap_or("");
+    if is_windows_device_stem(stem) {
         // Alter the reserved stem before its extension so validation is
         // idempotent (CON.txt -> CON_.txt) and Windows accepts the component.
         let stem_end = name.find('.').unwrap_or(name.len());
@@ -741,7 +746,7 @@ fn owns_folder(path: &Path, parent: &Path, work_id: &str) -> bool {
         .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
         .is_some_and(|value| value["version"] == 1 && value["workId"].as_str() == Some(work_id))
 }
-fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), String> {
+pub(super) fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let temporary = path.with_file_name(format!(".story-studio-write-{}", uuid::Uuid::new_v4()));
     atomic_write_to(path, bytes, &temporary)
 }
@@ -1013,7 +1018,7 @@ fn relocated_path(path: &str, from: &str, to: &str) -> Option<String> {
     })
 }
 
-fn remap_sidecar(value: &mut Value, moves: &[ProjectFolderMove]) {
+pub(super) fn remap_sidecar(value: &mut Value, moves: &[ProjectFolderMove]) {
     match value {
         Value::Object(object) => {
             for (key, value) in object {

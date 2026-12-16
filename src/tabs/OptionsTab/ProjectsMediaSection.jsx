@@ -1,3 +1,5 @@
+import { TechnicalDetail } from '../../components/common/UserMessage.jsx';
+import { presentUserMessage } from '../../i18n/userMessage.js';
 import { Trans, useTranslation } from 'react-i18next';
 import { useProjectMediaDirectory } from '../../hooks/useProjectMediaDirectory';
 import { useState } from 'react';
@@ -85,10 +87,14 @@ export function ProjectsMediaSection({
         </Button>
       </div>
       {consolidationResult && (
-        <div className={`info-box info-box--spaced ${consolidationResult.errors?.length ? 'warn' : ''}`}>
+        <div className={`info-box info-box--spaced ${consolidationResult.errors?.length ? 'warn' : ''}`} role={consolidationResult.errors?.length ? 'alert' : 'status'}>
           {consolidationResult.errors?.length
             ? t('settings:projects.consolidate.warning', { copied: copiedMediaLabel, missing: t('settings:projects.consolidate.missing', { count: consolidationResult.errors.length }) })
             : t('settings:projects.consolidate.success', { copied: copiedMediaLabel })}
+          {consolidationResult.errors?.map((error, index) => <p key={index}>
+            {error.path} — {presentUserMessage(error.error, { allowLegacyFrench: false }).message}
+            <TechnicalDetail value={presentUserMessage(error.error, { allowLegacyFrench: false }).technicalDetail} />
+          </p>)}
         </div>
       )}
     </section>

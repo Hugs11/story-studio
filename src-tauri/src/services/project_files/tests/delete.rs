@@ -436,37 +436,30 @@ fn delete_workspace_media_file_preserves_visible_original_backup() {
 }
 
 #[test]
-fn scan_unused_files_skips_original_backups() {
-    let dir = temp_project_dir("scan_unused");
-    fs::create_dir_all(dir.join("fichiers-importes")).expect("create imports");
-    let save_path = dir.join("story.mbah");
-    fs::write(&save_path, b"{}").expect("create mbah");
-
-    let used = dir.join("fichiers-importes").join("song.mp3");
-    let backup = dir.join("fichiers-importes").join("song.original.mp3");
-    let unused = dir.join("fichiers-importes").join("orphan.mp3");
-    write_temp_file(&used, b"a");
-    write_temp_file(&backup, b"b");
-    write_temp_file(&unused, b"c");
-
-    let result = scan_unused_files(
-        save_path.to_str().unwrap(),
-        &[used.to_string_lossy().into()],
+fn cascade_preserves_every_declared_legacy_artifact() {
+    let workspace = temp_workspace_with_dirs("preserve_legacy_cascade");
+    let media = workspace.join("fichiers-importes");
+    let edited = media.join("voice.wav");
+    let edited_artifacts = media.join(".story-studio-audio-edits");
+    let original = edited_artifacts.join("voice.wav.original.wav");
+    let sidecar = edited_artifacts.join("voice.wav.edit.json");
+    let discard = edited_artifacts.join("voice.wav.original-2.wav");
+    for path in [&edited, &original, &sidecar, &discard] {
+        write_temp_file(path, b"audio");
+    }
+    delete_workspace_media_file(
+        edited.to_str().unwrap(),
+        workspace.to_str().unwrap(),
+        &[
+            original.to_string_lossy().into(),
+            sidecar.to_string_lossy().into(),
+        ],
     )
-    .expect("scan");
-
-    let names: Vec<&str> = result
-        .unused_files
-        .iter()
-        .map(|f| f.name.as_str())
-        .collect();
-    assert!(names.contains(&"orphan.mp3"), "orphan must be flagged");
-    assert!(
-        !names.contains(&"song.original.mp3"),
-        "backup must not be flagged as unused"
-    );
-
-    fs::remove_dir_all(dir).expect("cleanup");
+    .unwrap();
+    let preserved = original.is_file() && sidecar.is_file();
+    assert!(!edited.exists() && !discard.exists());
+    fs::remove_dir_all(workspace).unwrap();
+    assert!(preserved);
 }
 
 #[test]

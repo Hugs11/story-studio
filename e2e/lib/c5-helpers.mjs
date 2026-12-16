@@ -5,11 +5,12 @@
 // même famille que `data-media-tool="simulator"` déjà documenté dans
 // `simulator.mjs` : commun à l'arbre, au diagramme et au canvas graphe)
 // ouvre `RecordModal` (pas une boîte `role="dialog"` : un simple
-// `.modal-overlay`/`.record-modal`) : décompte de 3 s puis `getUserMedia`,
-// qui déclenche l'autorisation WebView2/Windows — un geste humain, hors DOM,
-// que Playwright ne peut ni voir ni cliquer. `waitForPermissionOutcome`
-// attend seulement ce que la page peut observer : le passage en phase
-// `recording` (accordée) ou `error` (refusée/indisponible).
+// `.modal-overlay`/`.record-modal`) : décompte de 3 s puis démarrage de la
+// capture native (commande `microphone_start`). Dans le binaire e2e, la source
+// est synthétique et le refus s'obtient par `SS_E2E_MICROPHONE=denied` (voir
+// `README.md`) ; la vraie autorisation du système n'est pas exercée.
+// `waitForPermissionOutcome` attend seulement ce que la page peut observer :
+// le passage en phase `recording` (accordée) ou `error` (refusée/indisponible).
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { clickButton, modalWithText } from './actions.mjs';
@@ -19,29 +20,48 @@ export function recordModal(page) {
   return page.locator('.record-modal').first();
 }
 
+function microphoneOpenError(modal) {
+  // 796ee5de : traduction FR du message micro, apostrophe typographique.
+  return modal.locator('.record-hint:not([role="status"])', { hasText: /Impossible d['’]accéder au micro/ }).first();
+}
+
 // `:visible` (pseudo-classe de sélecteur Playwright, même convention que
 // `clickButton`/`button:visible` dans `actions.mjs`) : l'attribut
 // `data-media-tool` existe deux fois pour un même outil (bouton direct ET
 // entrée d'overflow, `StructureActionsOverflow.jsx`), et rien n'exclut deux
 // panneaux montés (arbre/diagramme) dont un seul est affiché — un `.first()`
 // nu risquerait de viser un nœud caché et de bloquer jusqu'au timeout.
+// Le panneau Médias réutilise les identifiants du micro et de la voix.
 export async function clickMediaTool(page, toolId, { timeout = 15_000 } = {}) {
-  let btn = page.locator(`[data-media-tool="${toolId}"]:visible`).first();
-  if (await btn.count() === 0) {
-    const overflow = page.locator('.structure-actions-overflow-trigger:visible').first();
-    if (await overflow.count()) {
-      await overflow.click();
-      btn = page.locator(`[data-media-tool="${toolId}"]:visible`).first();
+  const deadline = Date.now() + timeout;
+  const selector = `[data-media-tool="${toolId}"]:visible`;
+  while (Date.now() < deadline) {
+    const direct = page.locator(`.structure-actions-bar ${selector}`).first();
+    // eslint-disable-next-line no-await-in-loop
+    if (await direct.count()) {
+      // eslint-disable-next-line no-await-in-loop
+      await direct.click({ timeout: Math.max(1, deadline - Date.now()) });
+      return;
     }
+    const overflow = page.locator('.structure-actions-overflow-trigger:visible').first();
+    // eslint-disable-next-line no-await-in-loop
+    if (await overflow.count()) {
+      // eslint-disable-next-line no-await-in-loop
+      await overflow.click({ timeout: Math.max(1, deadline - Date.now()) });
+      // eslint-disable-next-line no-await-in-loop
+      await page.locator(`.structure-actions-overflow-menu ${selector}`).first().click({ timeout: Math.max(1, deadline - Date.now()) });
+      return;
+    }
+    // eslint-disable-next-line no-await-in-loop
+    await page.waitForTimeout(Math.max(1, Math.min(250, deadline - Date.now())));
   }
-  await btn.waitFor({ timeout });
-  await btn.click();
+  throw new Error(`Outil média ${toolId} introuvable après ${timeout} ms (barre ou débordement visible).`);
 }
 
 /**
  * Répétition du geste jusqu'à la modale de décompte, SANS jamais laisser le
- * décompte atteindre zéro : referme par la croix avant tout appel à
- * `getUserMedia`. Sert à mettre au point le parcours sans déclencher aucune
+ * décompte atteindre zéro : referme par la croix avant tout démarrage de la
+ * capture. Sert à mettre au point le parcours sans déclencher aucune
  * demande d'autorisation (préparation, avant que l'auteur soit sollicité).
  */
 export async function rehearseUpToPermissionRequest(page, { toolId = 'record' } = {}) {
@@ -55,17 +75,16 @@ export async function rehearseUpToPermissionRequest(page, { toolId = 'record' } 
 }
 
 /**
- * Attend l'issue de la demande d'autorisation micro : accordée (phase
- * `recording`, minuteur visible) ou refusée/indisponible (phase `error`,
- * message « Impossible d'accéder au micro »). Ni l'un ni l'autre sous
- * `timeout` (20 s par défaut : l'autorisation est automatique dans l'app e2e)
- * est un fait à rapporter (blocage silencieux), jamais une exception qui interromprait le parcours.
+ * Attend l'issue de l'ouverture du micro : accordée (phase `recording`,
+ * minuteur visible) ou refusée/indisponible (phase `error`, message
+ * « Impossible d'accéder au micro »). Ni l'un ni l'autre sous `timeout`
+ * (20 s par défaut : la source est synthétique dans l'app e2e) est un fait à
+ * rapporter (blocage silencieux), jamais une exception qui interromprait le parcours.
  */
 export async function waitForPermissionOutcome(page, { timeout = 20_000 } = {}) {
   const startedAt = Date.now();
   const recording = page.locator('.record-timer').first();
-  // 796ee5de : traduction FR du message micro, apostrophe typographique.
-  const errored = page.locator('.record-hint', { hasText: /Impossible d['’]accéder au micro/ }).first();
+  const errored = microphoneOpenError(recordModal(page));
   await Promise.race([
     recording.waitFor({ timeout }).catch(() => {}),
     errored.waitFor({ timeout }).catch(() => {}),
@@ -90,8 +109,8 @@ export async function setMediaImportUrl(modal, selector, url, followedSourceTitl
 
 /**
  * Cycle complet depuis l'outil de la barre : clic → décompte → autorisation
- * → quelques secondes d'enregistrement → arrêt → nom du fichier →
- * « Utiliser ». Renvoie `{ outcome, elapsedMs, message?, saved, fileName? }` ;
+ * → quelques secondes d'enregistrement → arrêt (le FLAC est finalisé et
+ * vérifié par le moteur) → nom du fichier → « Utiliser ». Renvoie `{ outcome, elapsedMs, message?, saved, fileName? }` ;
  * `outcome !== 'granted'` laisse l'appelant relever un refus ou un blocage
  * plutôt que de planter le parcours.
  */
@@ -100,7 +119,12 @@ export async function performRecording(page, {
 } = {}) {
   await clickMediaTool(page, toolId);
   const modal = recordModal(page);
-  await modal.locator('.record-countdown').first().waitFor({ timeout: 10_000 });
+  // L'accès au micro est vérifié avant le décompte : un refus peut remplacer le décompte
+  // avant qu'il soit visible. Le décompte ou le message de refus, le premier des deux.
+  await Promise.race([
+    modal.locator('.record-countdown').first().waitFor({ timeout: 10_000 }),
+    microphoneOpenError(modal).waitFor({ timeout: 10_000 }),
+  ]);
   const permission = await waitForPermissionOutcome(page, { timeout: permissionTimeout });
   if (permission.outcome !== 'granted') return { ...permission, saved: false };
 

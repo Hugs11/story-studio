@@ -312,17 +312,6 @@
       "status": "ai-reviewed"
     }
   },
-  "checker.report.markdown.filterLabel": {
-    "context": "Dialogue natif d’export du vérificateur > nom du filtre .md.",
-    "en": {
-      "sourceHash": "d6f046666b7a",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "d6f046666b7a",
-      "status": "ai-reviewed"
-    }
-  },
   "checker.report.log.filterLabel": {
     "context": "Dialogue natif d’export du vérificateur > nom du filtre .txt du journal.",
     "en": {

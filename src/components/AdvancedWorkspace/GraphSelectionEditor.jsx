@@ -26,7 +26,6 @@ import { NodeColorPicker } from '../tree/NodeColorPicker.jsx';
 import { Toggle } from '../common/Toggle';
 import { GroupedControls } from './ControlsEditor.jsx';
 import { generateTextImage } from '../TextImageGenerator/generateTextImage';
-import { useErrorDialog } from '../common/Dialog';
 import { Sparkles, Speech, Trash2 } from '../icons/LucideLocal';
 import { useProjectContext } from '../../store/ProjectContext';
 import { STAGE_KIND, isEntryStage } from '../../store/advancedGraphView/graphViewModel.js';
@@ -68,7 +67,6 @@ export function GraphSelectionEditor({
     workspaceDir,
     mediaStorage,
   } = useProjectContext();
-  const { showErrorDialog } = useErrorDialog();
   const [imagesBusy, setImagesBusy] = useState(false);
   const [audiosBusy, setAudiosBusy] = useState(false);
   const [batchError, setBatchError] = useState([]);
@@ -119,7 +117,6 @@ export function GraphSelectionEditor({
     if (!voice) {
       const message = { key: 'graph:selection.error.voice' };
       setBatchError([message]);
-      showErrorDialog({ get title() { return t('graph:selection.error.title'); }, get message() { return t('graph:selection.error.voice'); }, variant: 'warning' });
       return;
     }
     setAudiosBusy(true);

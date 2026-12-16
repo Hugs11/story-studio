@@ -60,6 +60,7 @@ jobs:
             curl \
             file \
             gstreamer1.0-libav \
+            libasound2-dev \
             libayatana-appindicator3-dev \
             libfuse2 \
             librsvg2-dev \
@@ -139,6 +140,10 @@ jobs:
 
       - name: Build Tauri bundles
         run: npm run tauri:build -- --bundles ${{ matrix.bundles }}
+
+      - name: Check macOS CoreAudio weak imports
+        if: runner.os == 'macOS'
+        run: node scripts/check-macos-weak-imports.mjs src-tauri/target/release/bundle/macos/*.app
 
       - name: Remove host-incompatible libraries from AppImage
         if: runner.os == 'Linux'

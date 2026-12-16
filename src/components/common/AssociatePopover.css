@@ -1,0 +1,21 @@
+/* Habillage commun ; l'atelier conserve ses règles de présentation. */
+.media-associate-popover {
+  position: fixed; z-index: 30000; min-width: 340px; max-width: min(420px, calc(100vw - 16px));
+  padding: 10px; background: var(--bg1); color: var(--text); border: 1px solid var(--borderLt);
+  border-radius: 8px; box-shadow: 0 12px 28px rgba(0,0,0,.5);
+}
+.media-associate-popover .it {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 28px; padding: 4px 10px;
+  border: 0; border-radius: 5px; background: transparent; color: inherit; text-align: left; cursor: pointer;
+}
+.media-associate-popover .it:hover { background: var(--control-bg-hover); }
+.media-associate-popover .it.dis { color: var(--control-disabled-text); cursor: not-allowed; }
+.media-associate-popover .it.sug { background: var(--accent-dim); }
+.media-associate-popover .tt { flex: 1; }
+.media-associate-popover .sb { display: block; font-size: 11px; color: var(--muted); }
+.media-associate-popover .hd { padding-bottom: 6px; font-size: 12px; }
+.media-associate-popover .li { padding: 4px 0; }
+.media-associate-popover .row { display: flex; justify-content: flex-end; margin-top: 8px; }
+.media-associate-popover .pillm { font-size: 10px; color: var(--accent-text); }
+.media-associate-popover input { width: 100%; padding: 6px; background: var(--bg2); color: var(--text); border: 1px solid var(--control-border); border-radius: 6px; }
+.media-associate-popover .aw-pop-list { margin-top: 4px; max-height: min(300px, calc(100vh - 150px)); overflow: auto; }

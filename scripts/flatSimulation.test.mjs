@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 
 import {
   documentFlatGraph,
+  consultationFlatGraph,
   mediaRequestKey,
   packFlatGraph,
   projectedFlatGraph,
@@ -30,6 +31,24 @@ import {
 import { startStageForEntry } from '../src/hooks/useProjectedSimulation.js';
 import { resolveTransitionEntry } from '../src/store/optionSelection.js';
 import { presence } from './advancedViewFixtures.mjs';
+import { advancedStoryTitle } from '../src/store/advancedExport/archiveName.js';
+import { parseConventionName } from '../src/utils/packConvention.js';
+
+test('C3b: la couverture du projet importé affiche le titre livré, en convention et en nom libre', () => {
+  // Source « 7+] » : l'import conserve l'âge et reprend le nom du projet « 01 ».
+  const view = documentView();
+  view.metadata.title = presence('01');
+  for (const namingMode of ['convention', 'legacy']) {
+    const project = { ...documentProject(), packMetadata: { ...parseConventionName('7+] '), namingMode } };
+    const delivered = advancedStoryTitle({ packMetadata: project.packMetadata, title: '01', version: 1 }) || '01';
+    const graph = documentFlatGraph(view, project);
+    assert.equal(graph.title, namingMode === 'convention' ? '7+]01' : '01');
+    assert.equal(graph.title, delivered);
+    const consultation = consultationFlatGraph({ kind: 'document', consultationId: 'c3b', graph: { view, media: {} } }, project);
+    assert.equal(consultation.title, delivered);
+    assert.equal(view.metadata.title.value, '01', 'le document reste lisible');
+  }
+});
 
 // ── Le document d'essai, écrit deux fois ─────────────────────────────────────
 //

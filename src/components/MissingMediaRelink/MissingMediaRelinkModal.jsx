@@ -15,7 +15,7 @@ import {
   X,
 } from '../icons/LucideLocal';
 import { basename, dirname, joinPath, pathKey } from '../../utils/fileUtils';
-import { candidatePathsForRelinkRoot, mediaKindFromPath, refreshRelinkRows } from '../../store/missingMediaRelink';
+import { candidatePathsForRelinkRoot, matchingRecipeCandidates, mediaKindFromPath, readRelinkFingerprints, refreshRelinkRows } from '../../store/missingMediaRelink';
 import { Trans } from 'react-i18next';
 import { translateMedia } from '../../i18n/mediaPresentation.js';
 import { useMediaTranslation } from '../../i18n/useMediaTranslation.js';
@@ -55,6 +55,7 @@ const KIND_LABEL_KEYS = {
 function rowMeta(row) {
   if (isResolved(row)) return translateMedia('media:relink.row.resolved');
   if (row.status === 'ambiguous') return translateMedia('media:relink.row.ambiguous', { count: row.matches.length });
+  if (row.notTheSource) return translateMedia('media:relink.row.notTheSource');
   const labels = row.labels ?? [];
   if (labels.length === 0) return translateMedia('media:relink.row.missing');
   return `${labels.slice(0, 2).join(' · ')}${labels.length > 2 ? ` +${labels.length - 2}` : ''}`;
@@ -67,11 +68,12 @@ async function findFirstExisting(candidates) {
   return null;
 }
 
-async function scanFolderByName(rootDir, wantedNames) {
+async function scanFolderByName(rootDir, wantedNames, includeFingerprints) {
   const wanted = new Set([...wantedNames].map((name) => String(name).toLowerCase()));
   const matches = new Map([...wanted].map((name) => [name, []]));
   let scanned = 0;
   const unreadableFolders = [];
+  const paths = [];
 
   async function walk(dir) {
     if (scanned >= MAX_SCAN_FILES) return;
@@ -93,12 +95,13 @@ async function scanFolderByName(rootDir, wantedNames) {
       scanned += 1;
       const key = String(entry.name || basename(fullPath)).toLowerCase();
       if (wanted.has(key)) matches.get(key).push(fullPath);
+      if (includeFingerprints) paths.push(fullPath);
       if (scanned >= MAX_SCAN_FILES) return;
     }
   }
 
   await walk(rootDir);
-  return { matches, scanned, truncated: scanned >= MAX_SCAN_FILES, unreadableFolders };
+  return { matches, paths, scanned, truncated: scanned >= MAX_SCAN_FILES, unreadableFolders };
 }
 
 function mergeResolvedRows(rows, resolvedByPath) {
@@ -198,6 +201,10 @@ export function MissingMediaRelinkModal({ missingMedia, workspaceDir = '', onApp
     const unresolved = [];
     for (const row of targetRows) {
       if (isResolved(row)) continue;
+      if (row.fingerprints) {
+        unresolved.push(row);
+        continue;
+      }
       const direct = await findFirstExisting(candidatePathsForRelinkRoot(row.path, folder));
       if (direct) {
         directResolved.set(pathKey(row.path), {
@@ -213,12 +220,16 @@ export function MissingMediaRelinkModal({ missingMedia, workspaceDir = '', onApp
     const resolved = new Map(directResolved);
     if (unresolved.length > 0) {
       const names = new Set(unresolved.map((row) => row.fileName));
-      const scanResult = await scanFolderByName(folder, names);
+      const fingerprints = unresolved.flatMap((row) => row.fingerprints ?? []);
+      const scanResult = await scanFolderByName(folder, names, fingerprints.length > 0);
       if (scanResult.truncated || scanResult.unreadableFolders.length > 0) {
         setScanWarning(scanResult);
       }
+      const candidates = fingerprints.length > 0 ? await readRelinkFingerprints(scanResult.paths, fingerprints) : {};
       for (const row of unresolved) {
-        const rowMatches = scanResult.matches.get(row.fileName.toLowerCase()) ?? [];
+        const rowMatches = row.fingerprints
+          ? matchingRecipeCandidates(row.fingerprints, candidates)
+          : scanResult.matches.get(row.fileName.toLowerCase()) ?? [];
         if (rowMatches.length === 1) {
           resolved.set(pathKey(row.path), { status: 'found', replacementPath: rowMatches[0], matches: rowMatches });
         } else if (rowMatches.length > 1) {
@@ -266,9 +277,18 @@ export function MissingMediaRelinkModal({ missingMedia, workspaceDir = '', onApp
       defaultPath: dirname(row.path) || workspaceDir,
     });
     if (!file) return;
+    if (row.fingerprints) {
+      const candidates = await readRelinkFingerprints([file], row.fingerprints);
+      if (matchingRecipeCandidates(row.fingerprints, candidates).length === 0) {
+        setRows((current) => current.map((item) => pathKey(item.path) === pathKey(row.path)
+          ? { ...item, status: 'missing', replacementPath: '', matches: [], notTheSource: true }
+          : item));
+        return;
+      }
+    }
     setRows((current) => current.map((item) => (
       pathKey(item.path) === pathKey(row.path)
-        ? { ...item, status: 'found', replacementPath: file, matches: [file], kind: mediaKindFromPath(file) }
+        ? { ...item, status: 'found', replacementPath: file, matches: [file], kind: mediaKindFromPath(file), notTheSource: false }
         : item
     )));
   }
@@ -294,7 +314,13 @@ export function MissingMediaRelinkModal({ missingMedia, workspaceDir = '', onApp
     if (resolvedCount === 0 || applying || scanningKey) return;
     setApplying(true);
     try {
-      await onApply(replacements, { saveAfter: true });
+      const outcome = await onApply(replacements, { saveAfter: true });
+      const rejected = new Set(outcome?.rejected ?? []);
+      if (rejected.size > 0) {
+        setRows((current) => current.map((item) => (rejected.has(pathKey(item.path))
+          ? { ...item, status: 'missing', replacementPath: '', matches: [], notTheSource: true }
+          : item)));
+      }
     } finally {
       setApplying(false);
     }
@@ -483,7 +509,7 @@ export function MissingMediaRelinkModal({ missingMedia, workspaceDir = '', onApp
             disabled={resolvedCount === 0 || applying || Boolean(scanningKey)}
           >
             {applying && <Loader2 className="relink-spin" />}
-            {applying ? t('media:audioEditor.apply.progress') : t('media:relink.apply.action')}
+            {applying ? t('media:relink.apply.progress') : t('media:relink.apply.action')}
           </button>
         </footer>
       </div>

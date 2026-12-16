@@ -3,6 +3,7 @@ import { presentUserMessage } from '../../i18n/userMessage.js';
 import { getIntlLocale } from '../../i18n/language.js';
 import { useState, useEffect, useRef } from 'react';
 import { openPath } from '@tauri-apps/plugin-opener';
+import { exists } from '@tauri-apps/plugin-fs';
 import { logger } from '../../utils/logger';
 import { basename } from '../../utils/fileUtils';
 import { Button } from '../common/Button';
@@ -39,14 +40,24 @@ function formatTime(ts) {
 function JobCard({ job, expanded, onToggle, onRemove, onCancel, advanced = null }) {
   const { t } = useTranslation('production');
   const [copyStatus, setCopyStatus] = useState('idle');
-  const [openFolderError, setOpenFolderError] = useState(false);
+  const [openFolderError, setOpenFolderError] = useState(null);
   const copyResetRef = useRef(null);
-  const openFolderResetRef = useRef(null);
 
   useEffect(() => () => {
     if (copyResetRef.current) clearTimeout(copyResetRef.current);
-    if (openFolderResetRef.current) clearTimeout(openFolderResetRef.current);
   }, []);
+
+  // Règle 4 : refus près du geste, conservé jusqu'au geste suivant.
+  useEffect(() => {
+    if (!openFolderError) return;
+    const dismiss = () => setOpenFolderError(null);
+    document.addEventListener('click', dismiss, true);
+    document.addEventListener('keydown', dismiss, true);
+    return () => {
+      document.removeEventListener('click', dismiss, true);
+      document.removeEventListener('keydown', dismiss, true);
+    };
+  }, [openFolderError]);
 
   const folderName = basename(job.outputFolder);
   const production = renderJobReport(job);
@@ -82,9 +93,8 @@ function JobCard({ job, expanded, onToggle, onRemove, onCancel, advanced = null 
     try {
       await openPath(folder);
     } catch (error) {
-      setOpenFolderError(true);
-      if (openFolderResetRef.current) clearTimeout(openFolderResetRef.current);
-      openFolderResetRef.current = setTimeout(() => setOpenFolderError(false), 2000);
+      const missing = await exists(folder).then(found => !found, () => false);
+      setOpenFolderError({ folder, missing });
       logger.warn('render-queue:open-folder-error', error);
     }
   }
@@ -154,7 +164,7 @@ function JobCard({ job, expanded, onToggle, onRemove, onCancel, advanced = null 
             )}
             {(job.status === 'done' || job.status === 'error' || job.status === 'canceled') && (
               <Button size="sm" onClick={handleOpenFolder}>
-                {openFolderError ? t('production:queue.status.error') : t('production:queue.folder.open')}
+                {t('production:queue.folder.open')}
               </Button>
             )}
             {job.status === 'done' && job.resultPath && (
@@ -163,6 +173,13 @@ function JobCard({ job, expanded, onToggle, onRemove, onCancel, advanced = null 
               </span>
             )}
           </div>
+          {openFolderError && (
+            <p className="rq-folder-error" role="status">
+              {openFolderError.missing
+                ? t('production:queue.folder.missing', { folder: openFolderError.folder })
+                : t('production:queue.folder.failed', { folder: openFolderError.folder })}
+            </p>
+          )}
         </div>
       )}
     </div>

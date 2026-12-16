@@ -7,7 +7,8 @@ import { transformSync } from 'rolldown/experimental';
 import { runner } from './reactHookDriver.mjs';
 import { createTestI18n } from './i18nTestSetup.mjs';
 import { createLuniiDevices } from '../src/store/catalogue/luniiDevices.js';
-import { heldByEngine, queueReports, queuedMarks } from '../src/store/catalogue/luniiQueueView.js';
+import { heldByEngine, queueCoversRepatriation, queueReports, queuedMarks } from '../src/store/catalogue/luniiQueueView.js';
+import { queueCoversSend } from '../src/store/catalogue/luniiSend.js';
 registerHooks({ resolve(specifier, context, next) {
   // Only the pure activity builder is called; the hook driver does not model this hook.
   if (specifier === 'react' && context.parentURL?.endsWith('/CatalogueActivity.jsx')) return next(new URL('../node_modules/react/index.js', import.meta.url).href, context);
@@ -153,7 +154,7 @@ test('waitOperation without a snapshot keeps the send card even with a matching 
   assert.equal(sendKeepsActivityOpen(['attention:op'], input, ['op']), true);
 });
 
-test('a successful send still closes the activity with an older report from another Lunii', () => {
+test('a report from another Lunii does not replace the individual send report', () => {
   const context = { operationId: 'new', deviceId: 'd', queueEntryId: 'new-entry' };
   const input = { summaries: [{ operationId: 'new', operationKind: 'luniiSend', status: 'success' }], sends: { contextFor: () => context },
     luniiQueue: { reports: [{ deviceId: 'old-device', run: 'old-run', failed: [entry('old', 'old-run', 'send', 'failed')] }] } };
@@ -188,6 +189,32 @@ for (const kind of ['send', 'repatriate']) test(`${kind}: other terminal faults 
   const [report] = queueReports(store.getQueueReport());
   assert.equal(report.failed[0].reason.code, reason.code);
   assert.equal(report.failed[0].sendInterruption, undefined);
+});
+
+test('a failed queued repatriation shows one bilan: the queue report, even after it is closed', async () => {
+  const reason = { code: 'STORYTELLER_REPATRIATE_DISCONNECTED', params: {} };
+  const engine = { operationId: 'op', operationKind: 'luniiRepatriate', status: 'failed', result: { stories: [{ exemplarId: 'a', step: 'interrupted', reason }] } };
+  const { store } = await fixture({ getOperation: async () => engine, repatriate: async () => ({ operationId: 'op' }) });
+  await store.mutate('d', 'repatriateMany', [], ['a']).catch(() => {});
+  await tick();
+  const entries = store.getQueueReport();
+  assert.equal(entries.d.find(item => item.kind === 'repatriate').operationId, 'op', 'the queue entry knows its operation');
+  const line = ({ key, params }) => t(key, params);
+  const input = () => ({ summaries: [engine], luniiQueue: { entries: store.getQueueReport(), reports: queueReports(store.getQueueReport()), onDismiss: store.dismissQueueReport } });
+  const items = activityItems(t, line, input());
+  assert.deepEqual(items.map(item => item.key), ['queue-report:' + entries.d[0].run]);
+  assert.ok(items[0].luniiAttentionKey, 'the remaining bilan keeps the activity open');
+  items[0].onDismiss();
+  assert.deepEqual(activityItems(t, line, input()), [], 'closing the report does not bring the engine summary back');
+});
+
+test('the engine summary of a repatriation stays while its run goes on, or when it succeeded', () => {
+  const queues = run => ({ d: [entry('e', 'r', 'repatriate', 'failed', { operationId: 'op' }), entry('f', 'r', 'rename', run)] });
+  assert.equal(queueCoversRepatriation('op', queues('running')), false);
+  assert.equal(queueCoversRepatriation('op', queues('done')), true);
+  assert.equal(queueCoversRepatriation('op', { d: [entry('e', 'r', 'repatriate', 'done', { operationId: 'op' })] }), false);
+  assert.equal(queueCoversRepatriation('other', queues('done')), false);
+  assert.equal(queueCoversRepatriation(undefined, queues('done')), false);
 });
 
 test('a report per finished run that did not do everything; a clean, running or closed run has none', () => {
@@ -321,4 +348,28 @@ test('(b) selection panel: stories already waiting for removal are left out of e
   const all = render(LuniiSelectionPanel, { device, stories: [stories[0]], gestures: {}, queued, onClose() {} });
   const remove = elements(all).find(e => e.type === Button && e.props.className === 'lunii-remove');
   assert.equal(remove.props.disabled, true); assert.match(tipOf(all, remove), /Retrait en attente/);
+});
+
+test('a refused replacement is told once: its error entry yields to the queue report', async () => {
+  const reason = { code: 'STORYTELLER_BARRIER_UNAVAILABLE', params: {}, deviceFault: true };
+  const snapshot = { status: 'failed', result: { stories: [{ exemplarId: 'x', step: 'refused', reason, deviceFault: true, replacement: true }] } };
+  const { store } = await fixture({ getOperation: async () => snapshot });
+  await store.enqueueSend('d', { title: 'X', items: [{ exemplarId: 'x', replacement: true }] }, async (device, queueEntryId) => ({ receipt: { operationId: 'op' }, context: { deviceId: device.id, queueEntryId, entries: [{ exemplarId: 'x', title: 'X', replacement: true }], refused: [] } })).finished;
+  assert.equal(store.getSnapshot().error.code, reason.code);
+  assert.ok(store.getSnapshot().errorQueueEntryId, 'the error is owned by its queue entry');
+  const [report] = queueReports(store.getQueueReport());
+  const items = activityItems(t, ({ key, params }) => t(key, params), { errors: [{ error: store.getSnapshot().error, queueEntryId: store.getSnapshot().errorQueueEntryId }], luniiQueue: { entries: store.getQueueReport(), reports: [report] } });
+  assert.deepEqual(items.map(item => item.key.split(':')[0]), ['queue-report']);
+});
+
+test('the send bilan of a refused replacement yields to the queue report', () => {
+  const context = { deviceId: 'd', queueEntryId: 'e' };
+  const entry = (state, extra = {}) => ({ id: 'e', run: 'r', kind: 'send', state, items: [{ exemplarId: 'x', replacement: true }], ...extra });
+  assert.equal(queueCoversSend(context, { d: [entry('failed', { failureReplacement: true })] }), true);
+  assert.equal(queueCoversSend(context, { d: [entry('failed', { failureReplacement: true }), { id: 'o', run: 'r', state: 'queued' }] }), false);
+  assert.equal(queueCoversSend(context, { d: [entry('failed')] }), false);
+  assert.equal(queueCoversSend({ deviceId: 'd' }, { d: [entry('failed', { failureReplacement: true })] }), false);
+  // A grouped send (a new story sent, a replacement refused) keeps its own bilan: the queue report tells only the culprit.
+  const grouped = entry('failed', { failureReplacement: true, items: [{ exemplarId: 'n' }, { exemplarId: 'x', replacement: true }] });
+  assert.equal(queueCoversSend(context, { d: [grouped] }), false);
 });

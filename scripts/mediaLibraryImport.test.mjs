@@ -34,3 +34,17 @@ test('media library import extracts embedded audio cover as a standalone image',
   ]);
   assert.ok(phases.includes('Extraction de la jaquette…'));
 });
+
+test('N5 : un échec en cours de lot garde les médias déjà copiés et la cause d’origine', async () => {
+  const cause = { code: 'FILES_COPY_FAILED', params: {} };
+  const error = await importFilesToMediaLibrary({
+    files: ['C:/a.mp3', 'C:/b.mp3'],
+    maybeCopyToProject: async (path) => `copied:${path}`,
+    copyGeneratedMediaToProject: async () => { throw cause; },
+    extractAudioEmbeddedImage: async (path) => (path === 'copied:C:/a.mp3' ? 'C:/temp/cover.png' : null),
+    setImporting: () => {},
+  }).then(() => null, (rejected) => rejected);
+  assert.ok(error, 'l’échec remonte à l’appelant');
+  assert.equal(error.cause, cause);
+  assert.deepEqual(error.importedPaths, ['copied:C:/a.mp3']);
+});

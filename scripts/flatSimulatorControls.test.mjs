@@ -104,6 +104,7 @@ test('toutes les options pendantes laissent la molette sur place sans boucler', 
 
 function audioDouble() {
   return {
+    addEventListener() {},
     currentTime: 0, duration: 30, paused: false,
     play() { this.paused = false; return Promise.resolve(); },
     pause() { this.paused = true; },

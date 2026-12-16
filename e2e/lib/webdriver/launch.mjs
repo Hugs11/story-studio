@@ -9,7 +9,7 @@ import { WebDriverPage } from './page.mjs';
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 const origin = 'http://127.0.0.1:4444';
 
-export async function launchLinux({ runDir, fresh = false, workspaceDir = null, timeoutMs = 15 * 60_000, exePath = null, env = null }) {
+export async function launchLinux({ runDir, fresh = false, workspaceDir = null, timeoutMs = 15 * 60_000, exePath = null, env = null, step = null }) {
   const startedAt = Date.now();
   if (exePath) throw new Error('Le pilote Linux couvre le frontend e2e servi par Vite, pas les exécutables de release.');
   for (const url of [DEV_ORIGIN, `${origin}/status`]) {
@@ -107,6 +107,8 @@ export async function launchLinux({ runDir, fresh = false, workspaceDir = null, 
     await client.command('POST', '/timeouts', { script: timeoutMs, pageLoad: 60_000, implicit: 0 });
     page = new WebDriverPage(client);
     events = attachCollectors(page, runDir);
+    // Même étiquetage précoce que launchWindows (e2e/lib/launch.mjs).
+    if (step) events.setStep(step);
     await page.waitForLoadState('domcontentloaded');
     if (!exePath && !await page.evaluate(() => window.__E2E_WD_COLLECTOR_READY__)) throw new Error('Collecteur absent avant le frontend');
     timer = setInterval(() => page.drain().catch(() => {}), 200);

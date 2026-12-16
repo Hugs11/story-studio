@@ -4,141 +4,7 @@ use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::{
-    ensure_managed_project_file, is_original_backup, project_dir_from_save_path, AUDIO_EDIT_DIR,
-    MANAGED_PROJECT_DIRS,
-};
-use crate::support::paths::path_for_frontend;
-
-#[derive(serde::Serialize)]
-pub struct CleanupFile {
-    pub path: String,
-    pub name: String,
-    pub size: u64,
-}
-
-#[derive(serde::Serialize)]
-pub struct CleanupScanResult {
-    pub unused_files: Vec<CleanupFile>,
-    pub total_size: u64,
-}
-
-pub fn scan_unused_files(
-    save_path: &str,
-    used_paths: &[String],
-) -> Result<CleanupScanResult, String> {
-    let project_dir = project_dir_from_save_path(save_path)?;
-    let used_normalized: std::collections::HashSet<PathBuf> = used_paths
-        .iter()
-        .filter_map(|p| fs::canonicalize(p).ok())
-        .collect();
-
-    let mut unused_files: Vec<CleanupFile> = Vec::new();
-    let mut total_size = 0u64;
-
-    for dir_name in MANAGED_PROJECT_DIRS {
-        let dir = project_dir.join(dir_name);
-        if !dir.is_dir() {
-            continue;
-        }
-        let entries = fs::read_dir(&dir).map_err(|e| {
-            let _msg_dir_name = (dir_name).to_string();
-            let _msg_error = (e).to_string();
-            user_message::UserMessage::new(codes::FILES_PATH_BYTES_READ_FAILED)
-                .param(
-                    "dirName",
-                    user_message::transport_param(_msg_dir_name.clone()),
-                )
-                .param("error", user_message::transport_param(_msg_error.clone()))
-                .with_detail(format!(
-                    "Impossible de lire {_msg_dir_name} : {_msg_error}",
-                    _msg_dir_name = user_message::transport_detail(&_msg_dir_name),
-                    _msg_error = user_message::transport_detail(&_msg_error)
-                ))
-                .into_transport()
-        })?;
-        for entry in entries {
-            let entry = entry.map_err(|e| {
-                let _msg_dir_name = (dir_name).to_string();
-                let _msg_error = (e).to_string();
-                user_message::UserMessage::new(codes::FILES_DELETE_METADATA_READ_FAILED)
-                    .param(
-                        "dirName",
-                        user_message::transport_param(_msg_dir_name.clone()),
-                    )
-                    .param("error", user_message::transport_param(_msg_error.clone()))
-                    .with_detail(format!(
-                        "Erreur lecture {_msg_dir_name} : {_msg_error}",
-                        _msg_dir_name = user_message::transport_detail(&_msg_dir_name),
-                        _msg_error = user_message::transport_detail(&_msg_error)
-                    ))
-                    .into_transport()
-            })?;
-            let path = entry.path();
-            if !path.is_file() {
-                continue;
-            }
-            let name = path
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            // Les backups visibles `{stem}.original{-N}.{ext}` sont des dérivés d'édition audio :
-            // on ne les propose jamais à la suppression, même si aucune entrée projet ne les référence.
-            if is_original_backup(&name) {
-                continue;
-            }
-            let canonical = fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
-            if !used_normalized.contains(&canonical) {
-                let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
-                total_size += size;
-                unused_files.push(CleanupFile {
-                    path: path_for_frontend(&path),
-                    name,
-                    size,
-                });
-            }
-        }
-    }
-
-    unused_files.sort_by(|a, b| a.name.cmp(&b.name));
-    Ok(CleanupScanResult {
-        unused_files,
-        total_size,
-    })
-}
-
-pub fn delete_unused_files(paths: &[String], save_path: &str) -> Result<usize, String> {
-    let mut count = 0;
-    for path in paths {
-        ensure_managed_project_file(path, Some(save_path))?;
-        fs::remove_file(path).map_err(|e| {
-            let _msg_error = (e).to_string();
-            user_message::UserMessage::new(codes::FILES_DELETION_IMPOSSIBLE)
-                .param("error", user_message::transport_param(_msg_error.clone()))
-                .with_detail(format!(
-                    "Suppression impossible : {_msg_error}",
-                    _msg_error = user_message::transport_detail(&_msg_error)
-                ))
-                .into_transport()
-        })?;
-        count += 1;
-    }
-    Ok(count)
-}
-
-pub fn delete_file(path: &str, save_path: Option<&str>) -> Result<(), String> {
-    let validated = ensure_managed_project_file(path, save_path)?;
-    fs::remove_file(&validated).map_err(|e| {
-        let _msg_error = (e).to_string();
-        user_message::UserMessage::new(codes::FILES_DELETION_IMPOSSIBLE)
-            .param("error", user_message::transport_param(_msg_error.clone()))
-            .with_detail(format!(
-                "Suppression impossible : {_msg_error}",
-                _msg_error = user_message::transport_detail(&_msg_error)
-            ))
-            .into_transport()
-    })
-}
+use super::{is_original_backup, AUDIO_EDIT_DIR};
 
 /// Sous-dossiers du workspace dans lesquels la suppression disque est autorisée.
 /// `zips-extraits` est volontairement exclu : il contient des extractions de packs
@@ -344,6 +210,8 @@ fn cascade_delete_audio_edit_artifacts(
         .iter()
         .filter_map(|path| fs::canonicalize(path).ok())
         .collect();
+    let is_preserved =
+        |path: &Path| fs::canonicalize(path).is_ok_and(|canonical| preserved.contains(&canonical));
 
     // 1) Sauvegardes siblings `{stem}.original{-N}.{ext}` dans le même dossier.
     if let Ok(entries) = fs::read_dir(parent) {
@@ -370,10 +238,7 @@ fn cascade_delete_audio_edit_artifacts(
                 .unwrap_or(backup_stem);
             let backup_ext = path.extension().and_then(OsStr::to_str).unwrap_or("");
             if backup_base == stem && backup_ext.eq_ignore_ascii_case(target_ext) {
-                if fs::canonicalize(&path)
-                    .map(|canonical| preserved.contains(&canonical))
-                    .unwrap_or(false)
-                {
+                if is_preserved(&path) {
                     continue;
                 }
                 let _ = fs::remove_file(&path);
@@ -386,7 +251,9 @@ fn cascade_delete_audio_edit_artifacts(
     if let Ok(dot_canonical) = fs::canonicalize(&dot_folder) {
         if dot_canonical.starts_with(managed_canonical) {
             let sidecar = dot_canonical.join(format!("{}.edit.json", file_name));
-            let _ = fs::remove_file(&sidecar);
+            if !is_preserved(&sidecar) {
+                let _ = fs::remove_file(&sidecar);
+            }
             // Legacy : tout fichier `{file_name}.original*` dans le dot-folder.
             if let Ok(entries) = fs::read_dir(&dot_canonical) {
                 for entry in entries.flatten() {
@@ -397,7 +264,8 @@ fn cascade_delete_audio_edit_artifacts(
                     let Some(name) = path.file_name().and_then(OsStr::to_str) else {
                         continue;
                     };
-                    if name.starts_with(&format!("{}.original", file_name)) {
+                    if name.starts_with(&format!("{}.original", file_name)) && !is_preserved(&path)
+                    {
                         let _ = fs::remove_file(&path);
                     }
                 }

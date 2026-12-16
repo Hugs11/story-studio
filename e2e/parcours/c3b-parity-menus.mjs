@@ -17,7 +17,7 @@
 //
 // Contre-épreuve intégrée sur le premier pack Editable : un script décalé
 // d'un pas doit faire échouer `compareTraces`, sinon l'oracle ne vaut rien.
-import { existsSync, copyFileSync, readFileSync, mkdirSync, appendFileSync } from 'node:fs';
+import { existsSync, copyFileSync, cpSync, readFileSync, mkdirSync, appendFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { E2E_DIR, config, localList } from '../lib/config.mjs';
@@ -25,7 +25,7 @@ import { launchApp } from '../lib/launch.mjs';
 import { createRun } from '../lib/run-context.mjs';
 import { generatePack, goHome, importPack, returnHome } from '../lib/actions.mjs';
 import { openProjectDialog, dismissMissingMediaModalIfPresent } from '../lib/c2-helpers.mjs';
-import { smallestArchives } from '../lib/corpus.mjs';
+import { archivesForRole } from '../lib/corpus.mjs';
 import { readStoryJson } from '../lib/oracles.mjs';
 import { dropFiles } from '../lib/drop.mjs';
 import {
@@ -33,7 +33,6 @@ import {
   closeSimulator, waitForSimulator, openTreeContextMenu, clickContextMenuItem,
 } from '../lib/simulator.mjs';
 
-const EDITABLE_DIR = '01 - Editable';
 const CORPUS_COUNT = Number(process.env.SS_E2E_C3B_CORPUS_COUNT || 2);
 
 function userProjectsDir() {
@@ -106,7 +105,12 @@ async function runOne(page, ctx, { key, label, open, dataPath, dataDir }) {
   await page.waitForTimeout(500);
   rec.missingMedia = await dismissMissingMediaModalIfPresent(page);
   if (rec.missingMedia.appeared) {
-    ctx.check(`${label} : médias introuvables relevés à l’ouverture (fait, pas un verdict)`, true, rec.missingMedia);
+    rec.parityIdentical = false;
+    rec.refusal = 'missing-media';
+    ctx.check(`${label} : parité impossible, médias introuvables à l’ouverture`, false, rec.missingMedia);
+    if (dataPath) appendRecord(dataPath, rec);
+    await returnHome(page).catch(() => {});
+    return rec;
   }
   rec.traceA = await traceProjectFromRoot(page, ctx, label);
   writeTrace(tracePath(dataDir, ctx, label, 'A-projet'), rec.traceA);
@@ -115,13 +119,9 @@ async function runOne(page, ctx, { key, label, open, dataPath, dataDir }) {
   rec.generationOk = Boolean(gen.zip);
   rec.refusal = gen.refusal ?? (gen.timeout ? 'timeout' : null);
   if (!gen.zip) {
-    const missingMediaPreventGeneration = rec.missingMedia.appeared
-      && Number(rec.missingMedia.missingCount) > 0;
     ctx.check(
-      missingMediaPreventGeneration
-        ? `${label} : parité non exécutée, médias introuvables à l’ouverture`
-        : `${label} : génération réussie (préalable à la parité)`,
-      missingMediaPreventGeneration ? null : false,
+      `${label} : génération réussie (préalable à la parité)`,
+      false,
       rec,
     );
     if (dataPath) appendRecord(dataPath, rec);
@@ -171,7 +171,7 @@ export async function run() {
   const dataDir = reportDataDir();
   const tracesPath = dataDir ? join(dataDir, 'c3b-menus-traces.jsonl') : join(ctx.dir('donnees'), 'c3b-menus-traces.jsonl');
 
-  const corpusSample = smallestArchives(EDITABLE_DIR, CORPUS_COUNT);
+  const corpusSample = archivesForRole('editable', { count: CORPUS_COUNT });
   const projectsDir = userProjectsDir();
   const missing = USER_PROJECTS.filter((name) => !existsSync(join(projectsDir, `${name}.mbah`)));
   if (!USER_PROJECTS.length || missing.length) {
@@ -223,6 +223,10 @@ export async function run() {
       const copyDir = ctx.dir('projets', name);
       const copyPath = join(copyDir, `${name}.mbah`);
       copyFileSync(join(projectsDir, `${name}.mbah`), copyPath);
+      // Les chemins ./assets du projet doivent rester valides dans la copie.
+      // Ouvrir uniquement cette copie : la sauvegarde automatique y écrit.
+      const assetsDir = join(projectsDir, 'assets');
+      if (existsSync(assetsDir)) cpSync(assetsDir, join(copyDir, 'assets'), { recursive: true });
       const label = `user-${name}`;
       const rec = await runOne(app.page, ctx, {
         key: label,

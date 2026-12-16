@@ -7,8 +7,12 @@ struct Room {
     free: u64,
     unit: u64,
     writable: bool,
+    barrier: platform::Barrier,
 }
 impl Volumes for Room {
+    fn barrier(&self, _: &Path) -> Result<platform::Barrier> {
+        Ok(self.barrier)
+    }
     fn mounted_removable(&self) -> Result<Vec<PathBuf>> {
         Ok(vec![])
     }
@@ -27,6 +31,7 @@ fn room() -> Room {
         free: 64 * 1024 * 1024,
         unit: 32768,
         writable: true,
+        barrier: platform::Barrier::Done,
     }
 }
 fn staged(f: &Fixture, id: Uuid) -> crate::services::storyteller::cipher::EncryptedStory {
@@ -48,6 +53,8 @@ fn encrypt(
         .unwrap()
         .encrypt_story(
             &crate::services::storyteller::PlainStory {
+                input: None,
+                notices: Vec::new(),
                 path: source,
                 total_bytes: 0,
                 uuid: id,
@@ -67,6 +74,1672 @@ fn action(
         cancel: Arc::new(AtomicBool::new(false)),
         progress: None,
     }
+}
+
+fn replacement_story(f: &Fixture) -> crate::services::storyteller::cipher::EncryptedStory {
+    f.story(C);
+    let source = f.base.join("new-story");
+    fs::rename(f.root.join(".content").join(folder(C)), &source).unwrap();
+    fs::write(source.join("sf/000/00000000"), b"new media for replacement").unwrap();
+    let output = f
+        .base
+        .join(format!("replacement-encrypted-{}", Uuid::new_v4()));
+    fs::create_dir(&output).unwrap();
+    let mut story = crate::services::storyteller::cipher::DeviceCipher::for_writing(&f.root)
+        .unwrap()
+        .encrypt_story(
+            &crate::services::storyteller::PlainStory {
+                input: None,
+                notices: vec![],
+                path: source,
+                total_bytes: 0,
+                uuid: B,
+            },
+            &output,
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+    story.input = Some("new-input".into());
+    story
+}
+fn replacement_action(
+    story: crate::services::storyteller::cipher::EncryptedStory,
+    expected: String,
+) -> Action {
+    Action::Replace {
+        story,
+        expected_payload: expected,
+        card: Some(crate::services::storyteller_device::cards::Card {
+            title: "New title".into(),
+            description: "New description".into(),
+            age_min: Some(4),
+            age_max: Some(8),
+            cover_png: None,
+        }),
+        cancel: Arc::new(AtomicBool::new(false)),
+        progress: None,
+    }
+}
+fn resume(f: &Fixture) -> Result<Outcome> {
+    f.device()
+        .apply_with_catalogue(Action::ResumeReplacement, &room(), Some(&Catalogue))
+}
+fn payload(path: &Path) -> String {
+    version::full(path).unwrap().payload
+}
+fn quarantines(f: &Fixture) -> Vec<PathBuf> {
+    fs::read_dir(f.root.join(".content"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| replacement::quarantined(&p.file_name().unwrap().to_string_lossy()))
+        .collect()
+}
+fn alias_tree(source: &Path, target: &Path) {
+    fs::create_dir(target).unwrap();
+    for entry in fs::read_dir(source).unwrap() {
+        let entry = entry.unwrap();
+        let to = target.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            alias_tree(&entry.path(), &to);
+        } else {
+            // Same physical file under two names, not an independent copy.
+            fs::hard_link(entry.path(), to).unwrap();
+        }
+    }
+}
+#[test]
+fn quarantine_stale_alias_to_another_story_root_or_rf_is_never_released() {
+    for subfolder in ["", "rf"] {
+        let f = Fixture::new();
+        let other = state::story_path(&f.root, A);
+        fs::write(other.join("sf/000/00000000"), b"another story").unwrap();
+        let q = f
+            .root
+            .join(".content")
+            .join(format!(".story-studio-quarantine-{B}-stale"));
+        alias_tree(&other.join(subfolder), &q);
+        assert_ne!(payload(&q), payload(&state::story_path(&f.root, B)));
+        let before = device_snapshot(&f.root);
+        assert_eq!(f.inventory().quarantines.releasable.count, 0);
+        assert_eq!(
+            f.device()
+                .apply_with_catalogue(Action::ReleaseQuarantines, &room(), Some(&Catalogue)),
+            Ok(Outcome::QuarantinesReleased {
+                deleted: 0,
+                retained: 1
+            })
+        );
+        assert_eq!(device_snapshot(&f.root), before);
+        assert!(read::complete(&other, 6));
+    }
+}
+#[test]
+fn quarantine_inspection_releasable_requires_creation_marker_and_valid_published_story() {
+    let f = Fixture::new();
+    for prefix in [".story-studio-quarantine-", replacement::OWN_QUARANTINE] {
+        let q = f
+            .root
+            .join(".content")
+            .join(format!("{prefix}{B}-different"));
+        fs::create_dir(&q).unwrap();
+        fs::write(q.join("ni"), b"different").unwrap();
+    }
+    let summary = f.inventory().quarantines;
+    assert_eq!(summary.count, 2);
+    assert_eq!(summary.releasable.count, 1);
+    assert_eq!(summary.releasable.total_bytes, Some(9));
+    assert_eq!(
+        f.device()
+            .apply_with_catalogue(Action::ReleaseQuarantines, &room(), Some(&Catalogue)),
+        Ok(Outcome::QuarantinesReleased {
+            deleted: 1,
+            retained: 1
+        })
+    );
+}
+#[test]
+fn quarantine_missing_published_file_is_retained_without_io_error() {
+    let f = Fixture::new();
+    let q = f
+        .root
+        .join(".content")
+        .join(format!("{}{}-copy", replacement::OWN_QUARANTINE, B));
+    fs::create_dir(&q).unwrap();
+    fs::write(q.join("ni"), b"different").unwrap();
+    fs::remove_file(state::story_path(&f.root, B).join("li")).unwrap();
+    assert_eq!(f.inventory().quarantines.releasable.count, 0);
+    assert_eq!(
+        f.device()
+            .apply_with_catalogue(Action::ReleaseQuarantines, &room(), Some(&Catalogue)),
+        Ok(Outcome::QuarantinesReleased {
+            deleted: 0,
+            retained: 1
+        })
+    );
+    assert!(q.exists());
+}
+#[test]
+fn quarantine_inspection_ignores_file_entries_and_reports_unknown_size() {
+    let f = Fixture::new();
+    fs::write(
+        f.root
+            .join(".content")
+            .join(format!("{}{}-file", replacement::OWN_QUARANTINE, B)),
+        b"file",
+    )
+    .unwrap();
+    let summary = f.inventory().quarantines;
+    assert_eq!(summary.count, 0);
+    assert_eq!(summary.total_bytes, None);
+    assert_eq!(summary.releasable.count, 0);
+}
+#[test]
+fn replacement_quarantine_creation_nature_before_first_rename_and_after_publish() {
+    for before_first_move in [true, false] {
+        let (f, _, _) = replacement_snapshot(
+            false,
+            if before_first_move {
+                "prepared"
+            } else {
+                "published"
+            },
+        );
+        if before_first_move {
+            fs::rename(
+                replacement::temporary(&f.root, B, "previous"),
+                f.root.join(".content").join(folder(B)),
+            )
+            .unwrap();
+        }
+        resume(&f).unwrap();
+        let paths = quarantines(&f);
+        assert_eq!(paths.len(), 1);
+        assert_eq!(
+            paths[0]
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with(replacement::OWN_QUARANTINE),
+            before_first_move
+        );
+        assert!(replacement::pending(&f.root).unwrap().is_empty());
+        assert!(!f
+            .inventory()
+            .stories
+            .iter()
+            .any(|story| replacement::quarantined(&story.folder)));
+        assert_eq!(
+            f.device().apply(Action::DeleteOrphan(
+                paths[0].file_name().unwrap().to_str().unwrap().into()
+            )),
+            Err(Error::UnsafePath)
+        );
+    }
+}
+#[test]
+fn replacement_recovery_quarantine_sites_default_to_possible_alias() {
+    for case in [
+        "bad-install",
+        "corrupt-target",
+        "partial-previous",
+        "finished",
+        "unverified",
+        "no-journal",
+    ] {
+        let (f, _, _) = replacement_snapshot(
+            false,
+            if case == "bad-install" {
+                "bad-install"
+            } else {
+                "published"
+            },
+        );
+        let target = f.root.join(".content").join(folder(B));
+        let previous = replacement::temporary(&f.root, B, "previous");
+        if matches!(case, "corrupt-target" | "partial-previous" | "unverified") {
+            corrupt_sound_preserving_length(&target);
+        }
+        if case == "partial-previous" {
+            fs::remove_file(previous.join("ni")).unwrap();
+        }
+        if matches!(case, "finished" | "unverified" | "no-journal") {
+            alias_tree(&target, &replacement::temporary(&f.root, B, "install"));
+        }
+        if matches!(case, "finished" | "unverified") {
+            fs::remove_dir_all(&previous).unwrap();
+        }
+        if case == "no-journal" {
+            fs::remove_file(
+                f.root
+                    .join(".storystudio")
+                    .join(format!("replacement-{B}.json")),
+            )
+            .unwrap();
+        }
+        resume(&f).unwrap();
+        let paths = quarantines(&f);
+        assert!(!paths.is_empty(), "{case}");
+        assert!(
+            paths.iter().all(|p| !p
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with(replacement::OWN_QUARANTINE)),
+            "{case}"
+        );
+    }
+}
+#[cfg(windows)]
+#[test]
+fn replacement_clear_ignores_unreadable_temporary_of_any_uuid() {
+    use std::os::windows::fs::OpenOptionsExt;
+    for id in [B, C] {
+        let (f, _, _) = replacement_snapshot(false, "published");
+        let dir = f.root.join(".storystudio");
+        let mut bytes: serde_json::Value =
+            serde_json::from_slice(&fs::read(dir.join(format!("replacement-{B}.json"))).unwrap())
+                .unwrap();
+        bytes["uuid"] = serde_json::json!(id);
+        let temp = dir.join(".replacement-pending-locked");
+        fs::write(&temp, serde_json::to_vec(&bytes).unwrap()).unwrap();
+        let locked = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&temp)
+            .unwrap();
+        assert_eq!(resume(&f), Ok(Outcome::Complete));
+        assert!(replacement::pending(&f.root).unwrap().is_empty());
+        drop(locked);
+        assert!(temp.exists());
+    }
+}
+#[test]
+fn quarantine_release_retains_fat_alias_and_deletes_different_contents() {
+    for hidden in [false, true] {
+        let f = Fixture::new();
+        if hidden {
+            f.device().apply(Action::Hide(B)).unwrap();
+        }
+        let target = state::story_path(&f.root, B);
+        let original = payload(&target);
+        let alias = f
+            .root
+            .join(".content")
+            .join(format!(".story-studio-quarantine-{B}-alias"));
+        alias_tree(&target, &alias);
+        let different = f
+            .root
+            .join(".content")
+            .join(format!(".story-studio-quarantine-own-{B}-different"));
+        fs::create_dir(&different).unwrap();
+        fs::write(different.join("ni"), b"interrupted copy").unwrap();
+        assert_eq!(
+            f.device()
+                .apply_with_catalogue(Action::ReleaseQuarantines, &room(), Some(&Catalogue)),
+            Ok(Outcome::QuarantinesReleased {
+                deleted: 1,
+                retained: 1
+            })
+        );
+        assert!(!different.exists());
+        assert!(alias.exists());
+        assert_eq!(payload(&target), original);
+        assert!(read::complete(&target, 6));
+        assert_eq!(payload(&alias), original);
+    }
+}
+
+#[test]
+fn quarantine_release_retains_owned_fat_alias_and_deletes_different_contents() {
+    for hidden in [false, true] {
+        let f = Fixture::new();
+        if hidden {
+            f.device().apply(Action::Hide(B)).unwrap();
+        }
+        let target = state::story_path(&f.root, B);
+        let original = payload(&target);
+        let alias = f
+            .root
+            .join(".content")
+            .join(format!(".story-studio-quarantine-own-{B}-alias"));
+        alias_tree(&target, &alias);
+        assert_eq!(f.inventory().quarantines.releasable.count, 0);
+        let different = f
+            .root
+            .join(".content")
+            .join(format!(".story-studio-quarantine-own-{B}-different"));
+        fs::create_dir(&different).unwrap();
+        fs::write(different.join("ni"), b"interrupted copy").unwrap();
+        assert_eq!(
+            f.device()
+                .apply_with_catalogue(Action::ReleaseQuarantines, &room(), Some(&Catalogue)),
+            Ok(Outcome::QuarantinesReleased {
+                deleted: 1,
+                retained: 1
+            })
+        );
+        assert!(!different.exists());
+        assert!(alias.exists());
+        assert_eq!(payload(&target), original);
+        assert!(read::complete(&target, 6));
+        assert_eq!(payload(&alias), original);
+    }
+}
+
+#[test]
+fn quarantine_release_without_published_uuid_keeps_copy_and_other_story() {
+    let f = Fixture::new();
+    let target = state::story_path(&f.root, A);
+    let alias = f
+        .root
+        .join(".content")
+        .join(format!(".story-studio-quarantine-{C}-alias"));
+    alias_tree(&target, &alias);
+    let before = device_snapshot(&f.root);
+    assert_eq!(
+        f.device()
+            .apply_with_catalogue(Action::ReleaseQuarantines, &room(), Some(&Catalogue)),
+        Ok(Outcome::QuarantinesReleased {
+            deleted: 0,
+            retained: 1
+        })
+    );
+    assert_eq!(device_snapshot(&f.root), before);
+}
+
+#[test]
+fn quarantine_release_unavailable_barrier_preserves_ownership_and_device() {
+    let f = Fixture::new();
+    let owned =
+        f.root
+            .join(".content")
+            .join(format!("{}{}-different", replacement::OWN_QUARANTINE, B));
+    fs::create_dir(&owned).unwrap();
+    fs::write(owned.join("ni"), b"different").unwrap();
+    assert_eq!(f.inventory().quarantines.releasable.count, 1);
+    let before = device_snapshot(&f.root);
+    let mut volume = room();
+    volume.barrier = platform::Barrier::Unavailable;
+    let error = f
+        .device()
+        .apply_with_catalogue(Action::ReleaseQuarantines, &volume, Some(&Catalogue))
+        .unwrap_err();
+    assert_eq!(error, Error::QuarantineReleaseUnavailable);
+    assert_eq!(
+        crate::support::user_message::UserMessage::from(error).code,
+        crate::support::user_message::codes::STORYTELLER_RELEASE_UNAVAILABLE
+    );
+    assert_eq!(device_snapshot(&f.root), before);
+    assert!(owned.is_dir());
+    assert_eq!(f.inventory().quarantines.releasable.count, 1);
+}
+
+#[test]
+fn quarantine_release_cut_is_retained_and_never_replayed() {
+    let mut interruptions = 0;
+    for cut in 0..15 {
+        let f = Fixture::new();
+        let target = state::story_path(&f.root, B);
+        let original = payload(&target);
+        let different = f
+            .root
+            .join(".content")
+            .join(format!(".story-studio-quarantine-own-{B}-different"));
+        fs::create_dir_all(different.join("sf/000")).unwrap();
+        fs::write(different.join("ni"), b"different").unwrap();
+        fs::write(different.join("sf/000/00000000"), b"different sound").unwrap();
+        let mut d = f.device();
+        d.fail_at = Some(cut);
+        let first = d.apply_with_catalogue(Action::ReleaseQuarantines, &room(), Some(&Catalogue));
+        if first.is_err() {
+            interruptions += 1;
+        }
+        let retained = quarantines(&f)
+            .into_iter()
+            .filter(|p| {
+                !p.file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with(replacement::OWN_QUARANTINE)
+            })
+            .collect::<Vec<_>>();
+        let before = retained
+            .iter()
+            .map(|p| (p.clone(), payload(p)))
+            .collect::<Vec<_>>();
+        let inventory = f.inventory();
+        if !retained.is_empty() {
+            assert_eq!(inventory.quarantines.releasable.count, 0);
+        }
+        f.device()
+            .apply_with_catalogue(Action::ReleaseQuarantines, &room(), Some(&Catalogue))
+            .unwrap();
+        for (path, fingerprint) in before {
+            assert_eq!(payload(&path), fingerprint);
+        }
+        assert!(!different.exists());
+        assert_eq!(payload(&target), original);
+        assert!(read::complete(&target, 6));
+        if first.is_ok() {
+            break;
+        }
+    }
+    assert!(interruptions >= 4);
+}
+
+#[test]
+fn quarantine_release_refuses_pending_replacement_and_mutation_lock() {
+    let (f, _, _) = replacement_snapshot(false, "published");
+    let before = device_snapshot(&f.root);
+    assert_eq!(
+        f.device()
+            .apply_with_catalogue(Action::ReleaseQuarantines, &room(), Some(&Catalogue)),
+        Err(Error::ReplacementPending)
+    );
+    assert_eq!(device_snapshot(&f.root), before);
+    let mutation = writes::mutation(&f.root);
+    let _lock = mutation.lock().unwrap();
+    assert_eq!(
+        f.device()
+            .apply_with_catalogue(Action::ReleaseQuarantines, &room(), Some(&Catalogue)),
+        Err(Error::Busy)
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn quarantine_release_read_io_refuses_every_deletion() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let f = Fixture::new();
+    for suffix in ["a", "z"] {
+        let copy = f
+            .root
+            .join(".content")
+            .join(format!(".story-studio-quarantine-own-{B}-{suffix}"));
+        fs::create_dir(&copy).unwrap();
+        fs::write(copy.join("ni"), b"different").unwrap();
+    }
+    let before = device_snapshot(&f.root);
+    let locked_path = f
+        .root
+        .join(".content")
+        .join(format!(".story-studio-quarantine-own-{B}-z/ni"));
+    let locked = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(locked_path)
+        .unwrap();
+    assert_eq!(
+        f.device()
+            .apply_with_catalogue(Action::ReleaseQuarantines, &room(), Some(&Catalogue)),
+        Err(Error::Io)
+    );
+    drop(locked);
+    assert_eq!(device_snapshot(&f.root), before);
+}
+
+#[test]
+fn quarantine_release_keeps_copy_when_published_story_is_incomplete() {
+    let f = Fixture::new();
+    let copy = f
+        .root
+        .join(".content")
+        .join(format!(".story-studio-quarantine-own-{B}-copy"));
+    fs::create_dir(&copy).unwrap();
+    fs::write(copy.join("ni"), b"different").unwrap();
+    fs::write(state::story_path(&f.root, B).join("ni"), b"damaged index").unwrap();
+    let before = device_snapshot(&f.root);
+    assert_eq!(
+        f.device()
+            .apply_with_catalogue(Action::ReleaseQuarantines, &room(), Some(&Catalogue)),
+        Ok(Outcome::QuarantinesReleased {
+            deleted: 0,
+            retained: 1
+        })
+    );
+    assert_eq!(device_snapshot(&f.root), before);
+}
+
+#[test]
+fn quarantine_release_keeps_unhashable_copy_without_following_links() {
+    let f = Fixture::new();
+    let target = state::story_path(&f.root, B);
+    let original = payload(&target);
+    let copy = f
+        .root
+        .join(".content")
+        .join(format!(".story-studio-quarantine-own-{B}-unsafe"));
+    fs::create_dir(&copy).unwrap();
+    let outside = f.base.join("outside");
+    fs::create_dir(&outside).unwrap();
+    fs::write(outside.join("keep"), b"untouched").unwrap();
+    let link = copy.join("unsafe-child");
+    #[cfg(windows)]
+    {
+        let output = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(&link)
+            .arg(&outside)
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+    }
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&outside, &link).unwrap();
+    let summary = f.inventory().quarantines;
+    assert_eq!(summary.count, 1);
+    assert_eq!(summary.total_bytes, None);
+    assert_eq!(
+        f.device()
+            .apply_with_catalogue(Action::ReleaseQuarantines, &room(), Some(&Catalogue)),
+        Ok(Outcome::QuarantinesReleased {
+            deleted: 0,
+            retained: 1
+        })
+    );
+    assert_eq!(payload(&target), original);
+    assert_eq!(fs::read(outside.join("keep")).unwrap(), b"untouched");
+    #[cfg(windows)]
+    fs::remove_dir(&link).unwrap();
+    #[cfg(unix)]
+    fs::remove_file(&link).unwrap();
+}
+
+#[test]
+fn quarantine_inspection_counts_copies_without_changing_device() {
+    let f = Fixture::new();
+    let empty = f.inventory();
+    assert_eq!(empty.quarantines.count, 0);
+    assert_eq!(empty.quarantines.total_bytes, Some(0));
+    let target = state::story_path(&f.root, B);
+    let copy = f
+        .root
+        .join(".content")
+        .join(format!(".story-studio-quarantine-{B}-test"));
+    alias_tree(&target, &copy);
+    let before = device_snapshot(&f.root);
+    let inventory = f.inventory();
+    assert_eq!(inventory.quarantines.count, 1);
+    assert!(inventory.quarantines.total_bytes.unwrap() > 0);
+    assert!(!inventory
+        .stories
+        .iter()
+        .any(|story| replacement::quarantined(&story.folder)));
+    assert_eq!(device_snapshot(&f.root), before);
+    assert!(read::complete(&target, 6));
+}
+
+#[test]
+fn replacement_fat_alias_survives_two_resumes_and_interrupted_quarantine() {
+    for phase in ["prepared", "published", "no-journal"] {
+        for cut in 0..55 {
+            let (f, _, new) = replacement_snapshot(false, "published");
+            let target = state::story_path(&f.root, B);
+            alias_tree(&target, &replacement::temporary(&f.root, B, "install"));
+            let path = f
+                .root
+                .join(".storystudio")
+                .join(format!("replacement-{B}.json"));
+            if phase == "no-journal" {
+                fs::remove_file(&path).unwrap();
+                fs::remove_dir_all(replacement::temporary(&f.root, B, "previous")).unwrap();
+            } else if phase == "prepared" {
+                let mut value: serde_json::Value =
+                    serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+                value["stage"] = "prepared".into();
+                fs::write(&path, serde_json::to_vec(&value).unwrap()).unwrap();
+            }
+            let mut device = f.device();
+            device.fail_at = Some(cut);
+            let first =
+                device.apply_with_catalogue(Action::ResumeReplacement, &room(), Some(&Catalogue));
+            resume(&f).unwrap();
+            resume(&f).unwrap();
+            assert_eq!(payload(&target), new, "{phase}/{cut}");
+            assert!(read::complete(&target, 6));
+            assert!(replacement::pending(&f.root).unwrap().is_empty());
+            let retained = quarantines(&f);
+            assert!(retained.iter().any(|p| payload(p) == new));
+            assert!(retained.iter().all(|p| !p
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with(replacement::OWN_QUARANTINE)));
+            let inv = inspect(&f.root, &room(), Some(&Catalogue)).unwrap();
+            assert!(!inv
+                .stories
+                .iter()
+                .any(|s| replacement::quarantined(&s.folder)));
+            for path in retained {
+                assert_eq!(
+                    f.device().apply(Action::DeleteOrphan(
+                        path.file_name().unwrap().to_string_lossy().into()
+                    )),
+                    Err(Error::UnsafePath)
+                );
+            }
+            if first.is_ok() {
+                break;
+            }
+        }
+    }
+}
+#[test]
+fn replacement_invalid_card_is_refused_before_backup_or_payload_bytes() {
+    for invalid in ["description", "ages", "future"] {
+        let f = Fixture::new();
+        let target = state::story_path(&f.root, B);
+        let old = payload(&target);
+        let mut action =
+            replacement_action(replacement_story(&f), version::light(&target).unwrap());
+        if let Action::Replace {
+            card: Some(ref mut card),
+            ..
+        } = action
+        {
+            match invalid {
+                "description" => card.description = "a".repeat(20_001),
+                "ages" => card.age_min = Some(9),
+                _ => {
+                    fs::create_dir_all(f.root.join(".storystudio")).unwrap();
+                    fs::write(
+                        f.root.join(".storystudio").join(format!("{B}.json")),
+                        b"{\"version\":2}",
+                    )
+                    .unwrap();
+                }
+            }
+        }
+        assert_eq!(
+            f.device()
+                .apply_with_catalogue(action, &room(), Some(&Catalogue)),
+            Err(if invalid == "future" {
+                Error::FutureCard
+            } else {
+                Error::InvalidCard
+            })
+        );
+        assert!(f.backups().is_empty());
+        assert!(!replacement::temporary(&f.root, B, "install").exists());
+        assert!(replacement::pending(&f.root).unwrap().is_empty());
+        assert_eq!(payload(&target), old);
+    }
+}
+#[test]
+fn replacement_card_write_failure_after_publication_is_warning_without_pending() {
+    let f = Fixture::new();
+    let target = state::story_path(&f.root, B);
+    let story = replacement_story(&f);
+    let new = payload(&story.path);
+    let mut action = replacement_action(story, version::light(&target).unwrap());
+    let root = f.root.clone();
+    if let Action::Replace {
+        ref mut progress, ..
+    } = action
+    {
+        *progress = Some(Box::new(move |event| {
+            if matches!(event, CopyEvent::Finalizing) {
+                fs::create_dir_all(root.join(".storystudio").join(format!("{B}.json"))).unwrap();
+            }
+        }));
+    }
+    assert_eq!(
+        f.device()
+            .apply_with_catalogue(action, &room(), Some(&Catalogue)),
+        Ok(Outcome::StateWarning)
+    );
+    assert_eq!(payload(&target), new);
+    assert!(replacement::pending(&f.root).unwrap().is_empty());
+    assert_eq!(
+        state::load(&f.root).versions[&B.to_string()]["payload"],
+        new
+    );
+}
+struct OnReplacementBarrier(Box<dyn Fn(&Path)>);
+#[test]
+fn replacement_resume_legacy_invalid_or_future_card_finishes_with_warning() {
+    for kind in ["invalid", "future"] {
+        let (f, _, new) = replacement_snapshot(false, "published");
+        let directory = f.root.join(".storystudio");
+        if kind == "invalid" {
+            let path = directory.join(format!("replacement-{B}.json"));
+            let mut value: serde_json::Value =
+                serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+            value["card"]["description"] = "a".repeat(20_001).into();
+            fs::write(path, serde_json::to_vec(&value).unwrap()).unwrap();
+        } else {
+            fs::write(directory.join(format!("{B}.json")), b"{\"version\":2}").unwrap();
+        }
+        assert_eq!(resume(&f), Ok(Outcome::StateWarning));
+        assert_eq!(payload(&state::story_path(&f.root, B)), new);
+        assert!(replacement::pending(&f.root).unwrap().is_empty());
+        resume(&f).unwrap();
+    }
+}
+#[test]
+fn replacement_non_atomic_journal_uses_latest_valid_temporary_and_cleans_them() {
+    for primary in ["missing", "unreadable"] {
+        let (f, _, new) = replacement_snapshot(false, "published");
+        let directory = f.root.join(".storystudio");
+        let path = directory.join(format!("replacement-{B}.json"));
+        let mut value: serde_json::Value =
+            serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        let latest = directory.join(".replacement-pending-latest");
+        fs::write(&latest, serde_json::to_vec(&value).unwrap()).unwrap();
+        value["card"]["description"] = "Obsolete generation".into();
+        let earlier = directory.join(".replacement-pending-earlier");
+        fs::write(&earlier, serde_json::to_vec(&value).unwrap()).unwrap();
+        for (path, seconds) in [(&earlier, 100), (&latest, 200)] {
+            fs::File::options()
+                .write(true)
+                .open(path)
+                .unwrap()
+                .set_times(fs::FileTimes::new().set_modified(
+                    std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(seconds),
+                ))
+                .unwrap();
+        }
+        if primary == "missing" {
+            fs::remove_file(&path).unwrap();
+        } else {
+            fs::write(&path, b"broken").unwrap();
+        }
+        resume(&f).unwrap();
+        assert_eq!(payload(&state::story_path(&f.root, B)), new);
+        assert_eq!(
+            f.device().repatriation_card(B).unwrap().description,
+            "New description"
+        );
+        assert!(!latest.exists() && !earlier.exists() && !path.exists());
+        assert!(replacement::pending(&f.root).unwrap().is_empty());
+    }
+}
+#[test]
+fn replacement_without_journal_uses_unparked_hidden_folder_with_unreadable_playlist() {
+    let f = Fixture::new();
+    f.device().apply(Action::Hide(B)).unwrap();
+    let target = f.root.join(".content").join(folder(B));
+    fs::rename(state::parked_path(&f.root, B), &target).unwrap();
+    let old = payload(&target);
+    let temp = replacement::temporary(&f.root, B, "install");
+    fs::create_dir(&temp).unwrap();
+    fs::write(temp.join("partial"), b"interrupted copy").unwrap();
+    fs::write(f.root.join(".pi"), b"unreadable").unwrap();
+    resume(&f).unwrap();
+    assert_eq!(payload(&target), old);
+    assert!(!temp.exists());
+    assert!(replacement::pending(&f.root).unwrap().is_empty());
+    assert_eq!(fs::read(f.root.join(".pi")).unwrap(), b"unreadable");
+}
+#[test]
+fn replacement_prepared_with_target_alone_verifies_before_recording_sidecars() {
+    for matching in [false, true] {
+        let (f, _, new) = replacement_snapshot(false, "deleted");
+        let path = f
+            .root
+            .join(".storystudio")
+            .join(format!("replacement-{B}.json"));
+        let mut value: serde_json::Value =
+            serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        value["stage"] = "prepared".into();
+        fs::write(&path, serde_json::to_vec(&value).unwrap()).unwrap();
+        if !matching {
+            corrupt_sound_preserving_length(&state::story_path(&f.root, B));
+        }
+        let before = state::load(&f.root).versions;
+        resume(&f).unwrap();
+        if matching {
+            assert_eq!(
+                state::load(&f.root).versions[&B.to_string()]["payload"],
+                new
+            );
+            assert_eq!(
+                f.device().repatriation_card(B).unwrap().description,
+                "New description"
+            );
+        } else {
+            assert_eq!(state::load(&f.root).versions, before);
+            assert_ne!(
+                f.device().repatriation_card(B).unwrap().description,
+                "New description"
+            );
+        }
+        assert!(replacement::pending(&f.root).unwrap().is_empty());
+    }
+}
+#[cfg(windows)]
+#[test]
+fn replacement_transient_temporary_read_error_does_not_trigger_rollback() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let (f, _, new) = replacement_snapshot(false, "published");
+    let journal = f
+        .root
+        .join(".storystudio")
+        .join(format!("replacement-{B}.json"));
+    let temporary = f.root.join(".storystudio/.replacement-pending-test");
+    fs::rename(&journal, &temporary).unwrap();
+    let before = device_snapshot(&f.root);
+    let locked = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(&temporary)
+        .unwrap();
+    assert_eq!(resume(&f), Err(Error::Io));
+    assert_eq!(payload(&state::story_path(&f.root, B)), new);
+    drop(locked);
+    assert_eq!(device_snapshot(&f.root), before);
+    resume(&f).unwrap();
+}
+
+#[cfg(windows)]
+#[test]
+fn replacement_transient_journal_read_error_does_not_trigger_rollback() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let (f, _, new) = replacement_snapshot(false, "published");
+    let path = f
+        .root
+        .join(".storystudio")
+        .join(format!("replacement-{B}.json"));
+    let locked = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(&path)
+        .unwrap();
+    assert_eq!(resume(&f), Err(Error::Io));
+    assert!(replacement::temporary(&f.root, B, "previous").exists());
+    assert!(quarantines(&f).is_empty());
+    assert_eq!(payload(&state::story_path(&f.root, B)), new);
+    drop(locked);
+    resume(&f).unwrap();
+}
+#[cfg(windows)]
+#[test]
+fn replacement_transient_hash_read_failure_leaves_both_copies_for_later_resume() {
+    use std::os::windows::fs::OpenOptionsExt;
+    for published in [false, true] {
+        let (f, _, new) =
+            replacement_snapshot(false, if published { "published" } else { "prepared" });
+        let at = if published {
+            state::story_path(&f.root, B)
+        } else {
+            replacement::temporary(&f.root, B, "install")
+        };
+        let locked = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(at.join("sf/000/00000000"))
+            .unwrap();
+        assert_eq!(resume(&f), Err(Error::Io));
+        assert!(replacement::temporary(&f.root, B, "previous").exists());
+        assert!(quarantines(&f).is_empty());
+        assert!(at.exists());
+        drop(locked);
+        resume(&f).unwrap();
+        assert_eq!(payload(&state::story_path(&f.root, B)), new);
+    }
+}
+#[test]
+fn replacement_unhashable_tree_is_quarantined_and_previous_restored() {
+    for published in [false, true] {
+        let (f, old, _) =
+            replacement_snapshot(false, if published { "published" } else { "prepared" });
+        let at = if published {
+            state::story_path(&f.root, B)
+        } else {
+            replacement::temporary(&f.root, B, "install")
+        };
+        let outside = f.base.join("outside");
+        fs::create_dir(&outside).unwrap();
+        fs::write(outside.join("keep"), b"untouched").unwrap();
+        let link = at.join("unsafe-child");
+        #[cfg(windows)]
+        {
+            let output = std::process::Command::new("cmd")
+                .args(["/C", "mklink", "/J"])
+                .arg(&link)
+                .arg(&outside)
+                .output()
+                .unwrap();
+            assert!(output.status.success());
+        }
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&outside, &link).unwrap();
+        resume(&f).unwrap();
+        assert_eq!(payload(&state::story_path(&f.root, B)), old);
+        assert!(replacement::pending(&f.root).unwrap().is_empty());
+        assert_eq!(fs::read(outside.join("keep")).unwrap(), b"untouched");
+        let retained = quarantines(&f);
+        assert_eq!(retained.len(), 1);
+        #[cfg(windows)]
+        fs::remove_dir(retained[0].join("unsafe-child")).unwrap();
+        #[cfg(unix)]
+        fs::remove_file(retained[0].join("unsafe-child")).unwrap();
+    }
+}
+#[test]
+fn replacement_without_journal_and_unhashable_target_retains_install_and_exits() {
+    let (f, _, new) = replacement_snapshot(false, "published");
+    let target = state::story_path(&f.root, B);
+    let temp = replacement::temporary(&f.root, B, "install");
+    alias_tree(&target, &temp);
+    fs::remove_file(
+        f.root
+            .join(".storystudio")
+            .join(format!("replacement-{B}.json")),
+    )
+    .unwrap();
+    fs::remove_dir_all(replacement::temporary(&f.root, B, "previous")).unwrap();
+    let outside = f.base.join("outside");
+    fs::create_dir(&outside).unwrap();
+    fs::write(outside.join("keep"), b"untouched").unwrap();
+    let link = target.join("unsafe-child");
+    #[cfg(windows)]
+    {
+        let output = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(&link)
+            .arg(&outside)
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+    }
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&outside, &link).unwrap();
+    // Before: version::full(target) failed on every resume, pending forever.
+    resume(&f).unwrap();
+    assert!(replacement::pending(&f.root).unwrap().is_empty());
+    assert!(!temp.exists());
+    let retained = quarantines(&f);
+    assert_eq!(retained.len(), 1);
+    assert_eq!(payload(&retained[0]), new);
+    assert_eq!(fs::read(outside.join("keep")).unwrap(), b"untouched");
+    #[cfg(windows)]
+    fs::remove_dir(&link).unwrap();
+    #[cfg(unix)]
+    fs::remove_file(&link).unwrap();
+}
+#[test]
+fn replacement_pending_catalogue_cover_keeps_device_cover() {
+    let f = Fixture::new();
+    seed_custom_name(&f);
+    let path = f.root.join(".storystudio").join(format!("{B}.json"));
+    let mut value: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::new_rgb8(2, 2)
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .unwrap();
+    let cover = bytes.into_inner();
+    use base64::Engine;
+    value["card"]["cover_png"] = base64::engine::general_purpose::STANDARD
+        .encode(&cover)
+        .into();
+    fs::write(path, serde_json::to_vec(&value).unwrap()).unwrap();
+    for pending in [false, true] {
+        let card = f.device().replacement_catalogue_card(
+            B,
+            crate::services::storyteller_device::cards::CatalogueCard {
+                card: crate::services::storyteller_device::cards::Card {
+                    title: "Catalogue".into(),
+                    description: "Updated".into(),
+                    age_min: None,
+                    age_max: None,
+                    cover_png: None,
+                },
+                cover_pending: pending,
+            },
+        );
+        assert_eq!(card.cover_png, pending.then(|| cover.clone()));
+    }
+}
+impl Volumes for OnReplacementBarrier {
+    fn mounted_removable(&self) -> Result<Vec<PathBuf>> {
+        Ok(vec![])
+    }
+    fn capacity(&self, root: &Path) -> Result<(u64, u64)> {
+        room().capacity(root)
+    }
+    fn allocation_unit(&self, root: &Path) -> Result<u64> {
+        room().allocation_unit(root)
+    }
+    fn writable(&self, _: &Path) -> Result<bool> {
+        Ok(true)
+    }
+    fn barrier(&self, root: &Path) -> Result<platform::Barrier> {
+        (self.0)(root);
+        Ok(platform::Barrier::Done)
+    }
+}
+#[test]
+fn replacement_cancellation_between_renames_finishes_and_returns_real_outcome() {
+    let f = Fixture::new();
+    let target = state::story_path(&f.root, B);
+    let story = replacement_story(&f);
+    let new = payload(&story.path);
+    let action = replacement_action(story, version::light(&target).unwrap());
+    let Action::Replace { ref cancel, .. } = action else {
+        unreachable!()
+    };
+    let cancel = Arc::clone(cancel);
+    let volume = OnReplacementBarrier(Box::new(move |root| {
+        if replacement::temporary(root, B, "previous").exists()
+            && !root.join(".content").join(folder(B)).exists()
+        {
+            cancel.store(true, Ordering::SeqCst);
+        }
+    }));
+    assert_eq!(
+        f.device()
+            .apply_with_catalogue(action, &volume, Some(&Catalogue)),
+        Ok(Outcome::Complete)
+    );
+    assert_eq!(payload(&target), new);
+    assert!(replacement::pending(&f.root).unwrap().is_empty());
+}
+#[test]
+fn replacement_corrupt_after_publish_rolls_back_even_when_cancelled() {
+    let f = Fixture::new();
+    let target = state::story_path(&f.root, B);
+    let old = payload(&target);
+    let action = replacement_action(replacement_story(&f), version::light(&target).unwrap());
+    let Action::Replace { ref cancel, .. } = action else {
+        unreachable!()
+    };
+    let cancel = Arc::clone(cancel);
+    let once = AtomicBool::new(false);
+    let volume = OnReplacementBarrier(Box::new(move |root| {
+        let target = root.join(".content").join(folder(B));
+        if replacement::temporary(root, B, "previous").exists()
+            && target.exists()
+            && !replacement::temporary(root, B, "install").exists()
+            && !once.swap(true, Ordering::SeqCst)
+        {
+            corrupt_sound_preserving_length(&target);
+            cancel.store(true, Ordering::SeqCst);
+        }
+    }));
+    assert_eq!(
+        f.device()
+            .apply_with_catalogue(action, &volume, Some(&Catalogue)),
+        Err(Error::ReplacementRestored)
+    );
+    assert_eq!(payload(&target), old);
+    assert!(replacement::pending(&f.root).unwrap().is_empty());
+    let paths = quarantines(&f);
+    assert_eq!(paths.len(), 1);
+    assert!(paths[0]
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .starts_with(replacement::OWN_QUARANTINE));
+}
+fn seed_custom_name(f: &Fixture) {
+    let directory = f
+        .root
+        .join(crate::services::storyteller_device::cards::DIRECTORY);
+    fs::create_dir_all(&directory).unwrap();
+    fs::write(directory.join(format!("{B}.json")), serde_json::to_vec(&serde_json::json!({
+        "version":1,"uuid":B,"pending_name":true,
+        "card":{"title":"My own name","description":"Old description","age_min":null,"age_max":null,"cover_png":null}
+    })).unwrap()).unwrap();
+}
+#[test]
+fn replacement_every_checkpoint_then_new_session_recovery_preserves_a_complete_copy() {
+    let mut interruptions = 0;
+    for hidden in [false, true] {
+        for cut in 0..100 {
+            let f = Fixture::new();
+            if hidden {
+                f.device().apply(Action::Hide(B)).unwrap();
+            }
+            seed_custom_name(&f);
+            let list = fs::read(f.root.join(".pi")).unwrap();
+            let initial_state = state::load(&f.root).hidden;
+            let old = payload(&state::story_path(&f.root, B));
+            let expected = version::light(&state::story_path(&f.root, B)).unwrap();
+            let story = replacement_story(&f);
+            let new = payload(&story.path);
+            let mut device = f.device();
+            device.fail_at = Some(cut);
+            let result = device.apply_with_catalogue(
+                replacement_action(story, expected),
+                &room(),
+                Some(&Catalogue),
+            );
+            if result.is_err() {
+                assert!(
+                    matches!(result, Err(Error::Interrupted | Error::BackupFailed)),
+                    "hidden={hidden}, cut={cut}: {result:?}"
+                );
+                interruptions += 1;
+            }
+            if !replacement::pending(&f.root).unwrap().is_empty() {
+                let inv = inspect(&f.root, &room(), Some(&Catalogue)).unwrap();
+                assert_eq!(inv.playlist_state, PlaylistState::ReplacementPending);
+                assert!(!inv.stories.iter().any(|s| install_temporary(&s.folder)));
+                assert_eq!(
+                    f.device().apply(Action::RepairPlaylist),
+                    Err(Error::ReplacementPending)
+                );
+                assert_eq!(f.device().repair_preview(), Err(Error::ReplacementPending));
+                assert_eq!(
+                    f.device()
+                        .apply(Action::DeleteOrphan(format!(".story-studio-previous-{B}"))),
+                    Err(Error::ReplacementPending)
+                );
+            }
+            resume(&f).unwrap();
+            resume(&f).unwrap(); // replay after success
+            assert!(
+                replacement::pending(&f.root).unwrap().is_empty(),
+                "hidden={hidden}, cut={cut}"
+            );
+            let target = state::story_path(&f.root, B);
+            assert!(read::complete(&target, 6), "hidden={hidden}, cut={cut}");
+            let actual = payload(&target);
+            assert!(actual == old || actual == new, "hidden={hidden}, cut={cut}");
+            assert_eq!(fs::read(f.root.join(".pi")).unwrap(), list);
+            assert!(state::load(&f.root).hidden == initial_state);
+            let card = f.device().repatriation_card(B).unwrap();
+            assert_eq!(card.title, "My own name");
+            if actual == new {
+                assert_eq!(card.description, "New description");
+                let state = state::load(&f.root);
+                let v: version::Version =
+                    serde_json::from_value(state.versions[&B.to_string()].clone()).unwrap();
+                assert_eq!(v.payload, new);
+                assert_eq!(v.input.as_deref(), Some("new-input"));
+                assert!(state.sent.contains_key(&B.to_string()));
+            }
+            if result.is_ok() {
+                break;
+            }
+        }
+    }
+    assert!(interruptions > 30);
+}
+
+#[test]
+fn replacement_refusals_do_not_write_payload_or_backup() {
+    for refusal in ["space", "barrier", "changed", "missing", "official"] {
+        let f = Fixture::new();
+        let story = replacement_story(&f);
+        let mut expected = version::light(&state::story_path(&f.root, B)).unwrap();
+        let mut volume = room();
+        let mut story = story;
+        let error = match refusal {
+            "space" => {
+                volume.free = 0;
+                Error::NoSpace { missing_bytes: 0 }
+            }
+            "barrier" => {
+                volume.barrier = platform::Barrier::Unavailable;
+                Error::BarrierUnavailable
+            }
+            "changed" => {
+                expected = "stale".into();
+                Error::Changed
+            }
+            "missing" => {
+                fs::remove_dir_all(state::story_path(&f.root, B)).unwrap();
+                Error::MissingStory
+            }
+            _ => {
+                story.uuid = A;
+                Error::OfficialStory
+            }
+        };
+        let result = f.device().apply_with_catalogue(
+            replacement_action(story, expected),
+            &volume,
+            Some(&Catalogue),
+        );
+        if refusal == "space" {
+            assert!(matches!(result, Err(Error::NoSpace { missing_bytes }) if missing_bytes > 0));
+        } else {
+            assert_eq!(result, Err(error), "{refusal}");
+        }
+        assert!(f.backups().is_empty(), "{refusal}");
+        assert!(replacement::pending(&f.root).unwrap().is_empty());
+    }
+    let f = Fixture::new();
+    let mut volume = room();
+    volume.barrier = platform::Barrier::Unavailable;
+    let story = staged(&f, C);
+    f.device()
+        .apply_with_catalogue(action(story, None), &volume, Some(&Catalogue))
+        .unwrap();
+}
+
+/// A durable on-device snapshot at a protocol boundary. No process memory or
+/// local catalogue is available to recovery (as on a different computer).
+fn replacement_snapshot(hidden: bool, phase: &str) -> (Fixture, String, String) {
+    let f = Fixture::new();
+    if hidden {
+        f.device().apply(Action::Hide(B)).unwrap();
+    }
+    seed_custom_name(&f);
+    let target = state::story_path(&f.root, B);
+    let old = payload(&target);
+    let story = replacement_story(&f);
+    let mut version = version::full(&story.path).unwrap();
+    version.input = story.input;
+    let new = version.payload.clone();
+    let temp = replacement::temporary(&f.root, B, "install");
+    let previous = replacement::temporary(&f.root, B, "previous");
+    fs::rename(story.path, &temp).unwrap();
+    fs::rename(&target, &previous).unwrap();
+    if matches!(phase, "published" | "deleted") {
+        fs::rename(&temp, &target).unwrap();
+    }
+    if phase == "deleted" {
+        fs::remove_dir_all(&previous).unwrap();
+    }
+    if phase == "bad-install" {
+        corrupt_sound_preserving_length(&temp);
+    }
+    if phase == "incomplete-install" {
+        fs::remove_file(temp.join("ni")).unwrap();
+    }
+    let journal = f
+        .root
+        .join(crate::services::storyteller_device::cards::DIRECTORY)
+        .join(format!("replacement-{B}.json"));
+    fs::write(journal, serde_json::to_vec(&serde_json::json!({
+        "format":1, "uuid":B, "version":version, "stage":if matches!(phase,"published"|"deleted") {"published"} else {"prepared"},
+        "parked":hidden, "card":{"title":"New title","description":"New description","age_min":4,"age_max":8,"cover_png":null}
+    })).unwrap()).unwrap();
+    (f, old, new)
+}
+#[test]
+fn replacement_resume_every_checkpoint_can_itself_be_interrupted_and_replayed() {
+    let mut interruptions = 0;
+    for hidden in [false, true] {
+        for phase in [
+            "prepared",
+            "published",
+            "deleted",
+            "bad-install",
+            "incomplete-install",
+        ] {
+            for cut in 0..60 {
+                let (f, old, new) = replacement_snapshot(hidden, phase);
+                let mut device = f.device();
+                device.fail_at = Some(cut);
+                let result = device.apply_with_catalogue(
+                    Action::ResumeReplacement,
+                    &room(),
+                    Some(&Catalogue),
+                );
+                if result.is_err() {
+                    assert!(
+                        matches!(result, Err(Error::Interrupted | Error::BackupFailed)),
+                        "{hidden}/{phase}/{cut}: {result:?}"
+                    );
+                    interruptions += 1;
+                }
+                resume(&f).unwrap();
+                let target = state::story_path(&f.root, B);
+                assert!(read::complete(&target, 6), "{hidden}/{phase}/{cut}");
+                assert_eq!(
+                    payload(&target),
+                    if phase.ends_with("install") {
+                        old
+                    } else {
+                        new.clone()
+                    },
+                    "{hidden}/{phase}/{cut}"
+                );
+                assert_eq!(
+                    read::playlist(&f.root).unwrap(),
+                    if hidden { vec![A] } else { vec![A, B] }
+                );
+                assert_eq!(
+                    read::hidden(&f.root).unwrap(),
+                    if hidden { vec![B] } else { vec![] }
+                );
+                assert!(replacement::pending(&f.root).unwrap().is_empty());
+                if !phase.ends_with("install") {
+                    let state = state::load(&f.root);
+                    assert_eq!(state.versions[&B.to_string()]["payload"], new);
+                    assert_eq!(
+                        f.device().repatriation_card(B).unwrap().description,
+                        "New description"
+                    );
+                }
+                if result.is_ok() {
+                    break;
+                }
+            }
+        }
+    }
+    assert!(interruptions > 50);
+}
+#[test]
+fn replacement_untrusted_journal_restores_old_and_quarantines_unverified_copies() {
+    for invalid in [false, true] {
+        for published in [false, true] {
+            let (f, old, _) =
+                replacement_snapshot(false, if published { "published" } else { "prepared" });
+            let journal = f
+                .root
+                .join(crate::services::storyteller_device::cards::DIRECTORY)
+                .join(format!("replacement-{B}.json"));
+            if invalid {
+                fs::write(&journal, b"broken").unwrap();
+            } else {
+                fs::remove_file(&journal).unwrap();
+            }
+            let previous = replacement::temporary(&f.root, B, "previous");
+            let temp = replacement::temporary(&f.root, B, "install");
+            resume(&f).unwrap();
+            let target = state::story_path(&f.root, B);
+            assert_eq!(payload(&target), old);
+            assert!(!previous.exists());
+            assert!(!temp.exists());
+            assert!(!journal.exists());
+            assert!(replacement::pending(&f.root).unwrap().is_empty());
+            assert!(!quarantines(&f).is_empty());
+        }
+    }
+}
+#[test]
+fn replacement_published_but_corrupt_restores_previous_and_quarantines_new() {
+    let (f, old, _) = replacement_snapshot(false, "published");
+    corrupt_sound_preserving_length(&state::story_path(&f.root, B));
+    resume(&f).unwrap();
+    assert_eq!(payload(&state::story_path(&f.root, B)), old);
+    assert!(replacement::pending(&f.root).unwrap().is_empty());
+    assert_eq!(quarantines(&f).len(), 1);
+}
+fn corrupt_sound_preserving_length(story: &Path) {
+    let before = version::light(story).unwrap();
+    let sound = story.join("sf/000/00000000");
+    let mut bytes = fs::read(&sound).unwrap();
+    bytes[0] ^= 1;
+    fs::write(sound, bytes).unwrap();
+    assert_eq!(
+        version::light(story).unwrap(),
+        before,
+        "only a full payload read can detect this corruption"
+    );
+}
+#[test]
+fn replacement_recovery_handles_partially_deleted_previous_and_rollback_install() {
+    let (f, _, new) = replacement_snapshot(false, "published");
+    // Unplug during recursive previous cleanup, after an individual unlink.
+    fs::remove_file(replacement::temporary(&f.root, B, "previous").join("ni")).unwrap();
+    resume(&f).unwrap();
+    assert_eq!(payload(&state::story_path(&f.root, B)), new);
+    assert!(replacement::pending(&f.root).unwrap().is_empty());
+
+    let (f, old, _) = replacement_snapshot(true, "bad-install");
+    let journal_path = f
+        .root
+        .join(".storystudio")
+        .join(format!("replacement-{B}.json"));
+    let mut journal: serde_json::Value =
+        serde_json::from_slice(&fs::read(&journal_path).unwrap()).unwrap();
+    journal["stage"] = serde_json::json!("rollback");
+    fs::write(journal_path, serde_json::to_vec(&journal).unwrap()).unwrap();
+    fs::rename(
+        replacement::temporary(&f.root, B, "previous"),
+        state::parked_path(&f.root, B),
+    )
+    .unwrap();
+    fs::remove_file(replacement::temporary(&f.root, B, "install").join("ni")).unwrap();
+    resume(&f).unwrap();
+    assert_eq!(payload(&state::story_path(&f.root, B)), old);
+    assert_eq!(read::hidden(&f.root).unwrap(), vec![B]);
+    assert!(replacement::pending(&f.root).unwrap().is_empty());
+}
+
+struct BarrierFailure {
+    at: usize,
+    calls: std::cell::Cell<usize>,
+}
+impl Volumes for BarrierFailure {
+    fn mounted_removable(&self) -> Result<Vec<PathBuf>> {
+        Ok(vec![])
+    }
+    fn capacity(&self, root: &Path) -> Result<(u64, u64)> {
+        room().capacity(root)
+    }
+    fn allocation_unit(&self, root: &Path) -> Result<u64> {
+        room().allocation_unit(root)
+    }
+    fn writable(&self, _: &Path) -> Result<bool> {
+        Ok(true)
+    }
+    fn barrier(&self, _: &Path) -> Result<platform::Barrier> {
+        let call = self.calls.get();
+        self.calls.set(call + 1);
+        if call == self.at {
+            Err(Error::Io)
+        } else {
+            Ok(platform::Barrier::Done)
+        }
+    }
+}
+#[test]
+fn replacement_barrier_failures_after_rename_and_during_resume_keep_a_complete_copy() {
+    for recovering in [false, true] {
+        for at in 0..15 {
+            let (f, old, new, action) = if recovering {
+                let (f, old, new) = replacement_snapshot(false, "prepared");
+                (f, old, new, Action::ResumeReplacement)
+            } else {
+                let f = Fixture::new();
+                let expected = version::light(&state::story_path(&f.root, B)).unwrap();
+                let old = payload(&state::story_path(&f.root, B));
+                let story = replacement_story(&f);
+                let new = payload(&story.path);
+                (f, old, new, replacement_action(story, expected))
+            };
+            let result = f.device().apply_with_catalogue(
+                action,
+                &BarrierFailure {
+                    at,
+                    calls: std::cell::Cell::new(0),
+                },
+                Some(&Catalogue),
+            );
+            if result.is_err() {
+                assert_eq!(result, Err(Error::Io), "{recovering}/{at}");
+            }
+            resume(&f).unwrap();
+            let target = state::story_path(&f.root, B);
+            assert!(read::complete(&target, 6));
+            let actual = payload(&target);
+            assert!(actual == old || actual == new, "{recovering}/{at}");
+        }
+    }
+}
+#[test]
+fn replacement_cancelled_during_copy_keeps_old_and_cleans_install_immediately() {
+    let f = Fixture::new();
+    let expected = version::light(&state::story_path(&f.root, B)).unwrap();
+    let old = payload(&state::story_path(&f.root, B));
+    let story = replacement_story(&f);
+    let mut device = f.device();
+    device.after_install_chunk = Some(|cancel| cancel.store(true, Ordering::SeqCst));
+    assert_eq!(
+        device.apply_with_catalogue(
+            replacement_action(story, expected),
+            &room(),
+            Some(&Catalogue)
+        ),
+        Err(Error::Cancelled)
+    );
+    assert_eq!(payload(&state::story_path(&f.root, B)), old);
+    assert!(!replacement::temporary(&f.root, B, "install").exists());
+    resume(&f).unwrap();
+    assert!(replacement::pending(&f.root).unwrap().is_empty());
+    assert_eq!(payload(&state::story_path(&f.root, B)), old);
+}
+#[test]
+fn replacement_rechecks_confirmation_and_playlist_after_the_copy_before_any_rename() {
+    for changed in ["payload", "playlist", "metadata"] {
+        let f = Fixture::new();
+        let expected = version::light(&state::story_path(&f.root, B)).unwrap();
+        let mirror = f.device().mirror(&[(B, None)]).unwrap();
+        assert_eq!(
+            mirror[0].expected_payload.as_deref(),
+            Some(expected.as_str())
+        );
+        f.device()
+            .preflight_replace(Some(B), &expected, 0, &room())
+            .unwrap();
+        assert_eq!(
+            f.device().preflight_replace(Some(B), "stale", 0, &room()),
+            Err(Error::Changed)
+        );
+        assert_eq!(
+            f.device().preflight_replace(Some(C), &expected, 0, &room()),
+            Err(Error::MissingStory)
+        );
+        let story = replacement_story(&f);
+        let root = f.root.clone();
+        let mut action = replacement_action(story, expected);
+        if let Action::Replace {
+            ref mut progress, ..
+        } = action
+        {
+            let once = AtomicBool::new(false);
+            *progress = Some(Box::new(move |event| {
+                if matches!(event, CopyEvent::Copied { .. }) && !once.swap(true, Ordering::SeqCst) {
+                    match changed {
+                        "payload" => {
+                            fs::write(root.join(".content").join(folder(B)).join("li"), [1; 16])
+                                .unwrap()
+                        }
+                        "playlist" => fs::write(
+                            root.join(".pi"),
+                            [B.as_bytes().as_slice(), A.as_bytes().as_slice()].concat(),
+                        )
+                        .unwrap(),
+                        _ => {
+                            let mut bytes = fs::read(root.join(".md")).unwrap();
+                            bytes[26..40].copy_from_slice(b"00000000000043");
+                            fs::write(root.join(".md"), bytes).unwrap();
+                        }
+                    }
+                }
+            }));
+        }
+        assert_eq!(
+            f.device()
+                .apply_with_catalogue(action, &room(), Some(&Catalogue)),
+            Err(Error::Changed),
+            "{changed}"
+        );
+        assert!(f.root.join(".content").join(folder(B)).exists());
+        assert!(!replacement::temporary(&f.root, B, "previous").exists());
+        assert!(!f
+            .root
+            .join(".storystudio")
+            .join(format!("replacement-{B}.json"))
+            .exists());
+        resume(&f).unwrap();
+    }
+}
+#[test]
+fn simple_install_residue_without_an_old_copy_keeps_its_orphan_delete_route() {
+    let f = Fixture::new();
+    let temp = replacement::temporary(&f.root, C, "install");
+    fs::create_dir(&temp).unwrap();
+    fs::write(temp.join("partial"), b"incomplete simple send").unwrap();
+    assert!(replacement::pending(&f.root).unwrap().is_empty());
+    let inventory = inspect(&f.root, &room(), Some(&Catalogue)).unwrap();
+    assert!(!inventory.replacement_pending);
+    assert!(inventory
+        .stories
+        .iter()
+        .any(|s| s.folder == format!(".story-studio-install-{C}")));
+    f.device()
+        .apply(Action::DeleteOrphan(format!(".story-studio-install-{C}")))
+        .unwrap();
+    assert!(!temp.exists());
+}
+#[test]
+fn replacement_preserves_hidden_and_visible_stories_on_v1_v2_and_both_v3_formats() {
+    for metadata_version in 1u16..=7 {
+        for hidden in [false, true] {
+            let f = Fixture::new();
+            if metadata_version <= 5 {
+                let (mut md, _) = super::v2_md_with_key();
+                md[..2].copy_from_slice(&metadata_version.to_le_bytes());
+                fs::write(f.root.join(".md"), md).unwrap();
+                for id in [A, B] {
+                    fs::write(f.root.join(".content").join(folder(id)).join("bt"), [0; 16])
+                        .unwrap();
+                }
+            } else if metadata_version == 7 {
+                let mut md = fs::read(f.root.join(".md")).unwrap();
+                md[..2].copy_from_slice(&7u16.to_le_bytes());
+                md.resize(128, 0);
+                fs::write(f.root.join(".md"), md).unwrap();
+            }
+            if hidden {
+                f.device().apply(Action::Hide(B)).unwrap();
+            }
+            let expected = version::light(&state::story_path(&f.root, B)).unwrap();
+            let story = replacement_story(&f);
+            let new = payload(&story.path);
+            f.device()
+                .apply_with_catalogue(
+                    replacement_action(story, expected),
+                    &room(),
+                    Some(&Catalogue),
+                )
+                .unwrap();
+            let target = state::story_path(&f.root, B);
+            assert!(
+                read::complete(&target, metadata_version),
+                "{metadata_version}/{hidden}"
+            );
+            assert_eq!(payload(&target), new);
+            assert_eq!(
+                read::hidden(&f.root).unwrap(),
+                if hidden { vec![B] } else { vec![] }
+            );
+            assert_eq!(
+                read::playlist(&f.root).unwrap(),
+                if hidden { vec![A] } else { vec![A, B] }
+            );
+            assert_eq!(
+                state::load(&f.root).versions[&B.to_string()]["payload"],
+                new
+            );
+        }
+    }
+}
+#[test]
+fn replacement_preserves_a_custom_name_after_pending_name_was_acknowledged() {
+    let f = Fixture::new();
+    f.device()
+        .name_card(B, &EmptyCards, "My synchronized name".into())
+        .unwrap();
+    let record: serde_json::Value = serde_json::from_slice(
+        &fs::read(f.root.join(".storystudio").join(format!("{B}.json"))).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(record["pending_name"], false);
+    let expected = version::light(&state::story_path(&f.root, B)).unwrap();
+    let story = replacement_story(&f);
+    f.device()
+        .apply_with_catalogue(
+            replacement_action(story, expected),
+            &room(),
+            Some(&Catalogue),
+        )
+        .unwrap();
+    let card = f.device().repatriation_card(B).unwrap();
+    assert_eq!(card.title, "My synchronized name");
+    assert_eq!(card.description, "New description");
+    assert_eq!(
+        state::load(&f.root).custom_names[&B.to_string()],
+        "My synchronized name"
+    );
 }
 #[test]
 fn install_in_middle_and_duplicate_is_a_prewrite_refusal() {
@@ -2203,13 +3876,17 @@ fn device_card_quiet_resolution_preserves_degraded_sync_behaviour_without_writes
             );
         }
         let expected_quiet = match case {
-            Case::Future | Case::ReadOnly | Case::ReadOnlyWithoutSidecar => {
+            Case::Future | Case::ReadOnlyWithoutSidecar => {
                 Resolution::Known(card("Catalogue name", "Catalogue description"))
+            }
+            // Read-only Lunii: a local rename cannot be written, so the
+            // title shown is the one the Lunii carries.
+            Case::ReadOnly | Case::SaveNameError => {
+                Resolution::Known(card("Device name", "Catalogue description"))
             }
             Case::InvalidCatalogue | Case::CatalogueError => {
                 Resolution::Known(card("Device name", "Device description"))
             }
-            Case::SaveNameError => Resolution::Known(card("Device name", "Catalogue description")),
             Case::FutureWithoutCatalogue
             | Case::InvalidCatalogueWithoutSidecar
             | Case::Missing
@@ -2367,4 +4044,788 @@ fn final_barrier_failure_downgrades_every_success_but_keeps_warnings() {
     ] {
         assert_eq!(not_durable(outcome, install, restore), expected);
     }
+}
+
+fn v2_encrypt(f: &Fixture, source: &Path) -> crate::services::storyteller::cipher::EncryptedStory {
+    let output = f.base.join(format!("encrypted-v2-{}", Uuid::new_v4()));
+    fs::create_dir(&output).unwrap();
+    crate::services::storyteller::cipher::DeviceCipher::for_writing(&f.root)
+        .unwrap()
+        .encrypt_story(
+            &crate::services::storyteller::PlainStory {
+                input: None,
+                notices: Vec::new(),
+                path: source.to_owned(),
+                total_bytes: 0,
+                uuid: C,
+            },
+            &output,
+            &AtomicBool::new(false),
+        )
+        .unwrap()
+}
+
+#[test]
+fn installed_versions_and_read_only_mirror_v1_v2_v3() {
+    use sha2::{Digest, Sha256};
+    fn snapshot(root: &Path) -> Vec<(PathBuf, Vec<u8>, std::time::SystemTime)> {
+        fn walk(root: &Path, at: &Path, out: &mut Vec<(PathBuf, Vec<u8>, std::time::SystemTime)>) {
+            for entry in fs::read_dir(at).unwrap() {
+                let path = entry.unwrap().path();
+                let meta = fs::metadata(&path).unwrap();
+                out.push((
+                    path.strip_prefix(root).unwrap().to_owned(),
+                    if meta.is_file() {
+                        fs::read(&path).unwrap()
+                    } else {
+                        Vec::new()
+                    },
+                    meta.modified().unwrap(),
+                ));
+                if meta.is_dir() {
+                    walk(root, &path, out);
+                }
+            }
+        }
+        let mut out = Vec::new();
+        walk(root, root, &mut out);
+        out.sort();
+        out
+    }
+    for metadata_version in [1u16, 5, 6] {
+        let f = Fixture::new();
+        let mut story = if metadata_version <= 5 {
+            let (mut md, _) = super::v2_md_with_key();
+            md[..2].copy_from_slice(&metadata_version.to_le_bytes());
+            fs::write(f.root.join(".md"), md).unwrap();
+            f.story(C);
+            let source = f.base.join("plain-version");
+            fs::rename(f.root.join(".content").join(folder(C)), &source).unwrap();
+            v2_encrypt(&f, &source)
+        } else {
+            staged(&f, C)
+        };
+        story.input = Some("saved-project-input".into());
+        let receipt = Arc::clone(&story.installed_version);
+        let device = f.device();
+        device
+            .apply_with_catalogue(action(story, None), &room(), Some(&Catalogue))
+            .unwrap();
+        let written = receipt.lock().unwrap().take().unwrap();
+        assert_eq!(written.input.as_deref(), Some("saved-project-input"));
+        let installed = f.root.join(".content").join(folder(C));
+        // Independently construct the full identity from the bytes that arrived.
+        let mut files: Vec<_> = snapshot(&installed)
+            .into_iter()
+            .filter(|(p, _, _)| installed.join(p).is_file())
+            .map(|(p, bytes, _)| {
+                (
+                    p.to_string_lossy().replace('\\', "/"),
+                    bytes.len() as u64,
+                    format!("{:x}", Sha256::digest(&bytes)),
+                )
+            })
+            .collect();
+        files.sort();
+        assert_eq!(
+            written.payload,
+            format!("{:x}", Sha256::digest(serde_json::to_vec(&files).unwrap()))
+        );
+        assert_eq!(written.format, 1);
+        assert_eq!(written.signature.len(), 64);
+        device.mark_sent_version(C, Some(written.clone())).unwrap();
+        let saved = state::load(&f.root);
+        assert!(saved.sent.contains_key(&C.to_string()));
+        assert_eq!(
+            serde_json::from_value::<version::Version>(saved.versions[&C.to_string()].clone())
+                .unwrap(),
+            written
+        );
+        let queries = vec![
+            (C, Some("saved-project-input".into())),
+            (C, Some("changed-project-input".into())),
+            (C, None),
+            (B, Some("input".into())),
+            (Uuid::from_u128(42), None),
+        ];
+        let before = snapshot(&f.root);
+        let states: Vec<_> = device
+            .mirror(&queries)
+            .unwrap()
+            .iter()
+            .map(|s| s.state)
+            .collect();
+        assert_eq!(
+            states,
+            ["current", "outdated", "unknown", "unknown", "absent"]
+        );
+        assert_eq!(
+            snapshot(&f.root),
+            before,
+            "mirror wrote files or directory entries"
+        );
+        // A leftover folder without its UUID in the playlist is not current.
+        f.list(&[A, B]);
+        assert_eq!(device.mirror(&queries[..1]).unwrap()[0].state, "unknown");
+        f.list(&[A, B, C]);
+        let index = installed.join("ri");
+        let original = fs::read(&index).unwrap();
+        let mut changed = original.clone();
+        changed[0] ^= 1;
+        fs::write(&index, changed).unwrap();
+        assert_eq!(device.mirror(&queries[..1]).unwrap()[0].state, "unknown");
+        fs::write(&index, original).unwrap();
+        let sound = installed.join("sf/000/00000000");
+        let original = fs::read(&sound).unwrap();
+        fs::write(&sound, [original.as_slice(), b"extra"].concat()).unwrap();
+        assert_eq!(device.mirror(&queries[..1]).unwrap()[0].state, "unknown");
+        fs::write(&sound, original).unwrap();
+        device
+            .apply_with_catalogue(Action::Hide(C), &room(), Some(&Catalogue))
+            .unwrap();
+        assert_eq!(device.mirror(&queries[..1]).unwrap()[0].state, "current");
+        let mut old = state::load(&f.root);
+        old.versions.insert(
+            C.to_string(),
+            serde_json::json!({"format":99,"future":"opaque"}),
+        );
+        state::save(&f.root, &old).unwrap();
+        assert_eq!(device.mirror(&queries[..1]).unwrap()[0].state, "unknown");
+        old.versions.clear();
+        state::save(&f.root, &old).unwrap();
+        assert_eq!(device.mirror(&queries[..1]).unwrap()[0].state, "unknown");
+        let before = snapshot(&f.root);
+        device.mirror(&queries).unwrap();
+        assert_eq!(snapshot(&f.root), before);
+    }
+}
+
+#[test]
+fn lunii_v2_install_seals_bt_with_the_device_key() {
+    use crate::support::xxtea;
+    let f = Fixture::new();
+    let (md, key) = super::v2_md_with_key();
+    fs::write(f.root.join(".md"), &md).unwrap();
+    f.story(C);
+    let source = f.base.join("plain-v2");
+    fs::rename(f.root.join(".content").join(folder(C)), &source).unwrap();
+
+    let story = v2_encrypt(&f, &source);
+    let ri = fs::read(story.path.join("ri")).unwrap();
+    let bt = fs::read(story.path.join("bt")).unwrap();
+    // Exact index length (no 16-byte padding), common key, bt sealed by the device key.
+    assert_eq!(ri.len(), 12);
+    assert_eq!(
+        xxtea::decipher_prefix(&ri, &xxtea::common_key()),
+        fs::read(source.join("ri")).unwrap()[..12]
+    );
+    assert_eq!(bt.len(), 12);
+    assert_ne!(bt, ri);
+    assert_eq!(xxtea::decipher_prefix(&bt, &key), ri);
+
+    f.device()
+        .apply_with_catalogue(action(story, None), &room(), Some(&Catalogue))
+        .unwrap();
+    assert_eq!(read::playlist(&f.root).unwrap(), vec![A, B, C]);
+    let installed = f.root.join(".content").join(folder(C));
+    assert_eq!(fs::read(installed.join("bt")).unwrap(), bt);
+    assert!(read::complete(&installed, 3));
+    // The .md is never written.
+    assert_eq!(fs::read(f.root.join(".md")).unwrap(), md);
+}
+
+#[test]
+fn lunii_v2_story_staged_for_another_device_is_not_installed() {
+    let f = Fixture::new();
+    let (md, _) = super::v2_md_with_key();
+    fs::write(f.root.join(".md"), &md).unwrap();
+    f.story(C);
+    let source = f.base.join("plain-v2");
+    fs::rename(f.root.join(".content").join(folder(C)), &source).unwrap();
+    let story = v2_encrypt(&f, &source);
+    let mut other = md.clone();
+    other[0x1FF] ^= 1;
+    fs::write(f.root.join(".md"), other).unwrap();
+    assert!(!story.matches_device(&f.root));
+    assert!(f
+        .device()
+        .apply_with_catalogue(action(story, None), &room(), Some(&Catalogue))
+        .is_err());
+    assert_eq!(read::playlist(&f.root).unwrap(), vec![A, B]);
+}
+
+#[test]
+fn lunii_v2_truncated_bt_after_copy_never_enters_playlist() {
+    for truncate in [0, 7, 11] {
+        let f = Fixture::new();
+        let (md, _) = super::v2_md_with_key();
+        fs::write(f.root.join(".md"), md).unwrap();
+        f.story(C);
+        let source = f.base.join("plain-v2");
+        fs::rename(f.root.join(".content").join(folder(C)), &source).unwrap();
+        let story = v2_encrypt(&f, &source);
+        let mut d = f.device();
+        // Same hook as the existing post-copy completeness regression.
+        d.after_install_rename = Some(match truncate {
+            0 => |path, _| fs::write(path.join("bt"), []).unwrap(),
+            7 => |path, _| fs::write(path.join("bt"), [0; 7]).unwrap(),
+            _ => |path, _| fs::write(path.join("bt"), [0; 11]).unwrap(),
+        });
+        assert_eq!(
+            d.apply_with_catalogue(action(story, None), &room(), Some(&Catalogue)),
+            Err(Error::IncompleteStory)
+        );
+        assert_eq!(read::playlist(&f.root).unwrap(), vec![A, B]);
+        assert!(!f.root.join(".content").join(folder(C)).exists());
+    }
+}
+
+#[test]
+fn lunii_v2_bt_length_tracks_ri_and_requires_eight_bytes() {
+    let f = Fixture::new();
+    let path = f.root.join(".content").join(folder(B));
+    for ri_len in [0usize, 4, 7, 8, 12, 60, 72] {
+        fs::write(path.join("ri"), vec![0; ri_len]).unwrap();
+        for bt_len in [0, 7, 8, 11, 12, 32, 60, 64, 72] {
+            fs::write(path.join("bt"), vec![0; bt_len]).unwrap();
+            assert_eq!(
+                read::complete(&path, 3),
+                ri_len >= 8 && bt_len == ri_len.min(64),
+                "ri={ri_len}, bt={bt_len}"
+            );
+        }
+    }
+}
+
+#[test]
+fn lunii_v2_story_without_image_is_refused() {
+    let f = Fixture::new();
+    let (md, _) = super::v2_md_with_key();
+    fs::write(f.root.join(".md"), md).unwrap();
+    f.story(C);
+    let source = f.base.join("plain-v2");
+    fs::rename(f.root.join(".content").join(folder(C)), &source).unwrap();
+    // No image anywhere: header count 0 and no node references one.
+    let mut ni = fs::read(source.join("ni")).unwrap();
+    ni[16..20].copy_from_slice(&0u32.to_le_bytes());
+    ni[512..516].copy_from_slice(&(-1i32).to_le_bytes());
+    fs::write(source.join("ni"), ni).unwrap();
+    fs::write(source.join("ri"), []).unwrap();
+    let output = f.base.join("encrypted-no-image");
+    fs::create_dir(&output).unwrap();
+    let result = crate::services::storyteller::cipher::DeviceCipher::for_writing(&f.root)
+        .unwrap()
+        .encrypt_story(
+            &crate::services::storyteller::PlainStory {
+                input: None,
+                notices: Vec::new(),
+                path: source,
+                total_bytes: 0,
+                uuid: C,
+            },
+            &output,
+            &AtomicBool::new(false),
+        );
+    assert_eq!(
+        crate::services::storyteller::send::safe_reason(result.unwrap_err()).code,
+        crate::support::user_message::codes::STORYTELLER_V2_IMAGE_REQUIRED
+    );
+    assert_eq!(fs::read_dir(&output).unwrap().count(), 0);
+}
+
+#[test]
+fn missing_input_still_installs_records_unknown_and_removal_cleans_version() {
+    for hidden in [false, true] {
+        let f = Fixture::new();
+        let story = staged(&f, C);
+        assert!(story.input.is_none());
+        let receipt = Arc::clone(&story.installed_version);
+        let device = f.device();
+        device
+            .apply_with_catalogue(action(story, None), &room(), Some(&Catalogue))
+            .unwrap();
+        let written = receipt.lock().unwrap().take().unwrap();
+        assert!(written.input.is_none());
+        device.mark_sent_version(C, Some(written)).unwrap();
+        assert_eq!(
+            device.mirror(&[(C, Some("local-input".into()))]).unwrap()[0].state,
+            "unknown"
+        );
+        let response = serde_json::to_value(device.mirror(&[(C, None)]).unwrap()).unwrap();
+        assert_eq!(
+            response,
+            serde_json::json!([{"uuid":C,"state":"unknown","expectedPayload":version::light(&state::story_path(&f.root,C)).unwrap()}])
+        );
+        if hidden {
+            device
+                .apply_with_catalogue(Action::Hide(C), &room(), Some(&Catalogue))
+                .unwrap();
+        }
+        device
+            .apply_with_catalogue(Action::Remove(C), &room(), Some(&Catalogue))
+            .unwrap();
+        let saved = state::load(&f.root);
+        assert!(!saved.versions.contains_key(&C.to_string()));
+        assert!(!saved.sent.contains_key(&C.to_string()));
+    }
+}
+
+#[test]
+fn full_device_version_memory_remains_below_one_mebibyte() {
+    let version = version::Version {
+        format: 1,
+        input: Some("a".repeat(64)),
+        payload: "b".repeat(64),
+        signature: "c".repeat(64),
+    };
+    let mut memory = state::State::default();
+    // Conservative inventory: 1,000 separate packs, each with a sent timestamp.
+    for n in 1..=1000 {
+        let id = Uuid::from_u128(n).to_string();
+        memory
+            .versions
+            .insert(id.clone(), serde_json::to_value(&version).unwrap());
+        memory.sent.insert(id, u64::MAX);
+    }
+    let f = Fixture::new();
+    state::save(&f.root, &memory).unwrap();
+    let size = fs::metadata(
+        f.root
+            .join(crate::services::storyteller_device::cards::DIRECTORY)
+            .join("device.json"),
+    )
+    .unwrap()
+    .len();
+    assert!(size < 1024 * 1024, "device.json: {size}");
+    assert_eq!(state::load(&f.root).versions.len(), 1000);
+}
+
+#[test]
+fn repair_drops_versions_for_disappearing_uuids() {
+    let f = Fixture::new();
+    let mut memory = state::load(&f.root);
+    for id in [A, B] {
+        memory
+            .versions
+            .insert(id.to_string(), serde_json::json!({"format":99}));
+    }
+    state::save(&f.root, &memory).unwrap();
+    // Both UUIDs have disappeared from the damaged playlist, their folders survive.
+    let mut bytes = Uuid::nil().as_bytes().to_vec();
+    bytes.push(42);
+    fs::write(f.root.join(".pi"), bytes).unwrap();
+    f.device().apply(Action::RepairPlaylist).unwrap();
+    assert!(state::load(&f.root).versions.is_empty());
+}
+#[test]
+fn replacement_resume_with_invalid_playlist_finishes_with_warning_and_allows_repair() {
+    let (f, _, new) = replacement_snapshot(false, "published");
+    let journal = f
+        .root
+        .join(".storystudio")
+        .join(format!("replacement-{B}.json"));
+    // Damaged from outside during the window: a nil entry is invalid content, not IO.
+    let mut pi = fs::read(f.root.join(".pi")).unwrap();
+    pi.extend_from_slice(&[0; 16]);
+    fs::write(f.root.join(".pi"), &pi).unwrap();
+    assert_eq!(read::playlist(&f.root), Err(Error::InvalidPlaylist));
+    let before = state::load(&f.root).versions;
+    assert_eq!(resume(&f), Ok(Outcome::StateWarning));
+    assert_eq!(payload(&state::story_path(&f.root, B)), new);
+    assert!(!journal.exists());
+    assert!(replacement::pending(&f.root).unwrap().is_empty());
+    assert_eq!(fs::read(f.root.join(".pi")).unwrap(), pi);
+    assert_eq!(state::load(&f.root).versions, before);
+    assert_ne!(
+        f.device().apply(Action::RepairPlaylist),
+        Err(Error::ReplacementPending)
+    );
+}
+#[cfg(windows)]
+#[test]
+fn replacement_resume_with_unreadable_playlist_io_keeps_pending_for_later() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let (f, _, new) = replacement_snapshot(false, "published");
+    let journal = f
+        .root
+        .join(".storystudio")
+        .join(format!("replacement-{B}.json"));
+    let before = state::load(&f.root).versions;
+    let locked = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(f.root.join(".pi"))
+        .unwrap();
+    assert!(resume(&f).is_err());
+    assert!(journal.exists());
+    assert_eq!(replacement::pending(&f.root).unwrap(), [B].into());
+    assert_eq!(state::load(&f.root).versions, before);
+    assert_eq!(payload(&state::story_path(&f.root, B)), new);
+    drop(locked);
+    assert_eq!(resume(&f), Ok(Outcome::Complete));
+    assert!(!journal.exists());
+    assert_eq!(
+        state::load(&f.root).versions[&B.to_string()]["payload"],
+        new
+    );
+}
+#[test]
+fn replacement_rollback_never_restores_a_partial_previous_over_the_target() {
+    for journaled in [true, false] {
+        let (f, _, _) = replacement_snapshot(false, "published");
+        let target = state::story_path(&f.root, B);
+        let previous = replacement::temporary(&f.root, B, "previous");
+        // 1st fault: cut during the removal of previous. 2nd: target no longer conforms.
+        fs::remove_file(previous.join("ni")).unwrap();
+        corrupt_sound_preserving_length(&target);
+        let kept = fs::read(target.join("sf/000/00000000")).unwrap();
+        if !journaled {
+            fs::remove_file(
+                f.root
+                    .join(".storystudio")
+                    .join(format!("replacement-{B}.json")),
+            )
+            .unwrap();
+        }
+        resume(&f).unwrap();
+        assert_eq!(
+            fs::read(target.join("sf/000/00000000")).unwrap(),
+            kept,
+            "{journaled}"
+        );
+        assert!(read::complete(&target, 6));
+        assert!(!previous.exists());
+        assert!(replacement::pending(&f.root).unwrap().is_empty());
+        let retained = quarantines(&f);
+        assert_eq!(retained.len(), 1, "{journaled}");
+        assert!(retained[0].join("li").exists() && !retained[0].join("ni").exists());
+    }
+}
+
+#[test]
+fn replacement_barrier_unavailable_during_resume_has_distinct_message_from_preflight() {
+    use crate::support::user_message::{codes, UserMessage};
+    let (f, old, _) = replacement_snapshot(false, "prepared");
+    let mut volume = room();
+    volume.barrier = platform::Barrier::Unavailable;
+    let error = f
+        .device()
+        .apply_with_catalogue(Action::ResumeReplacement, &volume, Some(&Catalogue))
+        .unwrap_err();
+    assert_eq!(error, Error::BarrierInterrupted);
+    assert_eq!(
+        UserMessage::from(error).code,
+        codes::STORYTELLER_BARRIER_INTERRUPTED
+    );
+    assert_eq!(
+        UserMessage::from(Error::BarrierUnavailable).code,
+        codes::STORYTELLER_BARRIER_UNAVAILABLE
+    );
+    assert_eq!(
+        payload(&replacement::temporary(&f.root, B, "previous")),
+        old
+    );
+    assert!(!replacement::pending(&f.root).unwrap().is_empty());
+}
+
+#[test]
+fn replacement_barrier_lost_after_copy_before_journal_is_unavailable_not_interrupted() {
+    struct LostAfterCopy(std::cell::Cell<bool>);
+    impl Volumes for LostAfterCopy {
+        fn mounted_removable(&self) -> Result<Vec<PathBuf>> {
+            Ok(vec![])
+        }
+        fn capacity(&self, root: &Path) -> Result<(u64, u64)> {
+            room().capacity(root)
+        }
+        fn allocation_unit(&self, root: &Path) -> Result<u64> {
+            room().allocation_unit(root)
+        }
+        fn writable(&self, _: &Path) -> Result<bool> {
+            Ok(true)
+        }
+        fn barrier(&self, root: &Path) -> Result<platform::Barrier> {
+            // Permanent loss at the barrier immediately after staging; cleanup also sees it.
+            if replacement::temporary(root, B, "install").exists() {
+                self.0.set(true);
+            }
+            if self.0.get() {
+                Ok(platform::Barrier::Unavailable)
+            } else {
+                Ok(platform::Barrier::Done)
+            }
+        }
+    }
+    let f = Fixture::new();
+    let old = payload(&state::story_path(&f.root, B));
+    let expected = version::light(&state::story_path(&f.root, B)).unwrap();
+    let story = replacement_story(&f);
+    let result = f.device().apply_with_catalogue(
+        replacement_action(story, expected),
+        &LostAfterCopy(std::cell::Cell::new(false)),
+        Some(&Catalogue),
+    );
+    assert_eq!(result, Err(Error::BarrierUnavailable));
+    assert_eq!(
+        f.backups().len(),
+        1,
+        "copy was reached after the initial barrier"
+    );
+    assert_eq!(payload(&state::story_path(&f.root, B)), old);
+    assert!(!replacement::temporary(&f.root, B, "install").exists());
+    assert!(!replacement::temporary(&f.root, B, "previous").exists());
+    assert!(replacement::pending(&f.root).unwrap().is_empty());
+}
+
+// A pending Hide finished by the finalization moved the published
+// copy to masquees/ before the journal was cleared. Resume finds it there.
+#[test]
+fn replacement_resume_finds_published_copy_parked_by_a_pending_hide() {
+    let f = Fixture::new();
+    let state = state::normalized(&f.root, &[A, B]);
+    let (next, _) = f
+        .device()
+        .transition(
+            vec![A, B],
+            state,
+            state::Phase::Prepare(Some((B, true))),
+            &read::metadata(&f.root).unwrap(),
+        )
+        .unwrap();
+    f.list(&next); // Hide cut after .pi, before its move: B stays in .content
+    let story = replacement_story(&f);
+    let mut version = version::full(&story.path).unwrap();
+    version.input = story.input.clone();
+    let new = version.payload.clone();
+    // Replacement published in .content (parked: false), then the finalization
+    // finished the pending Hide and the cut came before the journal was cleared.
+    fs::remove_dir_all(f.root.join(".content").join(folder(B))).unwrap();
+    let parked = state::parked_path(&f.root, B);
+    fs::create_dir_all(parked.parent().unwrap()).unwrap();
+    fs::rename(&story.path, &parked).unwrap();
+    fs::write(
+        f.root.join(".storystudio").join(format!("replacement-{B}.json")),
+        serde_json::to_vec(&serde_json::json!({
+            "format":1, "uuid":B, "version":version, "stage":"published", "parked":false,
+            "card":{"title":"New title","description":"New description","age_min":4,"age_max":8,"cover_png":null}
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(resume(&f), Ok(Outcome::Complete));
+    assert!(replacement::pending(&f.root).unwrap().is_empty());
+    assert_eq!(payload(&parked), new);
+    assert_eq!(
+        state::load(&f.root).versions[&B.to_string()]["payload"],
+        new
+    );
+    assert!(quarantines(&f).is_empty());
+}
+
+// Both names survived an interrupted Hide move (FAT aliases).
+// Parking renames, never unlinks, the old parked name.
+#[test]
+fn parking_over_surviving_parked_copy_never_deletes_the_old_name() {
+    let f = Fixture::new();
+    let state = state::normalized(&f.root, &[A, B]);
+    let (next, _) = f
+        .device()
+        .transition(
+            vec![A, B],
+            state,
+            state::Phase::Prepare(Some((B, true))),
+            &read::metadata(&f.root).unwrap(),
+        )
+        .unwrap();
+    f.list(&next);
+    let content = f.root.join(".content").join(folder(B));
+    let parked = state::parked_path(&f.root, B);
+    fs::create_dir_all(parked.parent().unwrap()).unwrap();
+    alias_tree(&content, &parked);
+    f.device().rename("Reprise".into()).unwrap();
+    let kept: Vec<_> = fs::read_dir(parked.parent().unwrap())
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| {
+            p.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with(".story-studio-install-")
+        })
+        .collect();
+    assert_eq!(kept.len(), 1);
+    assert!(read::complete(&kept[0], 6));
+    assert!(read::complete(&parked, 6));
+    assert!(!content.exists());
+}
+
+// A transient read error on a complete previous copy is no evidence
+// of incompleteness: journal and both folders stay for a later attempt.
+#[test]
+fn replacement_rollback_read_error_on_complete_previous_keeps_both_copies() {
+    let (f, old, _) = replacement_snapshot(false, "published");
+    let target = state::story_path(&f.root, B);
+    let previous = replacement::temporary(&f.root, B, "previous");
+    corrupt_sound_preserving_length(&target);
+    // One read error on the complete previous copy (locked file, unplug).
+    read::FAIL_COMPLETE_READ.with(|p| *p.borrow_mut() = Some(previous.clone()));
+    assert_eq!(resume(&f), Err(Error::Io));
+    read::FAIL_COMPLETE_READ.with(|p| *p.borrow_mut() = None);
+    assert!(previous.exists() && target.exists());
+    assert!(read::complete(&previous, 6));
+    assert!(quarantines(&f).is_empty());
+    assert_eq!(replacement::pending(&f.root).unwrap(), [B].into());
+    resume(&f).unwrap();
+    assert_eq!(payload(&state::story_path(&f.root, B)), old);
+    assert!(replacement::pending(&f.root).unwrap().is_empty());
+}
+
+// A mutation never rewrites device memory built after an IO error,
+// and a card is never republished with the catalogue title instead of the
+// custom name after such an error.
+#[test]
+fn memory_read_error_refuses_mutation_and_custom_name_fallback() {
+    let f = Fixture::new();
+    f.device().apply(Action::Hide(B)).unwrap();
+    f.device().rename("Before".into()).unwrap();
+    let memory = f.root.join(".storystudio").join("device.json");
+    let before = fs::read(&memory).unwrap();
+    state::FAIL_DEVICE_READS.with(|n| n.set(1));
+    assert_eq!(f.device().rename("After".into()), Err(Error::Io));
+    state::FAIL_DEVICE_READS.with(|n| n.set(0));
+    assert_eq!(fs::read(&memory).unwrap(), before);
+    assert!(state::load(&f.root)
+        .hidden
+        .iter()
+        .any(|h| h.uuid == B.to_string()));
+
+    let mut saved = state::load(&f.root);
+    saved
+        .custom_names
+        .insert(B.to_string(), "My own name".into());
+    state::save(&f.root, &saved).unwrap();
+    let card = crate::services::storyteller_device::cards::Card {
+        title: "Catalogue title".into(),
+        description: "Description".into(),
+        age_min: None,
+        age_max: None,
+        cover_png: None,
+    };
+    let d = f.device();
+    state::FAIL_DEVICE_READS.with(|n| n.set(1));
+    assert_eq!(d.replace_card_locked(B, card.clone()), Err(Error::Io));
+    state::FAIL_DEVICE_READS.with(|n| n.set(0));
+    assert!(d
+        .repatriation_card(B)
+        .is_none_or(|c| c.title != "Catalogue title"));
+    d.replace_card_locked(B, card).unwrap();
+    assert_eq!(d.repatriation_card(B).unwrap().title, "My own name");
+}
+
+#[test]
+fn device_name_on_second_computer() {
+    let f = Fixture::new();
+    f.device().rename("Lunii de Armand".into()).unwrap();
+    let data = f.base.join("other");
+    fs::create_dir(&data).unwrap();
+    let other = Device::open(&f.root, &data).unwrap();
+    assert_eq!(other.name().unwrap(), "Lunii de Armand");
+}
+
+#[test]
+fn story_titles_follow_the_device_between_catalogues() {
+    use super::super::cards::{Card, CardCatalogue, CatalogueCard, Resolution};
+    use std::cell::RefCell;
+    struct Profile(&'static str, RefCell<String>);
+    impl OfficialCatalogue for Profile {
+        type Error = ();
+        fn contains_official(&self, _: &str) -> std::result::Result<bool, ()> {
+            Ok(false)
+        }
+    }
+    impl CardCatalogue for Profile {
+        fn catalogue_id(&self) -> Option<String> {
+            Some(self.0.into())
+        }
+        fn official_title(&self, _: Uuid) -> Result<Option<String>> {
+            Ok(None)
+        }
+        fn card(&self, _: Uuid) -> Result<Option<CatalogueCard>> {
+            Ok(Some(CatalogueCard {
+                card: Card {
+                    title: self.1.borrow().clone(),
+                    description: String::new(),
+                    age_min: None,
+                    age_max: None,
+                    cover_png: None,
+                },
+                cover_pending: false,
+            }))
+        }
+        fn save_name(&self, _: Uuid, title: &str) -> Result<()> {
+            self.1.replace(title.into());
+            Ok(())
+        }
+    }
+    let f = Fixture::new();
+    let a = f.device();
+    let data = f.base.join("other");
+    fs::create_dir(&data).unwrap();
+    let b = Device::open(&f.root, &data).unwrap();
+    let p = Profile("first", RefCell::new("Source".into()));
+    let q = Profile("second", RefCell::new("Earlier correction".into()));
+    let check = |d: &Device, profile: &Profile, expected: &str| {
+        let silent = d.read_cards(&[B], profile);
+        let report = d.sync_cards(&[B], profile).unwrap();
+        assert!(report.failures.is_empty());
+        assert_eq!(silent, report.resolutions);
+        assert!(
+            matches!(&silent[0], Resolution::Known(card) if card.title == expected),
+            "{silent:?}"
+        );
+    };
+    check(&a, &p, "Source");
+    a.name_card(B, &p, "D".into()).unwrap();
+    check(&b, &q, "D");
+    b.name_card(B, &q, "E".into()).unwrap();
+    check(&a, &p, "E");
+    p.1.replace("Correction".into());
+    check(&a, &p, "Correction");
+    assert_eq!(
+        state::load(&f.root).custom_names[&B.to_string()],
+        "Correction"
+    );
+    check(&b, &q, "Correction");
+    q.1.replace("T".into());
+    check(&b, &q, "T");
+    a.replace_card_locked(B, p.card(B).unwrap().unwrap().card)
+        .unwrap();
+    assert_eq!(a.repatriation_card(B).unwrap().title, "T");
+    check(&a, &p, "T");
+    for title in ["Source", "First", "Source", "Second", "Source"] {
+        p.1.replace(title.into());
+        check(&a, &p, title);
+    }
+    let barriers = a.volume_syncs.get();
+    check(&a, &p, "Source");
+    assert_eq!(a.volume_syncs.get(), barriers);
+
+    // Beta 2 device without references, including a non-custom title.
+    let path = f.root.join(".storystudio/device.json");
+    fs::write(path, br#"{"version":1,"state":{}}"#).unwrap();
+    check(&b, &q, "Source");
+    let path = f.root.join(".md");
+    let mut md = fs::read(&path).unwrap();
+    md[..2].copy_from_slice(&8u16.to_le_bytes());
+    fs::write(&path, &md).unwrap();
+    let before = device_snapshot(&f.base);
+    check(&a, &p, "Source");
+    q.1.replace("Later".into());
+    let report = b.sync_cards(&[B], &q).unwrap();
+    assert!(report.failures.is_empty());
+    assert!(matches!(&report.resolutions[0], Resolution::Known(card) if card.title == "Source"));
+    assert_eq!(device_snapshot(&f.base), before);
+    md[..2].copy_from_slice(&6u16.to_le_bytes());
+    fs::write(path, md).unwrap();
+    check(&b, &q, "Later");
 }

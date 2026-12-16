@@ -1,6 +1,6 @@
 [package]
 name = "story-studio"
-version = "0.9.13"
+version = "0.9.14"
 description = "Cross-platform desktop editor for creating Lunii-compatible story packs"
 authors = ["hugs11"]
 license = "MIT"
@@ -49,10 +49,10 @@ notify-debouncer-full = "0.7.0"
 rayon = "1"
 roxmltree = "0.20"
 unicode-normalization = "0.1"
+# Capture micro native (Apache-2.0) : périphérique d'entrée par défaut, ALSA / WASAPI / CoreAudio.
+cpal = "=0.18.2"
 
-dom_query = { version = "=0.27.0", default-features = false }
-# Same version as dom_query: drives its TreeSink under a counting wrapper.
-html5ever = "=0.38.0"
+nnnoiseless = { version = "0.5.2", default-features = false }
 
 [target.'cfg(unix)'.dependencies]
 # Exact allocation unit and read-only mount flag, shared POSIX adapter.
@@ -62,6 +62,22 @@ libc = "=0.2.184"
 glib = "0.18"
 gtk = "0.18"
 webkit2gtk = "2.0.2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# État d'autorisation du micro (AVFoundation) : un refus donne du silence sans erreur
+# côté CoreAudio, il faut donc l'interroger avant d'ouvrir le flux.
+objc2-av-foundation = { version = "=0.3.2", default-features = false, features = ["std", "AVCaptureDevice", "AVMediaFormat", "block2"] }
+block2 = "=0.6.2"
+objc2 = "=0.6.4"
+
+[target.'cfg(windows)'.dependencies]
+# Lecture du réglage de confidentialité « accès au micro » (registre).
+windows-sys = { version = "=0.61.2", default-features = false, features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Performance", "Win32_System_Power", "Win32_System_Registry", "Win32_System_WindowsProgramming", "Win32_UI_WindowsAndMessaging"] }
+
+[features]
+# Sonde acoustique WebAudio / natif (banc, jamais livré) : commandes `audio_probe_*` réservées au profil
+# banc. Absente de toute build normale ; aucune dépendance.
+audio-probe = []
 
 [dev-dependencies]
 # WebView factice seulement : les tests exercent le handler IPC et le codec réels.

@@ -36,7 +36,7 @@ export async function correctDiagnostic(page, resolution) {
 
 export async function observeBlocking(page, expectedCodes, savedPath, outDir) {
   const validation = await waitValidationSettled(page);
-  const disabled = await page.getByRole('button', { name: /Générer le pack/ }).first().isDisabled();
+  const disabled = await page.locator('[data-toolbar-id="generate"]').isDisabled();
   const panel = await openDiagnostics(page);
   const items = panel.locator('.validation-pill-item-label');
   const messages = [];

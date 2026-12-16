@@ -16,7 +16,7 @@ import { launchApp } from '../lib/launch.mjs';
 import { REPO_DIR } from '../lib/config.mjs';
 import { dropFiles } from '../lib/drop.mjs';
 import { importPack } from '../lib/actions.mjs';
-import { smallestByExt } from '../lib/corpus.mjs';
+import { archivesForRole } from '../lib/corpus.mjs';
 import { extractFixtureMedia } from '../lib/fixtures.mjs';
 
 function strictSystemPath() {
@@ -62,7 +62,7 @@ export async function run() {
 
     // 7-Zip depuis le bundle : dépôt d'une .7z du corpus sur la zone de dépôt
     // du funnel « Modifier un pack existant ».
-    const archive = smallestByExt('01 - Editable', '7z');
+    const archive = archivesForRole('editable', { ext: '7z' })[0];
     let editorReached = false;
     try {
       await importPack(page, archive, { editor: 'menus', timeout: 60_000 });

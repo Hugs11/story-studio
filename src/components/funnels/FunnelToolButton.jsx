@@ -2,7 +2,7 @@
  * Bouton-outil du châssis.
  *
  * Présentationnel : il ouvre, à la demande du funnel consommateur, un outil
- * existant de l'app (RecordModal, TextImageGenerator, AudioEditorModal,
+ * existant de l'app (RecordModal, TextImageGenerator, AudioWorkshop,
  * ImageEditorModal…). Le châssis ne câble PAS ces modales — chaque funnel passe
  * le `onClick` adéquat. On factorise seulement l'apparence et l'accent.
  *

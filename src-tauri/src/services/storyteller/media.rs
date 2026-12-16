@@ -3,8 +3,10 @@
 use super::{check, failure, PrepStep, Result};
 use crate::native_pack::{
     advanced_export::AdvancedExportError, persistence::AdvancedMediaBinding,
-    prepare_storyteller_assets, StoryDocument,
+    prepare_storyteller_assets_from_generation, ExecutorOutputs, MediaCause, MediaKind,
+    StoryDocument,
 };
+use crate::support::audio_norm::analysis::AnalysisContext;
 use crate::support::user_message::{codes, UserMessage};
 use std::{
     collections::HashMap,
@@ -15,24 +17,49 @@ use std::{
 pub(super) fn prepare(
     document: &StoryDocument,
     bindings: &[AdvancedMediaBinding],
+    analysis: &AnalysisContext,
     owned: &Path,
     cancel: &AtomicBool,
     on_step: &mut dyn FnMut(PrepStep),
-) -> Result<HashMap<String, PathBuf>> {
+) -> Result<(HashMap<String, PathBuf>, Vec<UserMessage>)> {
+    prepare_from_generation(
+        document,
+        bindings,
+        analysis,
+        &ExecutorOutputs::none(),
+        owned,
+        cancel,
+        on_step,
+    )
+}
+
+/// Same preparation for a document whose sounds the executor of this generation just wrote:
+/// those in `outputs` are copied without a control decode (see `ExecutorOutputs`).
+pub(super) fn prepare_from_generation(
+    document: &StoryDocument,
+    bindings: &[AdvancedMediaBinding],
+    analysis: &AnalysisContext,
+    outputs: &ExecutorOutputs,
+    owned: &Path,
+    cancel: &AtomicBool,
+    on_step: &mut dyn FnMut(PrepStep),
+) -> Result<(HashMap<String, PathBuf>, Vec<UserMessage>)> {
     check(cancel)?;
     if document
         .stage_nodes
         .iter()
         .all(|s| s.image.value().is_none() && s.audio.value().is_none_or(|r| r.is_empty()))
     {
-        return Ok(HashMap::new());
+        return Ok((HashMap::new(), Vec::new()));
     }
     let ffmpeg = crate::support::ffmpeg::get_ffmpeg_path().map_err(UserMessage::from)?;
-    let prepared = prepare_storyteller_assets(
+    let prepared = prepare_storyteller_assets_from_generation(
         document,
         bindings,
         &owned.join("assets"),
         &ffmpeg,
+        analysis,
+        outputs,
         Some(cancel),
         // Sounds win when both kinds are re-encoded: one label, the heavier work.
         &mut |notice| {
@@ -48,7 +75,7 @@ pub(super) fn prepare(
     let prepared = prepared
         .map_err(|e| {
             let detail = format!("{e:?}");
-            unreadable(document, e.into()).unwrap_or_else(|| failure(detail))
+            preparation_refusal(document, &e.into()).unwrap_or_else(|| failure(detail))
         })?
         .ok_or_else(|| UserMessage::new(codes::GENERATION_CANCELLED))?;
     let mut paths = HashMap::new();
@@ -61,27 +88,28 @@ pub(super) fn prepare(
             .ok_or_else(|| failure("missing converted media"))?;
         paths.insert(destination.asset_ref, entry.output_path.clone());
     }
-    Ok(paths)
+    let notices = prepared
+        .audio_warnings
+        .into_iter()
+        .map(|warning| UserMessage::from(warning.message))
+        .collect();
+    Ok((paths, notices))
 }
 
-/// A medium the engine cannot decode is a fault of the pack itself, the same at
-/// every attempt: a refusal naming the screen that carries it (its author
-/// label), never a path or a file name. Other unavailable media stay failures.
-fn unreadable(document: &StoryDocument, error: AdvancedExportError) -> Option<UserMessage> {
+/// Describe the unavailable content with an author label where possible.
+/// Access and tool failures retain their existing diagnostics.
+pub(super) fn preparation_refusal(
+    document: &StoryDocument,
+    error: &AdvancedExportError,
+) -> Option<UserMessage> {
     let AdvancedExportError::MediaUnavailable { entries } = error else {
         return None;
     };
-    // Causes that describe the file's content, not its access or the tools.
-    let damaged = |cause: &serde_json::Value| {
-        matches!(
-            cause.as_str(),
-            Some("undecodable" | "validation-failed" | "empty")
-        )
-    };
     let entry = entries.iter().find(|entry| {
-        serde_json::to_value(entry.cause)
-            .ok()
-            .is_some_and(|cause| damaged(&cause))
+        matches!(
+            entry.cause,
+            MediaCause::Undecodable | MediaCause::ValidationFailed | MediaCause::Empty
+        )
     })?;
     let screen = entry.stage_ids.iter().find_map(|id| {
         document
@@ -92,7 +120,7 @@ fn unreadable(document: &StoryDocument, error: AdvancedExportError) -> Option<Us
             .map(|name| name.trim())
             .filter(|name| !name.is_empty())
     });
-    let image = entry.kind.label() == "image";
+    let image = entry.kind == MediaKind::Image;
     Some(match (image, screen) {
         (true, Some(screen)) => {
             UserMessage::new(codes::STORYTELLER_IMAGE_UNREADABLE).param("screen", screen)

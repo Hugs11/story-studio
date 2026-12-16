@@ -44,9 +44,9 @@ export function youtubeImportFailure(result, fallback) {
 // Échec partiel dû à un blocage : les vidéos non tentées ne doivent pas passer
 // pour des vidéos en erreur. `null` si le lot n'a pas été interrompu.
 export function youtubeBlockedNoticeRef(result) {
-  const { total, imported, skipped = 0, blocked = false } = result ?? {};
-  if (!blocked || skipped <= 0) return null;
-  return { key: 'import:youtube.blocked.imported', params: { count: imported, total, notice: { key: 'import:youtube.blocked.skipped', params: { count: skipped } } } };
+  const { total, imported, skipped = 0, notAttempted = skipped, blocked = false } = result ?? {};
+  if (!blocked || notAttempted <= 0) return null;
+  return { key: 'import:youtube.blocked.imported', params: { count: imported, total, notice: { key: 'import:youtube.blocked.skipped', params: { count: notAttempted } } } };
 }
 
 export function youtubeBlockedNotice(result) {

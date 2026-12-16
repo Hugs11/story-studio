@@ -11,11 +11,8 @@
 //! format serait une faute : une décision prise sur une chaîne non garantie.
 //! Les octets, eux, sont la source.
 //!
-//! **Ce que ce module corrige de `mp3_header_is_native_compatible`.** Le
-//! prédicat historique cherche un sync MPEG puis teste la version, la fréquence
-//! et le mode de canaux — jamais les **bits de couche** (`assets/audio.rs`). Un
-//! en-tête Layer II le satisfait. Il reste utilisable comme présélection ; la
-//! conformité de format, elle, se lit ici, couche comprise.
+//! La lecture de l'en-tête MPEG sert à l'inventaire et à la décision de copie
+//! des deux éditeurs et de la conteuse.
 
 /// Conteneur audio reconnu aux octets d'en-tête.
 ///

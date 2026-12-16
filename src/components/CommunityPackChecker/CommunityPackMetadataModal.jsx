@@ -207,7 +207,7 @@ export function CommunityPackMetadataModal({
     const refusal = await checkPackIdentity(normalized.uuid, invoke, report?.packUuid, report?.officialProvenance);
     setIdentityRefusal(refusal);
     if (refusal) return;
-    onSubmit?.({ ...normalized, exportName });
+    onSubmit?.({ ...normalized, exportName, fallbackName: t('checker:fix.fallbackName') });
   }
 
   return (

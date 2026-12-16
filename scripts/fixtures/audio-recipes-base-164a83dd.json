@@ -1,0 +1,40 @@
+{
+  "free": {
+    "project": {
+      "schemaVersion": 4,
+      "authoringMode": "free",
+      "projectName": "reference",
+      "rootEntries": [],
+      "storage": {
+        "version": 1,
+        "workId": "6b53fbb9-632a-4a0b-8102-f0d4ab4e3935",
+        "folder": "reference",
+        "provisional": false
+      },
+      "projectType": "pack"
+    },
+    "saved": "{\n  \"schemaVersion\": 3,\n  \"authoringMode\": \"free\",\n  \"version\": 2,\n  \"projectName\": \"reference\",\n  \"officialProvenance\": \"unknown\",\n  \"containsOfficialContent\": false,\n  \"storage\": {\n    \"version\": 1,\n    \"workId\": \"6b53fbb9-632a-4a0b-8102-f0d4ab4e3935\",\n    \"folder\": \"reference\",\n    \"provisional\": false\n  },\n  \"packMetadata\": {\n    \"title\": \"\",\n    \"author\": \"\",\n    \"version\": 1,\n    \"minAge\": \"\",\n    \"producer\": \"\",\n    \"bonus\": \"\",\n    \"description\": \"\",\n    \"uuid\": \"\",\n    \"originalUuid\": \"\",\n    \"namingMode\": \"convention\",\n    \"legacyExportName\": \"\",\n    \"legacyName\": \"\"\n  },\n  \"rootName\": \"Menu racine\",\n  \"endNodeName\": \"Message de fin\",\n  \"projectType\": \"pack\",\n  \"rootAudio\": null,\n  \"rootImage\": null,\n  \"treeColor\": null,\n  \"thumbnailImage\": null,\n  \"sameImage\": true,\n  \"autoGenerateRootImage\": false,\n  \"nightModeAudio\": null,\n  \"nightModeReturn\": null,\n  \"nightModeHomeReturn\": null,\n  \"nativeGraph\": null,\n  \"globalOptions\": {\n    \"silenceMode\": \"normalize\",\n    \"harmonizeLoudness\": true,\n    \"autoNext\": false,\n    \"nightMode\": false,\n    \"endMessageAutoplay\": true,\n    \"aiImageGen\": false,\n    \"endNode\": false\n  },\n  \"importWarnings\": [],\n  \"rootEntries\": [],\n  \"mediaTags\": {},\n  \"mediaLibraryPaths\": []\n}",
+    "copied": "{\n  \"schemaVersion\": 3,\n  \"authoringMode\": \"free\",\n  \"version\": 2,\n  \"projectName\": \"copie\",\n  \"officialProvenance\": \"unknown\",\n  \"containsOfficialContent\": false,\n  \"storage\": {\n    \"version\": 1,\n    \"workId\": \"6b53fbb9-632a-4a0b-8102-f0d4ab4e3935\",\n    \"folder\": \"reference\",\n    \"provisional\": false\n  },\n  \"packMetadata\": {\n    \"title\": \"\",\n    \"author\": \"\",\n    \"version\": 1,\n    \"minAge\": \"\",\n    \"producer\": \"\",\n    \"bonus\": \"\",\n    \"description\": \"\",\n    \"uuid\": \"\",\n    \"originalUuid\": \"\",\n    \"namingMode\": \"convention\",\n    \"legacyExportName\": \"\",\n    \"legacyName\": \"\"\n  },\n  \"rootName\": \"Menu racine\",\n  \"endNodeName\": \"Message de fin\",\n  \"projectType\": \"pack\",\n  \"rootAudio\": null,\n  \"rootImage\": null,\n  \"treeColor\": null,\n  \"thumbnailImage\": null,\n  \"sameImage\": true,\n  \"autoGenerateRootImage\": false,\n  \"nightModeAudio\": null,\n  \"nightModeReturn\": null,\n  \"nightModeHomeReturn\": null,\n  \"nativeGraph\": null,\n  \"globalOptions\": {\n    \"silenceMode\": \"normalize\",\n    \"harmonizeLoudness\": true,\n    \"autoNext\": false,\n    \"nightMode\": false,\n    \"endMessageAutoplay\": true,\n    \"aiImageGen\": false,\n    \"endNode\": false\n  },\n  \"importWarnings\": [],\n  \"rootEntries\": [],\n  \"mediaTags\": {},\n  \"mediaLibraryPaths\": []\n}"
+  },
+  "advanced": {
+    "project": {
+      "schemaVersion": 4,
+      "authoringMode": "advanced",
+      "projectName": "reference",
+      "rootEntries": [],
+      "storage": {
+        "version": 1,
+        "workId": "6b53fbb9-632a-4a0b-8102-f0d4ab4e3935",
+        "folder": "reference",
+        "provisional": false
+      },
+      "projectType": "advanced",
+      "authoring": {
+        "payload": "{\"payloadVersion\":1}",
+        "mediaBindings": []
+      }
+    },
+    "saved": "{\n  \"schemaVersion\": 4,\n  \"authoringMode\": \"advanced\",\n  \"projectName\": \"reference\",\n  \"rootEntries\": [],\n  \"storage\": {\n    \"version\": 1,\n    \"workId\": \"6b53fbb9-632a-4a0b-8102-f0d4ab4e3935\",\n    \"folder\": \"reference\",\n    \"provisional\": false\n  },\n  \"projectType\": \"advanced\",\n  \"authoring\": {\n    \"payload\": \"{\\\"payloadVersion\\\":1}\",\n    \"mediaBindings\": []\n  },\n  \"mediaTags\": {},\n  \"mediaLibraryPaths\": []\n}",
+    "copied": "{\n  \"schemaVersion\": 4,\n  \"authoringMode\": \"advanced\",\n  \"projectName\": \"copie\",\n  \"rootEntries\": [],\n  \"storage\": {\n    \"version\": 1,\n    \"workId\": \"6b53fbb9-632a-4a0b-8102-f0d4ab4e3935\",\n    \"folder\": \"reference\",\n    \"provisional\": false\n  },\n  \"projectType\": \"advanced\",\n  \"authoring\": {\n    \"payload\": \"{\\\"payloadVersion\\\":1}\",\n    \"mediaBindings\": []\n  },\n  \"mediaTags\": {},\n  \"mediaLibraryPaths\": []\n}"
+  }
+}

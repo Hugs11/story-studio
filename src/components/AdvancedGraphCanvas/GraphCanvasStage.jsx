@@ -675,10 +675,12 @@ export default function GraphCanvasStage({
         </p>
       )}
       {view.notices.map((notice, position) => (
-        <p key={`${notice.kind}-${position}`} className="advanced-canvas__status" role="status">
-          {notice.kind === 'cache-failure' && notice.disarmed ? t('graph:canvas.cache.disarmed') : NOTICE_TEXT[notice.kind] ? t(NOTICE_TEXT[notice.kind], { count: notice.count }) : notice.kind}
+        // Un `<div>` et non un `<p>` : le détail technique est un `<details>`,
+        // interdit dans un paragraphe. Même classe, donc même rendu.
+        <div key={`${notice.kind}-${position}`} className="advanced-canvas__status" role="status">
+          {notice.kind === 'cache-failure' && notice.disarmed ? t('graph:canvas.cache.disarmed') : NOTICE_TEXT[notice.kind] ? t(NOTICE_TEXT[notice.kind], { count: notice.count }) : t('graph:canvas.notice.fallback')}
           <TechnicalDetail value={presentUserMessage(notice.message).technicalDetail} />
-        </p>
+        </div>
       ))}
       {children}
     </div>

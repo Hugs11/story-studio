@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-import { createElement } from 'react';
+import { createElement, Fragment } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { mountSurface } from './chromeBench.mjs';
@@ -91,7 +92,8 @@ test('surfaces shell en pseudo-locale, y compris libellés accessibles et tables
     chromeControls: { autoPlaybackEnabled: true, transparentPreview: false },
   }).html);
   const notes = paint(ReleaseNotesModal, { appVersion: RELEASE_NOTES.version }).html;
-  assert.ok(notes.includes(i18next.t(RELEASE_NOTES.fixes[0][0])));
+  // Le HTML rendu échappe les apostrophes : comparer au texte rendu par React.
+  assert.ok(notes.includes(renderToStaticMarkup(createElement(Fragment, null, i18next.t(RELEASE_NOTES.fixes[0][0])))));
   // Intl reste en FR en pseudo ; vérifier la date entière avant de l'exclure.
   const date = new Date(RELEASE_NOTES.date).toLocaleDateString('fr-FR', {
     day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',

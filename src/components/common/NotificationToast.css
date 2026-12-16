@@ -1,29 +1,107 @@
 .notification-toast-stack {
   position: fixed;
-  right: 18px;
-  bottom: 18px;
+  right: 16px;
+  bottom: 16px;
   z-index: 90;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  width: min(420px, calc(100vw - 32px));
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
   pointer-events: none;
 }
 
-.notification-toast-stack .media-subscriptions-toast {
-  position: static;
+.notification-toast-stack:has(.notification-toast) {
   pointer-events: auto;
 }
 
-.notification-toast-stack .notification-toast-long-detail {
+.notification-toast-slot:has(.notification-toast) ~ .notification-toast-slot:has(.notification-toast) {
+  margin-top: 12px;
+}
+
+.notification-toast {
+  --notice-accent: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--borderLt);
+  border-left: 3px solid var(--notice-accent);
+  border-radius: var(--radius-md);
+  background: var(--bg1);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+  overflow-wrap: anywhere;
+}
+
+.notification-toast--success { --notice-accent: var(--success-text); }
+.notification-toast--warning { --notice-accent: var(--warning-text); }
+.notification-toast--error { --notice-accent: var(--danger-text); }
+
+.notification-toast__icon {
+  flex: none;
+  color: var(--notice-accent);
+}
+
+.notification-toast__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.notification-toast__title,
+.notification-toast__detail {
+  display: block;
+}
+
+.notification-toast__detail {
+  color: var(--text-secondary);
+}
+
+.notification-toast--long-detail {
   align-items: flex-start;
 }
 
-.notification-toast-stack .notification-toast-long-detail .notification-toast-detail {
+.notification-toast--long-detail .notification-toast__detail {
   max-height: min(50vh, 360px);
   overflow-y: auto;
   white-space: pre-wrap;
 }
 
-.notification-toast-stack .media-subscriptions-toast-region:empty {
-  display: none;
+.notification-toast__action,
+.notification-toast__close {
+  border: 1px solid var(--borderLt);
+  border-radius: var(--radius-sm);
+  background: var(--bg2);
+  color: var(--text);
+}
+
+.notification-toast__action {
+  min-width: 0;
+  max-width: 40%;
+  padding: 5px 8px;
+  font-size: var(--text-control);
+}
+
+.notification-toast__action:disabled {
+  opacity: 0.6;
+}
+
+.notification-toast__close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.notification-toast__action:not(:disabled):hover,
+.notification-toast__close:hover {
+  border-color: var(--accent);
+}
+
+.notification-toast__action:focus-visible,
+.notification-toast__close:focus-visible,
+.notification-toast__detail:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
 }

@@ -224,6 +224,10 @@ fn run_generate_pack_sync(
         &project,
         Some(&*app.state::<crate::services::catalogue::CatalogueState>()),
     )?;
+    // Contexte de la session : le cache des analyses vit d'une generation a l'autre.
+    let analysis = app
+        .state::<crate::support::audio_norm::analysis::SoundAnalysisState>()
+        .context_or_unavailable();
     run_generation(&emit, &should_cancel, |emit, should_cancel| {
         crate::native_pack::generate_with_identity(
             &project,
@@ -231,6 +235,7 @@ fn run_generate_pack_sync(
             emit,
             should_cancel,
             &identity,
+            &analysis,
         )
     })
 }
@@ -400,6 +405,7 @@ mod tests {
                 zip_path: zip_path.to_string_lossy().to_string(),
                 warnings: Vec::new(),
                 gate_observations: Vec::new(),
+                outputs: crate::native_pack::ExecutorOutputs::none(),
             })
         });
 

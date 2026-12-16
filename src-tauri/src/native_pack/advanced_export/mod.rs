@@ -41,6 +41,7 @@
 //! une archive non validée.
 
 use crate::native_pack::NativeGenerationWarning;
+use crate::support::audio_norm::analysis::AnalysisContext;
 use crate::support::user_message::{codes, UserMessage};
 use std::collections::BTreeMap;
 use std::fs;
@@ -56,7 +57,7 @@ use super::assets::advanced::report::{
     AdvancedAssetPreparation, AssetConversionRecord, PreparedDestination,
 };
 use super::assets::advanced::{
-    prepare_advanced_assets, AssetPreparationError, MediaKind, MediaUnavailable,
+    prepare_advanced_assets_cancellable, AssetPreparationError, MediaKind, MediaUnavailable,
 };
 use super::pack_zip::{write_pack_zip, ArchiveAsset, ArchiveContents, ZipWriteError};
 use super::persistence::{decode_authoring_payload, AdvancedMediaBinding, PersistenceError};
@@ -103,6 +104,10 @@ pub(crate) struct AdvancedExportResult {
     /// L'archive porte une couverture. Fausse quand l'écran d'entrée n'a pas
     /// d'image : c'est un succès sans couverture, jamais un refus.
     pub(crate) has_thumbnail: bool,
+    /// Les sons audio que l'exécuteur de cette génération a écrits (empreintes SHA-256 de leurs
+    /// octets dans l'archive). Témoin interne, absent du contrat avec l'interface.
+    #[serde(skip)]
+    pub(crate) outputs: super::ExecutorOutputs,
 }
 
 /// Les refus typés de l'export, avec de quoi les afficher plus tard.
@@ -240,6 +245,7 @@ pub(crate) fn export_advanced_pack_with_cancel(
     cover_image: Option<&Path>,
     emit: &dyn Fn(&str),
     should_cancel: &(dyn Fn() -> bool + Sync),
+    analysis: &AnalysisContext,
 ) -> Result<AdvancedExportResult, AdvancedExportError> {
     export_advanced_pack_inner(
         payload,
@@ -252,6 +258,7 @@ pub(crate) fn export_advanced_pack_with_cancel(
         cover_image,
         emit,
         should_cancel,
+        analysis,
         None,
         None,
     )
@@ -270,6 +277,7 @@ pub(crate) fn export_advanced_pack_with_catalogue(
     cover_image: Option<&Path>,
     emit: &dyn Fn(&str),
     should_cancel: &(dyn Fn() -> bool + Sync),
+    analysis: &AnalysisContext,
 ) -> Result<AdvancedExportResult, AdvancedExportError> {
     export_advanced_pack_inner(
         payload,
@@ -282,6 +290,7 @@ pub(crate) fn export_advanced_pack_with_catalogue(
         cover_image,
         emit,
         should_cancel,
+        analysis,
         None,
         Some(catalogue),
     )
@@ -302,6 +311,7 @@ pub(super) fn export_advanced_pack_within(
     archive_name: Option<&str>,
     emit: &dyn Fn(&str),
     should_cancel: &(dyn Fn() -> bool + Sync),
+    analysis: &AnalysisContext,
     workspace_root: PathBuf,
 ) -> Result<AdvancedExportResult, AdvancedExportError> {
     export_advanced_pack_inner(
@@ -315,6 +325,7 @@ pub(super) fn export_advanced_pack_within(
         None,
         emit,
         should_cancel,
+        analysis,
         Some(workspace_root),
         None,
     )
@@ -332,6 +343,7 @@ fn export_advanced_pack_inner(
     cover_image: Option<&Path>,
     emit: &dyn Fn(&str),
     should_cancel: &(dyn Fn() -> bool + Sync),
+    analysis: &AnalysisContext,
     workspace_root: Option<PathBuf>,
     catalogue: Option<&dyn crate::services::official_packs::OfficialCatalogue<Error = UserMessage>>,
 ) -> Result<AdvancedExportResult, AdvancedExportError> {
@@ -384,6 +396,7 @@ fn export_advanced_pack_inner(
         &workspace,
         emit,
         should_cancel,
+        analysis,
     );
     let cleanup = workspace.destroy();
 
@@ -412,19 +425,27 @@ fn run_within_workspace(
     workspace: &ExportWorkspace,
     emit: &dyn Fn(&str),
     should_cancel: &(dyn Fn() -> bool + Sync),
+    analysis: &AnalysisContext,
 ) -> Result<AdvancedExportResult, AdvancedExportError> {
     // ── Étapes 5 à 8 : préparation des médias. L'inventaire est
     // complet avant la première conversion, et l'oracle de rattachement est
     // vérifié avant que le moindre nom entre dans la copie. ─────────────────
     emit(&UserMessage::new(codes::GENERATION_ADVANCED_MEDIA_PREPARING).into_transport());
     let ffmpeg = resolve_ffmpeg(&decoded.document)?;
-    let prepared_assets = prepare_advanced_assets(
+    // Le signal d'annulation de l'export va jusqu'aux ffmpeg : un encodage ou une
+    // mesure en cours est tué, et rien n'est publié.
+    let Some(prepared_assets) = prepare_advanced_assets_cancellable(
         &decoded.document,
         bindings,
         &workspace.assets_root(),
         &ffmpeg,
+        analysis,
         options,
-    )?;
+        should_cancel,
+    )?
+    else {
+        return Err(AdvancedExportError::ExportCancelled);
+    };
     emit(
         &UserMessage::new(codes::GENERATION_MEDIA_PREPARED_SUMMARY)
             .param(
@@ -520,6 +541,13 @@ fn run_within_workspace(
             .map(|(asset_ref, name)| (asset_ref.to_string(), name.to_string()))
             .collect(),
         has_thumbnail: thumbnail_png.is_some(),
+        outputs: super::ExecutorOutputs::from_digests(
+            prepared_assets
+                .assets
+                .iter()
+                .filter(|record| record.kind == MediaKind::Audio)
+                .map(|record| record.output_sha256.clone()),
+        ),
     })
 }
 

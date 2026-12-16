@@ -1,0 +1,3015 @@
+{
+  "foot.name.newMontage": {
+    "context": "Atelier ouvert sans source > nom de fichier propose dans le champ modifiable du pied. date est une date ISO compatible avec les noms de fichiers.",
+    "maxLength": 70,
+    "en": {
+      "sourceHash": "13157211afd1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "13157211afd1",
+      "status": "ai-reviewed"
+    }
+  },
+  "entry.extracts": {
+    "context": "Menus contextuels (tuile Médias, popover, arbre, graphe) > ouvre l’atelier audio sur un son pour en tirer des extraits.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "8e46d28ef127",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "8e46d28ef127",
+      "status": "ai-reviewed"
+    }
+  },
+  "window.title": {
+    "context": "Atelier audio > titre de la fenêtre.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "4422a4c9bd00",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4422a4c9bd00",
+      "status": "ai-reviewed"
+    }
+  },
+  "window.close": {
+    "context": "Atelier audio > bouton de fermeture du pied de la fenêtre.",
+    "maxLength": 14,
+    "en": {
+      "sourceHash": "711e5f2e198d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "711e5f2e198d",
+      "status": "ai-reviewed"
+    }
+  },
+  "source.title": {
+    "context": "Atelier audio > en-tête du panneau source, suivi du nom du son.",
+    "maxLength": 14,
+    "en": {
+      "sourceHash": "0e570ca6fabe",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0e570ca6fabe",
+      "status": "ai-reviewed"
+    }
+  },
+  "source.context": {
+    "context": "Atelier audio > mention sous l’en-tête quand l’atelier est ouvert depuis une histoire (arbre ou graphe).",
+    "en": {
+      "sourceHash": "b88d4e9d0ecb",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b88d4e9d0ecb",
+      "status": "ai-reviewed"
+    }
+  },
+  "source.loading": {
+    "context": "Atelier audio > attente de la forme d’onde du son source.",
+    "en": {
+      "sourceHash": "59bef295c8c5",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "59bef295c8c5",
+      "status": "ai-reviewed"
+    }
+  },
+  "source.peaks.failed": {
+    "context": "Atelier audio > erreur de lecture de la forme d’onde (role=alert).",
+    "en": {
+      "sourceHash": "94fc8beefb08",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "94fc8beefb08",
+      "status": "ai-reviewed"
+    }
+  },
+  "source.waveform.label": {
+    "context": "Atelier audio > nom accessible de la forme d’onde.",
+    "en": {
+      "sourceHash": "10d4a44f26be",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "10d4a44f26be",
+      "status": "ai-reviewed"
+    }
+  },
+  "tool.play": {
+    "context": "Atelier audio > infobulle du bouton lecture.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "30a4d6a1398c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "30a4d6a1398c",
+      "status": "ai-reviewed"
+    }
+  },
+  "tool.markIn": {
+    "context": "Atelier audio > infobulle du bouton qui marque l’entrée à l’aiguille.",
+    "maxLength": 20,
+    "en": {
+      "sourceHash": "d9c7efe13095",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d9c7efe13095",
+      "status": "ai-reviewed"
+    }
+  },
+  "tool.markOut": {
+    "context": "Atelier audio > infobulle du bouton qui marque la sortie à l’aiguille.",
+    "maxLength": 20,
+    "en": {
+      "sourceHash": "987ce358afb7",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "987ce358afb7",
+      "status": "ai-reviewed"
+    }
+  },
+  "tool.listen": {
+    "context": "Atelier audio > infobulle du bouton qui joue de l’entrée à la sortie puis s’arrête.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "d51611013f2a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d51611013f2a",
+      "status": "ai-reviewed"
+    }
+  },
+  "tool.listen.detail": {
+    "context": "Atelier audio > seconde ligne de l’infobulle Écouter la plage.",
+    "en": {
+      "sourceHash": "c4401106bebc",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c4401106bebc",
+      "status": "ai-reviewed"
+    }
+  },
+  "tool.extract": {
+    "context": "Atelier audio > infobulle et titre de la fenêtre de nom du geste « Créer un extrait ».",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "ff3ecf382c71",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ff3ecf382c71",
+      "status": "ai-reviewed"
+    }
+  },
+  "tool.extract.detail": {
+    "context": "Atelier audio > seconde ligne de l’infobulle Créer un extrait.",
+    "en": {
+      "sourceHash": "fe9508a36c79",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fe9508a36c79",
+      "status": "ai-reviewed"
+    }
+  },
+  "tool.extract.preparing": {
+    "context": "Atelier audio > infobulle du bouton Créer un extrait tant que le son source est analysé en arrière-plan.",
+    "en": {
+      "sourceHash": "fc694b65de5b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fc694b65de5b",
+      "status": "ai-reviewed"
+    }
+  },
+  "tool.extract.busy": {
+    "context": "Atelier audio > infobulle du bouton Créer un extrait pendant l’écriture du fichier.",
+    "en": {
+      "sourceHash": "2c53a1d86615",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2c53a1d86615",
+      "status": "ai-reviewed"
+    }
+  },
+  "tool.extract.unavailable": {
+    "context": "Atelier audio > infobulle du bouton Créer un extrait quand l’analyse du son a échoué.",
+    "en": {
+      "sourceHash": "df8690d50b79",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "df8690d50b79",
+      "status": "ai-reviewed"
+    }
+  },
+  "range.whole": {
+    "context": "Atelier audio > information sur la plage : aucune marque posée.",
+    "en": {
+      "sourceHash": "7a9ee539f78a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7a9ee539f78a",
+      "status": "ai-reviewed"
+    }
+  },
+  "range.marked": {
+    "context": "Atelier audio > information sur la plage : entrée et sortie marquées.",
+    "en": {
+      "sourceHash": "c6c46e23ed6f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c6c46e23ed6f",
+      "status": "ai-reviewed"
+    }
+  },
+  "range.invalid": {
+    "context": "Atelier audio > information sur la plage quand la sortie est avant l’entrée.",
+    "en": {
+      "sourceHash": "1d146b90c96b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1d146b90c96b",
+      "status": "ai-reviewed"
+    }
+  },
+  "ask.sentence.whole": {
+    "context": "Atelier audio > fenêtre « Créer un extrait » : phrase quand aucune marque n’est posée.",
+    "en": {
+      "sourceHash": "9c39fdb98439",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9c39fdb98439",
+      "status": "ai-reviewed"
+    }
+  },
+  "ask.sentence.range": {
+    "context": "Atelier audio > fenêtre « Créer un extrait » : phrase quand une plage est marquée.",
+    "en": {
+      "sourceHash": "f157bd25fda2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f157bd25fda2",
+      "status": "ai-reviewed"
+    }
+  },
+  "ask.name.label": {
+    "context": "Atelier audio > étiquette du champ de nom dans la fenêtre « Créer un extrait ».",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "70aee117fd8e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "70aee117fd8e",
+      "status": "ai-reviewed"
+    }
+  },
+  "ask.cancel": {
+    "context": "Atelier audio > bouton d’annulation de la fenêtre « Créer un extrait ».",
+    "maxLength": 14,
+    "en": {
+      "sourceHash": "46ad3916f6a0",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "46ad3916f6a0",
+      "status": "ai-reviewed"
+    }
+  },
+  "ask.confirm": {
+    "context": "Atelier audio > bouton de validation de la fenêtre « Créer un extrait ».",
+    "maxLength": 24,
+    "en": {
+      "sourceHash": "ff94a98d74fa",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ff94a98d74fa",
+      "status": "ai-reviewed"
+    }
+  },
+  "extract.defaultName": {
+    "context": "Atelier audio > nom proposé pour un extrait ; {{name}} est le nom du son source sans extension.",
+    "en": {
+      "sourceHash": "4c0d67dc5aa4",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4c0d67dc5aa4",
+      "status": "ai-reviewed"
+    }
+  },
+  "extract.fallbackName": {
+    "context": "Atelier audio > nom de fichier de repli quand le nom saisi est vide.",
+    "en": {
+      "sourceHash": "bf61553a9979",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "bf61553a9979",
+      "status": "ai-reviewed"
+    }
+  },
+  "message.created": {
+    "context": "Atelier audio > message de l’en-tête après la création d’un extrait.",
+    "en": {
+      "sourceHash": "2cd62da73d3a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2cd62da73d3a",
+      "status": "ai-reviewed"
+    }
+  },
+  "message.closing": {
+    "context": "Atelier audio > message de l’en-tête quand Fermer est retenu pendant l’écriture d’un extrait ; l’atelier se ferme seul à la fin.",
+    "en": {
+      "sourceHash": "2af390bf3832",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2af390bf3832",
+      "status": "ai-reviewed"
+    }
+  },
+  "error.workspace.missing": {
+    "context": "Atelier audio > refus quand le projet n’a pas de dossier de travail.",
+    "en": {
+      "sourceHash": "c31c58e4226a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c31c58e4226a",
+      "status": "ai-reviewed"
+    }
+  },
+  "error.preparing": {
+    "context": "Atelier audio > refus quand on demande un extrait avant la fin de l’analyse du son.",
+    "en": {
+      "sourceHash": "1e43cfa7379d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1e43cfa7379d",
+      "status": "ai-reviewed"
+    }
+  },
+  "error.extract.failed": {
+    "context": "Atelier audio > échec d’un extrait ; {{reason}} est le message présenté de l’erreur.",
+    "en": {
+      "sourceHash": "0bad22fe3f5e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0bad22fe3f5e",
+      "status": "ai-reviewed"
+    }
+  },
+  "error.inspect.failed": {
+    "context": "Atelier audio > échec de l’analyse du son source ; {{reason}} est le message présenté.",
+    "en": {
+      "sourceHash": "3385e77700b5",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3385e77700b5",
+      "status": "ai-reviewed"
+    }
+  },
+  "error.unknown": {
+    "context": "Atelier audio > motif de repli quand une erreur n’a aucun texte.",
+    "en": {
+      "sourceHash": "b9b0e87358ed",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b9b0e87358ed",
+      "status": "ai-reviewed"
+    }
+  },
+  "refusal.generic": {
+    "context": "Atelier audio > motif de refus inconnu de l’interface.",
+    "en": {
+      "sourceHash": "22ca4f1012ab",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "22ca4f1012ab",
+      "status": "ai-reviewed"
+    }
+  },
+  "refusal.invalidRecipe": {
+    "context": "Atelier audio > refus de geste : recette invalide.",
+    "en": {
+      "sourceHash": "b0d75504013a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b0d75504013a",
+      "status": "ai-reviewed"
+    }
+  },
+  "refusal.pasteTracks": {
+    "context": "Atelier audio > collage multiple refusé : le groupe couvre plus de pistes que le montage.",
+    "en": {
+      "sourceHash": "73e26880dafc",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "73e26880dafc",
+      "status": "ai-reviewed"
+    }
+  },
+  "refusal.unknownTrack": {
+    "context": "Atelier audio > refus de geste : piste inconnue.",
+    "en": {
+      "sourceHash": "c11a214129a2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c11a214129a2",
+      "status": "ai-reviewed"
+    }
+  },
+  "refusal.unknownBlock": {
+    "context": "Atelier audio > refus de geste : bloc inconnu.",
+    "en": {
+      "sourceHash": "0c68d39fbf7b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0c68d39fbf7b",
+      "status": "ai-reviewed"
+    }
+  },
+  "refusal.noBlockAtCursor": {
+    "context": "Atelier audio > refus de geste : pas de bloc à la position de l’aiguille.",
+    "en": {
+      "sourceHash": "01fa4331efb2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "01fa4331efb2",
+      "status": "ai-reviewed"
+    }
+  },
+  "refusal.emptySelection": {
+    "context": "Atelier audio > refus de geste : sélection vide.",
+    "en": {
+      "sourceHash": "919aa5099932",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "919aa5099932",
+      "status": "ai-reviewed"
+    }
+  },
+  "refusal.invalidRange": {
+    "context": "Atelier audio > refus de geste : plage invalide.",
+    "en": {
+      "sourceHash": "2a9d15824fc6",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2a9d15824fc6",
+      "status": "ai-reviewed"
+    }
+  },
+  "refusal.frameOverflow": {
+    "context": "Atelier audio > refus de geste : dépassement de capacité.",
+    "en": {
+      "sourceHash": "795d1eef7f56",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "795d1eef7f56",
+      "status": "ai-reviewed"
+    }
+  },
+  "refusal.trackLimit": {
+    "context": "Atelier audio > refus de geste : trop de pistes.",
+    "en": {
+      "sourceHash": "0a4126655175",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0a4126655175",
+      "status": "ai-reviewed"
+    }
+  },
+  "refusal.lastTrack": {
+    "context": "Atelier audio > refus de geste : dernière piste.",
+    "en": {
+      "sourceHash": "866c22b2dc55",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "866c22b2dc55",
+      "status": "ai-reviewed"
+    }
+  },
+  "refusal.fadeOnCrossfade": {
+    "context": "Atelier audio > refus de geste : fondu sur un fondu enchaîné.",
+    "en": {
+      "sourceHash": "0a780f67c643",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0a780f67c643",
+      "status": "ai-reviewed"
+    }
+  },
+  "refusal.noGap": {
+    "context": "Atelier audio > refus de geste : pas de vide.",
+    "en": {
+      "sourceHash": "f099e59f6561",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f099e59f6561",
+      "status": "ai-reviewed"
+    }
+  },
+  "refusal.noAdjacentBlock": {
+    "context": "Atelier audio > refus de geste : pas de bloc voisin.",
+    "en": {
+      "sourceHash": "a20952426d42",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a20952426d42",
+      "status": "ai-reviewed"
+    }
+  },
+  "refusal.noMarker": {
+    "context": "Atelier audio > refus de geste : pas de repère.",
+    "en": {
+      "sourceHash": "2c85b42f2181",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2c85b42f2181",
+      "status": "ai-reviewed"
+    }
+  },
+  "refusal.sourceConflict": {
+    "context": "Atelier audio > refus de geste : conflit de source.",
+    "en": {
+      "sourceHash": "e57c198b209c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e57c198b209c",
+      "status": "ai-reviewed"
+    }
+  },
+  "shuttle.reverse": {
+    "context": "Atelier audio > indicateur près du temps pendant une navette en arrière (touche J) ; {{rate}} = vitesse (1, 2, 4 ou 8).",
+    "en": {
+      "sourceHash": "be65c4b45585",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "be65c4b45585",
+      "status": "ai-reviewed"
+    }
+  },
+  "shuttle.forward": {
+    "context": "Atelier audio > indicateur près du temps pendant une navette en avant plus rapide que la lecture (touche L) ; {{rate}} = vitesse (2, 4 ou 8).",
+    "en": {
+      "sourceHash": "0050c4045612",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0050c4045612",
+      "status": "ai-reviewed"
+    }
+  },
+  "shuttle.reversePreparing": {
+    "context": "Atelier audio > indicateur quand J est pressé avant que la source exacte soit prête ; la touche est sans effet tant que le message est affiché.",
+    "en": {
+      "sourceHash": "e918e977d1c1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e918e977d1c1",
+      "status": "ai-reviewed"
+    }
+  },
+  "entry.merge": {
+    "context": "Menus contextuels (arbre, graphe) > fusionne les histoires sélectionnées, consécutives, en une seule : un son est écrit en médiathèque avec sa recette et remplace les audios.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "2a5365214a12",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2a5365214a12",
+      "status": "ai-reviewed"
+    }
+  },
+  "merge.error.title": {
+    "context": "Fusion des histoires > titre de la boîte d’erreur.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "6538a0d093ad",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6538a0d093ad",
+      "status": "ai-reviewed"
+    }
+  },
+  "merge.error.replaceRefused": {
+    "context": "Fusion des histoires > le son est écrit mais le remplacement dans l’arbre est refusé ; {{name}} = nom du son, {{reason}} = motif déjà traduit.",
+    "en": {
+      "sourceHash": "a0e761a05e0f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a0e761a05e0f",
+      "status": "ai-reviewed"
+    }
+  },
+  "merge.error.projectChanged": {
+    "context": "Fusion des histoires > motif quand l’utilisateur a quitté ou changé de projet avant la fin du rendu.",
+    "en": {
+      "sourceHash": "a4af602e66d2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a4af602e66d2",
+      "status": "ai-reviewed"
+    }
+  },
+  "merge.running": {
+    "context": "Fusion des histoires > notice affichée pendant le rendu du son fusionné et aussi motif de l’entrée de menu inactive.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "638148548e57",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "638148548e57",
+      "status": "ai-reviewed"
+    }
+  },
+  "merge.error.workspaceMissing": {
+    "context": "Fusion des histoires > motif de refus quand aucun dossier de travail n’est défini.",
+    "en": {
+      "sourceHash": "9866be2ac84b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9866be2ac84b",
+      "status": "ai-reviewed"
+    }
+  },
+  "timeline.title": {
+    "context": "Atelier audio > titre de la zone du montage (ligne de temps).",
+    "en": {
+      "sourceHash": "121e2522a136",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "121e2522a136",
+      "status": "ai-reviewed"
+    }
+  },
+  "timeline.waveform.label": {
+    "context": "Atelier audio > libellé accessible de la forme d’onde du montage.",
+    "en": {
+      "sourceHash": "943aafe0b481",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "943aafe0b481",
+      "status": "ai-reviewed"
+    }
+  },
+  "timeline.loading": {
+    "context": "Atelier audio > texte de la zone du montage pendant la préparation du son du champ.",
+    "en": {
+      "sourceHash": "97b22a2993bb",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "97b22a2993bb",
+      "status": "ai-reviewed"
+    }
+  },
+  "timeline.failed": {
+    "context": "Atelier audio > erreur d’ouverture du son d’un champ ; {{reason}} = cause présentée.",
+    "en": {
+      "sourceHash": "27734c12f161",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "27734c12f161",
+      "status": "ai-reviewed"
+    }
+  },
+  "tool.cut": {
+    "context": "Atelier audio > infobulle et nom accessible du bouton qui retire la plage entre Entrée et Sortie.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "49ed0c0b1935",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "49ed0c0b1935",
+      "status": "ai-reviewed"
+    }
+  },
+  "tool.keep": {
+    "context": "Atelier audio > bouton Rogner (ne garder que la plage entre Entrée et Sortie).",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "950eefa4273c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "950eefa4273c",
+      "status": "ai-reviewed"
+    }
+  },
+  "tool.keep.detail": {
+    "context": "Atelier audio > seconde ligne de l’infobulle Rogner.",
+    "en": {
+      "sourceHash": "3823fd523d6a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3823fd523d6a",
+      "status": "ai-reviewed"
+    }
+  },
+  "field.validate": {
+    "context": "Atelier audio ouvert depuis un champ > bouton qui remplace le son du champ par le montage.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "626ba7a89fc2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "626ba7a89fc2",
+      "status": "ai-reviewed"
+    }
+  },
+  "field.validate.progress": {
+    "context": "Atelier audio ouvert depuis un champ > bouton Valider pendant l’écriture du son produit.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "447a650166f9",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "447a650166f9",
+      "status": "ai-reviewed"
+    }
+  },
+  "message.reopened": {
+    "context": "Atelier audio ouvert depuis un champ > bandeau quand la recette enregistrée du son est rouverte.",
+    "en": {
+      "sourceHash": "6dc9a50ea9f2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6dc9a50ea9f2",
+      "status": "ai-reviewed"
+    }
+  },
+  "message.reopenFallback": {
+    "context": "Atelier audio > bannière de repli (workshop:message.reopenFallback) en cas d’échec sans source manquante identifiée.",
+    "en": {
+      "sourceHash": "6d65838c3f80",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6d65838c3f80",
+      "status": "ai-reviewed"
+    }
+  },
+  "message.reopenMissing_one": {
+    "context": "Atelier audio > bannière de repli (workshop:message.reopenMissing_one) pour une source introuvable, {{names}} contient le nom du fichier.",
+    "en": {
+      "sourceHash": "aac023015d35",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "aac023015d35",
+      "status": "ai-reviewed"
+    }
+  },
+  "message.reopenMissing_many": {
+    "context": "Atelier audio > bannière de repli (workshop:message.reopenMissing_many) pour plusieurs sources introuvables, {{names}} contient la liste des noms de fichiers.",
+    "it": {
+      "sourceHash": "71c72629c23b",
+      "status": "ai-reviewed"
+    }
+  },
+  "message.reopenMissing_other": {
+    "context": "Atelier audio > bannière de repli (workshop:message.reopenMissing_other) pour plusieurs sources introuvables, {{names}} contient la liste des noms de fichiers.",
+    "en": {
+      "sourceHash": "71c72629c23b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "71c72629c23b",
+      "status": "ai-reviewed"
+    }
+  },
+  "error.validate.failed": {
+    "context": "Atelier audio ouvert depuis un champ > erreur de validation ; {{reason}} = cause présentée.",
+    "en": {
+      "sourceHash": "0f3e3df153bd",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0f3e3df153bd",
+      "status": "ai-reviewed"
+    }
+  },
+  "error.validate.workspace": {
+    "context": "Atelier audio ouvert depuis un champ > erreur quand le projet n’a pas d’emplacement de travail.",
+    "en": {
+      "sourceHash": "16fc114fedc1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "16fc114fedc1",
+      "status": "ai-reviewed"
+    }
+  },
+  "field.origin": {
+    "context": "Atelier audio ouvert depuis un champ > nom du montage, quand le champ est le récit d’une histoire ; {{name}} = nom de l’histoire.",
+    "en": {
+      "sourceHash": "c2f7c5994c66",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c2f7c5994c66",
+      "status": "ai-reviewed"
+    }
+  },
+  "field.origin.selection": {
+    "context": "Atelier audio ouvert depuis un champ > nom du montage, quand le champ est l’audio de sélection ; {{name}} = nom de l’histoire.",
+    "en": {
+      "sourceHash": "a19ab714ea81",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a19ab714ea81",
+      "status": "ai-reviewed"
+    }
+  },
+  "field.origin.other": {
+    "context": "Atelier audio ouvert depuis un autre champ son (menu, étape, racine…) > nom du montage ; {{name}} = nom de l’élément.",
+    "en": {
+      "sourceHash": "bf27e48cf6e7",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "bf27e48cf6e7",
+      "status": "ai-reviewed"
+    }
+  },
+  "source.empty": {
+    "context": "Atelier audio > bande d’invite de la zone source quand aucun son n’y est ouvert.",
+    "en": {
+      "sourceHash": "5e1ca4b42dba",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5e1ca4b42dba",
+      "status": "ai-reviewed"
+    }
+  },
+  "source.none": {
+    "context": "Atelier audio > détail de l’en-tête de la source quand aucun son n’y est ouvert.",
+    "en": {
+      "sourceHash": "b0a0d2f47c17",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b0a0d2f47c17",
+      "status": "ai-reviewed"
+    }
+  },
+  "timeline.gutter": {
+    "context": "Atelier audio > titre de la gouttière des pistes de la ligne de temps.",
+    "en": {
+      "sourceHash": "7213c1cec1c2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7213c1cec1c2",
+      "status": "ai-reviewed"
+    }
+  },
+  "timeline.track.name": {
+    "context": "Atelier audio > nom d’une piste ; {{n}} = rang.",
+    "en": {
+      "sourceHash": "c57c8440e5fb",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c57c8440e5fb",
+      "status": "ai-reviewed"
+    }
+  },
+  "tool.cut.needMarks": {
+    "context": "Atelier audio > infobulle de Couper la plage quand les deux marques ne sont pas posées.",
+    "en": {
+      "sourceHash": "7e2a00814b66",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7e2a00814b66",
+      "status": "ai-reviewed"
+    }
+  },
+  "discard.title": {
+    "context": "Atelier audio > titre de la question posée à la fermeture avec des gestes non validés.",
+    "en": {
+      "sourceHash": "fc627e0d883a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fc627e0d883a",
+      "status": "ai-reviewed"
+    }
+  },
+  "discard.body": {
+    "context": "Atelier audio > corps de la question posée à la fermeture avec des gestes non validés.",
+    "en": {
+      "sourceHash": "70ad23243e97",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "70ad23243e97",
+      "status": "ai-reviewed"
+    }
+  },
+  "discard.confirm": {
+    "context": "Atelier audio > bouton qui ferme malgré les changements non validés.",
+    "en": {
+      "sourceHash": "2c1fd7b965ff",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2c1fd7b965ff",
+      "status": "ai-reviewed"
+    }
+  },
+  "discard.cancel": {
+    "context": "Atelier audio > bouton qui revient à l’atelier (choix par défaut).",
+    "en": {
+      "sourceHash": "3bc3807f225b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3bc3807f225b",
+      "status": "ai-reviewed"
+    }
+  },
+  "error.assign.refused": {
+    "context": "Atelier audio > erreur quand le geste d’affectation du champ est refusé après la production du son.",
+    "en": {
+      "sourceHash": "fa49d9d503ad",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fa49d9d503ad",
+      "status": "ai-reviewed"
+    }
+  },
+  "error.assign.held": {
+    "context": "Atelier audio > erreur quand le graphe est verrouillé par un export au moment de l’affectation.",
+    "en": {
+      "sourceHash": "853958025837",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "853958025837",
+      "status": "ai-reviewed"
+    }
+  },
+  "bar.start": {
+    "context": "Barre d'une zone > aller au début.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "3c48aa2bdf76",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3c48aa2bdf76",
+      "status": "ai-reviewed"
+    }
+  },
+  "bar.back": {
+    "context": "Barre d'une zone > recule l'aiguille de 5 secondes.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "0a7260cce09c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0a7260cce09c",
+      "status": "ai-reviewed"
+    }
+  },
+  "bar.forward": {
+    "context": "Barre d'une zone > avance l'aiguille de 5 secondes.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "1f2c713d43af",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1f2c713d43af",
+      "status": "ai-reviewed"
+    }
+  },
+  "bar.play.detail": {
+    "context": "Infobulle de lecture > 2e ligne.",
+    "maxLength": 56,
+    "en": {
+      "sourceHash": "6d600dba101d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6d600dba101d",
+      "status": "ai-reviewed"
+    }
+  },
+  "bar.markIn.source": {
+    "context": "Infobulle Entrée de la source > 2e ligne.",
+    "maxLength": 108,
+    "en": {
+      "sourceHash": "694b0488a3f9",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "694b0488a3f9",
+      "status": "ai-reviewed"
+    }
+  },
+  "bar.markOut.source": {
+    "context": "Infobulle Sortie de la source > 2e ligne.",
+    "maxLength": 104,
+    "en": {
+      "sourceHash": "54366a5dee52",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "54366a5dee52",
+      "status": "ai-reviewed"
+    }
+  },
+  "bar.markIn.timeline": {
+    "context": "Infobulle Entrée du montage > 2e ligne.",
+    "maxLength": 93,
+    "en": {
+      "sourceHash": "1b1ba707c7df",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1b1ba707c7df",
+      "status": "ai-reviewed"
+    }
+  },
+  "bar.markOut.timeline": {
+    "context": "Infobulle Sortie du montage > 2e ligne.",
+    "maxLength": 90,
+    "en": {
+      "sourceHash": "e3f63db8c0bb",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e3f63db8c0bb",
+      "status": "ai-reviewed"
+    }
+  },
+  "bar.pose": {
+    "context": "Barre de la source > pose le morceau sur la piste cible (raccourcis entre parenthèses).",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "50ef2511aeeb",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "50ef2511aeeb",
+      "status": "ai-reviewed"
+    }
+  },
+  "bar.pose.detail": {
+    "context": "Infobulle Poser > 2e ligne.",
+    "maxLength": 111,
+    "en": {
+      "sourceHash": "eb56cc6796cc",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "eb56cc6796cc",
+      "status": "ai-reviewed"
+    }
+  },
+  "bar.cut.detail": {
+    "context": "Infobulle Couper la plage > 2e ligne.",
+    "maxLength": 88,
+    "en": {
+      "sourceHash": "0dcd6232784a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0dcd6232784a",
+      "status": "ai-reviewed"
+    }
+  },
+  "bar.extract.timeline": {
+    "context": "Infobulle Créer un extrait du montage > 2e ligne.",
+    "maxLength": 93,
+    "en": {
+      "sourceHash": "b14bd59181a1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b14bd59181a1",
+      "status": "ai-reviewed"
+    }
+  },
+  "bar.split": {
+    "context": "workshop:bar.split — Atelier audio : bouton cutter à usage unique, clic actif/inactif, Échap annule ; S garde la coupe sous l’aiguille.",
+    "maxLength": 34,
+    "en": {
+      "sourceHash": "1a434e368184",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1a434e368184",
+      "status": "ai-reviewed"
+    }
+  },
+  "bar.split.detail": {
+    "context": "workshop:bar.split.detail — Atelier audio : bouton cutter à usage unique, clic actif/inactif, Échap annule ; S garde la coupe sous l’aiguille.",
+    "en": {
+      "sourceHash": "8e49a17c3743",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "8e49a17c3743",
+      "status": "ai-reviewed"
+    }
+  },
+  "bar.marker": {
+    "context": "Barre du montage > pose un repère (raccourci entre parenthèses).",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "fdcfee47a6f9",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fdcfee47a6f9",
+      "status": "ai-reviewed"
+    }
+  },
+  "bar.marker.detail": {
+    "context": "Infobulle Repère > 2e ligne.",
+    "maxLength": 84,
+    "en": {
+      "sourceHash": "409f4d448916",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "409f4d448916",
+      "status": "ai-reviewed"
+    }
+  },
+  "bar.fadeIn": {
+    "context": "Barre du montage > fondu d'entrée du bloc.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "4af6a0960741",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4af6a0960741",
+      "status": "ai-reviewed"
+    }
+  },
+  "bar.fadeOut": {
+    "context": "Barre du montage > fondu de sortie du bloc.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "9e4f39941e00",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9e4f39941e00",
+      "status": "ai-reviewed"
+    }
+  },
+  "bar.fade.detail": {
+    "context": "Infobulle des fondus > 2e ligne.",
+    "maxLength": 82,
+    "en": {
+      "sourceHash": "cd71bb68f35e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "cd71bb68f35e",
+      "status": "ai-reviewed"
+    }
+  },
+  "bar.crossfade": {
+    "context": "Barre du montage > fondu enchaîné entre deux blocs.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "3b875744b7e1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3b875744b7e1",
+      "status": "ai-reviewed"
+    }
+  },
+  "bar.crossfade.detail": {
+    "context": "Infobulle Fondu enchaîné > 2e ligne.",
+    "maxLength": 52,
+    "en": {
+      "sourceHash": "68197213d167",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "68197213d167",
+      "status": "ai-reviewed"
+    }
+  },
+  "bar.zoom": {
+    "context": "Barre du montage > curseur de zoom.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "95de96a8f3d1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "95de96a8f3d1",
+      "status": "ai-reviewed"
+    }
+  },
+  "bar.fit": {
+    "context": "Barre du montage > zoom pour tout voir (raccourci entre parenthèses).",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "2021906d422d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2021906d422d",
+      "status": "ai-reviewed"
+    }
+  },
+  "bar.fit.detail": {
+    "context": "Infobulle Tout voir > 2e ligne.",
+    "maxLength": 37,
+    "en": {
+      "sourceHash": "10f561060488",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "10f561060488",
+      "status": "ai-reviewed"
+    }
+  },
+  "source.piece.label": {
+    "context": "En-tête de la source > libellé avant la plage prise (Son entier…).",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "9fcc91c3d361",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9fcc91c3d361",
+      "status": "ai-reviewed"
+    }
+  },
+  "source.piece.tip": {
+    "context": "Infobulle de « Ce qui partira ».",
+    "maxLength": 112,
+    "en": {
+      "sourceHash": "80eb331e7d98",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "80eb331e7d98",
+      "status": "ai-reviewed"
+    }
+  },
+  "source.reopen": {
+    "context": "En-tête de la source > remet le montage de ce son sur la ligne de temps.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "15297d39527f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "15297d39527f",
+      "status": "ai-reviewed"
+    }
+  },
+  "source.reopen.detail": {
+    "context": "Infobulle Rouvrir le montage.",
+    "maxLength": 77,
+    "en": {
+      "sourceHash": "6f2cd9741b73",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6f2cd9741b73",
+      "status": "ai-reviewed"
+    }
+  },
+  "source.reopen.locked": {
+    "context": "Infobulle Rouvrir le montage grisé (atelier ouvert depuis un champ).",
+    "maxLength": 96,
+    "en": {
+      "sourceHash": "dc788f331b44",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "dc788f331b44",
+      "status": "ai-reviewed"
+    }
+  },
+  "source.marks": {
+    "context": "Gouttière de la source > titre des marques Entrée / Sortie.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "8aa7089cad8f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "8aa7089cad8f",
+      "status": "ai-reviewed"
+    }
+  },
+  "source.mark.in": {
+    "context": "Gouttière de la source > marque d'entrée ({{time}} : m:ss,d ou —).",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "f82781b20f7f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f82781b20f7f",
+      "status": "ai-reviewed"
+    }
+  },
+  "source.mark.out": {
+    "context": "Gouttière de la source > marque de sortie ({{time}} : m:ss,d ou —).",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "af33b66fc3d6",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "af33b66fc3d6",
+      "status": "ai-reviewed"
+    }
+  },
+  "track.resize": {
+    "context": "Bord bas d'une piste du montage (en-tête ou ligne de temps) > infobulle.",
+    "maxLength": 45,
+    "en": {
+      "sourceHash": "049099a9dd6f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "049099a9dd6f",
+      "status": "ai-reviewed"
+    }
+  },
+  "source.resize": {
+    "context": "Poignée sous la source > infobulle.",
+    "maxLength": 45,
+    "en": {
+      "sourceHash": "7e6f0f0e8636",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7e6f0f0e8636",
+      "status": "ai-reviewed"
+    }
+  },
+  "timeline.newSound": {
+    "context": "En-tête du montage > destination quand l'atelier est ouvert depuis la médiathèque.",
+    "maxLength": 42,
+    "en": {
+      "sourceHash": "cf7b39f18c29",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "cf7b39f18c29",
+      "status": "ai-reviewed"
+    }
+  },
+  "timeline.nothing": {
+    "context": "En-tête du montage > montage vide.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "5d68a1a2d545",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5d68a1a2d545",
+      "status": "ai-reviewed"
+    }
+  },
+  "timeline.tracks.one": {
+    "context": "En-tête du montage > nombre de pistes (une).",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "b3abf6c688db",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b3abf6c688db",
+      "status": "ai-reviewed"
+    }
+  },
+  "timeline.tracks.many": {
+    "context": "En-tête du montage > nombre de pistes (plusieurs).",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "7fdd391e1762",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7fdd391e1762",
+      "status": "ai-reviewed"
+    }
+  },
+  "timeline.tracks.emptyOne": {
+    "context": "En-tête du montage > pistes dont une sans bloc.",
+    "maxLength": 47,
+    "en": {
+      "sourceHash": "55c5bb31855e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "55c5bb31855e",
+      "status": "ai-reviewed"
+    }
+  },
+  "timeline.tracks.emptyMany": {
+    "context": "En-tête du montage > pistes dont plusieurs sans bloc.",
+    "maxLength": 61,
+    "en": {
+      "sourceHash": "97583c4cf296",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "97583c4cf296",
+      "status": "ai-reviewed"
+    }
+  },
+  "timeline.gaps.one": {
+    "context": "Icône d'alerte du montage > un silence.",
+    "maxLength": 64,
+    "en": {
+      "sourceHash": "d6d0397709f5",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d6d0397709f5",
+      "status": "ai-reviewed"
+    }
+  },
+  "timeline.gaps.many": {
+    "context": "Icône d'alerte du montage > plusieurs silences.",
+    "maxLength": 79,
+    "en": {
+      "sourceHash": "564bedd849b8",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "564bedd849b8",
+      "status": "ai-reviewed"
+    }
+  },
+  "timeline.gaps.detail": {
+    "context": "Icône d'alerte du montage > 2e ligne.",
+    "maxLength": 80,
+    "en": {
+      "sourceHash": "7685ae407f80",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7685ae407f80",
+      "status": "ai-reviewed"
+    }
+  },
+  "timeline.dropHere": {
+    "context": "Ligne de temps vide > invite dessinée dans la piste.",
+    "maxLength": 58,
+    "en": {
+      "sourceHash": "8a5ce4cb08ec",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "8a5ce4cb08ec",
+      "status": "ai-reviewed"
+    }
+  },
+  "timeline.dropNewTrack": {
+    "context": "Ligne de temps pendant un glisser > zone de dépôt sous la dernière piste.",
+    "maxLength": 45,
+    "en": {
+      "sourceHash": "5663918eccfe",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5663918eccfe",
+      "status": "ai-reviewed"
+    }
+  },
+  "drop.overwrite": {
+    "context": "Fantôme du dépôt > mode écraser (Ctrl tenu).",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "f2ccd5e7ba23",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f2ccd5e7ba23",
+      "status": "ai-reviewed"
+    }
+  },
+  "track.follow.on": {
+    "context": "En-tête de piste > chaîne allumée.",
+    "maxLength": 160,
+    "en": {
+      "sourceHash": "e180e51e776b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e180e51e776b",
+      "status": "ai-reviewed"
+    }
+  },
+  "track.follow.off": {
+    "context": "En-tête de piste > chaîne éteinte.",
+    "maxLength": 167,
+    "en": {
+      "sourceHash": "136c8ef0a2c5",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "136c8ef0a2c5",
+      "status": "ai-reviewed"
+    }
+  },
+  "track.remove": {
+    "context": "En-tête de piste > bouton ✕.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "836dd0f1f22b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "836dd0f1f22b",
+      "status": "ai-reviewed"
+    }
+  },
+  "track.add": {
+    "context": "Sous les en-têtes de piste > bouton +.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "c937ab7ef37d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c937ab7ef37d",
+      "status": "ai-reviewed"
+    }
+  },
+  "track.volume": {
+    "context": "En-tête de piste > curseur de volume.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "5855414e5ea3",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5855414e5ea3",
+      "status": "ai-reviewed"
+    }
+  },
+  "head.from.recit": {
+    "context": "En-tête de l'atelier > ouvert depuis le récit d'une histoire ({{name}} en gras).",
+    "maxLength": 52,
+    "en": {
+      "sourceHash": "385db401d011",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "385db401d011",
+      "status": "ai-reviewed"
+    }
+  },
+  "head.from.selection": {
+    "context": "En-tête de l'atelier > ouvert depuis l'audio de sélection ({{name}} en gras).",
+    "maxLength": 72,
+    "en": {
+      "sourceHash": "e2228535352d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e2228535352d",
+      "status": "ai-reviewed"
+    }
+  },
+  "head.from.other": {
+    "context": "En-tête de l'atelier > ouvert depuis un autre champ son ({{name}} en gras).",
+    "maxLength": 39,
+    "en": {
+      "sourceHash": "69d661c7c666",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "69d661c7c666",
+      "status": "ai-reviewed"
+    }
+  },
+  "head.from.library": {
+    "context": "En-tête de l'atelier > ouvert depuis la médiathèque.",
+    "maxLength": 45,
+    "en": {
+      "sourceHash": "3e6b6e580df6",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3e6b6e580df6",
+      "status": "ai-reviewed"
+    }
+  },
+  "head.close": {
+    "context": "En-tête de l'atelier > bouton ✕.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "a836b75a25b8",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a836b75a25b8",
+      "status": "ai-reviewed"
+    }
+  },
+  "foot.close.tip": {
+    "context": "Pied > infobulle de Fermer.",
+    "maxLength": 55,
+    "en": {
+      "sourceHash": "42193c4ff548",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "42193c4ff548",
+      "status": "ai-reviewed"
+    }
+  },
+  "foot.here": {
+    "context": "Pied (son partagé) > valide pour ce champ seulement.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "ffbf061c0104",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ffbf061c0104",
+      "status": "ai-reviewed"
+    }
+  },
+  "foot.here.tip": {
+    "context": "Pied > infobulle de Seulement ici.",
+    "maxLength": 133,
+    "en": {
+      "sourceHash": "c419556b7f8d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c419556b7f8d",
+      "status": "ai-reviewed"
+    }
+  },
+  "foot.saveNew": {
+    "context": "Pied (depuis la médiathèque) > produit le montage en un nouveau son.",
+    "maxLength": 47,
+    "en": {
+      "sourceHash": "9773073c3d31",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9773073c3d31",
+      "status": "ai-reviewed"
+    }
+  },
+  "foot.name.placeholder": {
+    "context": "Pied (depuis la médiathèque) > champ du nom du son produit.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "320412452cc0",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "320412452cc0",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.filter.recipe": {
+    "context": "Panneau Médias de l'atelier > filtre des sons qui ont une recette.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "1859fecc6921",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1859fecc6921",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.filter.audioOnly": {
+    "context": "Panneau Médias > infobulle des filtres Images et ZIP grisés.",
+    "maxLength": 55,
+    "en": {
+      "sourceHash": "d837230d259e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d837230d259e",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.resize": {
+    "context": "Séparateur vertical du panneau Médias à droite, nom et infobulle.",
+    "maxLength": 55,
+    "en": {
+      "sourceHash": "e27a4a0952ec",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e27a4a0952ec",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.dock.right": {
+    "context": "Panneau Médias de l'atelier > place le panneau à droite.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "839ded9889b1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "839ded9889b1",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.dock.bottom": {
+    "context": "Panneau Médias de l'atelier > place le panneau en bas.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "78aeb13e529e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "78aeb13e529e",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.toggle": {
+    "context": "Panneau Médias > chevron.",
+    "maxLength": 50,
+    "en": {
+      "sourceHash": "97f42ca69240",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "97f42ca69240",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.record": {
+    "context": "Panneau Médias > micro.",
+    "maxLength": 55,
+    "en": {
+      "sourceHash": "6e38e42accad",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6e38e42accad",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.voice": {
+    "context": "Panneau Médias > voix de synthèse.",
+    "maxLength": 52,
+    "en": {
+      "sourceHash": "4e8118c31dea",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4e8118c31dea",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.import.files": {
+    "context": "Panneau Médias > import de fichiers.",
+    "maxLength": 34,
+    "en": {
+      "sourceHash": "4b3a9c650ea4",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4b3a9c650ea4",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.import.folder": {
+    "context": "Panneau Médias > import d'un dossier.",
+    "maxLength": 31,
+    "en": {
+      "sourceHash": "b19967c54c7e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b19967c54c7e",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.associate": {
+    "context": "Panneau Médias > colonne Usage d'un son inutilisé.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "e7890efbb283",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e7890efbb283",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.missing": {
+    "context": "Panneau Médias > colonne Usage d'un son absent du disque.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "01e1207c1653",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "01e1207c1653",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.absent": {
+    "context": "Panneau Médias > pastille d'un son absent du disque.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "5ad38304b535",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5ad38304b535",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.recipe": {
+    "context": "Panneau Médias > infobulle de la marque de recette.",
+    "maxLength": 64,
+    "en": {
+      "sourceHash": "5b047e954dff",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5b047e954dff",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.empty": {
+    "context": "Panneau Médias > liste vide après filtre.",
+    "maxLength": 39,
+    "en": {
+      "sourceHash": "f61bf7986990",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f61bf7986990",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.pose.E": {
+    "context": "Atelier audio > historique de la séance, nom du geste dans « Ctrl+Z annule : … » et dans le message d’annulation.",
+    "en": {
+      "sourceHash": "d44146aa453e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d44146aa453e",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.pose.W": {
+    "context": "Atelier audio > historique de la séance, nom du geste dans « Ctrl+Z annule : … » et dans le message d’annulation.",
+    "en": {
+      "sourceHash": "b5b09becc3a5",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b5b09becc3a5",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.pose.D": {
+    "context": "Atelier audio > historique de la séance, nom du geste dans « Ctrl+Z annule : … » et dans le message d’annulation.",
+    "en": {
+      "sourceHash": "02f965c3e364",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "02f965c3e364",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.drop": {
+    "context": "Atelier audio > historique de la séance, nom du geste dans « Ctrl+Z annule : … » et dans le message d’annulation.",
+    "en": {
+      "sourceHash": "1b86d6630133",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1b86d6630133",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.move": {
+    "context": "Atelier audio > historique de la séance, nom du geste dans « Ctrl+Z annule : … » et dans le message d’annulation.",
+    "en": {
+      "sourceHash": "3c07d4053b66",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3c07d4053b66",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.moveMany": {
+    "context": "Atelier audio > historique de la séance, nom du geste dans « Ctrl+Z annule : … » et dans le message d’annulation.",
+    "en": {
+      "sourceHash": "3776cd3fc138",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3776cd3fc138",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.trim": {
+    "context": "Atelier audio > historique de la séance, nom du geste dans « Ctrl+Z annule : … » et dans le message d’annulation.",
+    "en": {
+      "sourceHash": "deca4f22e14c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "deca4f22e14c",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.split": {
+    "context": "Atelier audio > historique de la séance, nom du geste dans « Ctrl+Z annule : … » et dans le message d’annulation.",
+    "en": {
+      "sourceHash": "0b63fe4277f8",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0b63fe4277f8",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.delete.one": {
+    "context": "Atelier audio > historique de la séance, nom du geste dans « Ctrl+Z annule : … » et dans le message d’annulation.",
+    "en": {
+      "sourceHash": "89dd3b8ac17e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "89dd3b8ac17e",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.delete.many": {
+    "context": "Atelier audio > historique de la séance, nom du geste dans « Ctrl+Z annule : … » et dans le message d’annulation.",
+    "en": {
+      "sourceHash": "3ddf454ac5a7",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3ddf454ac5a7",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.closeGap": {
+    "context": "Atelier audio > historique de la séance, nom du geste dans « Ctrl+Z annule : … » et dans le message d’annulation.",
+    "en": {
+      "sourceHash": "10c7638d0b0a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "10c7638d0b0a",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.pasteMany": {
+    "context": "Atelier audio > historique : collage de plusieurs blocs en une étape, count = nombre de blocs.",
+    "en": {
+      "sourceHash": "9c83d1278af9",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9c83d1278af9",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.paste": {
+    "context": "Atelier audio > historique de la séance, nom du geste dans « Ctrl+Z annule : … » et dans le message d’annulation.",
+    "en": {
+      "sourceHash": "5842daa08470",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5842daa08470",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.marker": {
+    "context": "Atelier audio > historique de la séance, nom du geste dans « Ctrl+Z annule : … » et dans le message d’annulation.",
+    "en": {
+      "sourceHash": "ade7e203b7a2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ade7e203b7a2",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.markerRemove": {
+    "context": "Atelier audio > historique de la séance, nom du geste dans « Ctrl+Z annule : … » et dans le message d’annulation.",
+    "en": {
+      "sourceHash": "eac7fe2b425d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "eac7fe2b425d",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.cut": {
+    "context": "Atelier audio > historique de la séance, nom du geste dans « Ctrl+Z annule : … » et dans le message d’annulation.",
+    "en": {
+      "sourceHash": "c8535c39c836",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c8535c39c836",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.keep": {
+    "context": "Atelier audio > historique de la séance, nom du geste dans « Ctrl+Z annule : … » et dans le message d’annulation.",
+    "en": {
+      "sourceHash": "5cd6207d71ec",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5cd6207d71ec",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.addTrack": {
+    "context": "Atelier audio > historique de la séance, nom du geste dans « Ctrl+Z annule : … » et dans le message d’annulation.",
+    "en": {
+      "sourceHash": "a15c06ed82ad",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a15c06ed82ad",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.removeTrack": {
+    "context": "Atelier audio > historique de la séance, nom du geste dans « Ctrl+Z annule : … » et dans le message d’annulation.",
+    "en": {
+      "sourceHash": "0c7fbee5b14e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0c7fbee5b14e",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.follow": {
+    "context": "Atelier audio > historique de la séance, nom du geste dans « Ctrl+Z annule : … » et dans le message d’annulation.",
+    "en": {
+      "sourceHash": "f048c62bd2e0",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f048c62bd2e0",
+      "status": "ai-reviewed"
+    }
+  },
+  "message.undone": {
+    "context": "Atelier audio > message de l’en-tête.",
+    "en": {
+      "sourceHash": "cfd530730e37",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "cfd530730e37",
+      "status": "ai-reviewed"
+    }
+  },
+  "message.redone": {
+    "context": "Atelier audio > message de l’en-tête.",
+    "en": {
+      "sourceHash": "0d918de6092c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0d918de6092c",
+      "status": "ai-reviewed"
+    }
+  },
+  "message.nothingToUndo": {
+    "context": "Atelier audio > message de l’en-tête.",
+    "en": {
+      "sourceHash": "d81e5d0fc5d6",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d81e5d0fc5d6",
+      "status": "ai-reviewed"
+    }
+  },
+  "message.nothingToRedo": {
+    "context": "Atelier audio > message de l’en-tête.",
+    "en": {
+      "sourceHash": "fc43a0032bef",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fc43a0032bef",
+      "status": "ai-reviewed"
+    }
+  },
+  "message.copied": {
+    "context": "Atelier audio > message de l’en-tête.",
+    "en": {
+      "sourceHash": "6b670755d814",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6b670755d814",
+      "status": "ai-reviewed"
+    }
+  },
+  "message.nothingToPaste": {
+    "context": "Atelier audio > message de l’en-tête.",
+    "en": {
+      "sourceHash": "d13863c28342",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d13863c28342",
+      "status": "ai-reviewed"
+    }
+  },
+  "message.selectToCopy": {
+    "context": "Atelier audio > message de l’en-tête.",
+    "en": {
+      "sourceHash": "d42bce2cfa83",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d42bce2cfa83",
+      "status": "ai-reviewed"
+    }
+  },
+  "message.noSplit": {
+    "context": "Atelier audio > message de l’en-tête.",
+    "en": {
+      "sourceHash": "56bdc3f39912",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "56bdc3f39912",
+      "status": "ai-reviewed"
+    }
+  },
+  "message.frozen": {
+    "context": "Atelier audio > message de l’en-tête.",
+    "en": {
+      "sourceHash": "41203e7d6816",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "41203e7d6816",
+      "status": "ai-reviewed"
+    }
+  },
+  "message.noPiece": {
+    "context": "Atelier audio > message de l’en-tête.",
+    "en": {
+      "sourceHash": "3ee5198918b4",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3ee5198918b4",
+      "status": "ai-reviewed"
+    }
+  },
+  "message.noSource": {
+    "context": "Atelier audio > message de l’en-tête.",
+    "en": {
+      "sourceHash": "fb60b03b100a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fb60b03b100a",
+      "status": "ai-reviewed"
+    }
+  },
+  "menu.split": {
+    "context": "Atelier audio > menu clic droit sur la ligne de temps.",
+    "en": {
+      "sourceHash": "53e25f8bf548",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "53e25f8bf548",
+      "status": "ai-reviewed"
+    }
+  },
+  "menu.copy": {
+    "context": "Atelier audio > menu clic droit sur la ligne de temps.",
+    "en": {
+      "sourceHash": "84b03702780e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "84b03702780e",
+      "status": "ai-reviewed"
+    }
+  },
+  "menu.paste": {
+    "context": "Atelier audio > menu clic droit sur la ligne de temps.",
+    "en": {
+      "sourceHash": "39f83c75c57a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "39f83c75c57a",
+      "status": "ai-reviewed"
+    }
+  },
+  "menu.delete": {
+    "context": "Atelier audio > menu clic droit sur la ligne de temps.",
+    "en": {
+      "sourceHash": "5e5d0216ce0b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5e5d0216ce0b",
+      "status": "ai-reviewed"
+    }
+  },
+  "menu.delete.sub": {
+    "context": "Atelier audio > menu clic droit sur la ligne de temps.",
+    "en": {
+      "sourceHash": "12e5f66caf90",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "12e5f66caf90",
+      "status": "ai-reviewed"
+    }
+  },
+  "menu.fade.present": {
+    "context": "Atelier audio > menu clic droit d’un bloc : raison grisée de « Fondu d’entrée/de sortie » quand tous les blocs visés l’ont déjà.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "a912787c3d3c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a912787c3d3c",
+      "status": "ai-reviewed"
+    }
+  },
+  "menu.fade.duration.in": {
+    "context": "Atelier audio > menu clic droit d’un fondu d’entrée : en-tête des durées proposées.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "04ab786c190c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "04ab786c190c",
+      "status": "ai-reviewed"
+    }
+  },
+  "menu.fade.duration.out": {
+    "context": "Atelier audio > menu clic droit d’un fondu de sortie : en-tête des durées proposées.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "b0825514ae63",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b0825514ae63",
+      "status": "ai-reviewed"
+    }
+  },
+  "menu.fade.duration.cross": {
+    "context": "Atelier audio > menu clic droit d’un fondu enchaîné : en-tête des durées proposées.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "d91fa45f892e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d91fa45f892e",
+      "status": "ai-reviewed"
+    }
+  },
+  "menu.fade.seconds": {
+    "context": "Atelier audio > menus des fondus : une durée proposée en secondes (0,5 / 1 / 2), séparateur décimal de la langue.",
+    "maxLength": 12,
+    "en": {
+      "sourceHash": "ff7032c72018",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ff7032c72018",
+      "status": "ai-reviewed"
+    }
+  },
+  "menu.fade.remove": {
+    "context": "Atelier audio > menu clic droit d’un fondu (entrée, sortie ou enchaîné) : le retirer (raccourci Suppr).",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "03dab011422b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "03dab011422b",
+      "status": "ai-reviewed"
+    }
+  },
+  "menu.closeGap": {
+    "context": "Atelier audio > menu clic droit sur la ligne de temps.",
+    "en": {
+      "sourceHash": "37d9e5da8164",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "37d9e5da8164",
+      "status": "ai-reviewed"
+    }
+  },
+  "menu.markerRemove": {
+    "context": "Atelier audio > menu clic droit sur la ligne de temps.",
+    "en": {
+      "sourceHash": "a1b45318cecc",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a1b45318cecc",
+      "status": "ai-reviewed"
+    }
+  },
+  "menu.markerAdd": {
+    "context": "Atelier audio > menu clic droit sur la ligne de temps.",
+    "en": {
+      "sourceHash": "fad0ec9293c0",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fad0ec9293c0",
+      "status": "ai-reviewed"
+    }
+  },
+  "menu.pose.head": {
+    "context": "Atelier audio > menu « Poser », en-tête : la piste cible.",
+    "en": {
+      "sourceHash": "ec62f49667ed",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ec62f49667ed",
+      "status": "ai-reviewed"
+    }
+  },
+  "menu.pose.E": {
+    "context": "Atelier audio > menu « Poser » (raccourci E).",
+    "en": {
+      "sourceHash": "eb5d3ccc3482",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "eb5d3ccc3482",
+      "status": "ai-reviewed"
+    }
+  },
+  "menu.pose.W": {
+    "context": "Atelier audio > menu « Poser » (raccourci W).",
+    "en": {
+      "sourceHash": "9965f490a6f9",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9965f490a6f9",
+      "status": "ai-reviewed"
+    }
+  },
+  "menu.pose.D": {
+    "context": "Atelier audio > menu « Poser » (raccourci D).",
+    "en": {
+      "sourceHash": "d2e59a00861b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d2e59a00861b",
+      "status": "ai-reviewed"
+    }
+  },
+  "drag.limit": {
+    "context": "Atelier audio > ligne de temps, texte à côté de la limite hachurée d’un rognage.",
+    "en": {
+      "sourceHash": "da8e6aa32455",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "da8e6aa32455",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.gain": {
+    "context": "Atelier audio > historique de la séance : gain d’un bloc réglé sur sa ligne de niveau.",
+    "en": {
+      "sourceHash": "33a451250f52",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "33a451250f52",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.fadeIn": {
+    "context": "Atelier audio > historique de la séance : fondu d’entrée d’un bloc.",
+    "en": {
+      "sourceHash": "54ad02861f47",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "54ad02861f47",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.fadeOut": {
+    "context": "Atelier audio > historique de la séance : fondu de sortie d’un bloc.",
+    "en": {
+      "sourceHash": "8765d4d27d42",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "8765d4d27d42",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.crossfade": {
+    "context": "Atelier audio > historique de la séance : fondu enchaîné posé ou retiré sur une jonction.",
+    "en": {
+      "sourceHash": "3b875744b7e1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3b875744b7e1",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.fadeRemove.in": {
+    "context": "Atelier audio > historique de la séance : fondu d’entrée sélectionné puis retiré (Suppr ou menu).",
+    "en": {
+      "sourceHash": "9aa176bb451b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9aa176bb451b",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.fadeRemove.out": {
+    "context": "Atelier audio > historique de la séance : fondu de sortie sélectionné puis retiré (Suppr ou menu).",
+    "en": {
+      "sourceHash": "c1a08d68c7bd",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c1a08d68c7bd",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.fadeRemove.cross": {
+    "context": "Atelier audio > historique de la séance : fondu enchaîné sélectionné puis retiré (Suppr ou menu).",
+    "en": {
+      "sourceHash": "1f302feca60a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1f302feca60a",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.trackGain": {
+    "context": "Atelier audio > historique de la séance : volume d’une piste.",
+    "en": {
+      "sourceHash": "251fad2120b9",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "251fad2120b9",
+      "status": "ai-reviewed"
+    }
+  },
+  "source.reopen.lockedUsed": {
+    "context": "Atelier audio > infobulle grisée de « Rouvrir le montage » quand l’atelier est ouvert depuis un champ et que le son est employé (usage = où).",
+    "en": {
+      "sourceHash": "5fd9b89c2424",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5fd9b89c2424",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.menu.open": {
+    "context": "Atelier audio > clic droit sur une ligne du panneau Médias : ouvrir le son dans la source.",
+    "en": {
+      "sourceHash": "98eb3783e740",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "98eb3783e740",
+      "status": "ai-reviewed"
+    }
+  },
+  "message.reopenedFromLibrary": {
+    "context": "Atelier audio > message de l’en-tête après « Rouvrir le montage » depuis la médiathèque.",
+    "en": {
+      "sourceHash": "7c6bd8997761",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7c6bd8997761",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.reopen": {
+    "context": "Atelier audio > historique de la séance : recette d’un son rouverte sur la ligne de temps.",
+    "en": {
+      "sourceHash": "bb32dce9c24f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "bb32dce9c24f",
+      "status": "ai-reviewed"
+    }
+  },
+  "foot.all": {
+    "context": "Atelier audio > Pied > bouton violet du son partagé, avec le nombre d’endroits.",
+    "en": {
+      "sourceHash": "01fdc23aba31",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "01fdc23aba31",
+      "status": "ai-reviewed"
+    }
+  },
+  "foot.all.tip": {
+    "context": "Atelier audio > Pied > infobulle de Mettre à jour les N endroits ; {{places}} = une ligne par endroit.",
+    "maxLength": 800,
+    "en": {
+      "sourceHash": "d9aa990267e4",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d9aa990267e4",
+      "status": "ai-reviewed"
+    }
+  },
+  "foot.all.partial": {
+    "context": "Atelier audio > Pied > message quand « Mettre à jour les N endroits » n’a mis à jour qu’une partie des endroits (projet graphe ancien) ; {{done}} et {{total}} = nombres d’endroits.",
+    "en": {
+      "sourceHash": "b5f5e907377e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b5f5e907377e",
+      "status": "ai-reviewed"
+    }
+  },
+  "assoc.title": {
+    "context": "Atelier audio > Fenêtre Associer à… : titre.",
+    "en": {
+      "sourceHash": "128595bd63a0",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "128595bd63a0",
+      "status": "ai-reviewed"
+    }
+  },
+  "assoc.search": {
+    "context": "Atelier audio > Fenêtre Associer à… : champ de recherche.",
+    "en": {
+      "sourceHash": "e7c4ab63afcf",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e7c4ab63afcf",
+      "status": "ai-reviewed"
+    }
+  },
+  "assoc.field.recit": {
+    "context": "Atelier audio > Nom du champ récit d’une histoire.",
+    "en": {
+      "sourceHash": "71e03100004b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "71e03100004b",
+      "status": "ai-reviewed"
+    }
+  },
+  "assoc.field.selection": {
+    "context": "Atelier audio > Nom du champ audio de sélection d’une histoire.",
+    "en": {
+      "sourceHash": "d456c1f73d8b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d456c1f73d8b",
+      "status": "ai-reviewed"
+    }
+  },
+  "assoc.row": {
+    "context": "Atelier audio > Associer à… : une ligne (histoire — champ).",
+    "en": {
+      "sourceHash": "6edac64e48db",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6edac64e48db",
+      "status": "ai-reviewed"
+    }
+  },
+  "assoc.sub.empty": {
+    "context": "Atelier audio > Associer à… : le champ n’a pas de son.",
+    "en": {
+      "sourceHash": "15fc7a2ecff0",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "15fc7a2ecff0",
+      "status": "ai-reviewed"
+    }
+  },
+  "assoc.sub.replaces": {
+    "context": "Atelier audio > Associer à… : le champ a déjà ce son, il sera remplacé.",
+    "en": {
+      "sourceHash": "48e04d470b85",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "48e04d470b85",
+      "status": "ai-reviewed"
+    }
+  },
+  "assoc.sub.replaced": {
+    "context": "Atelier audio > Associer à… : champ interdit, c’est celui que l’atelier remplace.",
+    "en": {
+      "sourceHash": "58820e84f579",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "58820e84f579",
+      "status": "ai-reviewed"
+    }
+  },
+  "assoc.sub.same": {
+    "context": "Atelier audio > Associer à… : le champ a déjà ce son.",
+    "en": {
+      "sourceHash": "f20f9f6c9f30",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f20f9f6c9f30",
+      "status": "ai-reviewed"
+    }
+  },
+  "assoc.suggestion": {
+    "context": "Atelier audio > Associer à… : pastille du champ suggéré.",
+    "en": {
+      "sourceHash": "650ffa82126b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "650ffa82126b",
+      "status": "ai-reviewed"
+    }
+  },
+  "assoc.none": {
+    "context": "Atelier audio > Associer à… : aucun champ ne correspond.",
+    "en": {
+      "sourceHash": "948a512747b1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "948a512747b1",
+      "status": "ai-reviewed"
+    }
+  },
+  "assoc.done.recit": {
+    "context": "Atelier audio > Message après une association au récit d’une histoire.",
+    "en": {
+      "sourceHash": "509f11215f61",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "509f11215f61",
+      "status": "ai-reviewed"
+    }
+  },
+  "assoc.done.selection": {
+    "context": "Atelier audio > Message après une association à l’audio de sélection.",
+    "en": {
+      "sourceHash": "032e2581ae5d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "032e2581ae5d",
+      "status": "ai-reviewed"
+    }
+  },
+  "assoc.done.recit.replace": {
+    "context": "Atelier audio > Message après une association qui remplace un récit existant.",
+    "en": {
+      "sourceHash": "699482f51f7c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "699482f51f7c",
+      "status": "ai-reviewed"
+    }
+  },
+  "assoc.done.selection.replace": {
+    "context": "Atelier audio > Message après une association qui remplace un audio de sélection existant.",
+    "en": {
+      "sourceHash": "e5b5ece43925",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e5b5ece43925",
+      "status": "ai-reviewed"
+    }
+  },
+  "assoc.field.stage": {
+    "context": "Atelier audio > Nom du champ audio d’un Écran du graphe (projet Avancé).",
+    "en": {
+      "sourceHash": "d0b4d72961cb",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d0b4d72961cb",
+      "status": "ai-reviewed"
+    }
+  },
+  "assoc.done.stage": {
+    "context": "Atelier audio > Message après une association à un Écran du graphe sans audio.",
+    "en": {
+      "sourceHash": "4ce5d8d161f8",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4ce5d8d161f8",
+      "status": "ai-reviewed"
+    }
+  },
+  "assoc.done.stage.replace": {
+    "context": "Atelier audio > Message après une association qui remplace l’audio d’un Écran du graphe.",
+    "en": {
+      "sourceHash": "a163eead128c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a163eead128c",
+      "status": "ai-reviewed"
+    }
+  },
+  "assoc.failed": {
+    "context": "Atelier audio > Message quand l’association n’a rien changé.",
+    "en": {
+      "sourceHash": "8065479ec32d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "8065479ec32d",
+      "status": "ai-reviewed"
+    }
+  },
+  "usage.title": {
+    "context": "Atelier audio > Fenêtre des usages d’un son : titre.",
+    "en": {
+      "sourceHash": "9af799d8b344",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9af799d8b344",
+      "status": "ai-reviewed"
+    }
+  },
+  "usage.none": {
+    "context": "Atelier audio > Fenêtre des usages : le son n’est employé nulle part.",
+    "en": {
+      "sourceHash": "75335aa13569",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "75335aa13569",
+      "status": "ai-reviewed"
+    }
+  },
+  "usage.assoc": {
+    "context": "Atelier audio > Fenêtre des usages : bouton qui ouvre Associer à….",
+    "en": {
+      "sourceHash": "4eddf67513d4",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4eddf67513d4",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.menu.assoc": {
+    "context": "Atelier audio > Clic droit du panneau Médias : Associer à….",
+    "en": {
+      "sourceHash": "4eddf67513d4",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4eddf67513d4",
+      "status": "ai-reviewed"
+    }
+  },
+  "refusal.noCrossfadeMargin": {
+    "context": "Atelier audio > refus de geste : fondu enchaîné impossible faute de marge dans les sons.",
+    "en": {
+      "sourceHash": "103d3c86f52d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "103d3c86f52d",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.voice.pending": {
+    "context": "Atelier audio > en-tête : infobulle de l’indicateur qui tourne pendant qu’une voix demandée depuis l’atelier est générée.",
+    "en": {
+      "sourceHash": "87acb886d81d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "87acb886d81d",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.voice.arrived": {
+    "context": "Atelier audio > notification : la voix demandée depuis l’atelier est arrivée dans les Médias (sélectionnée et ouverte dans la source).",
+    "en": {
+      "sourceHash": "a5e10b8084fb",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a5e10b8084fb",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.record.arrived": {
+    "context": "Atelier audio > notification : la prise du micro est ajoutée aux Médias (sélectionnée et ouverte dans la source).",
+    "en": {
+      "sourceHash": "1cd7510c0dd2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1cd7510c0dd2",
+      "status": "ai-reviewed"
+    }
+  },
+  "hist.cutBlocks": {
+    "context": "workshop:hist.cutBlocks — Atelier audio : historique local de Ctrl+X, suppression laissant un vide après copie au presse-papiers.",
+    "en": {
+      "sourceHash": "f7655c4bca4c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f7655c4bca4c",
+      "status": "ai-reviewed"
+    }
+  },
+  "fade.label": {
+    "context": "workshop:fade.label — Atelier audio : libellé dessiné dans la zone du fondu si sa largeur permet de le lire.",
+    "en": {
+      "sourceHash": "c324717c0963",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c324717c0963",
+      "status": "ai-reviewed"
+    }
+  },
+  "fade.crossLabel": {
+    "context": "workshop:fade.crossLabel — Atelier audio : libellé dessiné dans la zone du fondu si sa largeur permet de le lire.",
+    "en": {
+      "sourceHash": "3b875744b7e1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3b875744b7e1",
+      "status": "ai-reviewed"
+    }
+  },
+  "reopen.confirm.title": {
+    "context": "Atelier audio > confirmation avant de remplacer le travail de la ligne de temps par une recette de la médiathèque.",
+    "en": {
+      "sourceHash": "3487602727c7",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3487602727c7",
+      "status": "ai-reviewed"
+    }
+  },
+  "reopen.confirm.body": {
+    "context": "Atelier audio > confirmation avant de remplacer le travail de la ligne de temps par une recette de la médiathèque.",
+    "en": {
+      "sourceHash": "414b12dd7837",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "414b12dd7837",
+      "status": "ai-reviewed"
+    }
+  },
+  "reopen.confirm.accept": {
+    "context": "Atelier audio > confirmation avant de remplacer le travail de la ligne de temps par une recette de la médiathèque.",
+    "en": {
+      "sourceHash": "a2715f4aeec9",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a2715f4aeec9",
+      "status": "ai-reviewed"
+    }
+  }
+}

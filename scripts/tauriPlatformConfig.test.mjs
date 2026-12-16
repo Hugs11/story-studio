@@ -92,7 +92,7 @@ test('Tauri platform configs resolve with replacement arrays and isolated tool r
   }
   assert.equal(linux.app.enableGTKAppId, true);
   assert.equal(linux.bundle.linux.appimage.bundleMediaFramework, true);
-  assert.equal(macos.bundle.macOS.minimumSystemVersion, '11.0');
+  assert.equal(macos.bundle.macOS.minimumSystemVersion, '13.3');
   assert.equal(macos.bundle.macOS.signingIdentity, '-');
   assert.equal(macos.bundle.macOS.hardenedRuntime, false);
   assert.equal(macos.bundle.macOS.infoPlist, 'Info.plist');
@@ -107,6 +107,10 @@ test('Tauri platform configs resolve with replacement arrays and isolated tool r
     linux.bundle.linux.rpm.desktopTemplate,
     'linux/story-studio.desktop.hbs',
   );
+  // Capture micro native (cpal/ALSA) : bibliothèque d'exécution déclarée par les deux
+  // paquets. L'AppImage s'appuie sur celle du système (linuxdeploy exclut libasound).
+  assert.deepEqual(linux.bundle.linux.deb.depends, ['libasound2']);
+  assert.deepEqual(linux.bundle.linux.rpm.depends, ['alsa-lib']);
 });
 
 test('Linux bundles match their desktop entry to the GTK application ID', async () => {
@@ -206,6 +210,28 @@ test('macOS bundle declares microphone usage without Apple credentials', async (
   assert.doesNotMatch(config, /APPLE_|notari|Developer ID|teamId/i);
 });
 
+// Le Hardened Runtime est désactivé : aucun droit d'entrée audio n'est requis. Si on
+// l'active un jour, la capture native exige `com.apple.security.device.audio-input`
+// dans la signature effective, sans quoi macOS livre du silence.
+test('macOS: enabling the Hardened Runtime requires the audio-input entitlement', async () => {
+  const macos = await readJson('../src-tauri/tauri.macos.conf.json');
+  if (macos.bundle.macOS.hardenedRuntime === false) return;
+  const entitlements = macos.bundle.macOS.entitlements;
+  assert.ok(entitlements, 'Hardened Runtime sans fichier de droits');
+  const text = await readFile(new URL(`../src-tauri/${entitlements}`, import.meta.url), 'utf8');
+  assert.match(text, /<key>com\.apple\.security\.device\.audio-input<\/key>\s*<true\/>/);
+});
+
+test('the Linux CI and bundle image install the ALSA headers cpal compiles against', async () => {
+  for (const file of [
+    '../.github/workflows/ci.yml',
+    '../.github/workflows/release-build.yml',
+    '../packaging/linux/Containerfile',
+  ]) {
+    assert.match(await readFile(new URL(file, import.meta.url), 'utf8'), /libasound2-dev/, file);
+  }
+});
+
 test('GitHub workflows pin the Windows runner required by the Piper build', async () => {
   const [ci, release] = await Promise.all([
     readFile(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8'),
@@ -248,6 +274,7 @@ test('frontend-visible temporary files use the app-owned cache instead of the sy
     textImages,
     imageExports,
     fileCommands,
+    workshopCommands,
     packCommands,
     podcastCommands,
     youtubeCommands,
@@ -257,6 +284,7 @@ test('frontend-visible temporary files use the app-owned cache instead of the sy
       readFile(new URL('../src/components/TextImageGenerator/generateTextImage.js', import.meta.url), 'utf8'),
       readFile(new URL('../src/components/ImageEditorModal/imageEditorExport.js', import.meta.url), 'utf8'),
       readFile(new URL('../src-tauri/src/commands/files.rs', import.meta.url), 'utf8'),
+      readFile(new URL('../src-tauri/src/commands/audio_workshop.rs', import.meta.url), 'utf8'),
       readFile(new URL('../src-tauri/src/commands/pack.rs', import.meta.url), 'utf8'),
       readFile(new URL('../src-tauri/src/commands/podcast.rs', import.meta.url), 'utf8'),
       readFile(new URL('../src-tauri/src/commands/youtube.rs', import.meta.url), 'utf8'),
@@ -269,7 +297,12 @@ test('frontend-visible temporary files use the app-owned cache instead of the sy
   }
 
   assert.match(fileCommands, /app_cache_subdir[\s\S]*TEMP_IMAGES_DIR/);
-  assert.match(fileCommands, /app_cache_subdir[\s\S]*AUDIO_PREVIEWS_DIR/);
+  // The legacy preview command is gone; workshop publication still uses this cache.
+  const workshopPublishCommand = workshopCommands.match(
+    /pub async fn audio_workshop_publish[\s\S]*?(?=\n#\[tauri::command\]|$)/,
+  )?.[0] ?? '';
+  assert.match(workshopPublishCommand, /app_cache_subdir[\s\S]*AUDIO_PREVIEWS_DIR/);
+  assert.doesNotMatch(workshopPublishCommand, /std::env::temp_dir/);
   const folderConversionCommand = packCommands.match(
     /pub async fn convert_folder_pack_to_zip[\s\S]*?(?=\n#\[tauri::command\])/,
   )?.[0] ?? '';
@@ -280,4 +313,17 @@ test('frontend-visible temporary files use the app-owned cache instead of the sy
   assert.match(podcastCommands, /app_cache_subdir[\s\S]*PODCAST_MEDIA_DIR/);
   assert.match(youtubeCommands, /app_cache_subdir[\s\S]*YOUTUBE_MEDIA_DIR/);
   assert.match(comfyCommands, /app_cache_subdir[\s\S]*TEMP_IMAGES_DIR/);
+});
+
+// La source de micro synthétique n'est choisie que pour l'identifiant `….e2e` : la
+// configuration livrée ne doit jamais le porter.
+test('only the e2e configuration carries the .e2e identifier that selects the synthetic microphone', async () => {
+  const shipped = await readJson('../src-tauri/tauri.conf.json');
+  const e2e = await readJson('../src-tauri/tauri.e2e.conf.json');
+  assert.doesNotMatch(shipped.identifier, /\.e2e$/);
+  for (const platform of ['linux', 'macos', 'windows']) {
+    const config = await readJson(`../src-tauri/tauri.${platform}.conf.json`);
+    assert.doesNotMatch(config.identifier ?? '', /\.e2e$/, platform);
+  }
+  assert.match(e2e.identifier, /\.e2e$/);
 });

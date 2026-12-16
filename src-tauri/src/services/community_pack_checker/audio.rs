@@ -2,12 +2,18 @@ use crate::support::user_message;
 use crate::support::user_message::codes;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
+use crate::support::audio_norm::analysis::{
+    analyze_for_plan, loudness, AnalysisContext, AnalysisError, AnalysisRequest, Decodability,
+    DownmixLaw, LoudnessMode, LoudnessOutcome, MeasureSet, Sharing, SoundAnalysis,
+};
 use crate::support::audio_norm::{
     build_edge_silence_filters, build_loudness_filters, build_selected_edge_silence_filters,
-    edges_after_gain, edges_from_envelope, loudness_in_validation_window, measure_edge_envelope,
-    measure_loudness_ebur128, plan_loudness_fix, EdgeMeasure, EdgeSilenceSelection, LoudnessAction,
-    EDGE_SILENCE_SEC, EXPECTED_FINAL_TRUE_PEAK_DBTP, MAX_LIMITING_DB, NEAR_MUTE_LUFS, TARGET_LUFS,
+    edges_after_gain, edges_from_envelope, loudness_in_validation_window, plan_loudness_fix,
+    EdgeMeasure, EdgeSilenceSelection, LoudnessAction, DEVICE_ENCODE_SWR_ARGS, EDGE_SILENCE_SEC,
+    EXPECTED_FINAL_TRUE_PEAK_DBTP, MAX_LIMITING_DB, NEAR_MUTE_LUFS, TARGET_LUFS,
     VALIDATION_WINDOW_LUFS,
 };
 
@@ -84,7 +90,12 @@ pub(crate) fn classify_edge_silence(measured: Option<f64>) -> EdgeSilenceClassif
 
 #[derive(Debug, Clone, Default)]
 struct AudioProbe {
+    downmix: DownmixLaw,
+    mono_verdict: Option<crate::support::audio_norm::mono_compat::MonoVerdict>,
     loudness_stays_quiet: bool,
+    /// Hors fenêtre, mais la sortie prévue ne rapproche pas le son d'au moins 0,5 LU : annoncé
+    /// « au mieux », sans correction automatique de volume.
+    volume_correction_useless: bool,
     predicted_lufs: Option<f64>,
     edges_after_gain: Option<(f64, f64)>,
     duration_secs: Option<f64>,
@@ -210,6 +221,85 @@ impl<'a> AudioIssueTarget<'a> {
     }
 }
 
+/// Échéance absolue d'une demande d'analyse du vérificateur : deux fois le délai
+/// d'outil de 600 s (la passe A est stricte puis permissive), comme
+/// `sound_facts::pass_deadline` côté génération. Avant, aucun processus n'avait de borne.
+const ANALYSIS_DEADLINE: Duration = Duration::from_secs(2 * 600);
+
+pub(crate) fn analyze_audio_with(
+    ctx: &AnalysisContext,
+    ffmpeg: &Path,
+    input: &Path,
+    sha: [u8; 32],
+    asset_name: &str,
+    label: &str,
+    item_type: &str,
+) -> (AudioValidationItem, Vec<PackValidationIssue>) {
+    let probed = probe_audio_with(ctx, ffmpeg, input, sha);
+    audio_analysis_outcome(probed, asset_name, label, item_type)
+}
+
+/// Rapport d'une analyse, réussie ou non. Toute erreur d'outil (ffmpeg non lançable, délai,
+/// sortie trop longue, panique, source disparue) n'est pas un fait sur le média : une seule
+/// issue « mesure impossible », sans correction automatique, au lieu des faux faits d'une
+/// sonde vide (codec, fréquence, canaux, durée, silences et volume « inconnus »).
+fn audio_analysis_outcome(
+    probed: Result<AudioProbe, AnalysisError>,
+    asset_name: &str,
+    label: &str,
+    item_type: &str,
+) -> (AudioValidationItem, Vec<PackValidationIssue>) {
+    match probed {
+        Ok(probe) => analyze_audio_probe(probe, asset_name, label, item_type),
+        Err(_) => {
+            let file_path = format!("assets/{}", asset_name);
+            let target = AudioIssueTarget {
+                code: Some(codes::CHECKER_AUDIO_UNMEASURABLE),
+                label,
+                file_path: &file_path,
+                item_type,
+            };
+            let issue = make_audio_issue(
+                PackValidationSeverity::Error,
+                target,
+                codes::CHECKER_AUDIO_UNMEASURABLE_TRANSPORT,
+                None,
+                false,
+                None,
+            );
+            let item = AudioValidationItem {
+                downmix: Default::default(),
+                edges_after_gain: None,
+                measured_duration_secs: None,
+                file_path,
+                label: label.to_string(),
+                item_type: item_type.to_string(),
+                status: PackValidationSeverity::Error.as_status().to_string(),
+                auto_fix_available: false,
+                fix_summary: None,
+                duration_secs: None,
+                codec: None,
+                sample_rate: None,
+                channels: None,
+                leading_silence_secs: None,
+                trailing_silence_secs: None,
+                integrated_lufs: None,
+                true_peak_db: None,
+            };
+            (item, vec![issue])
+        }
+    }
+}
+
+/// Empreinte du contenu d'un fichier, pour les tests qui n'ont pas déjà ses octets.
+#[cfg(test)]
+fn sha256_of_file(path: &Path) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(std::fs::read(path).expect("son à hacher")).into()
+}
+
+/// Analyse avec un contexte neuf (cache vide : un processus neuf).
+#[cfg(test)]
 pub(crate) fn analyze_audio_file(
     ffmpeg: &Path,
     input: &Path,
@@ -217,8 +307,15 @@ pub(crate) fn analyze_audio_file(
     label: &str,
     item_type: &str,
 ) -> (AudioValidationItem, Vec<PackValidationIssue>) {
-    let probe = probe_audio(ffmpeg, input).unwrap_or_default();
-    analyze_audio_probe(probe, asset_name, label, item_type)
+    analyze_audio_with(
+        &AnalysisContext::new(ffmpeg.to_path_buf()),
+        ffmpeg,
+        input,
+        sha256_of_file(input),
+        asset_name,
+        label,
+        item_type,
+    )
 }
 
 fn analyze_audio_probe(
@@ -332,6 +429,13 @@ fn analyze_audio_probe(
         .as_deref()
         .map(|value| value.eq_ignore_ascii_case("mono"))
         .unwrap_or(false);
+    let mono_verdict = probe.mono_verdict;
+    let folded = probe.downmix == DownmixLaw::PolarityFold;
+    let vanishes =
+        mono_verdict == Some(crate::support::audio_norm::mono_compat::MonoVerdict::Vanishes);
+    if vanishes {
+        manual_block = true;
+    }
     if !is_mono {
         push_audio_issue(
             &mut issues,
@@ -339,30 +443,51 @@ fn analyze_audio_probe(
             target.with_code(codes::CHECKER_AUDIO_CHANNELS),
             codes::CHECKER_AUDIO_CHANNELS_TRANSPORT,
             Some({
-                let channels = probe
-                    .channels
-                    .as_deref()
-                    .unwrap_or(codes::LABEL_IMAGE_FORMAT_UNKNOWN_TRANSPORT);
-                user_message::UserMessage::new(codes::CHECKER_AUDIO_CHANNELS_UNEXPECTED)
-                    .param(
-                        "channels",
-                        user_message::transport_param(channels.to_string()),
-                    )
-                    .with_detail(format!(
-                        "Détecté : {}. Attendu : mono.",
-                        user_message::transport_detail(channels),
-                    ))
-                    .into_transport()
+                if folded {
+                    user_message::UserMessage::new(codes::CHECKER_MONO_FOLD_PROPOSED)
+                        .param("label", user_message::transport_param(label.to_string()))
+                        .into_transport()
+                } else if let Some(code) = mono_verdict.and_then(|v| v.notice_code()) {
+                    user_message::UserMessage::new(code)
+                        .param("label", user_message::transport_param(label.to_string()))
+                        .into_transport()
+                } else {
+                    let channels = probe
+                        .channels
+                        .as_deref()
+                        .unwrap_or(codes::LABEL_IMAGE_FORMAT_UNKNOWN_TRANSPORT);
+                    user_message::UserMessage::new(codes::CHECKER_AUDIO_CHANNELS_UNEXPECTED)
+                        .param(
+                            "channels",
+                            user_message::transport_param(channels.to_string()),
+                        )
+                        .with_detail(format!(
+                            "Détecté : {}. Attendu : mono.",
+                            user_message::transport_detail(channels),
+                        ))
+                        .into_transport()
+                }
             }),
-            true,
-            Some(
-                user_message::UserMessage::new(codes::CHECKER_MONO_CONVERSION_TITLE)
-                    .with_detail("Convertir en mono.".to_string())
-                    .into_transport(),
-            ),
+            !vanishes,
+            (!vanishes).then(|| {
+                if folded {
+                    user_message::UserMessage::new(codes::CHECKER_MONO_FOLD_DESCRIPTION)
+                        .into_transport()
+                } else {
+                    user_message::UserMessage::new(codes::CHECKER_MONO_CONVERSION_TITLE)
+                        .with_detail("Convertir en mono.".to_string())
+                        .into_transport()
+                }
+            }),
         );
         status = PackValidationSeverity::Warning;
-        fix_parts.push(codes::CHECKER_MONO_CONVERSION_DESCRIPTION_TRANSPORT);
+        if !vanishes {
+            fix_parts.push(if folded {
+                codes::CHECKER_MONO_FOLD_DESCRIPTION_TRANSPORT
+            } else {
+                codes::CHECKER_MONO_CONVERSION_DESCRIPTION_TRANSPORT
+            });
+        }
     }
 
     if let Some(duration) = probe.duration_secs {
@@ -405,7 +530,9 @@ fn analyze_audio_probe(
         manual_block = true;
     }
 
-    if probe.audio_is_silent {
+    // Un Fold prouve des fenêtres actives ; la détection des bords peut
+    // classer un son stationnaire AllSilence. Le niveau replié décide du gain.
+    if probe.audio_is_silent && !vanishes && !folded {
         push_audio_issue(
             &mut issues,
             PackValidationSeverity::Error,
@@ -445,10 +572,14 @@ fn analyze_audio_probe(
     match probe.integrated_lufs {
         Some(lufs) if lufs < NEAR_MUTE_LUFS => {
             let action = probe.true_peak_db.map(|peak| plan_loudness_fix(lufs, peak));
-            let can_normalize = action
+            let correctable = action
                 .as_ref()
                 .map(LoudnessAction::is_correctable)
                 .unwrap_or(false);
+            let other_automatic = issues
+                .iter()
+                .any(|issue| issue.fix_disposition == FixDisposition::Automatic);
+            let can_normalize = correctable && !probe.volume_correction_useless;
             push_audio_issue(
                 &mut issues,
                 PackValidationSeverity::Warning,
@@ -467,8 +598,10 @@ fn analyze_audio_probe(
                     .into_transport()
                 }),
                 can_normalize,
-                can_normalize.then(|| {
-                    user_message::UserMessage::new(if probe.loudness_stays_quiet {
+                correctable.then(|| {
+                    user_message::UserMessage::new(if probe.volume_correction_useless {
+                        useless_volume_code(other_automatic)
+                    } else if probe.loudness_stays_quiet {
                         codes::CHECKER_VOLUME_BEST_EFFORT
                     } else {
                         codes::CHECKER_VOLUME_BOOST_NORMALIZE
@@ -497,7 +630,11 @@ fn analyze_audio_probe(
                         .with_detail("crête vraie non mesurée".to_string())
                         .into_transport(),
                 });
-            let can_normalize = action.is_correctable();
+            let correctable = action.is_correctable();
+            let other_automatic = issues
+                .iter()
+                .any(|issue| issue.fix_disposition == FixDisposition::Automatic);
+            let can_normalize = correctable && !probe.volume_correction_useless;
             let strong_limiting = matches!(
                 &action,
                 LoudnessAction::GainLimit {
@@ -505,7 +642,7 @@ fn analyze_audio_probe(
                     ..
                 } if *expected_limiting_db > MAX_LIMITING_DB
             );
-            let details = if can_normalize {
+            let details = if correctable {
                 let mut details = {
                     let _msg_lufs = format!("{:.1}", lufs);
                     let minimum_volume_lufs = format!("{:.0}", VALIDATION_WINDOW_LUFS.0);
@@ -607,8 +744,10 @@ fn analyze_audio_probe(
                 },
                 Some(details),
                 can_normalize,
-                can_normalize.then(|| {
-                    user_message::UserMessage::new(if probe.loudness_stays_quiet {
+                correctable.then(|| {
+                    user_message::UserMessage::new(if probe.volume_correction_useless {
+                        useless_volume_code(other_automatic)
+                    } else if probe.loudness_stays_quiet {
                         codes::CHECKER_VOLUME_BEST_EFFORT
                     } else {
                         codes::CHECKER_VOLUME_NORMALIZATION_DESCRIPTION
@@ -723,7 +862,11 @@ fn analyze_audio_probe(
         }
     }
 
-    if let Some((leading, trailing)) = probe.edges_after_gain {
+    // Un volume inutile seul n'applique aucun gain : ses bords prévus ne comptent pas.
+    let gain_edges = probe
+        .edges_after_gain
+        .filter(|_| volume_gain_applies(probe.volume_correction_useless, has_signal_correction));
+    if let Some((leading, trailing)) = gain_edges {
         let descriptions: Vec<String> = [
             (AudioEdge::Leading, leading),
             (AudioEdge::Trailing, trailing),
@@ -786,7 +929,9 @@ fn analyze_audio_probe(
 
     (
         AudioValidationItem {
+            downmix: probe.downmix,
             edges_after_gain: probe.edges_after_gain,
+            measured_duration_secs: probe.duration_secs,
             file_path,
             label: label.to_string(),
             item_type: item_type.to_string(),
@@ -807,9 +952,301 @@ fn analyze_audio_probe(
     )
 }
 
-pub(crate) fn fix_audio_file(
+/// Bords d'une correction : ce que la prévision et l'encodage rognent et reconstruisent.
+/// Valeurs brutes : l'arrondi ne sert qu'à l'affichage.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct CorrectionEdges {
+    trim_start: f64,
+    trim_trailing: f64,
+    selection: EdgeSilenceSelection,
+}
+
+/// Les deux chaînes de sortie d'une correction, construites d'un seul endroit : l'encodage
+/// MP3 et l'aperçu (la sortie matérialisée en WAV). Le gain, lui, se décide sur la chaîne du
+/// diagnostic (`diagnostic_filters`), sans les silences ajoutés aux bords : c'est ce que
+/// mesurera la réouverture.
+#[derive(Debug, Clone, PartialEq)]
+struct CorrectionChain {
+    /// Les mêmes filtres plus le gain et le limiteur, rabattement du profil d'encodage.
+    encode: Vec<String>,
+    /// La sortie matérialisée sans encodage avec perte, au débit de 44,1 kHz.
+    preview: Vec<String>,
+}
+
+/// `action` : la décision de volume prise sur la mesure du diagnostic (ou sur le pic seul),
+/// `None` quand rien ne s'applique.
+fn correction_chain(
+    edges: &CorrectionEdges,
+    action: Option<&LoudnessAction>,
+    downmix: DownmixLaw,
+) -> CorrectionChain {
+    let edge_filters = build_selected_edge_silence_filters(
+        edges.trim_start,
+        edges.trim_trailing,
+        EDGE_SILENCE_SEC,
+        edges.selection,
+    );
+    let mut output_filters = edge_filters.pre_filters;
+    output_filters.push(downmix.filter().to_string());
+    if let Some(action) = action {
+        output_filters.extend(build_loudness_filters(action));
+    }
+    output_filters.extend(edge_filters.post_filters);
+    // Mesures sur le rabattement explicite, encodage sur la même loi exprimée par le
+    // rééchantillonneur de FFmpeg : le rééchantillonnage à 44,1 kHz reste en fin de chaîne
+    // (un mono sort comme avant le profil appareil). Voir `DEVICE_ENCODE_DOWNMIX_FILTER`.
+    let encode = output_filters
+        .iter()
+        .map(|filter| {
+            if filter == downmix.filter() {
+                downmix.encode_filter().to_string()
+            } else {
+                filter.clone()
+            }
+        })
+        .collect();
+    // fix_audio_file requests this output rate after its filters.
+    let mut preview = output_filters;
+    preview.push("aresample=44100".to_string());
+    CorrectionChain { encode, preview }
+}
+
+/// Les bords de la correction réelle.
+fn fix_edges(item: &AudioValidationItem, plan: AudioFixPlan) -> CorrectionEdges {
+    // A fade may cease to be silence after gain: trim only the predicted quiet
+    // part, preserving the newly audible content before adding clean padding.
+    CorrectionEdges {
+        trim_start: item
+            .edges_after_gain
+            .map(|edges| edges.0)
+            .unwrap_or_else(|| item.leading_silence_secs.unwrap_or(0.0)),
+        trim_trailing: item
+            .edges_after_gain
+            .map(|edges| edges.1)
+            .unwrap_or_else(|| item.trailing_silence_secs.unwrap_or(0.0)),
+        selection: EdgeSilenceSelection {
+            leading: plan.rebuild_leading_silence,
+            trailing: plan.rebuild_trailing_silence,
+        },
+    }
+}
+
+fn edge_is_short(edge: Option<f64>) -> bool {
+    classify_edge_silence(edge) == EdgeSilenceClassification::TooShort
+}
+
+/// Les bords que la prévision suppose à la correction : un bord devenu trop court
+/// après le gain compris.
+fn forecast_edges(probe: &AudioProbe) -> CorrectionEdges {
+    let (trim_start, trim_trailing) = probe.edges_after_gain.unwrap_or((
+        probe.leading_silence_secs.unwrap_or(0.0),
+        probe.trailing_silence_secs.unwrap_or(0.0),
+    ));
+    CorrectionEdges {
+        trim_start,
+        trim_trailing,
+        selection: EdgeSilenceSelection {
+            leading: edge_is_short(probe.leading_silence_secs)
+                || edge_is_short(probe.edges_after_gain.map(|edges| edges.0)),
+            trailing: edge_is_short(probe.trailing_silence_secs)
+                || edge_is_short(probe.edges_after_gain.map(|edges| edges.1)),
+        },
+    }
+}
+
+/// La chaîne du diagnostic : bords mesurés rognés, puis rabattement. Celle que la
+/// réouverture mesurera, et la seule sur laquelle se décide le gain d'une correction
+/// (prévision comme correction réelle : même clé de passe B, donc aucune mesure de plus).
+fn diagnostic_filters(
+    leading_silence_secs: Option<f64>,
+    trailing_silence_secs: Option<f64>,
+    duration_secs: Option<f64>,
+    downmix: DownmixLaw,
+) -> Vec<String> {
+    let mut filters = edge_trim_filters(leading_silence_secs, trailing_silence_secs, duration_secs);
+    filters.push(downmix.filter().to_string());
+    filters
+}
+
+fn diagnostic_loudness_filters(probe: &AudioProbe) -> Vec<String> {
+    diagnostic_filters(
+        probe.leading_silence_secs,
+        probe.trailing_silence_secs,
+        probe.duration_secs,
+        probe.downmix,
+    )
+}
+
+/// Rapprochement minimal de la fenêtre de validation (LU) pour qu'une correction de volume
+/// vaille d'être proposée : en dessous, le son est annoncé « au mieux » et laissé tel quel.
+const MIN_VOLUME_GAIN_TOWARD_WINDOW_LU: f64 = 0.5;
+
+fn distance_to_validation_window(lufs: f64) -> f64 {
+    (VALIDATION_WINDOW_LUFS.0 - lufs)
+        .max(lufs - VALIDATION_WINDOW_LUFS.1)
+        .max(0.0)
+}
+
+/// La décision « pas de correction inutile », **la seule** : une correction de volume du son
+/// mesuré `lufs` n'est proposée que si la sortie aperçue (`predicted`) le rapproche de la
+/// fenêtre d'au moins 0,5 LU. Sans aperçu (`None`), la correction reste proposée comme avant.
+/// Le diagnostic la rend en disposition de l'issue (`AudioProbe::volume_correction_useless`) ;
+/// la correction (`fix_audio_with`) suit le plan qui en découle.
+fn volume_correction_is_useful(lufs: f64, predicted: Option<f64>) -> bool {
+    predicted.is_none_or(|predicted| {
+        distance_to_validation_window(lufs) - distance_to_validation_window(predicted)
+            >= MIN_VOLUME_GAIN_TOWARD_WINDOW_LU
+    })
+}
+
+/// Le gain du plan s'applique-t-il ? Oui sauf pour un volume inutile **seul** : quand une autre
+/// correction automatique existe sur le son, le gain est appliqué comme avant (l'oreille du
+/// passage 0 ne change pas). Texte (`useless_volume_code`) et plan (`automatic_fix_plan`, issues
+/// automatiques présentes) suivent cette règle.
+fn volume_gain_applies(useless: bool, other_automatic: bool) -> bool {
+    !useless || other_automatic
+}
+
+/// Texte de la ligne d'un volume inutile : « au mieux » quand le gain est tout de même appliqué,
+/// « déjà au mieux » quand rien ne l'est.
+fn useless_volume_code(other_automatic: bool) -> &'static str {
+    if volume_gain_applies(true, other_automatic) {
+        codes::CHECKER_VOLUME_BEST_EFFORT
+    } else {
+        codes::CHECKER_VOLUME_ALREADY_AT_BEST
+    }
+}
+
+/// ffmpeg n'a pas pu être lancé : même code que le vérificateur d'avant l'analyse unique
+/// (`CHECKER_FFMPEG_START_FAILED`) ; l'analyse ne transmet pas l'erreur du système.
+fn start_failed() -> String {
+    user_message::UserMessage::new(codes::CHECKER_FFMPEG_START_FAILED)
+        .param("error", "ffmpeg could not be started")
+        .into_transport()
+}
+
+fn measurement_abandoned() -> String {
+    user_message::UserMessage::new(codes::FILES_TASK_ABANDONED)
+        .param("error", "audio measurement interrupted")
+        .into_transport()
+}
+
+fn analysis_error_text(error: AnalysisError) -> String {
+    match error {
+        AnalysisError::NotLaunched => start_failed(),
+        _ => measurement_abandoned(),
+    }
+}
+
+/// L'analyse d'un son de la session et ses mesures de niveau (passe B stricte), une par
+/// chaîne de filtres.
+struct SoundHandle<'a> {
+    ctx: &'a AnalysisContext,
+    input: &'a Path,
+    sha: [u8; 32],
+    analysis: Arc<SoundAnalysis>,
+}
+
+impl<'a> SoundHandle<'a> {
+    /// Une échéance neuve par demande : la passe A puis chaque passe B.
+    fn request(input: &'a Path, sha: [u8; 32]) -> AnalysisRequest<'a> {
+        AnalysisRequest {
+            source: input,
+            content_sha256: sha,
+            stream_rank: None,
+            measures: MeasureSet::WITH_ENVELOPE,
+            downmix: DownmixLaw::Ordinary,
+            // Le membre extrait est un instantané immuable ; l'aperçu a une clé dérivée.
+            sharing: Sharing::Shared,
+            deadline: Instant::now() + ANALYSIS_DEADLINE,
+        }
+    }
+
+    fn open(
+        ctx: &'a AnalysisContext,
+        input: &'a Path,
+        sha: [u8; 32],
+    ) -> Result<Self, AnalysisError> {
+        let analysis = analyze_for_plan(ctx, &Self::request(input, sha), &|| false)?;
+        Ok(Self {
+            ctx,
+            input,
+            sha,
+            analysis,
+        })
+    }
+
+    fn level(&self, filters: &[String]) -> LoudnessOutcome {
+        loudness(
+            self.ctx,
+            &self.analysis,
+            &Self::request(self.input, self.sha),
+            filters,
+            LoudnessMode::Strict,
+            &|| false,
+        )
+    }
+
+    /// Niveau intégré et crête vraie, ou `None` quand la mesure n'en donne pas
+    /// (silence numérique, résumé absent, outil en échec, reprise d'un son court qui
+    /// échoue) : jamais un fait sur le média.
+    fn measure(&self, filters: &[String]) -> Option<(f64, f64)> {
+        measured_values(self.level(filters))
+    }
+}
+
+/// Seule une mesure complète donne des valeurs : `ShortRetryFailed` (reprise d'un son court
+/// en échec) et les autres issues donnent « volume non mesurable », jamais un faux « presque muet ».
+fn measured_values(outcome: LoudnessOutcome) -> Option<(f64, f64)> {
+    match outcome {
+        LoudnessOutcome::Measured(measure) => Some((measure.integrated_lufs, measure.true_peak_db)),
+        _ => None,
+    }
+}
+
+/// La mesure qui décide le gain d'une correction, ou la raison de son échec (texte de
+/// transport, comme les mesures d'avant).
+fn measure_correction_level(
+    ctx: &AnalysisContext,
+    input: &Path,
+    sha: [u8; 32],
+    filters: &[String],
+) -> Result<(f64, f64), String> {
+    let handle = SoundHandle::open(ctx, input, sha).map_err(analysis_error_text)?;
+    match handle.level(filters) {
+        LoudnessOutcome::Measured(measure) => Ok((measure.integrated_lufs, measure.true_peak_db)),
+        LoudnessOutcome::ToolFailed { tail } => Err({
+            user_message::UserMessage::new(codes::FILES_EBUR128_AUDIO_MEASUREMENT_FAILED)
+                .param("toolError", user_message::transport_param(tail.clone()))
+                .with_detail(format!(
+                    "Mesure audio ebur128 échouée : {tail}",
+                    tail = user_message::transport_detail(&tail)
+                ))
+                .into_transport()
+        }),
+        LoudnessOutcome::NotLaunched => Err(start_failed()),
+        LoudnessOutcome::Silent(_)
+        | LoudnessOutcome::SummaryMissing
+        | LoudnessOutcome::ShortRetryFailed => Err(user_message::UserMessage::new(
+            codes::AUDIO_EBUR128_MEASURE_INCOMPLETE,
+        )
+        .with_detail("Mesure audio ebur128 incomplète.".to_string())
+        .into_transport()),
+        LoudnessOutcome::TimedOut
+        | LoudnessOutcome::Interrupted
+        | LoudnessOutcome::Cancelled
+        | LoudnessOutcome::OutputLimit
+        | LoudnessOutcome::Internal => Err(measurement_abandoned()),
+    }
+}
+
+/// `sha` : empreinte des octets de `input` (relus du membre), clé de la mesure de gain :
+/// dans la même session, elle sort du cache de la prévision.
+pub(crate) fn fix_audio_with(
+    ctx: &AnalysisContext,
     ffmpeg: &Path,
     input: &Path,
+    sha: [u8; 32],
     output: &Path,
     item: &AudioValidationItem,
     plan: AudioFixPlan,
@@ -829,21 +1266,17 @@ pub(crate) fn fix_audio_file(
                 .into_transport()
         });
     }
-    let rebuild_leading = plan.rebuild_leading_silence;
-    let rebuild_trailing = plan.rebuild_trailing_silence;
-    // A fade may cease to be silence after gain: trim only the predicted quiet
-    // part, preserving the newly audible content before adding clean padding.
-    let trim_start = item
-        .edges_after_gain
-        .map(|edges| edges.0)
-        .unwrap_or_else(|| item.leading_silence_secs.unwrap_or(0.0));
-    let trim_trailing = item
-        .edges_after_gain
-        .map(|edges| edges.1)
-        .unwrap_or_else(|| item.trailing_silence_secs.unwrap_or(0.0));
+    let edges = fix_edges(item, plan);
 
-    let selected_trim = if rebuild_leading { trim_start } else { 0.0 }
-        + if rebuild_trailing { trim_trailing } else { 0.0 };
+    let selected_trim = if edges.selection.leading {
+        edges.trim_start
+    } else {
+        0.0
+    } + if edges.selection.trailing {
+        edges.trim_trailing
+    } else {
+        0.0
+    };
     if let Some(duration) = item.duration_secs {
         if selected_trim >= duration - 0.05 {
             return Err({
@@ -862,17 +1295,14 @@ pub(crate) fn fix_audio_file(
         }
     }
     let edge_filters = build_selected_edge_silence_filters(
-        trim_start,
-        trim_trailing,
+        edges.trim_start,
+        edges.trim_trailing,
         EDGE_SILENCE_SEC,
-        EdgeSilenceSelection {
-            leading: rebuild_leading,
-            trailing: rebuild_trailing,
-        },
+        edges.selection,
     );
-    let mut output_filters = edge_filters.pre_filters;
 
-    if output_filters
+    if edge_filters
+        .pre_filters
         .iter()
         .any(|filter| filter.starts_with("atrim="))
     {
@@ -897,15 +1327,19 @@ pub(crate) fn fix_audio_file(
         }
     }
 
-    output_filters.push("aformat=channel_layouts=mono".to_string());
-
-    if plan.fix_loudness {
-        // Measure the selected trim, mono conversion AND added silence. The
-        // integrated level changes when padding moves the EBU analysis blocks.
-        let mut measurement_filters = output_filters.clone();
-        measurement_filters.extend(edge_filters.post_filters.iter().cloned());
-        let measure =
-            measure_loudness_ebur128(ffmpeg, input, &measurement_filters).map_err(|e| {
+    let action = if plan.fix_loudness {
+        let (lufs, peak) = measure_correction_level(
+            ctx,
+            input,
+            sha,
+            &diagnostic_filters(
+                item.leading_silence_secs,
+                item.trailing_silence_secs,
+                item.measured_duration_secs.or(item.duration_secs),
+                item.downmix,
+            ),
+        )
+        .map_err(|e| {
                 {
                 let _msg_item_file_path = (item.file_path).to_string();
                 let _msg_error = (e).to_string();
@@ -925,7 +1359,7 @@ pub(crate) fn fix_audio_file(
                     .into_transport()
                 }
             })?;
-        let action = plan_loudness_fix(measure.integrated_lufs, measure.true_peak_db);
+        let action = plan_loudness_fix(lufs, peak);
         if matches!(action, LoudnessAction::Uncorrectable { .. }) {
             return Err({
                 let _msg_item_file_path = (item.file_path).to_string();
@@ -949,10 +1383,17 @@ pub(crate) fn fix_audio_file(
                     .into_transport()
             });
         }
-        output_filters.extend(build_loudness_filters(&action));
-    }
-
-    output_filters.extend(edge_filters.post_filters);
+        Some(action)
+    } else {
+        // The analysis already measures the mono downmix. Reuse its peak for
+        // this re-encode and ask the shared planner for peak control at 0 dB gain.
+        // This prediction relies on the diagnostic measurement chain
+        // (`diagnostic_loudness_filters`: edge trim, DEVICE_DOWNMIX_FILTER, ebur128):
+        // keep both in step.
+        item.true_peak_db
+            .map(|peak| plan_loudness_fix(TARGET_LUFS, peak))
+    };
+    let encode_filters = correction_chain(&edges, action.as_ref(), item.downmix).encode;
 
     let mut cmd = Command::new(ffmpeg);
     cmd.arg("-y")
@@ -962,11 +1403,12 @@ pub(crate) fn fix_audio_file(
         .arg("-map")
         .arg("0:a:0")
         .arg("-af")
-        .arg(output_filters.join(","))
+        .arg(encode_filters.join(","))
         .arg("-ar")
         .arg("44100")
         .arg("-ac")
         .arg("1")
+        .args(DEVICE_ENCODE_SWR_ARGS)
         .arg("-c:a")
         .arg("libmp3lame")
         .arg("-q:a")
@@ -975,6 +1417,9 @@ pub(crate) fn fix_audio_file(
         .arg("-1")
         .arg("-id3v2_version")
         .arg("0")
+        // Le format de sortie est imposé : il ne dépend plus de l'extension du chemin.
+        .arg("-f")
+        .arg("mp3")
         .arg(output)
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
@@ -1013,9 +1458,43 @@ pub(crate) fn fix_audio_file(
     Ok(())
 }
 
-fn measure_output_preview(ffmpeg: &Path, input: &Path, filters: &[String]) -> Option<f64> {
-    // Materialize the output chain without lossy encoding so that the analysis
-    // can detect its actual edges (including fades affected by the limiter).
+/// Correction avec un contexte neuf (cache vide : un processus neuf).
+#[cfg(test)]
+pub(crate) fn fix_audio_file(
+    ffmpeg: &Path,
+    input: &Path,
+    output: &Path,
+    item: &AudioValidationItem,
+    plan: AudioFixPlan,
+) -> Result<(), String> {
+    fix_audio_with(
+        &AnalysisContext::new(ffmpeg.to_path_buf()),
+        ffmpeg,
+        input,
+        sha256_of_file(input),
+        output,
+        item,
+        plan,
+    )
+}
+
+/// La sortie d'une correction matérialisée en WAV (sans encodage avec perte), pour que
+/// l'analyse y détecte ses bords réels (fondus touchés par le limiteur compris), puis
+/// son niveau, mesuré exactement comme la réouverture le mesurera.
+///
+/// Clé de l'aperçu : `sha256("checker-preview\0" ‖ version de la commande ‖ empreinte de
+/// l'entrée ‖ chaîne)`. Le WAV
+/// est une fonction déterministe des octets d'entrée, de la chaîne et de ffmpeg (déjà dans
+/// la clé de l'analyse) : le hacher (≈ 265 Mo sur 25 min) coûterait plus que le mesurer.
+/// Sur disque, la clé de l'entrée garde aussi la version de l'application.
+fn measure_output_preview_with(
+    ctx: &AnalysisContext,
+    ffmpeg: &Path,
+    input: &Path,
+    sha: [u8; 32],
+    filters: &[String],
+) -> Option<f64> {
+    use sha2::{Digest, Sha256};
     let preview = super::unique_pack_workspace("audio_preview").with_extension("wav");
     let measured = (|| {
         let mut command = Command::new(ffmpeg);
@@ -1034,27 +1513,60 @@ fn measure_output_preview(ffmpeg: &Path, input: &Path, filters: &[String]) -> Op
         if !output.status.success() {
             return None;
         }
+        let mut hasher = Sha256::new();
+        hasher.update(b"checker-preview\0");
+        hasher.update(PREVIEW_COMMAND_VERSION.to_le_bytes());
+        hasher.update(sha);
+        hasher.update(filters.join(",").as_bytes());
         // Exactly the same measurement as reanalysis, without recursively
         // forecasting another correction or measuring clipping.
-        probe_audio_signal(ffmpeg, &preview).ok()?.0.integrated_lufs
+        probe_audio_signal(ctx, &preview, hasher.finalize().into())
+            .ok()?
+            .probe
+            .integrated_lufs
     })();
     let _ = std::fs::remove_file(preview);
     measured
 }
 
-fn probe_audio_signal(
-    ffmpeg: &Path,
-    input: &Path,
-) -> Result<(AudioProbe, Vec<(f64, f64)>), String> {
-    let mut probe = AudioProbe::default();
-    let metadata = run_ffmpeg(ffmpeg, input, &["-hide_banner", "-i"])?;
-    probe.duration_secs = parse_duration(&metadata);
-    let (codec, sample_rate, channels) = parse_audio_stream(&metadata);
-    probe.codec = codec;
-    probe.sample_rate = sample_rate;
-    probe.channels = channels;
+/// Version de la commande ffmpeg de l'aperçu, dans sa clé : à incrémenter quand cette
+/// commande change.
+const PREVIEW_COMMAND_VERSION: u32 = 1;
 
-    let envelope = measure_edge_envelope(ffmpeg, input).unwrap_or_default();
+/// Ce que la passe A et la passe B du diagnostic apprennent d'un son.
+struct Signal {
+    probe: AudioProbe,
+    envelope: Vec<(f64, f64)>,
+}
+
+fn probe_audio_signal(
+    ctx: &AnalysisContext,
+    input: &Path,
+    sha: [u8; 32],
+) -> Result<Signal, AnalysisError> {
+    let sound = SoundHandle::open(ctx, input, sha)?;
+    let analysis = &sound.analysis;
+    let mono = analysis.mono_assessment().verdict;
+    let mut probe = AudioProbe {
+        // La sonde ne porte que les verdicts qui ajoutent un avis ; les
+        // autres conservent exactement le diagnostic existant.
+        downmix: analysis.downmix,
+        mono_verdict: mono.notice_code().map(|_| mono),
+        ..AudioProbe::default()
+    };
+    if let Some(stream) = &analysis.stream {
+        probe.duration_secs = stream.duration_secs;
+        probe.codec = stream.codec.clone();
+        probe.sample_rate = stream.sample_rate;
+        probe.channels = stream.channel_name.clone();
+    }
+    // Un son que ni la passe stricte ni la passe permissive ne lisent n'a ni bords ni
+    // niveau : comme avant, où ses mesures échouaient toutes.
+    let readable = !matches!(analysis.decodability, Decodability::Rejected { .. });
+    let envelope = match (&analysis.envelope, readable) {
+        (Some(envelope), true) => envelope.pairs(),
+        _ => Vec::new(),
+    };
     match edges_from_envelope(&envelope) {
         EdgeMeasure::Measured { leading, trailing } => {
             probe.leading_silence_secs = Some(leading);
@@ -1065,22 +1577,32 @@ fn probe_audio_signal(
         }
         EdgeMeasure::Unreadable => {}
     }
-
-    let mut loudness_filters = edge_trim_filters(
-        probe.leading_silence_secs,
-        probe.trailing_silence_secs,
-        probe.duration_secs,
-    );
-    loudness_filters.push("aformat=channel_layouts=mono".to_string());
-    if let Ok(measure) = measure_loudness_ebur128(ffmpeg, input, &loudness_filters) {
-        probe.integrated_lufs = Some(measure.integrated_lufs);
-        probe.true_peak_db = Some(measure.true_peak_db);
+    if readable {
+        if let Some((lufs, peak)) = sound.measure(&diagnostic_loudness_filters(&probe)) {
+            probe.integrated_lufs = Some(lufs);
+            probe.true_peak_db = Some(peak);
+        }
     }
-    Ok((probe, envelope))
+    // Écrêtage décodé en 16 bits : le compte au pic seulement si le pic est au plein-échelle.
+    if let Some(clip) = analysis.clip {
+        if let Some(clipped) = clip.clipped_samples() {
+            probe.clipped_samples = Some(clipped);
+            probe.total_samples = Some(clip.samples);
+        }
+    }
+    Ok(Signal { probe, envelope })
 }
 
-fn probe_audio(ffmpeg: &Path, input: &Path) -> Result<AudioProbe, String> {
-    let (mut probe, envelope) = probe_audio_signal(ffmpeg, input)?;
+fn probe_audio_with(
+    ctx: &AnalysisContext,
+    ffmpeg: &Path,
+    input: &Path,
+    sha: [u8; 32],
+) -> Result<AudioProbe, AnalysisError> {
+    let Signal {
+        mut probe,
+        envelope,
+    } = probe_audio_signal(ctx, input, sha)?;
     if let (Some(lufs), Some(peak)) = (probe.integrated_lufs, probe.true_peak_db) {
         let changes_signal = audio_format_invalid(
             input,
@@ -1106,111 +1628,48 @@ fn probe_audio(ffmpeg: &Path, input: &Path) -> Result<AudioProbe, String> {
                 }
             }
             if action.is_correctable() {
-                // Select the same edges and measure the same padding as correction:
-                // EBU block alignment can change which shared plan branch applies.
-                let short =
-                    |edge| classify_edge_silence(edge) == EdgeSilenceClassification::TooShort;
-                let (trim_start, trim_end) = probe.edges_after_gain.unwrap_or((
-                    probe.leading_silence_secs.unwrap_or(0.0),
-                    probe.trailing_silence_secs.unwrap_or(0.0),
-                ));
-                let edge_filters = build_selected_edge_silence_filters(
-                    trim_start,
-                    trim_end,
-                    EDGE_SILENCE_SEC,
-                    EdgeSilenceSelection {
-                        leading: short(probe.leading_silence_secs)
-                            || short(probe.edges_after_gain.map(|edges| edges.0)),
-                        trailing: short(probe.trailing_silence_secs)
-                            || short(probe.edges_after_gain.map(|edges| edges.1)),
-                    },
-                );
-                let mut output_filters = edge_filters.pre_filters;
-                output_filters.push("aformat=channel_layouts=mono".to_string());
-                let mut correction_measure_filters = output_filters.clone();
-                correction_measure_filters.extend(edge_filters.post_filters.iter().cloned());
-                if let Ok(correction_measure) =
-                    measure_loudness_ebur128(ffmpeg, input, &correction_measure_filters)
-                {
-                    let action = plan_loudness_fix(
-                        correction_measure.integrated_lufs,
-                        correction_measure.true_peak_db,
-                    );
-                    // Same chain as fix_audio_file: selected trim, mono, shared
-                    // gain/limiter, then padding. No arithmetic fallback can
-                    // predict limiting or the EBU block alignment faithfully.
-                    output_filters.extend(build_loudness_filters(&action));
-                    output_filters.extend(edge_filters.post_filters);
-                    // fix_audio_file requests this output rate after its filters.
-                    output_filters.push("aresample=44100".to_string());
-                    probe.predicted_lufs = measure_output_preview(ffmpeg, input, &output_filters);
-                    probe.loudness_stays_quiet = probe
-                        .predicted_lufs
-                        .is_some_and(|predicted| predicted < VALIDATION_WINDOW_LUFS.0);
-                }
+                // The gain is decided on the diagnostic measure (`lufs`, `peak`), the one
+                // the reopening will make, as in fix_audio_with. The preview is the same
+                // chain as the correction: selected trim, mono, shared gain/limiter, then
+                // padding. No arithmetic fallback can predict limiting or the EBU block
+                // alignment faithfully.
+                let edges = forecast_edges(&probe);
+                let preview = correction_chain(&edges, Some(&action), probe.downmix).preview;
+                probe.predicted_lufs =
+                    measure_output_preview_with(ctx, ffmpeg, input, sha, &preview);
+                probe.volume_correction_useless = !loudness_in_validation_window(lufs)
+                    && !volume_correction_is_useful(lufs, probe.predicted_lufs);
+                probe.loudness_stays_quiet = probe
+                    .predicted_lufs
+                    .is_some_and(|predicted| predicted < VALIDATION_WINDOW_LUFS.0);
             }
         }
-    }
-
-    if let Some((clipped, total)) = measure_clip_stats(ffmpeg, input) {
-        probe.clipped_samples = Some(clipped);
-        probe.total_samples = Some(total);
     }
 
     Ok(probe)
 }
 
-/// Compte les échantillons écrêtés **en décodant comme la boîte** : `aformat=s16`
-/// sature les dépassements de plein-échelle (que le décodage flottant laisserait
-/// passer en sur-1.0), puis `astats` reporte le nombre d'échantillons au pic et le
-/// total. Peak count counts the FILE maximum, so Peak level must also be
-/// at full scale. Renvoie `(écrêtés, total)`.
-fn measure_clip_stats(ffmpeg: &Path, input: &Path) -> Option<(u64, u64)> {
-    let filter = "aformat=sample_fmts=s16:channel_layouts=mono,\
-astats=metadata=0:measure_perchannel=none:measure_overall=Peak_level+Peak_count+Number_of_samples";
-    let stderr = run_ffmpeg(
+/// Sonde avec un contexte neuf (cache vide : un processus neuf).
+#[cfg(test)]
+fn probe_audio(ffmpeg: &Path, input: &Path) -> Result<AudioProbe, AnalysisError> {
+    probe_audio_with(
+        &AnalysisContext::new(ffmpeg.to_path_buf()),
         ffmpeg,
         input,
-        &[
-            "-hide_banner",
-            "-nostats",
-            "-i",
-            "__INPUT__",
-            "-map",
-            "0:a:0",
-            "-af",
-            filter,
-            "-f",
-            "null",
-            "-",
-        ],
+        sha256_of_file(input),
     )
-    .ok()?;
-    let peak = stderr
-        .split("Peak level dB:")
-        .nth(1)?
-        .split_whitespace()
-        .next()?
-        .parse::<f64>()
-        .ok()?;
-    // s16 full scale is within 0.001 dB of zero. Lower file maxima (notably
-    // quantized near-mute audio) are not samples clipped at full scale.
-    let clipped = if peak >= -0.01 {
-        parse_count_field(&stderr, "Peak count:")?
-    } else {
-        0
-    };
-    let total = parse_count_field(&stderr, "Number of samples:")?;
-    Some((clipped, total))
 }
 
-/// `astats` imprime ses compteurs en flottant (`Peak count: 24374.000000`) ;
-/// on lit donc un `f64` avant de convertir.
-fn parse_count_field(stderr: &str, label: &str) -> Option<u64> {
-    let pos = stderr.find(label)? + label.len();
-    let token = stderr[pos..].split_whitespace().next()?.trim();
-    let value = token.parse::<f64>().ok()?;
-    (value.is_finite() && value >= 0.0).then_some(value as u64)
+/// Aperçu avec un contexte neuf (cache vide : un processus neuf).
+#[cfg(test)]
+fn measure_output_preview(ffmpeg: &Path, input: &Path, filters: &[String]) -> Option<f64> {
+    measure_output_preview_with(
+        &AnalysisContext::new(ffmpeg.to_path_buf()),
+        ffmpeg,
+        input,
+        sha256_of_file(input),
+        filters,
+    )
 }
 
 /// Écrêtage avéré : assez d'échantillons rabotés (au-dessus du plancher absolu)
@@ -1241,79 +1700,6 @@ fn edge_trim_filters(
     }
 
     build_edge_silence_filters(trim_start, trim_trailing, EDGE_SILENCE_SEC).pre_filters
-}
-
-fn run_ffmpeg(ffmpeg: &Path, input: &Path, args: &[&str]) -> Result<String, String> {
-    let mut cmd = Command::new(ffmpeg);
-    for arg in args {
-        if *arg == "__INPUT__" {
-            cmd.arg(input);
-        } else {
-            cmd.arg(arg);
-        }
-    }
-    if !args.contains(&"__INPUT__") {
-        cmd.arg(input);
-    }
-    cmd.stdout(Stdio::null()).stderr(Stdio::piped());
-    apply_no_window(&mut cmd);
-    let out = cmd.output().map_err(|e| {
-        let _msg_error = (e).to_string();
-        user_message::UserMessage::new(codes::CHECKER_FFMPEG_START_FAILED)
-            .param("error", user_message::transport_param(_msg_error.clone()))
-            .with_detail(format!(
-                "Impossible de lancer FFmpeg : {_msg_error}",
-                _msg_error = user_message::transport_detail(&_msg_error)
-            ))
-            .into_transport()
-    })?;
-    Ok(String::from_utf8_lossy(&out.stderr).to_string())
-}
-
-fn parse_duration(stderr: &str) -> Option<f64> {
-    let duration = stderr
-        .lines()
-        .find_map(|line| line.trim().strip_prefix("Duration: "))?;
-    let ts = duration.split(',').next()?.trim();
-    let mut parts = ts.splitn(3, ':');
-    let h: f64 = parts.next()?.trim().parse().ok()?;
-    let m: f64 = parts.next()?.trim().parse().ok()?;
-    let s: f64 = parts.next()?.trim().parse().ok()?;
-    Some(h * 3600.0 + m * 60.0 + s)
-}
-
-fn parse_audio_stream(stderr: &str) -> (Option<String>, Option<u32>, Option<String>) {
-    let Some(line) = stderr
-        .lines()
-        .map(str::trim)
-        .filter(|line| line.starts_with("Stream #"))
-        .find_map(|line| line.split_once(": Audio: ").map(|(_, audio)| audio))
-    else {
-        return (None, None, None);
-    };
-    let parts: Vec<&str> = line.split(',').map(str::trim).collect();
-    let codec = parts
-        .first()
-        .and_then(|value| value.split_whitespace().next())
-        .filter(|value| !value.is_empty())
-        .map(str::to_string);
-    let sample_rate = parts.iter().find_map(|part| {
-        let hz_pos = part.find(" Hz")?;
-        part[..hz_pos].trim().parse::<u32>().ok()
-    });
-    let channels = parts.iter().find_map(|part| {
-        let lower = part.to_ascii_lowercase();
-        if lower == "mono" || lower.contains(" mono") {
-            Some("mono".to_string())
-        } else if lower.contains("stereo") {
-            Some("stereo".to_string())
-        } else if lower.contains("dual") {
-            Some("dual channel".to_string())
-        } else {
-            None
-        }
-    });
-    (codec, sample_rate, channels)
 }
 
 fn add_silence_issue(
@@ -1591,8 +1977,154 @@ fn loudness_action_reason(action: &LoudnessAction) -> &str {
 }
 
 #[cfg(test)]
+mod analysis_parity;
+
+#[cfg(test)]
+mod disk_cache_parity;
+
+#[cfg(test)]
+mod legacy_probe;
+
+#[cfg(test)]
+mod pack_creation_parity_tests;
+
+#[cfg(test)]
+mod parity_tests;
+
+#[cfg(test)]
+mod recorrection_tests;
+
+#[cfg(test)]
+mod fold_tests;
+#[cfg(test)]
+mod tests_literal;
+
+#[cfg(test)]
 mod tests {
+    use super::legacy_probe::{measure_clip_stats, parse_count_field};
     use super::*;
+    use crate::support::audio_norm::measure_loudness_ebur128;
+
+    #[test]
+    fn vanishing_audio_is_explained_and_never_offers_a_destructive_mono_conversion() {
+        use crate::support::audio_norm::mono_compat::MonoVerdict;
+        for verdict in [MonoVerdict::Vanishes] {
+            for silent in [false, true] {
+                let (item, issues) = analyze_audio_probe(
+                    AudioProbe {
+                        mono_verdict: Some(verdict),
+                        audio_is_silent: silent,
+                        codec: Some("aac".into()),
+                        channels: Some("stereo".into()),
+                        sample_rate: Some(48000),
+                        duration_secs: Some(5.0),
+                        integrated_lufs: Some(-60.0),
+                        true_peak_db: Some(-40.0),
+                        ..Default::default()
+                    },
+                    "vanishes.m4a",
+                    "Titre",
+                    "story",
+                );
+                assert!(!item.auto_fix_available);
+                assert!(!automatic_fix_plan(&item, &issues).has_operations());
+                assert!(issues.iter().any(|i| i
+                    .technical_details
+                    .as_deref()
+                    .is_some_and(|d| d.contains(codes::AUDIO_MONO_VANISHES))));
+                assert!(issues.iter().all(|i| i.auto_fix_description.is_none()));
+                assert!(!issues
+                    .iter()
+                    .any(|i| i.code.as_deref() == Some(codes::CHECKER_AUDIO_SILENT)));
+            }
+        }
+    }
+
+    #[test]
+    fn mono_notice_keeps_an_unnamed_screen_as_a_nested_message() {
+        let label = user_message::UserMessage::new(codes::CHECKER_REPORT_ELEMENT_LABEL)
+            .param("itemNumber", "1")
+            .into_transport();
+        let (_, issues) = analyze_audio_probe(
+            AudioProbe {
+                mono_verdict: Some(crate::support::audio_norm::mono_compat::MonoVerdict::Vanishes),
+                channels: Some("stereo".into()),
+                ..Default::default()
+            },
+            "audio.wav",
+            &label,
+            "story",
+        );
+        let message = issues
+            .iter()
+            .filter_map(|i| i.technical_details.as_ref())
+            .map(|d| user_message::UserMessage::from(d.clone()))
+            .find(|m| m.code == codes::AUDIO_MONO_VANISHES)
+            .unwrap();
+        assert_eq!(
+            message.params["label"],
+            serde_json::to_value(user_message::UserMessage::from(label)).unwrap()
+        );
+    }
+
+    /// Un mono flottant hors 44,1 kHz sort de la correction au bit près comme avant le profil
+    /// appareil (rééchantillonnage après le gain). Oracle : la commande littérale d'avant 5b.
+    #[test]
+    fn mono_float_fix_keeps_the_resampling_after_the_gain() {
+        let ffmpeg = crate::support::ffmpeg::get_ffmpeg_path().unwrap();
+        let dir = super::super::unique_pack_workspace("mono_float_fix");
+        std::fs::create_dir_all(&dir).unwrap();
+        let input = dir.join("mono48.wav");
+        let made = Command::new(&ffmpeg)
+            .args(["-y", "-f", "lavfi", "-i"])
+            .arg("aevalsrc=0.17*sin(2*PI*440*t):s=48000:d=4:c=mono")
+            .args(["-c:a", "pcm_f32le"])
+            .arg(&input)
+            .output()
+            .unwrap();
+        assert!(made.status.success());
+        let (item, _) = analyze_audio_file(&ffmpeg, &input, "mono48.wav", "Mono", "story");
+        let plan = AudioFixPlan {
+            fix_loudness: true,
+            ..Default::default()
+        };
+        let output = dir.join("fixed.mp3");
+        fix_audio_file(&ffmpeg, &input, &output, &item, plan).unwrap();
+
+        let old_downmix = "aformat=channel_layouts=mono".to_string();
+        let measure =
+            measure_loudness_ebur128(&ffmpeg, &input, std::slice::from_ref(&old_downmix)).unwrap();
+        let action = plan_loudness_fix(measure.integrated_lufs, measure.true_peak_db);
+        assert!(matches!(action, LoudnessAction::Gain { .. }), "{action:?}");
+        let mut filters = vec![old_downmix];
+        filters.extend(build_loudness_filters(&action));
+        let reference = dir.join("reference.mp3");
+        let result = Command::new(&ffmpeg)
+            .args(["-y", "-i"])
+            .arg(&input)
+            .args(["-vn", "-map", "0:a:0", "-af"])
+            .arg(filters.join(","))
+            .args([
+                "-ar",
+                "44100",
+                "-ac",
+                "1",
+                "-c:a",
+                "libmp3lame",
+                "-q:a",
+                "5",
+            ])
+            .args(["-map_metadata", "-1", "-id3v2_version", "0"])
+            .arg(&reference)
+            .output()
+            .unwrap();
+        assert!(result.status.success());
+        assert_eq!(
+            std::fs::read(&output).unwrap(),
+            std::fs::read(&reference).unwrap()
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn real_mp3_edge_below_minimum_rounds_to_minimum() {
@@ -1826,10 +2358,10 @@ mod tests {
                 }
                 let announced = before.issues.iter().any(|issue| {
                     issue.file_path.as_deref() == Some(&original.file_path)
-                        && issue
-                            .auto_fix_description
-                            .as_deref()
-                            .is_some_and(|text| text.contains(codes::CHECKER_VOLUME_BEST_EFFORT))
+                        && issue.auto_fix_description.as_deref().is_some_and(|text| {
+                            text.contains(codes::CHECKER_VOLUME_BEST_EFFORT)
+                                || text.contains(codes::CHECKER_VOLUME_ALREADY_AT_BEST)
+                        })
                 });
                 let remains_quiet = item
                     .integrated_lufs
@@ -1858,7 +2390,7 @@ mod tests {
                             },
                         );
                         let mut filters = edges.pre_filters;
-                        filters.push("aformat=channel_layouts=mono".to_string());
+                        filters.push(DownmixLaw::Ordinary.filter().to_string());
                         filters.extend(edges.post_filters);
                         filters.push("aresample=44100".to_string());
                         measure_output_preview(&ffmpeg, &input, &filters).unwrap()

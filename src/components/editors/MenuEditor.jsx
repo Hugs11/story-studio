@@ -1,3 +1,4 @@
+import { createEntryMediaUpdate } from '../../store/mediaFieldUpdates.js';
 import { useTreeTranslation } from "../../i18n/useTreeTranslation.jsx";
 import { translateTree as t } from "../../i18n/treePresentation.js";
 import { memo, useState } from 'react';
@@ -95,7 +96,7 @@ export const MenuEditor = memo(function MenuEditor({ node, project, parentMenu, 
               // eslint-disable-next-line i18next/no-literal-string -- repli technique du nom de fichier audio, pas un libellé UI
               ttsFilenameHint={`selection-${node.name || 'dossier'}`}
               xttsTarget={{ kind: 'menu', entryId: node.id, field: 'audio' }}
-              onPick={(f) => onUpdate({ audio: f })}
+              onPick={(f) => onUpdate(createEntryMediaUpdate('audio', f))}
               onClear={() => onUpdate({ audio: null })}
             />
           </>
@@ -116,7 +117,7 @@ export const MenuEditor = memo(function MenuEditor({ node, project, parentMenu, 
                     title: t("tree:menu.image.generateHint"),
                   },
                 ]}
-                onPick={(f) => onUpdate({ image: f, autoGenerateImage: false })}
+                onPick={(f) => onUpdate(createEntryMediaUpdate('image', f))}
                 onClear={() => onUpdate({ image: null, autoGenerateImage: false })}
               />
             </div>
@@ -137,7 +138,7 @@ export const MenuEditor = memo(function MenuEditor({ node, project, parentMenu, 
                 // eslint-disable-next-line i18next/no-literal-string -- repli technique du nom de fichier audio, pas un libellé UI
                 ttsFilenameHint={`selection-${node.name || 'dossier'}`}
                 xttsTarget={{ kind: 'menu', entryId: node.id, field: 'audio' }}
-                onPick={(f) => onUpdate({ audio: f })}
+                onPick={(f) => onUpdate(createEntryMediaUpdate('audio', f))}
                 onClear={() => onUpdate({ audio: null })}
               />
             </div>

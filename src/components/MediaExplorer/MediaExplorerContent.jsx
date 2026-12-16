@@ -1,13 +1,15 @@
 import { Package } from '../icons/LucideLocal';
+import { useStableCallback } from '../../hooks/useStableCallback';
 import { Button } from '../common/Button';
 import { COLUMNS } from './useColumnWidths';
 import { MediaTile } from './MediaTile';
 import { useMediaTranslation } from '../../i18n/useMediaTranslation.js';
 
+const NO_ITEMS = Object.freeze([]);
+
 export function MediaExplorerContent({
   isEmpty,
   sortedVisible,
-  visible,
   view,
   gridCols,
   visibleCols,
@@ -23,7 +25,7 @@ export function MediaExplorerContent({
   markForProbe,
   activePopover,
   onActivate,
-  onNavigate,
+  onOpenTile,
   mediaTags,
   tagsOf,
   allTags,
@@ -33,8 +35,11 @@ export function MediaExplorerContent({
   onDeleteRequest,
   selectedAudioItems,
   onOpenAssembly,
-  onOpenSplitter,
+  onOpenWorkshop,
   onEditImage,
+  onRenameMedia,
+  onUsage,
+  onAssociate,
   selectedIds,
   selectedItems,
   onSelectItem,
@@ -47,27 +52,62 @@ export function MediaExplorerContent({
   onImportMediaFolder,
 }) {
   const { t } = useMediaTranslation();
+  // Les tuiles sont mémoïsées : tout ce qui leur est passé doit garder la même
+  // identité d'un rendu à l'autre tant que sa valeur ne change pas.
+  const stableMarkForProbe = useStableCallback(markForProbe);
+  const stableOnActivate = useStableCallback(onActivate);
+  const stableOnOpenTile = useStableCallback(onOpenTile);
+  const stableOnAddMediaTag = useStableCallback(onAddMediaTag);
+  const stableOnRemoveMediaTag = useStableCallback(onRemoveMediaTag);
+  const stableOnDeleteRequest = useStableCallback(onDeleteMedia ? onDeleteRequest : null);
+  const stableOnAssemble = useStableCallback(onOpenAssembly);
+  const stableOnOpenWorkshop = useStableCallback(onOpenWorkshop);
+  const stableOnEditImage = useStableCallback(onEditImage);
+  const stableOnSelect = useStableCallback(onSelectItem);
+  const stableOnContextMenuSelect = useStableCallback(onContextMenuSelect);
+  const stableOnSelectNode = useStableCallback(onSelectNode);
+  const stableOnRevealGraphNode = useStableCallback(onRevealGraphNode);
+  const stableDropOnNode = useStableCallback(dropOnNode);
+  const stableOnUsage = useStableCallback(onUsage);
+  const stableOnAssociate = useStableCallback(onAssociate);
+
   const commonTileProps = {
     view,
-    getMeta,
-    markForProbe,
-    onActivate,
-    onNavigate,
+    markForProbe: stableMarkForProbe,
+    onActivate: stableOnActivate,
+    onOpenTile: stableOnOpenTile,
     allProjectTags: allTags,
-    onAddMediaTag,
-    onRemoveMediaTag,
-    onDeleteRequest: onDeleteMedia ? onDeleteRequest : null,
-    onAssemble: selectedAudioItems.length >= 2 ? onOpenAssembly : null,
-    onSplit: onOpenSplitter,
-    onEditImage,
+    onAddMediaTag: stableOnAddMediaTag,
+    onRemoveMediaTag: stableOnRemoveMediaTag,
+    onDeleteRequest: stableOnDeleteRequest,
+    // Le menu « assembler » n'est offert que sur une tuile sélectionnée, quand
+    // au moins deux sons le sont : le gestionnaire est donc toujours transmis.
+    onAssemble: stableOnAssemble,
+    onOpenWorkshop: stableOnOpenWorkshop,
+    onEditImage: stableOnEditImage,
+    onRenameMedia,
+    onUsage: stableOnUsage,
+    onAssociate: stableOnAssociate,
     mediaTags,
-    selectedItems,
-    selectedAudioItems,
-    onSelect: onSelectItem,
-    onContextMenuSelect,
-    onSelectNode,
-    onRevealGraphNode,
-    dropOnNode,
+    onSelect: stableOnSelect,
+    onContextMenuSelect: stableOnContextMenuSelect,
+    onSelectNode: stableOnSelectNode,
+    onRevealGraphNode: stableOnRevealGraphNode,
+    dropOnNode: stableDropOnNode,
+  };
+
+  // Les listes de sélection ne servent qu'aux tuiles sélectionnées (menu
+  // contextuel, glisser) : les autres reçoivent une liste vide partagée, pour
+  // qu'un changement de sélection ne les re-rende pas.
+  const tileProps = (item) => {
+    const isSelected = selectedIds.has(item.id);
+    return {
+      itemTags: tagsOf(item.path),
+      isSelected,
+      meta: getMeta ? getMeta(item.path) : null,
+      selectedItems: isSelected ? selectedItems : NO_ITEMS,
+      selectedAudioItems: isSelected ? selectedAudioItems : NO_ITEMS,
+    };
   };
 
   if (isEmpty) {
@@ -122,8 +162,7 @@ export function MediaExplorerContent({
               item={item}
               index={idx}
               isPopoverOpen={activePopover?.idx === idx}
-              itemTags={tagsOf(item.path)}
-              isSelected={selectedIds.has(item.id)}
+              {...tileProps(item)}
               visibleCols={visibleCols}
               {...commonTileProps}
             />
@@ -135,14 +174,13 @@ export function MediaExplorerContent({
 
   return (
     <div className="media-list is-grid" onClick={onBackgroundClick} onContextMenu={onBackgroundContextMenu}>
-      {visible.map((item, idx) => (
+      {sortedVisible.map((item, idx) => (
         <MediaTile
           key={item.id}
           item={item}
           index={idx}
           isPopoverOpen={activePopover?.idx === idx}
-          itemTags={tagsOf(item.path)}
-          isSelected={selectedIds.has(item.id)}
+          {...tileProps(item)}
           {...commonTileProps}
         />
       ))}

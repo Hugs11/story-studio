@@ -20,7 +20,7 @@ import { commandKeyIsMeta, commandKeyLabel } from '../utils/platformKeys.js';
 const SHORTCUT_CONTEXTS = Object.freeze({
   LIBRE: 'libre',
   GRAPH: 'graph',
-  AUDIO_EDITOR: 'audioEditor',
+  AUDIO_WORKSHOP: 'audioWorkshop',
   IMAGE_EDITOR: 'imageEditor',
   CATALOGUE: 'catalogue',
 });
@@ -33,7 +33,7 @@ export const SHORTCUT_SCOPES = [
   { id: 'libre',       labelKey: "help:scope.libre.label",        contexts: [SHORTCUT_CONTEXTS.LIBRE], descriptionKey: "help:scope.libre.description" },
   { id: 'graph',       labelKey: "help:scope.graph.label",           contexts: [SHORTCUT_CONTEXTS.GRAPH], descriptionKey: "help:scope.graph.description" },
   { id: 'mediaPanel',  labelKey: "help:scope.mediaPanel.label",           contexts: BOTH_EDITORS, descriptionKey: "help:scope.mediaPanel.description" },
-  { id: 'audioEditor', labelKey: "help:scope.audioEditor.label",            contexts: [SHORTCUT_CONTEXTS.AUDIO_EDITOR], descriptionKey: "help:scope.audioEditor.description" },
+  { id: 'audioWorkshop', labelKey: "help:scope.audioWorkshop.label",            contexts: [SHORTCUT_CONTEXTS.AUDIO_WORKSHOP], descriptionKey: "help:scope.audioWorkshop.description" },
   { id: 'imageEditor', labelKey: "help:scope.imageEditor.label",         contexts: [SHORTCUT_CONTEXTS.IMAGE_EDITOR], descriptionKey: "help:scope.imageEditor.description" },
   { id: 'catalogue',   labelKey: "help:scope.catalogue.label", contexts: [SHORTCUT_CONTEXTS.CATALOGUE], descriptionKey: "help:scope.catalogue.description" },
   { id: 'a11y',        labelKey: "help:scope.a11y.label",      contexts: [], descriptionKey: "help:scope.a11y.description" },
@@ -61,7 +61,7 @@ export const SHORTCUT_DEFINITIONS = [
   { id: 'treeSearch',       scope: 'general', labelKey: "help:shortcut.treeSearch.label",        defaultShortcut: { ctrl: true, key: 'f', code: 'KeyF' } },
   { id: 'toggleValidation', scope: 'general', labelKey: "help:shortcut.toggleValidation.label",      defaultShortcut: { ctrl: true, shift: true, key: 'e', code: 'KeyE' } },
   { id: 'undo',             scope: 'general', labelKey: "help:shortcut.undo.label",                             defaultShortcut: { ctrl: true, key: 'z', code: 'KeyZ' } },
-  { id: 'redo',             scope: 'general', labelKey: "help:shortcut.redo.label",                            defaultShortcut: { ctrl: true, shift: true, key: 'z', code: 'KeyZ' } },
+  { id: 'redo',             scope: 'general', labelKey: "help:shortcut.redo.label",                            defaultShortcut: { ctrl: true, shift: true, key: 'z', code: 'KeyZ' }, aliases: [{ ctrl: true, key: 'y', code: 'KeyY' }] },
 
   // ── Sélection (arbre, diagramme, graphe) ─────────────────────────────────
   { id: 'selectionCopy',      scope: 'selection', labelKey: "help:shortcut.selectionCopy.label",     defaultShortcut: { ctrl: true, key: 'c', code: 'KeyC' } },
@@ -111,26 +111,39 @@ export const SHORTCUT_DEFINITIONS = [
   { id: 'mediaSearch', scope: 'mediaPanel', labelKey: "help:shortcut.mediaSearch.label", defaultShortcut: { ctrl: true, shift: true, key: 'f', code: 'KeyF' } },
 
   // ── Éditeur audio ─────────────────────────────────────────────────────────
-  { id: 'audioPlayPause',     scope: 'audioEditor', labelKey: "help:shortcut.audioPlayPause.label",                 defaultShortcut: { key: ' ', code: 'Space' } },
-  { id: 'audioShuttleBack',   scope: 'audioEditor', labelKey: "help:shortcut.audioShuttleBack.label",   defaultShortcut: { key: 'j', code: 'KeyJ' } },
-  { id: 'audioShuttleStop',   scope: 'audioEditor', labelKey: "help:shortcut.audioShuttleStop.label",             defaultShortcut: { key: 'k', code: 'KeyK' } },
-  { id: 'audioShuttleFwd',    scope: 'audioEditor', labelKey: "help:shortcut.audioShuttleFwd.label",     defaultShortcut: { key: 'l', code: 'KeyL' } },
-  { id: 'audioNudgeBack',     scope: 'audioEditor', labelKey: "help:shortcut.audioNudgeBack.label", defaultShortcut: { key: 'ArrowLeft', code: 'ArrowLeft' } },
-  { id: 'audioNudgeFwd',      scope: 'audioEditor', labelKey: "help:shortcut.audioNudgeFwd.label", defaultShortcut: { key: 'ArrowRight', code: 'ArrowRight' } },
-  { id: 'audioGoStart',       scope: 'audioEditor', labelKey: "help:shortcut.audioGoStart.label",                  defaultShortcut: { key: 'Home', code: 'Home' } },
-  { id: 'audioGoEnd',         scope: 'audioEditor', labelKey: "help:shortcut.audioGoEnd.label",                  defaultShortcut: { key: 'End', code: 'End' } },
-  { id: 'audioMarkIn',        scope: 'audioEditor', labelKey: "help:shortcut.audioMarkIn.label",      defaultShortcut: { key: 'i', code: 'KeyI' } },
-  { id: 'audioMarkOut',       scope: 'audioEditor', labelKey: "help:shortcut.audioMarkOut.label",      defaultShortcut: { key: 'o', code: 'KeyO' } },
-  { id: 'audioClearIn',       scope: 'audioEditor', labelKey: "help:shortcut.audioClearIn.label",      defaultShortcut: { ctrl: true, key: 'i', code: 'KeyI' } },
-  { id: 'audioClearOut',      scope: 'audioEditor', labelKey: "help:shortcut.audioClearOut.label",      defaultShortcut: { ctrl: true, key: 'o', code: 'KeyO' } },
-  { id: 'audioPreviewIn',     scope: 'audioEditor', labelKey: "help:shortcut.audioPreviewIn.label",        defaultShortcut: { shift: true, key: 'i', code: 'KeyI' } },
-  { id: 'audioPreviewOut',    scope: 'audioEditor', labelKey: "help:shortcut.audioPreviewOut.label",        defaultShortcut: { shift: true, key: 'o', code: 'KeyO' } },
-  { id: 'audioKeepSelection', scope: 'audioEditor', labelKey: "help:shortcut.audioKeepSelection.label",             defaultShortcut: { ctrl: true, key: 'k', code: 'KeyK' } },
-  { id: 'audioCutSelection',  scope: 'audioEditor', labelKey: "help:shortcut.audioCutSelection.label",          defaultShortcut: { ctrl: true, key: 'x', code: 'KeyX' } },
-  { id: 'audioUndo',          scope: 'audioEditor', labelKey: "help:shortcut.audioUndo.label",          defaultShortcut: { ctrl: true, key: 'z', code: 'KeyZ' } },
-  { id: 'audioZoomIn',        scope: 'audioEditor', labelKey: "help:shortcut.audioZoomIn.label",         defaultShortcut: { ctrl: true, key: '+', code: 'Equal' }, aliases: [{ ctrl: true, key: '=', code: 'Equal' }, { ctrl: true, key: '+', code: 'NumpadAdd' }] },
-  { id: 'audioZoomOut',       scope: 'audioEditor', labelKey: "help:shortcut.audioZoomOut.label",       defaultShortcut: { ctrl: true, key: '-', code: 'Minus' }, aliases: [{ ctrl: true, key: '-', code: 'NumpadSubtract' }] },
-  { id: 'audioClose',         scope: 'audioEditor', labelKey: "help:shortcut.audioClose.label",          defaultShortcut: { key: 'Escape', code: 'Escape' }, readOnly: true, readOnlyReasonKey: "help:shortcut.audioClose.readOnlyReason" },
+  { id: 'audioPlayPause',     scope: 'audioWorkshop', labelKey: "help:shortcut.audioPlayPause.label",                 defaultShortcut: { key: ' ', code: 'Space' } },
+  { id: 'audioShuttleBack',   scope: 'audioWorkshop', labelKey: "help:shortcut.audioShuttleBack.label",   defaultShortcut: { key: 'j', code: 'KeyJ' } },
+  { id: 'audioShuttleStop',   scope: 'audioWorkshop', labelKey: "help:shortcut.audioShuttleStop.label",             defaultShortcut: { key: 'k', code: 'KeyK' } },
+  { id: 'audioShuttleFwd',    scope: 'audioWorkshop', labelKey: "help:shortcut.audioShuttleFwd.label",     defaultShortcut: { key: 'l', code: 'KeyL' } },
+  { id: 'audioNudgeBack',     scope: 'audioWorkshop', labelKey: "help:shortcut.audioNudgeBack.label", defaultShortcut: { key: 'ArrowLeft', code: 'ArrowLeft' } },
+  { id: 'audioNudgeFwd',      scope: 'audioWorkshop', labelKey: "help:shortcut.audioNudgeFwd.label", defaultShortcut: { key: 'ArrowRight', code: 'ArrowRight' } },
+  { id: 'audioGoStart',       scope: 'audioWorkshop', labelKey: "help:shortcut.audioGoStart.label",                  defaultShortcut: { key: 'Home', code: 'Home' } },
+  { id: 'audioGoEnd',         scope: 'audioWorkshop', labelKey: "help:shortcut.audioGoEnd.label",                  defaultShortcut: { key: 'End', code: 'End' } },
+  { id: 'audioMarkIn',        scope: 'audioWorkshop', labelKey: "help:shortcut.audioMarkIn.label",      defaultShortcut: { key: 'i', code: 'KeyI' } },
+  { id: 'audioMarkOut',       scope: 'audioWorkshop', labelKey: "help:shortcut.audioMarkOut.label",      defaultShortcut: { key: 'o', code: 'KeyO' } },
+  { id: 'audioClearIn',       scope: 'audioWorkshop', labelKey: "help:shortcut.audioClearIn.label",      defaultShortcut: { ctrl: true, key: 'i', code: 'KeyI' } },
+  { id: 'audioClearOut',      scope: 'audioWorkshop', labelKey: "help:shortcut.audioClearOut.label",      defaultShortcut: { ctrl: true, key: 'o', code: 'KeyO' } },
+  { id: 'audioPreviewIn',     scope: 'audioWorkshop', labelKey: "help:shortcut.audioPreviewIn.label",        defaultShortcut: { shift: true, key: 'i', code: 'KeyI' } },
+  { id: 'audioPreviewOut',    scope: 'audioWorkshop', labelKey: "help:shortcut.audioPreviewOut.label",        defaultShortcut: { shift: true, key: 'o', code: 'KeyO' } },
+  { id: 'audioUndo',          scope: 'audioWorkshop', labelKey: "help:shortcut.audioUndo.label",          defaultShortcut: { ctrl: true, key: 'z', code: 'KeyZ' } },
+  { id: 'audioRedo', scope: 'audioWorkshop', labelKey: "help:shortcut.audioRedo.label", defaultShortcut: { ctrl: true, key: 'y', code: 'KeyY' }, aliases: [{ ctrl: true, shift: true, key: 'z', code: 'KeyZ' }] },
+  { id: 'audioPlaceEnd', scope: 'audioWorkshop', labelKey: "help:shortcut.audioPlaceEnd.label", defaultShortcut: { key: 'e', code: 'KeyE' } },
+  { id: 'audioPlaceInsert', scope: 'audioWorkshop', labelKey: "help:shortcut.audioPlaceInsert.label", defaultShortcut: { key: 'w', code: 'KeyW' } },
+  { id: 'audioPlaceOverwrite', scope: 'audioWorkshop', labelKey: "help:shortcut.audioPlaceOverwrite.label", defaultShortcut: { key: 'd', code: 'KeyD' } },
+  { id: 'audioSplit', scope: 'audioWorkshop', labelKey: "help:shortcut.audioSplit.label", defaultShortcut: { key: 's', code: 'KeyS' } },
+  { id: 'audioDeleteBlock', scope: 'audioWorkshop', labelKey: "help:shortcut.audioDeleteBlock.label", defaultShortcut: { key: 'Delete', code: 'Delete' }, aliases: [{ key: 'Backspace', code: 'Backspace' }] },
+  { id: 'audioCopyBlock', scope: 'audioWorkshop', labelKey: "help:shortcut.audioCopyBlock.label", defaultShortcut: { ctrl: true, key: 'c', code: 'KeyC' } },
+  { id: 'audioCutSelection', scope: 'audioWorkshop', labelKey: "help:shortcut.audioCutSelection.label", defaultShortcut: { ctrl: true, key: 'x', code: 'KeyX' } },
+  { id: 'audioPasteBlock', scope: 'audioWorkshop', labelKey: "help:shortcut.audioPasteBlock.label", defaultShortcut: { ctrl: true, key: 'v', code: 'KeyV' } },
+  { id: 'audioMarker', scope: 'audioWorkshop', labelKey: "help:shortcut.audioMarker.label", defaultShortcut: { key: 'm', code: 'KeyM' } },
+  { id: 'audioMarkerPrev', scope: 'audioWorkshop', labelKey: "help:shortcut.audioMarkerPrev.label", defaultShortcut: { alt: true, key: 'ArrowLeft', code: 'ArrowLeft' } },
+  { id: 'audioMarkerNext', scope: 'audioWorkshop', labelKey: "help:shortcut.audioMarkerNext.label", defaultShortcut: { alt: true, key: 'ArrowRight', code: 'ArrowRight' } },
+  { id: 'audioZoomRange', scope: 'audioWorkshop', labelKey: "help:shortcut.audioZoomRange.label", defaultShortcut: { key: 'z', code: 'KeyZ' } },
+  { id: 'audioNudgeBackFar', scope: 'audioWorkshop', labelKey: "help:shortcut.audioNudgeBackFar.label", defaultShortcut: { shift: true, key: 'ArrowLeft', code: 'ArrowLeft' } },
+  { id: 'audioNudgeFwdFar', scope: 'audioWorkshop', labelKey: "help:shortcut.audioNudgeFwdFar.label", defaultShortcut: { shift: true, key: 'ArrowRight', code: 'ArrowRight' } },
+  { id: 'audioZoomIn',        scope: 'audioWorkshop', labelKey: "help:shortcut.audioZoomIn.label",         defaultShortcut: { ctrl: true, key: '+', code: 'Equal' }, aliases: [{ ctrl: true, key: '=', code: 'Equal' }, { ctrl: true, key: '+', code: 'NumpadAdd' }] },
+  { id: 'audioZoomOut',       scope: 'audioWorkshop', labelKey: "help:shortcut.audioZoomOut.label",       defaultShortcut: { ctrl: true, key: '-', code: 'Minus' }, aliases: [{ ctrl: true, key: '-', code: 'NumpadSubtract' }] },
+  { id: 'audioClose',         scope: 'audioWorkshop', labelKey: "help:shortcut.audioClose.label",          defaultShortcut: { key: 'Escape', code: 'Escape' }, readOnly: true, readOnlyReasonKey: "help:shortcut.audioClose.readOnlyReason" },
 
   // ── Éditeur d'image ───────────────────────────────────────────────────────
   { id: 'imageClose', scope: 'imageEditor', labelKey: "help:shortcut.imageClose.label", defaultShortcut: { key: 'Escape', code: 'Escape' }, readOnly: true, readOnlyReasonKey: "help:shortcut.imageClose.readOnlyReason" },
@@ -481,14 +494,24 @@ export function shortcutFromEvent(event) {
   });
 }
 
+const LATIN_LETTER = /^[a-z]$/;
+
+// Chaque raccourci a une touche de référence, par caractère ou par position.
+function shortcutUsesCode({ key, code }) {
+  return !!code && !LATIN_LETTER.test(key)
+    && (/^(Digit|Numpad)/.test(code) || key.length !== 1);
+}
+
 function shortcutEquals(left, right) {
   const a = normalizeShortcut(left);
   const b = normalizeShortcut(right);
+  const usesCode = shortcutUsesCode(a);
   return a.ctrl === b.ctrl
     && a.shift === b.shift
     && a.alt === b.alt
     && a.meta === b.meta
-    && (a.code ? a.code === b.code : a.key === b.key);
+    && usesCode === shortcutUsesCode(b)
+    && (usesCode ? a.code === b.code : a.key === b.key);
 }
 
 // Conflits entre commandes **actives en même temps** : Ctrl+X peut couper des
@@ -499,8 +522,6 @@ export function findShortcutConflict(shortcuts, actionId, shortcut) {
     hasActiveShortcutConflict(shortcuts, actionId, shortcut, [definition])
   )) || null;
 }
-
-const LATIN_LETTER = /^[a-z]$/;
 
 // Une frappe répond-elle à ce raccourci ?
 //
@@ -526,18 +547,13 @@ function shortcutMatchesEvent(event, shortcut) {
   if (!!event.altKey !== normalized.alt) return false;
   if (!commandIsMeta && !!event.metaKey !== normalized.meta) return false;
   const eventKey = normalizeKey(event.key);
-  if (LATIN_LETTER.test(normalized.key)) {
-    return LATIN_LETTER.test(eventKey)
-      ? eventKey === normalized.key
-      : !!normalized.code && event.code === normalized.code;
-  }
-  const positional = /^(Digit|Numpad)/.test(normalized.code) || normalized.key.length > 1
-    || (!normalized.key && !!normalized.code);
-  if (positional) {
-    return (!!normalized.code && event.code === normalized.code)
+  if (shortcutUsesCode(normalized)) {
+    return event.code === normalized.code
       || (normalized.key.length > 1 && eventKey === normalized.key);
   }
-  return !!normalized.key && eventKey === normalized.key;
+  return (!!normalized.key && eventKey === normalized.key)
+    || (LATIN_LETTER.test(normalized.key) && !LATIN_LETTER.test(eventKey)
+      && !!normalized.code && event.code === normalized.code);
 }
 
 // Snapshot global des raccourcis courants — App.jsx le pousse à chaque update.

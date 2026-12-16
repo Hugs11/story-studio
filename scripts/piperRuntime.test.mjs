@@ -3,7 +3,9 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import {
   assertSafeArchiveEntries,
+  macosDeploymentTarget,
   piperBuildRoot,
+  readMacosMinimumSystemVersion,
   PIPER_TARGETS,
 } from './build-piper-runtime.mjs';
 import {
@@ -95,6 +97,25 @@ test('Piper build intermediates use a short checkout-specific temporary root', (
     temporaryRoot: 'C:\\Temp',
   });
   assert.match(windows, /^C:\\Temp\\story-studio-piper-[a-f0-9]{8}$/);
+});
+
+test('Piper macOS build targets the app minimum and other targets keep their defaults', async () => {
+  const minimum = await readMacosMinimumSystemVersion(
+    new URL('../src-tauri/tauri.macos.conf.json', import.meta.url),
+  );
+  const macos = macosDeploymentTarget('darwin-arm64', minimum);
+  assert.deepEqual(macos.configureArgs, [`-DCMAKE_OSX_DEPLOYMENT_TARGET=${minimum}`]);
+  assert.deepEqual(macos.env, { MACOSX_DEPLOYMENT_TARGET: minimum });
+
+  for (const key of ['win32-x64', 'linux-x64']) {
+    const other = macosDeploymentTarget(key, minimum);
+    assert.deepEqual(other.configureArgs, [], key);
+    assert.deepEqual(other.env, {}, key);
+  }
+  assert.deepEqual(
+    Object.keys(PIPER_TARGETS).sort(),
+    ['darwin-arm64', 'linux-x64', 'win32-x64'],
+  );
 });
 
 test('Piper source archive inspection rejects traversal and unexpected roots', () => {

@@ -10,9 +10,16 @@ pub(crate) mod advanced_export;
 // seul relecteur, deux appelants qui lui décrivent leurs attentes.
 pub(crate) mod archive_review;
 mod assets;
+pub(crate) use assets::advanced::executor::cache::{
+    initialize as initialize_mp3_cache, DISK_CACHE_DIR as MP3_CACHE_DIR,
+};
 #[cfg(test)]
 pub(crate) use assets::advanced::format::parse_mpeg_frame_header;
-pub(crate) use assets::advanced::prepare_storyteller_assets;
+pub(crate) use assets::advanced::{
+    prepare_storyteller_assets_from_generation, MediaCause, MediaKind,
+};
+pub(crate) use assets::audio::mpeg_audio_span;
+pub(crate) use assets::executor_outputs::ExecutorOutputs;
 // API headless exercée par sa suite dédiée, mais qui n'a volontairement pas
 // encore de consommateur produit.
 pub(crate) mod authoring;
@@ -101,6 +108,10 @@ pub(crate) struct NativeAssetPreparationReport {
     ///
     /// La production ne pose jamais ce drapeau : son résultat est inchangé.
     pub(crate) for_simulation: bool,
+    /// Les sons que l'exécuteur de cette génération a écrits (pas les membres d'un pack
+    /// inclus). Témoin interne, jamais sérialisé.
+    #[serde(skip)]
+    pub(crate) executor_outputs: ExecutorOutputs,
 }
 
 #[derive(Debug, Clone, Serialize)]

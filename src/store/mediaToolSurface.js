@@ -19,8 +19,7 @@
 // **Ce que la barre montre.** Trois de ses actions visent un dossier de
 // l'arbre : ajouter une histoire, créer un dossier, importer un dossier. Sur un
 // document de graphe, il n'y a pas d'arbre, donc pas d'objet. Elles n'y sont
-// pas montrées — ni telles quelles, ni déguisées. L'import de fichiers y prend
-// la seule forme qui ait un sens : l'entrée dans la bibliothèque.
+// pas montrées. L'import de médias se fait dans la bibliothèque.
 
 import { WORKSPACE_MODE_ADVANCED } from './projectWorkState.js';
 
@@ -39,6 +38,7 @@ export const MEDIA_TOOL_ACTIONS = Object.freeze({
   ADD_FOLDER: 'add-folder',
   IMPORT_FOLDER: 'import-folder',
   IMPORT_MEDIA: 'import-media',
+  IMPORT_MEDIA_FOLDER: 'import-media-folder',
   IMPORT_PODCAST: 'import-podcast',
   IMPORT_YOUTUBE: 'import-youtube',
   RECORD: 'record',
@@ -61,7 +61,6 @@ const TREE_BAR = Object.freeze([
 // la même petite icône que dans le Libre ; la liste des nœuds garde sa recherche
 // locale, sans recopier les outils de production de médias.
 const GRAPH_BAR = Object.freeze([
-  MEDIA_TOOL_ACTIONS.IMPORT_MEDIA,
   MEDIA_TOOL_ACTIONS.IMPORT_PODCAST,
   MEDIA_TOOL_ACTIONS.IMPORT_YOUTUBE,
   MEDIA_TOOL_ACTIONS.RECORD,

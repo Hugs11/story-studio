@@ -3,6 +3,22 @@ import assert from 'node:assert/strict';
 import { createLuniiDeviceApi, luniiCoverAddress } from '../src/store/catalogue/luniiDeviceApi.js';
 import { createTestI18n } from './i18nTestSetup.mjs';
 import { presentCatalogueError } from '../src/store/catalogue/catalogueApi.js';
+import { catalogueFilesApi } from '../src/store/catalogue/catalogueFilesApi.js';
+import { installProjectAccess, releaseActiveProjectAccess, setActiveProjectModified } from '../src/store/projectSessionAccess.js';
+
+test('replacement uses the send route and recovery is an explicit opaque-handle command', async () => {
+  const calls = [];
+  const pending = { state: 'replacementPending', replacementPending: true, stories: [], orphans: [] };
+  const api = createLuniiDeviceApi({ invoke: async (name, args) => { calls.push([name, args]); return pending; } });
+  assert.deepEqual(await api.inspect('d', { readOnly: true }), pending);
+  assert.equal(calls.length, 1, 'inspection must never resume');
+  const selection = [{ exemplarId: 'entry', expectedRevision: 2, replace: { expectedPayload: 'light-signature' } }];
+  await api.send({ deviceId: 'd', selection, requestId: 'attempt' });
+  assert.equal(calls[1][0], 'lunii_device_send');
+  assert.deepEqual(calls[1][1].selection, selection);
+  await api.resumeReplacement('d');
+  assert.deepEqual(calls[2], ['lunii_device_resume_replacement', { deviceId: 'd' }]);
+});
 
 test('Lunii commands use opaque handles and revision-checked catalogue selections', async () => {
   const calls = [];
@@ -106,3 +122,45 @@ for (const deviceFault of [true, false]) {
     });
   });
 }
+
+
+test('mirror exposes the read-only engine contract through the sole IPC facade', async () => {
+  const calls = [];
+  const result = { stories: [{ uuid: 'story', state: 'unknown' }] };
+  const api = createLuniiDeviceApi({ invoke: async (name, args) => { calls.push([name, args]); return result; } });
+  assert.deepEqual(await api.mirror('device', { keys: ['story'] }), result);
+  assert.deepEqual(calls[0], ['lunii_device_mirror', {
+    deviceId: 'device', keys: ['story'], projectAccess: null, audioEdgeSilence: { leading: 0.4, trailing: 0.4 },
+  }]);
+  await api.mirror('device', { projectPath: 'C:/project/saved.mbah' });
+  assert.deepEqual(Object.keys(calls[1][1]).sort(), ['audioEdgeSilence', 'deviceId', 'keys', 'projectAccess']);
+  assert.equal(calls[1][1].projectAccess, null);
+  assert.deepEqual(calls[1][1].keys, []);
+
+});
+
+test('mirror synchronizes the editor before sending its lease and current path', async () => {
+  const original = catalogueFilesApi.projectAccess;
+  const events = [];
+  catalogueFilesApi.projectAccess = async (action, path, token) => { events.push([action, token]); };
+  try {
+    setActiveProjectModified(true);
+    await installProjectAccess('lease');
+    const api = createLuniiDeviceApi({ invoke: async (name, args) => { events.push([name, args]); } });
+    await api.mirror('device', { keys: ['story'], editorPath: 'C:/saved.mbah' });
+    assert.deepEqual(events, [
+      ['modified', 'lease'],
+      ['lunii_device_mirror', { deviceId: 'device', keys: ['story'],
+        projectAccess: { token: 'lease', editorPath: 'C:/saved.mbah' },
+        audioEdgeSilence: { leading: 0.4, trailing: 0.4 } }],
+    ]);
+  } finally { await releaseActiveProjectAccess(); catalogueFilesApi.projectAccess = original; }
+});
+
+test('mirror fingerprints before reserving or opening the Lunii', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../src-tauri/src/commands/lunii_device.rs', import.meta.url), 'utf8');
+  const mirror = source.slice(source.indexOf('pub async fn lunii_device_mirror'));
+  assert.ok(mirror.indexOf('project_input(') < mirror.indexOf('reserve(app,'));
+  assert.ok(mirror.indexOf('reserve(app,') < mirror.indexOf('device(app,'));
+});

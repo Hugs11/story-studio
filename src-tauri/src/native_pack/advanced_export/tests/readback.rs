@@ -7,6 +7,7 @@
 //! lecteur indépendant y trouve.
 
 use super::*;
+use crate::native_pack::assets::advanced::prepare_advanced_assets;
 
 /// L'archive relue rend le même graphe, les mêmes destinations médias et la
 /// même identité.
@@ -208,6 +209,7 @@ fn the_archive_control_really_runs_and_rejects_two_swapped_media() {
         &bindings,
         &scratch.dir("workspace"),
         Path::new(""),
+        &crate::native_pack::assets::sound_facts::test_context(),
         &AdvancedAudioOptions::default(),
     )
     .expect("préparation des médias");
@@ -347,6 +349,7 @@ fn la_vignette_d_enveloppe_prime_sur_l_image_d_entree_et_garde_sa_taille() {
         &bindings,
         &scratch.dir("workspace"),
         Path::new(""),
+        &crate::native_pack::assets::sound_facts::test_context(),
         &AdvancedAudioOptions::default(),
     )
     .expect("préparation des médias");

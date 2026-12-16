@@ -97,16 +97,16 @@ mod tests {
 
     #[test]
     fn output_filename_accepts_plain_hint() {
-        let generated = output_filename(Some("Narration finale"), "mp3").unwrap();
+        let generated = output_filename(Some("Narration finale"), "flac").unwrap();
         assert!(generated.starts_with("Narration_finale--"));
-        assert!(generated.ends_with(".mp3"));
+        assert!(generated.ends_with(".flac"));
     }
 
     #[test]
     fn output_filename_rejects_path_segments() {
         for name in ["../voice", r"folder\voice", "voice..wav", "voice\u{0}"] {
             assert!(
-                output_filename(Some(name), "mp3").is_err(),
+                output_filename(Some(name), "flac").is_err(),
                 "{name:?} should be rejected"
             );
         }
@@ -211,6 +211,7 @@ mod tests {
             .unwrap_or_else(|error| panic!("generate {} at {speed}: {error}", voice.id));
             let output = Path::new(&output);
             assert!(output.is_file());
+            assert_eq!(output.extension().and_then(|e| e.to_str()), Some("flac"));
             assert!(std::fs::metadata(output).unwrap().len() > 0);
             let ffmpeg =
                 crate::support::ffmpeg::get_ffmpeg_path().expect("resolve prepared native FFmpeg");
@@ -219,10 +220,10 @@ mod tests {
                 .arg(output)
                 .args(["-f", "null", "-"])
                 .status()
-                .expect("validate generated MP3");
+                .expect("validate generated FLAC");
             assert!(
                 status.success(),
-                "{} is not a readable MP3",
+                "{} is not a readable FLAC",
                 output.display()
             );
         }

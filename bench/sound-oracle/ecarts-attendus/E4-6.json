@@ -1,0 +1,119 @@
+{
+  "raison": "avis de somme mono, retrait de la correction « Convertir en mono » par défaut",
+  "ecarts": [
+    {
+      "input": "t:*",
+      "route": "menus",
+      "field": "notices",
+      "facultatif": true,
+      "raison": "avis de somme mono sur un son qui disparaît ; aucun témoin de phase opposée dans la référence, un test dédié en fournit un"
+    },
+    {
+      "input": "t:*",
+      "route": "simple",
+      "field": "notices",
+      "facultatif": true,
+      "raison": "avis de somme mono sur un son qui disparaît ; aucun témoin de phase opposée dans la référence, un test dédié en fournit un"
+    },
+    {
+      "input": "t:*",
+      "route": "graphe",
+      "field": "notices",
+      "facultatif": true,
+      "raison": "avis de somme mono sur un son qui disparaît ; aucun témoin de phase opposée dans la référence, un test dédié en fournit un"
+    },
+    {
+      "input": "t:*",
+      "route": "envoi-catalogue",
+      "field": "notices",
+      "facultatif": true,
+      "raison": "avis de somme mono sur un son qui disparaît ; aucun témoin de phase opposée dans la référence, un test dédié en fournit un"
+    },
+    {
+      "input": "t:*",
+      "route": "envoi-projet",
+      "field": "notices",
+      "facultatif": true,
+      "raison": "avis de somme mono sur un son qui disparaît ; aucun témoin de phase opposée dans la référence, un test dédié en fournit un"
+    },
+    {
+      "input": "t:*",
+      "route": "pastille",
+      "field": "measures.notice",
+      "facultatif": true,
+      "raison": "avis de somme mono sur la pastille"
+    },
+    {
+      "input": "t:*",
+      "route": "verificateur",
+      "role": "analyse",
+      "field": "measures.correctionsAvailable",
+      "facultatif": true,
+      "raison": "la correction « Convertir en mono » n'est plus proposée par défaut sur un son qui disparaît"
+    },
+    {
+      "input": "t:*",
+      "route": "verificateur",
+      "role": "analyse",
+      "field": "measures.optionalCorrectionsAvailable",
+      "facultatif": true,
+      "raison": "la correction « Convertir en mono » n'est plus proposée par défaut sur un son qui disparaît"
+    },
+    {
+      "input": "t:*",
+      "route": "verificateur",
+      "role": "analyse",
+      "field": "measures.issues",
+      "facultatif": true,
+      "raison": "la correction « Convertir en mono » n'est plus proposée par défaut sur un son qui disparaît"
+    },
+    {
+      "input": "t:*",
+      "route": "verificateur",
+      "role": "corriger",
+      "field": "measures.correctionsAvailable",
+      "facultatif": true,
+      "raison": "la correction « Convertir en mono » n'est plus proposée par défaut sur un son qui disparaît"
+    },
+    {
+      "input": "t:*",
+      "route": "verificateur",
+      "role": "corriger",
+      "field": "measures.optionalCorrectionsAvailable",
+      "facultatif": true,
+      "raison": "la correction « Convertir en mono » n'est plus proposée par défaut sur un son qui disparaît"
+    },
+    {
+      "input": "t:*",
+      "route": "verificateur",
+      "role": "corriger",
+      "field": "measures.issues",
+      "facultatif": true,
+      "raison": "la correction « Convertir en mono » n'est plus proposée par défaut sur un son qui disparaît"
+    },
+    {
+      "input": "t:*",
+      "route": "verificateur",
+      "role": "corriger-tout",
+      "field": "measures.correctionsAvailable",
+      "facultatif": true,
+      "raison": "la correction « Convertir en mono » n'est plus proposée par défaut sur un son qui disparaît"
+    },
+    {
+      "input": "t:*",
+      "route": "verificateur",
+      "role": "corriger-tout",
+      "field": "measures.optionalCorrectionsAvailable",
+      "facultatif": true,
+      "raison": "la correction « Convertir en mono » n'est plus proposée par défaut sur un son qui disparaît"
+    },
+    {
+      "input": "t:*",
+      "route": "verificateur",
+      "role": "corriger-tout",
+      "field": "measures.issues",
+      "facultatif": true,
+      "raison": "la correction « Convertir en mono » n'est plus proposée par défaut sur un son qui disparaît"
+    }
+  ]
+}

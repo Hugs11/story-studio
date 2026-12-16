@@ -1441,10 +1441,9 @@
   {
     "code": "CHECKER_AUTHORING_EDITABLE_LOG",
     "params": {
-      "projectedEntryCount": 2,
-      "hasNativeGraph": "sample-editability_has_native_graph"
+      "projectedEntryCount": 2
     },
-    "expected": "[OK] Structure éditable dans Story Studio : 2 entrées, nativeGraph=sample-editability_has_native_graph",
+    "expected": "[OK] Structure éditable dans Story Studio : 2 entrées",
     "source": "src-tauri/src/services/community_pack_checker/mod.rs:790"
   },
   {
@@ -1464,12 +1463,9 @@
     "params": {
       "reason": "sample-editability_reason",
       "projectedEntryCount": 2,
-      "roundTripFaithful": "sample-editability_round_trip_faithful",
-      "usesGraphProjection": "sample-editability_uses_graph_projection",
-      "hasNativeGraph": "sample-editability_has_native_graph",
       "differenceCount": "sample-value6"
     },
-    "expected": "[WARN] Édition Story Studio refusée : sample-editability_reason (2 entrées, roundTripFaithful=sample-editability_round_trip_faithful, usesGraphProjection=sample-editability_uses_graph_projection, nativeGraph=sample-editability_has_native_graph, écarts=sample-value6)",
+    "expected": "[WARN] Édition Story Studio refusée : sample-editability_reason (2 entrées ; écarts de fidélité : sample-value6)",
     "source": "src-tauri/src/services/community_pack_checker/mod.rs:805"
   },
   {
@@ -2294,9 +2290,9 @@
   {
     "code": "PIPER_AUDIO_GENERATED",
     "params": {
-      "destMp3": "sample-dest_mp3"
+      "destPath": "sample-dest_path"
     },
-    "expected": "Audio Piper généré : sample-dest_mp3",
+    "expected": "Audio Piper généré : sample-dest_path",
     "source": "src-tauri/src/services/piper/generation.rs:119"
   },
   {
@@ -2356,19 +2352,19 @@
     "source": "src-tauri/src/services/piper/generation.rs:174"
   },
   {
-    "code": "PIPER_MP3_FFMPEG_UNAVAILABLE",
+    "code": "PIPER_FLAC_FFMPEG_UNAVAILABLE",
     "params": {
       "error": "sample-error"
     },
-    "expected": "Conversion MP3 impossible (FFmpeg) : sample-error",
+    "expected": "Conversion FLAC impossible (FFmpeg) : sample-error",
     "source": "src-tauri/src/services/piper/generation.rs:210"
   },
   {
-    "code": "PIPER_MP3_CONVERSION_FAILED",
+    "code": "PIPER_FLAC_CONVERSION_FAILED",
     "params": {
       "stderr": "sample-stderr"
     },
-    "expected": "Conversion MP3 échouée : sample-stderr",
+    "expected": "Conversion FLAC échouée : sample-stderr",
     "source": "src-tauri/src/services/piper/generation.rs:214"
   },
   {
@@ -2875,54 +2871,12 @@
     "source": "src-tauri/src/services/podcast.rs:147"
   },
   {
-    "code": "AUDIO_EDIT_FFMPEG_START_FAILED",
+    "code": "AUDIO_PEAKS_FAILED",
     "params": {
       "error": "sample-error"
     },
-    "expected": "Impossible de lancer FFmpeg : sample-error",
-    "source": "src-tauri/src/services/project_files/audio/edit/ffmpeg.rs:300"
-  },
-  {
-    "code": "FILES_AUDIO_DELETION_FAILED",
-    "params": {
-      "stderr": "sample-stderr"
-    },
-    "expected": "Suppression audio échouée :\nsample-stderr",
-    "source": "src-tauri/src/services/project_files/audio/edit/ffmpeg.rs:34"
-  },
-  {
-    "code": "FILES_INVALID_AUDIO_SELECTION",
-    "params": {},
-    "expected": "La sélection audio est invalide.",
-    "source": "src-tauri/src/services/project_files/audio/edit/ffmpeg.rs:73"
-  },
-  {
-    "code": "AUDIO_DELETE_CONTENT_EMPTY",
-    "params": {},
-    "expected": "La suppression ne peut pas vider tout l'audio.",
-    "source": "src-tauri/src/services/project_files/audio/edit/ffmpeg.rs:110"
-  },
-  {
-    "code": "FILES_UNKNOWN_AUDIO_EDITING_MODE",
-    "params": {},
-    "expected": "Mode d'édition audio inconnu.",
-    "source": "src-tauri/src/services/project_files/audio/edit/ffmpeg.rs:161"
-  },
-  {
-    "code": "FILES_AUDIO_EDITING_FAILED",
-    "params": {
-      "stderr": "sample-stderr"
-    },
-    "expected": "Édition audio échouée :\nsample-stderr",
-    "source": "src-tauri/src/services/project_files/audio/edit/ffmpeg.rs:198"
-  },
-  {
-    "code": "FILES_AUDIO_VALIDATION_FAILED",
-    "params": {
-      "stderr": "sample-stderr"
-    },
-    "expected": "Validation audio échouée :\nsample-stderr",
-    "source": "src-tauri/src/services/project_files/audio/edit/ffmpeg.rs:226"
+    "expected": "Impossible d'analyser la forme d'onde : sample-error",
+    "source": "src-tauri/src/support/audio_peaks/compute.rs:17"
   },
   {
     "code": "FILES_FILE_INACCESSIBLE",
@@ -2939,14 +2893,6 @@
     "source": "src-tauri/src/services/project_files/project_storage.rs:565"
   },
   {
-    "code": "FILES_AUDIO_SPLITTING_FAILED",
-    "params": {
-      "stderr": "sample-stderr"
-    },
-    "expected": "Découpage audio échoué :\nsample-stderr",
-    "source": "src-tauri/src/services/project_files/audio/edit/ffmpeg.rs:305"
-  },
-  {
     "code": "AUDIO_FOLDER_RESOLUTION_FAILED",
     "params": {},
     "expected": "Impossible de déterminer le dossier audio.",
@@ -2957,112 +2903,6 @@
     "params": {},
     "expected": "Nom de fichier audio invalide.",
     "source": "src-tauri/src/services/project_files/audio/edit/mod.rs:115"
-  },
-  {
-    "code": "AUDIO_ORIGINAL_VARIANT_LIMIT",
-    "params": {},
-    "expected": "Trop de variantes d'originaux existent déjà pour ce fichier audio.",
-    "source": "src-tauri/src/services/project_files/audio/edit/mod.rs:137"
-  },
-  {
-    "code": "AUDIO_ORIGINAL_FOLDER_CREATE_FAILED",
-    "params": {
-      "error": "sample-error"
-    },
-    "expected": "Impossible de créer le dossier original audio : sample-error",
-    "source": "src-tauri/src/services/project_files/audio/edit/mod.rs:192"
-  },
-  {
-    "code": "AUDIO_ORIGINAL_SAVE_FAILED",
-    "params": {
-      "error": "sample-error"
-    },
-    "expected": "Impossible de sauvegarder l'audio original : sample-error",
-    "source": "src-tauri/src/services/project_files/audio/edit/mod.rs:195"
-  },
-  {
-    "code": "AUDIO_EDIT_FOLDER_CREATE_FAILED",
-    "params": {
-      "error": "sample-error"
-    },
-    "expected": "Impossible de créer le dossier d'édition audio : sample-error",
-    "source": "src-tauri/src/services/project_files/audio/edit/mod.rs:236"
-  },
-  {
-    "code": "AUDIO_EDIT_ENCODE_FAILED",
-    "params": {
-      "error": "sample-error"
-    },
-    "expected": "Impossible de sérialiser l'édition audio : sample-error",
-    "source": "src-tauri/src/services/project_files/audio/edit/mod.rs:239"
-  },
-  {
-    "code": "AUDIO_EDIT_WRITE_FAILED",
-    "params": {
-      "error": "sample-error"
-    },
-    "expected": "Impossible d'écrire l'édition audio : sample-error",
-    "source": "src-tauri/src/services/project_files/audio/edit/mod.rs:241"
-  },
-  {
-    "code": "AUDIO_SELECTION_START_NEGATIVE",
-    "params": {},
-    "expected": "Le point de départ ne peut pas être négatif.",
-    "source": "src-tauri/src/services/project_files/audio/edit/operations.rs:13"
-  },
-  {
-    "code": "AUDIO_SELECTION_END_INVALID",
-    "params": {},
-    "expected": "Le point de fin doit être après le point de départ.",
-    "source": "src-tauri/src/services/project_files/audio/edit/operations.rs:16"
-  },
-  {
-    "code": "FILES_AUDIO_FILE_NOT_FOUND",
-    "params": {
-      "inputPath": "sample-input_path"
-    },
-    "expected": "Fichier audio introuvable : sample-input_path",
-    "source": "src-tauri/src/services/project_files/audio/edit/operations.rs:125"
-  },
-  {
-    "code": "AUDIO_ORIGINAL_REPLACE_FAILED",
-    "params": {
-      "error": "sample-error"
-    },
-    "expected": "Impossible de remplacer le fichier original : sample-error",
-    "source": "src-tauri/src/services/project_files/audio/edit/operations.rs:529"
-  },
-  {
-    "code": "AUDIO_TRIM_WORKSPACE_REQUIRED",
-    "params": {},
-    "expected": "Définis un emplacement de travail pour découper un fichier externe.",
-    "source": "src-tauri/src/services/project_files/audio/edit/operations.rs:79"
-  },
-  {
-    "code": "AUDIO_IMPORT_FOLDER_CREATE_FAILED",
-    "params": {
-      "error": "sample-error"
-    },
-    "expected": "Impossible de créer fichiers-importes : sample-error",
-    "source": "src-tauri/src/services/project_files/audio/split.rs:57"
-  },
-  {
-    "code": "AUDIO_CUT_INPOINT_INVALID",
-    "params": {},
-    "expected": "Le point d'entrée doit être après le début du fichier.",
-    "source": "src-tauri/src/services/project_files/audio/edit/operations.rs:117"
-  },
-  {
-    "code": "AUDIO_CUT_OUTPOINT_INVALID",
-    "params": {},
-    "expected": "Le point de sortie doit être après le point d'entrée.",
-    "source": "src-tauri/src/services/project_files/audio/split.rs:72"
-  },
-  {
-    "code": "AUDIO_CUT_WORKSPACE_REQUIRED",
-    "params": {},
-    "expected": "Définis un emplacement de travail pour couper un fichier externe.",
-    "source": "src-tauri/src/services/project_files/audio/edit/operations.rs:187"
   },
   {
     "code": "AUDIO_FILE_LABEL",
@@ -3095,20 +2935,6 @@
     },
     "expected": "Impossible de restaurer l'audio original : sample-error",
     "source": "src-tauri/src/services/project_files/audio/edit/operations.rs:281"
-  },
-  {
-    "code": "AUDIO_PREVIEW_FOLDER_CREATE_FAILED",
-    "params": {
-      "error": "sample-error"
-    },
-    "expected": "Impossible de créer le dossier des aperçus audio : sample-error",
-    "source": "src-tauri/src/services/project_files/audio/edit/operations.rs:304"
-  },
-  {
-    "code": "FILES_AUDIO_PREVIEW_NOT_FOUND",
-    "params": {},
-    "expected": "Aperçu audio introuvable.",
-    "source": "src-tauri/src/services/project_files/audio/edit/operations.rs:349"
   },
   {
     "code": "AUDIO_EDIT_WORKSPACE_REQUIRED",
@@ -3242,14 +3068,6 @@
     "source": "src-tauri/src/services/project_files/audio/pipeline.rs:71"
   },
   {
-    "code": "AUDIO_ASSEMBLY_FORMAT_UNSUPPORTED",
-    "params": {
-      "input": "sample-input"
-    },
-    "expected": "Format audio non pris en charge pour l'assemblage : sample-input",
-    "source": "src-tauri/src/services/project_files/audio/pipeline.rs:83"
-  },
-  {
     "code": "FILES_UNKNOWN_FFMPEG_ERROR",
     "params": {},
     "expected": "Erreur FFmpeg inconnue.",
@@ -3262,108 +3080,6 @@
     },
     "expected": "Impossible de lancer FFmpeg : sample-error",
     "source": "src-tauri/src/support/audio_norm/silence.rs:82"
-  },
-  {
-    "code": "FILES_AUDIO_PREPARATION_FAILED",
-    "params": {
-      "toolError": "sample-compact_ffmpeg_error_out_stderr"
-    },
-    "expected": "Préparation audio échouée :\nsample-compact_ffmpeg_error_out_stderr",
-    "source": "src-tauri/src/services/project_files/audio/pipeline.rs:129"
-  },
-  {
-    "code": "FILES_SILENCE_CREATION_FAILED",
-    "params": {
-      "toolError": "sample-compact_ffmpeg_error_out_stderr"
-    },
-    "expected": "Création du silence échouée :\nsample-compact_ffmpeg_error_out_stderr",
-    "source": "src-tauri/src/services/project_files/audio/pipeline.rs:160"
-  },
-  {
-    "code": "FILES_AUDIO_ASSEMBLY_FAILED",
-    "params": {
-      "toolError": "sample-compact_ffmpeg_error_out_stderr"
-    },
-    "expected": "Assemblage audio échoué :\nsample-compact_ffmpeg_error_out_stderr",
-    "source": "src-tauri/src/services/project_files/audio/pipeline.rs:200"
-  },
-  {
-    "code": "AUDIO_ASSEMBLY_INPUTS_REQUIRED",
-    "params": {},
-    "expected": "Sélectionne au moins deux audios à assembler.",
-    "source": "src-tauri/src/services/project_files/audio/pipeline.rs:215"
-  },
-  {
-    "code": "AUDIO_SILENCE_DURATION_INVALID",
-    "params": {},
-    "expected": "La durée du silence doit être comprise entre 0 et 30 secondes.",
-    "source": "src-tauri/src/services/project_files/audio/pipeline.rs:218"
-  },
-  {
-    "code": "AUDIO_ASSEMBLY_WORKSPACE_REQUIRED",
-    "params": {},
-    "expected": "Aucun emplacement de travail : impossible de créer un fichier assemblé.",
-    "source": "src-tauri/src/services/project_files/audio/pipeline.rs:230"
-  },
-  {
-    "code": "AUDIO_IMPORT_FOLDER_INACCESSIBLE",
-    "params": {
-      "error": "sample-error"
-    },
-    "expected": "Dossier fichiers-importes inaccessible : sample-error",
-    "source": "src-tauri/src/services/project_files/audio/split.rs:59"
-  },
-  {
-    "code": "AUDIO_TEMP_FOLDER_CREATE_FAILED",
-    "params": {
-      "error": "sample-error"
-    },
-    "expected": "Impossible de créer le dossier temporaire audio : sample-error",
-    "source": "src-tauri/src/services/project_files/audio/pipeline.rs:245"
-  },
-  {
-    "code": "AUDIO_ASSEMBLY_LIST_PREPARE_FAILED",
-    "params": {
-      "error": "sample-error"
-    },
-    "expected": "Impossible de préparer la liste d'assemblage : sample-error",
-    "source": "src-tauri/src/services/project_files/audio/pipeline.rs:268"
-  },
-  {
-    "code": "AUDIO_SPLIT_WORKSPACE_REQUIRED",
-    "params": {},
-    "expected": "Aucun emplacement de travail : impossible de découper un audio.",
-    "source": "src-tauri/src/services/project_files/audio/split.rs:54"
-  },
-  {
-    "code": "FILES_INVALID_IN_POINT",
-    "params": {},
-    "expected": "Le point d'entrée est invalide.",
-    "source": "src-tauri/src/services/project_files/audio/split.rs:69"
-  },
-  {
-    "code": "AUDIO_CLIPS_SELECTION_EMPTY",
-    "params": {},
-    "expected": "Ajoute au moins un extrait à générer.",
-    "source": "src-tauri/src/services/project_files/audio/split.rs:117"
-  },
-  {
-    "code": "FILES_PATH_BYTES_READ_FAILED",
-    "params": {
-      "dirName": "sample-dir_name",
-      "error": "sample-error"
-    },
-    "expected": "Impossible de lire sample-dir_name : sample-error",
-    "source": "src-tauri/src/services/project_files/delete.rs:43"
-  },
-  {
-    "code": "FILES_DELETE_METADATA_READ_FAILED",
-    "params": {
-      "dirName": "sample-dir_name",
-      "error": "sample-error"
-    },
-    "expected": "Erreur lecture sample-dir_name : sample-error",
-    "source": "src-tauri/src/services/project_files/delete.rs:45"
   },
   {
     "code": "FILES_DELETION_IMPOSSIBLE",
@@ -3524,38 +3240,6 @@
     },
     "expected": "Impossible de determiner le dossier du projet depuis sample-save_path",
     "source": "src-tauri/src/services/project_files/paths.rs:33"
-  },
-  {
-    "code": "FILES_DELETE_SAVED_PROJECT_REQUIRED",
-    "params": {},
-    "expected": "Suppression disque reservee aux fichiers d'un projet sauvegarde.",
-    "source": "src-tauri/src/services/project_files/paths.rs:62"
-  },
-  {
-    "code": "FILES_PROJECT_DELETE_TARGET_MISSING",
-    "params": {
-      "error": "sample-error"
-    },
-    "expected": "Fichier a supprimer introuvable ou inaccessible : sample-error",
-    "source": "src-tauri/src/services/project_files/paths.rs:65"
-  },
-  {
-    "code": "FILES_MANAGED_FOLDER_CHECK_FAILED",
-    "params": {
-      "dirName": "sample-dir_name",
-      "error": "sample-error"
-    },
-    "expected": "Impossible de vérifier le dossier géré sample-dir_name : sample-error",
-    "source": "src-tauri/src/services/project_files/paths.rs:75"
-  },
-  {
-    "code": "FILES_DELETE_MANAGED_PATH_REQUIRED",
-    "params": {
-      "managedDirectories": "sample-MANAGED_PROJECT_DIRS_join",
-      "target": "sample-target"
-    },
-    "expected": "Refus de supprimer un fichier hors dossiers gérés par Story Studio (sample-MANAGED_PROJECT_DIRS_join) : sample-target",
-    "source": "src-tauri/src/services/project_files/paths.rs:85"
   },
   {
     "code": "FILES_EXTRACT_WORKSPACE_REQUIRED",
@@ -3751,14 +3435,6 @@
     "source": "src-tauri/src/services/project_files/recording.rs:51"
   },
   {
-    "code": "AUDIO_RECORDING_SIZE_LIMIT",
-    "params": {
-      "maxRecordingMb": "sample-MAX_RECORDING_BYTES_1024_1024"
-    },
-    "expected": "Enregistrement trop volumineux (maximum sample-MAX_RECORDING_BYTES_1024_1024 Mo).",
-    "source": "src-tauri/src/services/project_files/recording.rs:55"
-  },
-  {
     "code": "AUDIO_RECORDING_WORKSPACE_REQUIRED",
     "params": {},
     "expected": "Aucun emplacement de travail : impossible d'enregistrer un audio.",
@@ -3785,8 +3461,60 @@
     "params": {
       "directory": "sample-value1"
     },
-    "expected": "Impossible de trouver un nom libre pour l'enregistrement : sample-value1",
+    "expected": "Impossible de trouver un nom libre pour l’enregistrement : sample-value1",
     "source": "src-tauri/src/services/project_files/recording.rs:103"
+  },
+  {
+    "code": "AUDIO_RECORDING_START_NO_SPACE",
+    "params": {},
+    "expected": "Pas assez d’espace disque pour démarrer l’enregistrement. Libère de l’espace, puis réessaie.",
+    "source": "src-tauri/src/services/project_files/recording/journal.rs:98"
+  },
+  {
+    "code": "AUDIO_RECORDING_STOPPED_NO_SPACE",
+    "params": {},
+    "expected": "L’enregistrement s’est arrêté : il n’y a plus assez d’espace disque. Ce qui a été enregistré jusque-là est conservé.",
+    "source": "src-tauri/src/services/project_files/recording/journal.rs:105"
+  },
+  {
+    "code": "AUDIO_RECORDING_FINISH_NO_SPACE",
+    "params": {},
+    "expected": "Pas assez d’espace disque pour terminer l’enregistrement. Libère de l’espace, puis relance l’application : il sera terminé automatiquement.",
+    "source": "src-tauri/src/services/project_files/recording/journal.rs:112"
+  },
+  {
+    "code": "AUDIO_RECORDING_JOURNAL_FAILED",
+    "params": {
+      "error": "sample-error"
+    },
+    "expected": "Impossible d’écrire l’enregistrement en cours : sample-error",
+    "source": "src-tauri/src/services/project_files/recording/journal.rs:451"
+  },
+  {
+    "code": "AUDIO_RECORDING_JOURNAL_UNREADABLE",
+    "params": {},
+    "expected": "Le fichier de sauvegarde d’un enregistrement est illisible. Il a été laissé tel quel.",
+    "source": "src-tauri/src/services/project_files/recording/journal.rs:119"
+  },
+  {
+    "code": "AUDIO_RECORDING_SAMPLE_RATE_INVALID",
+    "params": {},
+    "expected": "La fréquence d’échantillonnage du micro n’est pas prise en charge.",
+    "source": "src-tauri/src/services/project_files/recording/journal.rs:426"
+  },
+  {
+    "code": "AUDIO_RECORDING_ENCODE_FAILED",
+    "params": {
+      "error": "sample-error"
+    },
+    "expected": "Impossible de produire le fichier audio de l’enregistrement : sample-error. L’enregistrement est conservé : relance l’application, il sera terminé automatiquement.",
+    "source": "src-tauri/src/services/project_files/recording/finalize.rs:231"
+  },
+  {
+    "code": "AUDIO_RECORDING_VERIFY_FAILED",
+    "params": {},
+    "expected": "Le fichier audio produit ne correspond pas à l’enregistrement. L’enregistrement est conservé : relance l’application, il sera terminé automatiquement.",
+    "source": "src-tauri/src/services/project_files/recording/journal.rs:125"
   },
   {
     "code": "XTTS_HTTP_CLIENT_CREATE_FAILED",
@@ -6478,28 +6206,25 @@
   {
     "code": "CHECKER_AUTHORING_EDITABLE_LOG",
     "params": {
-      "projectedEntryCount": 1,
-      "hasNativeGraph": "sample-editability_has_native_graph"
+      "projectedEntryCount": 1
     },
-    "expected": "[OK] Structure éditable dans Story Studio : 1 entrée, nativeGraph=sample-editability_has_native_graph",
+    "expected": "[OK] Structure éditable dans Story Studio : 1 entrée",
     "source": "src-tauri/src/services/community_pack_checker/mod.rs:790 ; forme one"
   },
   {
     "code": "CHECKER_AUTHORING_EDITABLE_LOG",
     "params": {
-      "projectedEntryCount": 2,
-      "hasNativeGraph": "sample-editability_has_native_graph"
+      "projectedEntryCount": 2
     },
-    "expected": "[OK] Structure éditable dans Story Studio : 2 entrées, nativeGraph=sample-editability_has_native_graph",
+    "expected": "[OK] Structure éditable dans Story Studio : 2 entrées",
     "source": "src-tauri/src/services/community_pack_checker/mod.rs:790 ; forme other"
   },
   {
     "code": "CHECKER_AUTHORING_EDITABLE_LOG",
     "params": {
-      "projectedEntryCount": 1000000,
-      "hasNativeGraph": "sample-editability_has_native_graph"
+      "projectedEntryCount": 1000000
     },
-    "expected": "[OK] Structure éditable dans Story Studio : 1000000 entrées, nativeGraph=sample-editability_has_native_graph",
+    "expected": "[OK] Structure éditable dans Story Studio : 1000000 entrées",
     "source": "src-tauri/src/services/community_pack_checker/mod.rs:790 ; forme many"
   },
   {
@@ -6507,12 +6232,9 @@
     "params": {
       "reason": "sample-editability_reason",
       "projectedEntryCount": 1,
-      "roundTripFaithful": "sample-editability_round_trip_faithful",
-      "usesGraphProjection": "sample-editability_uses_graph_projection",
-      "hasNativeGraph": "sample-editability_has_native_graph",
       "differenceCount": "sample-value6"
     },
-    "expected": "[WARN] Édition Story Studio refusée : sample-editability_reason (1 entrée, roundTripFaithful=sample-editability_round_trip_faithful, usesGraphProjection=sample-editability_uses_graph_projection, nativeGraph=sample-editability_has_native_graph, écarts=sample-value6)",
+    "expected": "[WARN] Édition Story Studio refusée : sample-editability_reason (1 entrée ; écarts de fidélité : sample-value6)",
     "source": "src-tauri/src/services/community_pack_checker/mod.rs:805 ; forme one"
   },
   {
@@ -6520,12 +6242,9 @@
     "params": {
       "reason": "sample-editability_reason",
       "projectedEntryCount": 2,
-      "roundTripFaithful": "sample-editability_round_trip_faithful",
-      "usesGraphProjection": "sample-editability_uses_graph_projection",
-      "hasNativeGraph": "sample-editability_has_native_graph",
       "differenceCount": "sample-value6"
     },
-    "expected": "[WARN] Édition Story Studio refusée : sample-editability_reason (2 entrées, roundTripFaithful=sample-editability_round_trip_faithful, usesGraphProjection=sample-editability_uses_graph_projection, nativeGraph=sample-editability_has_native_graph, écarts=sample-value6)",
+    "expected": "[WARN] Édition Story Studio refusée : sample-editability_reason (2 entrées ; écarts de fidélité : sample-value6)",
     "source": "src-tauri/src/services/community_pack_checker/mod.rs:805 ; forme other"
   },
   {
@@ -6533,12 +6252,9 @@
     "params": {
       "reason": "sample-editability_reason",
       "projectedEntryCount": 1000000,
-      "roundTripFaithful": "sample-editability_round_trip_faithful",
-      "usesGraphProjection": "sample-editability_uses_graph_projection",
-      "hasNativeGraph": "sample-editability_has_native_graph",
       "differenceCount": "sample-value6"
     },
-    "expected": "[WARN] Édition Story Studio refusée : sample-editability_reason (1000000 entrées, roundTripFaithful=sample-editability_round_trip_faithful, usesGraphProjection=sample-editability_uses_graph_projection, nativeGraph=sample-editability_has_native_graph, écarts=sample-value6)",
+    "expected": "[WARN] Édition Story Studio refusée : sample-editability_reason (1000000 entrées ; écarts de fidélité : sample-value6)",
     "source": "src-tauri/src/services/community_pack_checker/mod.rs:805 ; forme many"
   },
   {
@@ -7305,5 +7021,32 @@
     },
     "source": "i18n/userMessage.js : accord indépendant ; forme many",
     "expected": "1000000 fichiers audio"
+  },
+  {
+    "code": "AUDIO_INCLUDED_PACK_CONVERTED",
+    "params": {
+      "label": "Contes",
+      "count": 1
+    },
+    "source": "src-tauri/src/native_pack/assets/audio.rs:655 ; forme one",
+    "expected": "Pack inclus « Contes » : 1 son n'est pas au format de la Lunii. Il reste tel quel dans le ZIP et sera converti à l'envoi vers la Lunii."
+  },
+  {
+    "code": "AUDIO_INCLUDED_PACK_CONVERTED",
+    "params": {
+      "label": "Contes",
+      "count": 2
+    },
+    "source": "src-tauri/src/native_pack/assets/audio.rs:655 ; forme other",
+    "expected": "Pack inclus « Contes » : 2 sons ne sont pas au format de la Lunii. Ils restent tels quels dans le ZIP et seront convertis à l'envoi vers la Lunii."
+  },
+  {
+    "code": "AUDIO_INCLUDED_PACK_CONVERTED",
+    "params": {
+      "label": "Contes",
+      "count": 1000000
+    },
+    "source": "src-tauri/src/native_pack/assets/audio.rs:655 ; forme many",
+    "expected": "Pack inclus « Contes » : 1000000 sons ne sont pas au format de la Lunii. Ils restent tels quels dans le ZIP et seront convertis à l'envoi vers la Lunii."
   }
 ]

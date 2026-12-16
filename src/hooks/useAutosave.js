@@ -26,10 +26,11 @@ export function useAutosave({
   workEpochRef,
   isSavingRef,
   mediaTagsRef,
+  readAudioRecipes,
   mediaLibraryPathsRef,
   mediaLibraryCountRef,
   setAutoSavedPath,
-  setSaveToast,
+  saveWriteReporterRef,
   saveHandlerRef,
 }) {
   // Dernier travail traité en place par cette boucle :
@@ -46,7 +47,8 @@ export function useAutosave({
       const workEpochAtStart = workEpochRef?.current ?? null;
       const mediaLibraryPaths = mediaLibraryPathsRef.current;
       const mediaTags = mediaTagsRef.current;
-      const current = createWorkSnapshot(project, mediaLibraryPaths, mediaTags);
+      const audioRecipes = readAudioRecipes();
+      const current = createWorkSnapshot(project, mediaLibraryPaths, mediaTags, audioRecipes);
       const sessionMode = sessionModeRef?.current ?? 'project';
       const ephemeralSeedState = ephemeralSnapshotSeedStateRef?.current ?? null;
       const ephemeralSessionToken = ephemeralSeedState?.sessionToken ?? null;
@@ -59,7 +61,7 @@ export function useAutosave({
         savedSnapshot: savePathRef.current
           ? savedSnapshotRef.current
           : autoSaveSnapshotRef.current,
-        isDirty: isProjectWorthAutosaving(project, mediaLibraryPaths, mediaLibraryCountRef.current)
+        isDirty: isProjectWorthAutosaving(project, mediaLibraryPaths, mediaLibraryCountRef.current, audioRecipes)
           || Object.keys(mediaTags ?? {}).length > 0,
         savePath: savePathRef.current,
         workspaceDir,
@@ -69,6 +71,13 @@ export function useAutosave({
         lastEphemeralSnapshot: ephemeralSeedState?.savedSnapshot ?? null,
         lastExplicitAutosave: lastExplicitAutosaveRef.current,
       });
+      const isEphemeralWrite = action.kind === AUTOSAVE_ACTIONS.AUTOSAVE_EPHEMERAL;
+      const isCurrentRecovery = () => (workEpochRef?.current ?? null) === workEpochAtStart
+        && (isEphemeralWrite
+          ? sessionModeRef?.current === 'ephemeral'
+            && ephemeralSnapshotPathRef?.current === action.path
+            && (!ephemeralSeedState || ephemeralSeedState.sessionToken === ephemeralSessionToken)
+          : !savePathRef.current && (sessionModeRef?.current ?? 'project') === sessionMode);
       switch (action.kind) {
         case AUTOSAVE_ACTIONS.SKIP_EMPTY:
         case AUTOSAVE_ACTIONS.SKIP_BUSY:
@@ -104,8 +113,10 @@ export function useAutosave({
       // Project never manually saved — autosave to workspace/sauvegardes/ WITHOUT setting
       // store.savePath, so that recording/generation paths are never derived from the autosave file.
       try {
-        if (action.kind === AUTOSAVE_ACTIONS.AUTOSAVE_EPHEMERAL) {
+        if (!isCurrentRecovery()) return;
+        if (isEphemeralWrite) {
           const writeEphemeral = async () => {
+            if (!isCurrentRecovery()) return;
             // Le travail est relu au moment d'écrire, pas à la tick : un
             // instantané immédiat passé devant a peut-être déjà écrit plus
             // récent, et cette écriture ne doit jamais le remplacer par plus
@@ -113,7 +124,8 @@ export function useAutosave({
             const latestProject = projectRef.current;
             const latestPaths = mediaLibraryPathsRef.current;
             const latestTags = mediaTagsRef.current;
-            const latest = createWorkSnapshot(latestProject, latestPaths, latestTags);
+            const latestRecipes = readAudioRecipes();
+            const latest = createWorkSnapshot(latestProject, latestPaths, latestTags, latestRecipes);
             const write = ephemeralSeedState
               ? beginEphemeralSnapshotSeed(ephemeralSeedState, {
                 sessionMode: sessionModeRef?.current,
@@ -123,17 +135,20 @@ export function useAutosave({
               : { path: action.path };
             if (!write) return;
             try {
-              await autoSaveEphemeralProject(latestProject, action.workspaceDir, action.path, {
+              const result = await autoSaveEphemeralProject(latestProject, action.workspaceDir, action.path, {
                 mediaTags: latestTags,
+                audioRecipes: latestRecipes,
                 mediaLibraryPaths: latestPaths,
                 totalMediaCount: mediaLibraryCountRef.current,
               });
-              if (ephemeralSeedState && ephemeralSeedState.sessionToken === ephemeralSessionToken) {
+              if (!result?.path || !isCurrentRecovery()) return;
+              if (ephemeralSeedState) {
                 acceptEphemeralSnapshotSeed(ephemeralSeedState, write, {
                   sessionMode: sessionModeRef?.current,
                   path: ephemeralSnapshotPathRef?.current,
                 });
               }
+              saveWriteReporterRef?.current?.reportSaved(workEpochAtStart, { recovery: true, flash: false });
             } finally {
               if (ephemeralSeedState) finishEphemeralSnapshotSeed(ephemeralSeedState, write);
             }
@@ -147,38 +162,41 @@ export function useAutosave({
             await writeEphemeral();
           }
         } else if (action.kind === AUTOSAVE_ACTIONS.AUTOSAVE_EXISTING) {
-          await saveProject(project, action.path, null, {
+          const result = await saveProject(project, action.path, null, {
             autosave: true,
             backupLimit,
             mediaTags,
+            audioRecipes,
             mediaLibraryPaths,
             totalMediaCount: mediaLibraryCountRef.current,
           });
-          if ((workEpochRef?.current ?? null) !== workEpochAtStart) return;
+          if (!result?.path || !isCurrentRecovery()) return;
           autoSaveSnapshotRef.current = current;
           setAutoSavedPath(action.path);
         } else {
           const result = await autoSaveNewProject(project, action.workspaceDir, {
             backupLimit,
             mediaTags,
+            audioRecipes,
             mediaLibraryPaths,
             totalMediaCount: mediaLibraryCountRef.current,
           });
-          if (!result?.path) return;
-          if ((workEpochRef?.current ?? null) !== workEpochAtStart) return;
+          if (!result?.path || !isCurrentRecovery()) return;
           autoSavePathRef.current = result.path;
           autoSaveSnapshotRef.current = createWorkSnapshot(
             normalizeWorkProject(result.project),
             result.mediaLibraryPaths ?? mediaLibraryPaths,
             mediaTags,
+            audioRecipes,
           );
           setAutoSavedPath(result.path);
         }
-        if (action.kind === AUTOSAVE_ACTIONS.AUTOSAVE_EPHEMERAL) return;
-        setSaveToast('ok');
-        setTimeout(() => setSaveToast(null), 2000);
+        if (!isEphemeralWrite) saveWriteReporterRef?.current?.reportSaved(workEpochAtStart, { recovery: true });
       } catch (e) {
         logger.error('autosave:error', e);
+        if (isCurrentRecovery()) {
+          saveWriteReporterRef?.current?.reportFailure(workEpochAtStart, 'auto', e, action.path ?? null, { recovery: true });
+        }
       }
     }, 5 * 60 * 1000);
     return () => clearInterval(interval);

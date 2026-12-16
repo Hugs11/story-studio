@@ -58,7 +58,8 @@ export function StatusPill({
   useEffect(() => {
     if (!isOpen) return undefined;
     function onPointerDown(event) {
-      if (!keepOpen && !wrapRef.current?.contains(event.target)) onOpenChange?.(false);
+      // Un clic dans une fenêtre modale (une question posée par-dessus) n'est pas un clic « ailleurs ».
+      if (!keepOpen && !wrapRef.current?.contains(event.target) && !event.target?.closest?.('[aria-modal="true"]')) onOpenChange?.(false);
     }
     function onKeyDown(event) {
       if (event.key !== 'Escape') return;
@@ -178,9 +179,9 @@ export function StatusPillItem({ label, active = false, onClick, onMouseEnter, .
 // Une entrée avec, au besoin, une croix pour l'effacer et un détail (texte,
 // actions) sous le libellé. `tone` colore le point : `issue` (à régler),
 // `info`, `progress` ou `success`.
-export function StatusPillEntry({ tone = 'issue', label, onSelect = null, onDismiss = null, dismissLabel, children = null }) {
+export function StatusPillEntry({ tone = 'issue', label, onSelect = null, onDismiss = null, dismissLabel, children = null, entryRef = null }) {
   return (
-    <div className={`validation-pill-entry is-${tone}${onDismiss ? ' has-dismiss' : ''}`}>
+    <div ref={entryRef} className={`validation-pill-entry is-${tone}${onDismiss ? ' has-dismiss' : ''}`}>
       {onSelect
         ? <StatusPillItem label={label} onClick={onSelect} />
         : (

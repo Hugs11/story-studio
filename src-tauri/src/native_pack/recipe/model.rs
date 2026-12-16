@@ -52,6 +52,7 @@ pub(crate) fn build_project_model(project: &Project) -> Option<StoryDocument> {
         notes: vec![],
         warnings: vec![],
         for_simulation: false,
+        executor_outputs: crate::native_pack::ExecutorOutputs::none(),
     };
     build_story_document(&report).ok()
 }

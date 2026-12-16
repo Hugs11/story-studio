@@ -1,4 +1,4 @@
-import { TreeText, useTreeTranslation } from "../../i18n/useTreeTranslation.jsx";
+import { useTreeTranslation } from "../../i18n/useTreeTranslation.jsx";
 import { presentTree, translateTree as t } from "../../i18n/treePresentation.js";
 import { memo, useMemo, useState } from 'react';
 import { Toggle } from '../common/Toggle';
@@ -6,7 +6,6 @@ import { Tooltip } from '../common/Tooltip';
 import { findEntryById } from '../../store/projectModel';
 import { useProjectContext } from '../../store/ProjectContext';
 import { batchTitleVoice, isTtsAvailable } from '../../store/xttsSettings';
-import { useErrorDialog } from '../common/Dialog';
 import { generateTextImage } from '../TextImageGenerator/generateTextImage';
 import { CircleStop, Moon, Pause, Sparkles, Speech, Trash2 } from '../icons/LucideLocal';
 import {
@@ -85,7 +84,6 @@ export const MultiEditor = memo(function MultiEditor({
     workspaceDir,
     mediaStorage,
   } = useProjectContext();
-  const { showErrorDialog } = useErrorDialog();
   const [batchImageGenerating, setBatchImageGenerating] = useState(false);
   const [batchAudioGenerating, setBatchAudioGenerating] = useState(false);
   const [batchError, setBatchError] = useState('');
@@ -306,11 +304,6 @@ export const MultiEditor = memo(function MultiEditor({
     if (!voice) {
       const msg = { key: "tree:multi.voice.required" };
       setBatchError(msg);
-      showErrorDialog({
-        title: <TreeText messageKey="tree:multi.audio.title" />,
-        message: msg,
-        variant: 'warning',
-      });
       return;
     }
 
@@ -403,7 +396,7 @@ export const MultiEditor = memo(function MultiEditor({
             </div>
           </div>
           {batchError && (
-            <div style={{ marginTop: 8, fontSize: 12, color: 'var(--danger)' }}>
+            <div role="alert" aria-label={t("tree:multi.audio.title")} style={{ marginTop: 8, fontSize: 12, color: 'var(--danger)' }}>
               {presentTree(batchError)}
             </div>
           )}

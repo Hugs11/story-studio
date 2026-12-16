@@ -26,7 +26,7 @@ import {
 const TEXT = "Ceci est une phrase courte pour tester la synthèse vocale Piper.";
 // `filenameHint` fixe posé par le toolbar (`useAiGeneration.js`, pas dérivé du
 // texte) : `output_filename` (`services/piper/output.rs`) en fait
-// `histoire-tts--<suffixe>.mp3` — vérifié dans `ipc.jsonl` en mettant ce
+// `histoire-tts--<suffixe>.flac` — vérifié dans `ipc.jsonl` en mettant ce
 // parcours au point, jamais supposé.
 const NEEDLE = 'histoire-tts';
 // `onQueueGenerate` (`useAiGeneration.js:handleQueueXttsGenerate`) ne fait

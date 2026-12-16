@@ -1,8 +1,8 @@
 // La relecture d'une archive exportée, dans l'espace de travail avancé.
 //
 // C'est **le simulateur du dépôt**, pas une seconde implémentation : le même
-// `FlatSimulator`, le même transport `load_pack_zip` / `get_pack_asset`, le même
-// lecteur audio partagé. Il est monté **sans projet hiérarchique** — lui en
+// `FlatSimulator`, `load_pack_zip` pour le graphe, `get_pack_asset` pour les images
+// et le lecteur audio natif partagé. Il est monté **sans projet hiérarchique** — lui en
 // fabriquer un vide pour satisfaire une signature monterait un arbre qui
 // n'existe pas dans un document avancé.
 //

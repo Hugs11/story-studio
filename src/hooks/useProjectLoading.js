@@ -13,6 +13,7 @@ import { sanitizeImportedName } from '../store/projectStore';
 import { visitProjectEntries } from '../store/projectModel';
 import { createWorkSnapshot } from '../store/projectHelpers';
 import { logger } from '../utils/logger';
+import { onWorkshopProjectOpened } from '../components/AudioWorkshop/workshopProjectEvents.js';
 
 export function useProjectLoading({
   store,
@@ -39,7 +40,9 @@ export function useProjectLoading({
     const entries = result?.data?.rootEntries?.length ?? 0;
     logger.info(`load:done path='${result.path}' projectType=${result.data?.projectType || 'none'} schemaVersion=${result.data?.schemaVersion ?? '?'} entries=${entries}`);
     store.loadProject(result.data);
+    result.activateOpaqueRecipeCache?.();
     store.setMediaTags(result.mediaTags ?? {});
+    store.setAudioRecipes(result.audioRecipes);
     store.setSavePath(result.path);
     setMediaLibraryPaths(result.mediaLibraryPaths ?? []);
     setRecentProjects(rememberRecentProject(result.data, result.path));
@@ -47,12 +50,15 @@ export function useProjectLoading({
       result.data,
       result.mediaLibraryPaths ?? [],
       result.mediaTags ?? {},
+      result.audioRecipes,
     );
     autoSavePathRef.current = null;
     autoSaveSnapshotRef.current = null;
     setAutoSavedPath(null);
     await onProjectLoaded?.(result);
     await installProjectAccess(result.accessToken, result.data);
+    // Publications de l'atelier interrompues avant leur enregistrement : tranchées d'après ce projet.
+    onWorkshopProjectOpened({ path: result.path, data: result.data, audioRecipes: result.audioRecipes, mediaLibraryPaths: result.mediaLibraryPaths });
     sdStore.clearDone();
     xttsStore.clearDone();
     // Recalculer les métadonnées ZIP manquantes pour les projets anciens

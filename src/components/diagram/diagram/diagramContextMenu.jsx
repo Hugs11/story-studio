@@ -45,6 +45,8 @@ export function buildDiagramContextActions({
   onAddEndNode,
   onRemoveEndNode,
   onOpenMediaAudioTool,
+  onMergeStories,
+  mergeRunning = false,
   getTopLevelSelected,
   handleCopy,
   handleCut,
@@ -160,7 +162,7 @@ export function buildDiagramContextActions({
     if (audioContext.stories.length === 1) {
       actions.push({
         icon: <Scissors />,
-        label: t("tree:context.audio.split"),
+        label: t("workshop:entry.extracts"),
         fn: () => {
           closeContextMenu();
           onOpenMediaAudioTool({
@@ -170,13 +172,20 @@ export function buildDiagramContextActions({
           });
         },
       });
-    } else {
-      const replacementEligibility = getAssemblyReplacementEligibility(project, audioContext.entryIds);
+    } else if (onMergeStories && getAssemblyReplacementEligibility(project, audioContext.entryIds).valid) {
       actions.push({
         icon: <Music />,
-        label: replacementEligibility.valid
-          ? t("tree:context.audio.assembleReplace")
-          : t("tree:context.audio.assembleCount", { count: audioContext.stories.length }),
+        label: t("workshop:entry.merge"),
+        ...(mergeRunning ? { disabledReason: t("workshop:merge.running") } : {}),
+        fn: () => {
+          closeContextMenu();
+          void onMergeStories(audioContext.entryIds);
+        },
+      });
+    } else {
+      actions.push({
+        icon: <Music />,
+        label: t("tree:context.audio.assembleCount", { count: audioContext.stories.length }),
         fn: () => {
           closeContextMenu();
           onOpenMediaAudioTool({

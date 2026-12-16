@@ -5,6 +5,8 @@ mod paths;
 mod project_storage;
 pub(crate) use project_storage::atomic_write_to;
 mod recording;
+mod rename;
+pub use rename::{rename_media_file, validate_media_rename_name};
 
 pub use audio::*;
 pub use delete::*;

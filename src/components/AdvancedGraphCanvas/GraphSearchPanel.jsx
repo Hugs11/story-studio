@@ -15,6 +15,7 @@ import { WORKSPACE_MODE_ADVANCED } from '../../store/projectWorkState.js';
 import { NodeIcon } from '../icons/NodeIcon.jsx';
 import { X } from '../icons/LucideLocal.jsx';
 import { Tooltip } from '../common/Tooltip.jsx';
+import { IconActionButton } from '../common/IconActionBar.jsx';
 import { StructureActionsBar, StructureSearchButton } from '../structure/StructureActionsBar.jsx';
 import {
   buildUsedNodeColors,
@@ -73,7 +74,6 @@ export function GraphNodeListActions({
         variant="panel"
         workspaceMode={WORKSPACE_MODE_ADVANCED}
         ariaLabel={t("graph:search.nodeListTools.label")}
-        onImportMedia={surfaceTools?.onImportMedia}
         onImportPodcast={surfaceTools?.onImportPodcast}
         onImportYoutube={surfaceTools?.onImportYoutube}
         onRecord={surfaceTools?.onRecord}
@@ -87,16 +87,13 @@ export function GraphNodeListActions({
               label={t("graph:search.searchTheNodeList.label")}
               onClick={onSearch}
             />
-            <Tooltip text={t("graph:search.hideTheNodeList.label")} placement="below">
-              <button
-                type="button"
-                className="structure-actions-btn"
-                aria-label={t("graph:search.hideTheNodeList.label")}
-                onClick={onClose}
-              >
-                <X className="structure-actions-icon" aria-hidden="true" />
-              </button>
-            </Tooltip>
+            <IconActionButton
+              className="icon-action-button structure-actions-btn"
+              label={t("graph:search.hideTheNodeList.label")}
+              onClick={onClose}
+            >
+              <X className="icon-action-glyph structure-actions-icon" aria-hidden="true" />
+            </IconActionButton>
           </>
         )}
       />

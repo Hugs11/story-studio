@@ -1,6 +1,7 @@
 import { translateImport as t } from '../i18n/importPresentation.js';
 import { open, save, message } from '@tauri-apps/plugin-dialog';
 import { KEYS, read, write } from '../store/persistentSettings';
+import { ARCHIVE_EXTENSIONS, AUDIO_EXTENSIONS, IMAGE_EXTENSIONS } from '../utils/mediaFormats';
 
 const LEGACY_IMPORT_KEY = KEYS.LAST_IMPORT_DIR;
 const EXPORT_KEYS = [KEYS.LAST_PACK_OUTPUT_DIR, KEYS.LAST_EXPORT_DIR];
@@ -66,7 +67,7 @@ export async function pickAudio() {
   return openRememberedFile({
     title: t('native:file.audio.title'),
     multiple: false,
-    filters: [{ name: t('native:file.audio.filterLabel'), extensions: ['mp3', 'ogg', 'wav', 'm4a', 'webm', 'flac'] }],
+    filters: [{ name: t('native:file.audio.filterLabel'), extensions: [...AUDIO_EXTENSIONS] }],
   }, [DIR_KEYS.audio, LEGACY_IMPORT_KEY], DIR_KEYS.audio);
 }
 
@@ -94,7 +95,7 @@ export async function pickMultipleAudioOrZip() {
   const result = await open({
     title: t('native:file.audioArchive.title'),
     multiple: true,
-    filters: [{ name: t('native:file.audioArchive.filterLabel'), extensions: ['mp3', 'ogg', 'wav', 'm4a', 'webm', 'flac', 'zip', '7z'] }],
+    filters: [{ name: t('native:file.audioArchive.filterLabel'), extensions: [...AUDIO_EXTENSIONS, ...ARCHIVE_EXTENSIONS] }],
     defaultPath: getLastDir([DIR_KEYS.multiAudioZip, DIR_KEYS.audioZip, DIR_KEYS.audio, DIR_KEYS.zip, LEGACY_IMPORT_KEY]),
   });
   const files = Array.isArray(result) ? result : (result ? [result] : []);
@@ -108,7 +109,7 @@ export async function pickMultipleMediaFiles() {
     multiple: true,
     filters: [{
       name: t('native:file.media.filterLabel'),
-      extensions: ['mp3', 'ogg', 'wav', 'm4a', 'webm', 'flac', 'png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif', 'zip', '7z'],
+      extensions: [...AUDIO_EXTENSIONS, ...IMAGE_EXTENSIONS, ...ARCHIVE_EXTENSIONS],
     }],
     defaultPath: getLastDir([DIR_KEYS.mediaLibrary, DIR_KEYS.multiAudioZip, DIR_KEYS.image, DIR_KEYS.audio, LEGACY_IMPORT_KEY]),
   });

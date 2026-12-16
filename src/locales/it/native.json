@@ -28,7 +28,6 @@
   "checker.pack.title": "Scegli l’audiolibro da verificare",
   "checker.output.title": "Scegli la cartella per l’audiolibro corretto",
   "checker.report.html.filterLabel": "Report HTML",
-  "checker.report.markdown.filterLabel": "Report Markdown",
   "checker.report.log.filterLabel": "Registro in formato testo",
   "checker.report.json.filterLabel": "Diagnostica JSON",
   "export.output.title": "Scegli la cartella per l’audiolibro",

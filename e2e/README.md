@@ -25,18 +25,27 @@ commandes IPC, dans l'ordre), `tauri-dev.log` (log Rust) et `result.json` (le ve
 
 ## Comment ça marche
 
+Le moteur `lib/steps.mjs` permet de reprendre des étapes avec `--redo <étape>` (répétable),
+`--from <étape>` (cette étape et les suivantes) ou `--fresh` (ignorer et réécrire l'état).
+L'état persiste dans `<workDir>/state/<parcours>[-<variante>].json`, hors du dossier du run.
+Une relance saute les étapes faites et échouées ; les échecs restent KO jusqu'à une reprise explicite.
+Les artefacts déclarés doivent exister sur disque ; une étape faite dont un artefact a disparu est rejouée.
+`runSteps` termine par `ctx.finish({ resume, stepRuns })` pour écrire les commandes de reprise et la chronologie.
+Aucun parcours ne l'utilise encore : `b1` sera le premier.
+
 - **Lancement** (`lib/launch.mjs`) : `npm run tauri -- dev --config src-tauri/tauri.e2e.conf.json`
   avec `VITE_E2E=1`.
   - La config e2e change l'identifiant en `com.hugs11.story-studio.e2e`. Le profil WebView2, les
     logs, les sessions et le cache sont donc isolés de l'usage réel, sous
     `%LOCALAPPDATA%\com.hugs11.story-studio.e2e\`.
   - Elle ouvre aussi le port CDP 9222. Playwright s'y connecte par `connectOverCDP`.
-  - Elle passe aussi `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream` : la
-    WebView2 e2e accepte seule la demande micro et utilise un micro factice. `c5-micro allow` ne
-    demande donc aucun clic. La vraie fenêtre d'autorisation Windows n'est pas exercée ; elle se
-    vérifie à la main dans la recette. `c5-micro refuse` simule le refus en faisant rejeter
-    `getUserMedia` (`NotAllowedError`), car `Browser.setPermission` ne contredit pas l'acceptation
-    automatique.
+  - Le micro ne passe plus par la WebView : la capture est native (cpal) et son périphérique
+    d'entrée n'existe pas sur un poste de test. Le binaire e2e (identifiant `….e2e`, jamais celui
+    d'un paquet livré) remplace donc le micro par une source synthétique (sinusoïde 440 Hz à
+    48 kHz) ; `c5-micro allow` ne demande aucun clic. Le refus (`c5-micro refuse`) est demandé à la
+    même frontière par `SS_E2E_MICROPHONE=denied`, posée par le parcours avant le lancement. La
+    vraie fenêtre d'autorisation du système n'est pas exercée ; elle se vérifie à la main dans la
+    recette.
   - `fresh: true` efface ce profil e2e, et lui seul.
   - **Une seule instance à la fois**, car les ports 1420 et 9222 sont fixes.
   - La souris et le clavier du poste ne sont pas utilisés.
@@ -55,7 +64,7 @@ commandes IPC, dans l'ordre), `tauri-dev.log` (log Rust) et `result.json` (le ve
 - **Boîtes de dialogue** (`shim/dialog.js`, `lib/dialogs.mjs`) :
   - Sous `VITE_E2E=1`, `vite.config.js` substitue un shim à `@tauri-apps/plugin-dialog`.
   - `answerNext(page, 'open' | 'save' | 'ask', valeur)` pose la réponse du prochain appel.
-  - Sans réponse posée, l'appel est annulé : aucune boîte native ne bloque l'agent.
+  - Sans réponse posée, l'appel est annulé : aucune boîte native ne bloque le pilote automatisé.
   - `dialogLog(page)` dit ce que l'app a demandé, notamment le `defaultPath` : c'est un fait utile
     pour les chemins.
 - **Dépôt de fichiers** (`lib/drop.mjs`) : `dropFiles(page, sélecteur, [chemins])` émet la séquence
@@ -145,8 +154,8 @@ l'archive qu'il produit.
     un vrai blocage (`stuckAt`).
   - la durée audio n'est lue qu'une fois stabilisée sur deux relevés consécutifs
     (`waitAudioSettled`) : la barre de lecture apparaît dès que le lecteur existe, la durée
-    seulement une fois les métadonnées chargées, et la source archive (`get_pack_asset`, IPC) est
-    structurellement plus lente à démarrer que la source projet (lecture locale) — sans cette
+    seulement une fois les métadonnées chargées. L'ouverture native (`audio_output_open_entry`
+    pour l'archive, `audio_output_open_file` pour le projet) est asynchrone — sans cette
     attente, un relevé pris trop tôt confond un chargement en cours avec un Écran muet ou une durée
     différente (vérifié en pratique lors de l'écriture de l'outillage).
 - `compareTraces(traceA, traceB)` : oracle principal sur **la séquence** (titre, sous-titre, image,
@@ -361,6 +370,15 @@ export async function run() {
 Il se lance par `node e2e/run.mjs <nom>`. `ctx.check(…, null)` veut dire « non exécuté » :
 ne jamais le compter comme réussi.
 
+`finish()` liste les contrôles `ok: null` dans `result.json.inconclusive` et affiche leur nombre
+dans la ligne finale (par exemple `PARCOURS OK (2 non concluants)`). Le verdict `passed` continue
+de dépendre uniquement des contrôles `ok: false`. Une campagne de release exige zéro contrôle
+non concluant sur un invariant (`c4-invariants`) ; le rapport de campagne doit citer chaque
+contrôle non concluant par son libellé et sa raison, à partir de `inconclusive` et `steps`.
+Dans c4, cela concerne notamment la multi-sélection et le déplacement (prises hors vue,
+nœuds introuvables ou geste par coordonnées en échec), le refus du geste d'écriture pendant
+l'export lorsque la fenêtre d'observation n'est pas prouvée, et les lignes `ERROR` du log Tauri.
+
 ## Dossiers de rapports locaux
 
 Les clés de `e2e/local.config.json` sont facultatives, sauf le manifeste pour les parcours qui
@@ -440,3 +458,89 @@ node --check e2e/lib/catalogue-fixtures.mjs
 node --check e2e/lib/config.mjs
 node --test e2e/lib/catalogue-fixtures.test.mjs e2e/lib/webdriver/webdriver.test.mjs
 ```
+
+## Oracle des notifications au lancement commun
+
+`launchApp` installe l'oracle dès que le transport fournit la page, avant la préparation de
+l'interface, et le relève avant chaque arrêt (relances et nettoyage final compris). Le contrôle
+« cartes success/info fermées seules (8 s réelles) » est unique par session ; son détail contient
+le `runDir` pour distinguer les relances. Une mesure impossible donne `null`. Les limites et pauses
+de `notice-oracle.mjs` restent inchangées : la durée déclarée par le produit est prise en compte.
+Avant chaque `page.reload()`, le relevé est conservé ; après le rechargement, l'oracle est réinstallé,
+sur Windows comme sur Linux. Tous les relevés contribuent au même contrôle de session ; les
+notifications antérieures à la connexion du transport ne sont pas observées.
+
+`step-root` reçoit les relevés par `onNoticeReading` et garde un seul contrôle par étape, toutes
+ses sessions réunies. `runWithReport` réécrit le résultat si le nettoyage ajoute des contrôles,
+en conservant les métadonnées fournies au `finish` du parcours.
+
+Recensement des 62 parcours consommateurs (58 directs et 4 via `step-root`). Chaque ligne désigne
+les surfaces dont les cartes communes success/info sont désormais observées, si elles apparaissent
+pendant les gestes du parcours ; ce tableau ne prétend pas qu'une carte est nécessairement émise.
+
+| Parcours | Observation supplémentaire |
+|---|---|
+| `a-release-smoke` | Démarrage de l'exécutable release et interface de fumée |
+| `b1-atelier-champ` | Installation avancée au lancement ; même contrôle par étape, champ et atelier |
+| `b2-atelier-partage` | Installation avancée ; même contrôle par étape, remplacement et historique |
+| `b3-atelier-mediatheque` | Installation avancée ; même contrôle par étape, création et retrait de sons |
+| `b4-atelier-transfert` | Installation avancée ; même contrôle par étape, transfert et sources manquantes |
+| `c1-accueil` | Création et retour accueil dans les trois modes |
+| `c1-agreger-packs` | Import, agrégation et génération de packs |
+| `c1-modifier-pack` | Import ZIP/7z/FS, choix de l'éditeur et annulation |
+| `c1-ouverture` | Ouverture, récents et chacune des reprises |
+| `c1-podcast-youtube` | Imports podcast/YouTube depuis l'accueil |
+| `c1-verifier-pack` | Vérification, correction et annulation |
+| `c10-recette-0912-editeurs` | Éditeurs, historique et chaque lancement de sa recette |
+| `c11-recette-0912-catalogue` | Fiches, opérations et dialogues catalogue |
+| `c12-ecoute-champs` | Champs audio des deux éditeurs |
+| `c13-extraits` | Création d'extraits, atelier, médiathèque et fusion, dont les cartes survivant à la fermeture de l'atelier |
+| `c14-atelier-navette` | Atelier pendant les gestes de lecture et de navette |
+| `c2-autosave-workspace` | Enregistrement automatique et relance |
+| `c2-bug-ctrlz-accueil` | Historique après création et enregistrement |
+| `c2-bug-pollution-second-save` | Imports et enregistrements successifs |
+| `c2-generation-blocage` | Génération et diagnostic après réouverture |
+| `c2-graphe` | Chemins, sauvegarde et toutes les reprises graphe |
+| `c2-menus` | Chemins, sauvegarde et toutes les reprises menus |
+| `c2-recents-graceful` | Fermeture normale et relance des récents |
+| `c2-simple` | Chemins, sauvegarde et toutes les reprises simplifiées |
+| `c3a-corpus` | Imports/générations du corpus et chaque relance |
+| `c3a-diag-corriger` | Ouverture graphe et diagnostic de validation |
+| `c3a-diag-timeout` | Ouverture et génération du pack diagnostiqué |
+| `c3a-projets` | Ouverture/génération des copies et chaque relance |
+| `c3a-suspects` | Import et génération des packs suspects |
+| `c3b-diag-asset-latency` | Cartes éventuelles dans la fenêtre pendant les mesures IPC |
+| `c3b-faits` | Simulation, médias manquants et sauvegarde |
+| `c3b-parity-graphe` | Simulation et génération graphe |
+| `c3b-parity-menus` | Simulation et génération menus |
+| `c4-chemins-graphe` | Sauvegarde, déplacement et chaque réouverture graphe |
+| `c4-invariants` | Édition graphe et chaque session des variantes |
+| `c4-isoler-c204` | Chaque tentative isolée de premier enregistrement |
+| `c4-raccourcis` | Raccourcis et historique du graphe |
+| `c5-micro` | Enregistrement micro, association et relances |
+| `c5-piper` | Génération vocale Piper, association et relances |
+| `c5-podcast` | Import podcast, association et relances |
+| `c5-xtts-comfyui` | Génération vocale et d'images |
+| `c5-youtube` | Import YouTube, association et relances |
+| `c6-diag-undo-apres-collage` | Historique après collage |
+| `c6-diag-undo-apres-renommage` | Historique après renommage annulé |
+| `c6-disposition-simulateur` | Simulateur, dispositions et relance |
+| `c6-fichier-futur` | Ouverture du projet de version future |
+| `c6-medias-graphe` | Reprise et reliaison des médias déplacés |
+| `c6-migration-localstorage` | Chacune des sessions de migration |
+| `c6-projets` | Ouverture des copies, sauvegarde et relances |
+| `c7-graphe-poignees` | Édition des raccords du graphe |
+| `c7-graphe-zoom-lisibilite` | Fenêtre graphe pendant les mesures de zoom |
+| `c7-s7-graphe` | Édition multiple, simulation et mise en page |
+| `c7-s8-reglages-etroits` | Réglages des deux éditeurs |
+| `c7-s9-panneau-ecran-etroit` | Réglages des écrans et listes de choix |
+| `c7-son` | Champs audio et changements de sons |
+| `c7-vignette-catalogue` | Fiche catalogue et choix de vignette dans chaque éditeur |
+| `c8-catalogue` | Linux uniquement : ajout de dossiers, scan, fiches et favoris, y compris les cartes du catalogue |
+| `c9-recette-0911` | Catalogue, préférences et suivis des médias |
+| `fedora-webdriver-generation` | Linux : import et génération |
+| `fedora-webdriver-smoke` | Linux : démarrage, import et relance immédiate |
+| `fumee` | Import et production du pack synthétique |
+| `release-ui` | Imports, générations et simulations du corpus réduit |
+
+Les durées déclarées par le produit sont respectées ; aucune exception locale n’est nécessaire.

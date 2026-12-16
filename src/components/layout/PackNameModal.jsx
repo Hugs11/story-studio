@@ -26,6 +26,7 @@ import {
 import { generateUuid } from '../../utils/uuid';
 import { shouldPromptRegenerateImportedUuid } from '../../store/projectHelpers';
 import { parsePackAudioEdgeSilenceOverride, readPackAudioEdgeSilenceOverrides, readPackAudioProcessing } from '../../config/audioProcessing';
+import { initialLuniiName, parseLuniiName } from '../../store/luniiSendName.js';
 import './PackNameModal.css';
 
 // La fiche du pack, **commune aux deux éditeurs**.
@@ -168,10 +169,16 @@ export function PackNameModal({
   onSaveAndGenerate,
   primaryActionLabel = null,
   onDraftChange = null,
+  // Premier envoi depuis un éditeur : la fiche se termine par « Envoyer sur la Lunii » au lieu de générer.
+  // Rien n'est exporté : le nommage du fichier est masqué. Le titre devient le nom sur la Lunii ; proposé
+  // depuis `sendTitle`, vide s'il n'est qu'un nom par défaut, et alors obligatoire.
+  onSaveAndSend = null,
+  sendTitle = '',
   onClose,
 }) {
   const { t } = useHomeTranslation();
   const isAdvanced = !!advanced;
+  const sendMode = typeof onSaveAndSend === 'function';
   // Côté graphe, l'UUID présenté est l'identité réellement utilisée à l'export.
   const governance = advanced?.governance ?? {};
   const [freeIdentityLocked, setFreeIdentityLocked] = useState(false);
@@ -228,7 +235,7 @@ export function PackNameModal({
   // à chaque progression. La signature ne change que si le document change
   // réellement — auquel cas reprendre ses valeurs est la bonne réponse.
   const sourceSignature = JSON.stringify({
-    metadata: source ?? {},
+    metadata: sendMode ? { ...(source ?? {}), title: initialLuniiName(sendTitle) } : (source ?? {}),
     audio: audioEditable ? audioSource : null,
   });
   const syncedSignatureRef = useRef(null);
@@ -374,6 +381,8 @@ export function PackNameModal({
           naming: archiveNamingFields(normalizeDraft(draft)),
         }
       : normalizeDraft(draft);
+    // Le nom envoyé sur la Lunii est le titre nettoyé, des deux côtés.
+    if (kind === 'send') payload.title = parseLuniiName(draft.title);
     // L'agrégateur réutilise cette fiche pour les champs de nommage, mais son
     // projet provisoire n'a pas encore de source ni de destination persistante
     // pour les réglages audio. Ils ne sont donc ni montrés ni envoyés ici.
@@ -402,6 +411,12 @@ export function PackNameModal({
         await onSaveAndGenerate?.(payload);
         return;
       }
+      if (kind === 'send') {
+        // Côté graphe, une demande tenue (export en cours…) laisse la fiche ouverte avec sa raison.
+        const decision = await onSaveAndSend(payload);
+        if (decision?.result === 'kept') setNotice(decision.noticeRef ?? decision.notice);
+        return;
+      }
       const decision = await onSave?.(payload);
       // Côté graphe, `onSave` rend sa décision : la fiche reste ouverte avec sa
       // saisie quand la demande n'a pas abouti, et dit pourquoi. Côté Libre,
@@ -422,6 +437,18 @@ export function PackNameModal({
         ? t('home:packName.filename.checking')
         : t('home:packName.filename.noFolder');
   const generateButtonDisabled = !!saving || audioDurationInvalid || !hasExportName || generateDisabled;
+  // eslint-disable-next-line i18next/no-literal-string -- Identifiant technique de l'action de la fiche.
+  const submitSend = () => submit('send');
+  const sendButtonDisabled = !!saving || audioDurationInvalid || !parseLuniiName(draft.title) || generateDisabled;
+  const sendButtonTooltip = audioDurationInvalid
+    ? t('home:packName.generate.invalidSilence')
+    : saving
+      ? t('home:packName.generate.busy')
+      : !parseLuniiName(draft.title)
+        ? t('home:packName.send.missingTitle')
+        : generateDisabled
+          ? t('home:packName.send.blocked')
+          : t('home:packName.send.hint');
   const generateButtonTooltip = audioDurationInvalid
     ? t('home:packName.generate.invalidSilence')
     : saving
@@ -443,8 +470,8 @@ export function PackNameModal({
         <span className="pack-meta-header-icon"><Package className="chrome-icon" strokeWidth={2} absoluteStrokeWidth /></span>
         <div className="pack-meta-heading">
           <span className="pack-meta-eyebrow">{t('home:packName.header.title')}</span>
-          <h2 title={(isAdvanced ? draft.title : exportName) || undefined}>
-            {(isAdvanced ? draft.title : exportName) || t('home:packName.header.title')}
+          <h2 title={(isAdvanced || sendMode ? draft.title : exportName) || undefined}>
+            {(isAdvanced || sendMode ? draft.title : exportName) || t('home:packName.header.title')}
           </h2>
         </div>
         {!embedded && <Button variant="icon" className="modal-close pack-meta-close" onClick={onClose} aria-label={t('common:dialog.close.label')}>×</Button>}
@@ -501,6 +528,8 @@ export function PackNameModal({
             <input className="pack-meta-input" value={draft.title || ''} onChange={(event) => updateField('title', event.target.value)} placeholder={t('home:packName.title.placeholder')} />
           </div>
 
+          {/* Le nommage du fichier exporté : sans objet pour un envoi sur la Lunii. */}
+          {sendMode ? null : <>
           {/* Le mode de nommage, offert des deux côtés. C'est lui
               qui rend les quatre combinaisons atteignables : nommer par
               convention ou librement, croisé avec versionner ou non. */}
@@ -582,6 +611,8 @@ export function PackNameModal({
           </div>
             </>
           )}
+
+          </>}
 
           {/* La version entre dans le pack — c'est le document qui la porte —
               **et** dans le nom de convention. Elle n'appartient donc pas au
@@ -665,7 +696,7 @@ export function PackNameModal({
         </section>
       </div>
 
-      <div className="pack-meta-preview">
+      {sendMode ? null : <div className="pack-meta-preview">
         <div className="pack-meta-preview-head">
           <span className="pack-meta-preview-label">{t('home:packName.filename.previewLabel')}</span>
           {!embedded && <div className={`pack-meta-status is-${collision}`}>
@@ -679,7 +710,7 @@ export function PackNameModal({
             <span key={`${token.kind}-${index}-${token.text}`} className={`pack-meta-token is-${token.kind}`}>{token.text}</span>
           ))}
         </div>
-      </div>
+      </div>}
 
       <footer className="pack-meta-footer">
         {/* Les compteurs comptent ce que **cette** structure porte. Un projet
@@ -715,7 +746,7 @@ export function PackNameModal({
         ) : null}
         <div className="pack-meta-actions">
           <Button onClick={onClose} disabled={saving}>{embedded ? t('home:funnel.footer.back') : t('common:dialog.cancel.label')}</Button>
-          {!embedded && <Button
+          {!embedded && !sendMode && <Button
             onClick={() => submit('save')}
             disabled={!!saving || audioDurationInvalid}
           >
@@ -724,6 +755,18 @@ export function PackNameModal({
           {/* Ce bouton est là **des deux côtés** : la fiche est la première
               étape du parcours de fabrication. Ce qui bloque est
               demandé juste après, au départ de la production. */}
+          {sendMode ? (
+            <Tooltip text={sendButtonTooltip} wrap>
+              <Button
+                variant="primary"
+                className="pack-meta-send"
+                onClick={submitSend}
+                disabled={sendButtonDisabled}
+              >
+                {saving === 'send' ? t('home:packName.generate.preparing') : t('home:packName.send.action')}
+              </Button>
+            </Tooltip>
+          ) : (
           <Tooltip text={generateButtonTooltip} disabled={!!primaryActionLabel && !generateButtonDisabled} wrap>
             <Button
               variant="primary"
@@ -734,6 +777,7 @@ export function PackNameModal({
               {saving === 'generate' ? t('home:packName.generate.preparing') : primaryActionLabel || t('home:packName.generate.action')}
             </Button>
           </Tooltip>
+          )}
         </div>
       </footer>
     </div>

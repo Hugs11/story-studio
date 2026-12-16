@@ -1,3 +1,4 @@
+import { recipeSourceProducts } from './audioRecipes.js';
 import { presentUserMessage } from '../i18n/userMessage.js';
 import { visitProjectEntries, walkProjectMediaReferences } from './projectModel/index.js';
 import { getIntlLocale } from '../i18n/language.js';
@@ -7,6 +8,7 @@ import { isOriginalBackup } from '../utils/mediaConventions.js';
 import { basename, pathKey, stripWindowsLongPathPrefix } from '../utils/fileUtils.js';
 import { mediaTagsFor } from './mediaTags.js';
 import { translateMedia } from '../i18n/mediaPresentation.js';
+import { isAudioExtension } from '../utils/mediaFormats.js';
 
 // Provenances : identifiants techniques (lus par detectOrigin), jamais du texte
 // à traduire. Leur présentation passe par presentMediaSource.
@@ -23,6 +25,8 @@ const SOURCE_LABEL_KEYS = {
   [SOURCE.ARCHIVE]: 'media:explorer.kind.archive',
   [SOURCE.LIBRARY]: 'media:usage.source.library',
 };
+const STORY_SEQUENCE_SCOPE = 'storySequence';
+const STORY_HOME_SCOPE = 'storyHomeStep';
 
 // Repli d'affichage d'une provenance (types d'entrée et noms d'outils inchangés).
 export function presentMediaSource(source) {
@@ -51,7 +55,7 @@ function extname(path) {
 function mediaKind(path) {
   const ext = extname(path);
   if (['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'].includes(ext)) return 'image';
-  if (['mp3', 'ogg', 'wav', 'm4a', 'webm', 'flac'].includes(ext)) return 'audio';
+  if (isAudioExtension(ext)) return 'audio';
   if (['zip', '7z'].includes(ext)) return 'archive';
   return 'other';
 }
@@ -81,6 +85,8 @@ function addMedia(map, path, label, source, field, statusByPath = {}, isProjectR
     label, source, field,
     ...(entryId ? { entryId } : {}),
     ...(options.nodePath ? { nodePath: options.nodePath } : {}),
+    ...(options.mediaScope ? { mediaScope: options.mediaScope } : {}),
+    ...(options.stepId ? { stepId: options.stepId } : {}),
   };
   if (existing) {
     // Le catalogue durable indique seulement que Story Studio connaît le fichier.
@@ -275,6 +281,9 @@ function addAdvancedMedia(map, project, statusByPath, advancedUsages) {
 // question : le dialogue ne peut pas proposer un retrait que l'exécution
 // refusera ensuite en silence, ce qui arrivait dès que le compte était à zéro
 // sans que la liaison le soit.
+// Les sources de montage ont une protection disque distincte (`recipeSource`) :
+// leur retrait du catalogue reste autorisé. Le dialogue et executeMediaDeletion
+// lisent tous deux le marquage issu de recipeSourceProducts.
 export function isMediaHeldByProject(item) {
   return !!item && (item.inProject === true || item.projectUsedCount > 0);
 }
@@ -288,7 +297,7 @@ export async function executeMediaDeletion({
   if (!item?.path) {
     return { removed: false, blocked: false, diskDeleted: false, diskError: null };
   }
-  if (isMediaHeldByProject(item)) {
+  if (isMediaHeldByProject(item) || (deleteFromDisk && item.recipeSource)) {
     return {
       removed: false,
       blocked: true,
@@ -328,6 +337,7 @@ export function collectMediaLibrary({
   xttsJobs = [],
   extraPaths = [],
   advancedUsages = null,
+  audioRecipes,
 }) {
   // Libellés de repli d'usage : langue active au calcul, jamais écrits dans le projet.
   const map = new Map();
@@ -361,12 +371,12 @@ export function collectMediaLibrary({
     addGraph(entry?.nativeGraph, label);
     for (const step of entry?.afterPlaybackSequence ?? []) {
       const stepLabel = `${label} · ${step.name || translateMedia('media:usage.label.endStep')}`;
-      addMedia(map, step.audio, stepLabel, SOURCE.STORY_END, 'audio', statusByPath, true, eid);
-      addMedia(map, step.image, stepLabel, SOURCE.STORY_END, 'image', statusByPath, true, eid);
+      addMedia(map, step.audio, stepLabel, SOURCE.STORY_END, 'audio', statusByPath, true, eid, { mediaScope: STORY_SEQUENCE_SCOPE, stepId: step.id });
+      addMedia(map, step.image, stepLabel, SOURCE.STORY_END, 'image', statusByPath, true, eid, { mediaScope: STORY_SEQUENCE_SCOPE, stepId: step.id });
     }
     const homeStepLabel = translateMedia('media:usage.label.homeStep', { label });
-    addMedia(map, entry?.afterPlaybackHomeStep?.audio, homeStepLabel, SOURCE.STORY_END, 'audio', statusByPath, true, eid);
-    addMedia(map, entry?.afterPlaybackHomeStep?.image, homeStepLabel, SOURCE.STORY_END, 'image', statusByPath, true, eid);
+    addMedia(map, entry?.afterPlaybackHomeStep?.audio, homeStepLabel, SOURCE.STORY_END, 'audio', statusByPath, true, eid, { mediaScope: STORY_HOME_SCOPE });
+    addMedia(map, entry?.afterPlaybackHomeStep?.image, homeStepLabel, SOURCE.STORY_END, 'image', statusByPath, true, eid, { mediaScope: STORY_HOME_SCOPE });
   });
 
   for (const job of xttsJobs) {
@@ -386,6 +396,17 @@ export function collectMediaLibrary({
       allowOriginalBackup: true,
       catalogOnly: true,
     });
+  }
+
+  // Même règle pour « Non utilisés », le dialogue et la suppression disque.
+  // Seul le retrait de la recette libère ses sources, pas le retrait d'un champ.
+  const protectedSources = recipeSourceProducts(audioRecipes);
+  for (const [key, media] of map) {
+    const source = protectedSources.get(key);
+    if (source) {
+      media.recipeSource = true;
+      media.recipeProducts = source.products;
+    }
   }
 
   return [...map.values()].sort((a, b) => {

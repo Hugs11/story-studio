@@ -27,7 +27,7 @@ export function AddSourceControl({ sources = [], busy = false, onAdd }) {
   }
   return <div className="opts-row" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); setNotice('catalogue:sources.folderOnly.message'); }}>
     <Tooltip text={unavailable ? t('catalogue:sources.busy.message') : t('catalogue:sources.folderOnly.message')}><Button disabled={unavailable} onClick={choose}>{t('catalogue:sources.add.label')}</Button></Tooltip>
-    {notice && <p>{t(notice)}</p>}
+    {notice && <p role="status">{t(notice)}</p>}
     <CatalogueNotice compact error={error} />
   </div>;
 }

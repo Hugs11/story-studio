@@ -130,31 +130,7 @@ export const CONTROL_DEFS = [
   { key: 'wheel',    label: "tree:control.wheel.label",               def: false },
 ];
 
-export const SEQUENCE_CONTROL_DEFAULTS = {
-  autoplay: true,
-  ok: false,
-  home: true,
-  pause: false,
-  wheel: false,
-};
-
-export function normalizeSequenceStep(step = {}, _index = 0) {
-  const controls = step.controlSettings ?? {};
-  return {
-    id: step.id || crypto.randomUUID(),
-    name: step.name || '',
-    audio: step.audio ?? null,
-    image: step.image ?? null,
-    controlSettings: { ...SEQUENCE_CONTROL_DEFAULTS, ...controls },
-    okTarget: normalizeNavigationTarget(step.okTarget),
-    okChoiceTargets: Array.isArray(step.okChoiceTargets)
-      ? step.okChoiceTargets.map(normalizeNavigationTarget).filter(Boolean)
-      : [],
-    homeTarget: normalizeNavigationTarget(step.homeTarget),
-    homeFollowsOk: !!step.homeFollowsOk,
-    homeNone: !!step.homeNone,
-  };
-}
+export { SEQUENCE_CONTROL_DEFAULTS, normalizeSequenceStep } from '../../../store/mediaFieldUpdates.js';
 
 export function resolveNavigationTargetId(target, currentMenuId = null) {
   const normalized = normalizeNavigationTarget(target);

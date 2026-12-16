@@ -2,13 +2,15 @@ import { useTranslation } from 'react-i18next';
 import { translateAi as t } from '../../i18n/aiPresentation.js';
 import { presentStoredError, presentUserMessage, presentTechnicalMessage } from '../../i18n/userMessage.js';
 import { getIntlLocale } from '../../i18n/language.js';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalFile } from '../../hooks/useLocalFile';
-import { createAudioPlayer, disposeAudioPlayerRef } from '../../utils/audioPlayer';
+import { USAGE_QUEUE } from '../../audio/transportRouting.js';
+import { useRoutedAudioPreview } from '../../audio/useRoutedAudioPreview.js';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { Tooltip } from '../common/Tooltip';
 import { Button } from '../common/Button';
 import { basename } from '../../utils/fileUtils';
+import { logger } from '../../utils/logger';
 import { mediaDrag } from '../../store/dragState';
 import { Image as ImageIcon, Music, Pause, Play, RotateCcw, X } from '../icons/LucideLocal';
 import { QUEUE_COLUMNS, resolveQueueGrid, useQueueColumnWidths } from './useQueueColumnWidths';
@@ -21,8 +23,6 @@ const STATUS_LABEL = {
   done: "ai:queue.status.done",
   error: "ai:queue.status.error",
 };
-
-let activeQueueAudioStopper = null;
 
 function formatCreatedAt(ts) {
   if (!ts) return '-';
@@ -216,59 +216,19 @@ function ImagePreviewModal({ path, onClose }) {
   );
 }
 
-function QueueAudioButton({ path, filename }) {
+function QueueAudioButton({ path, filename, jobId, registerRelease }) {
   useTranslation();
-  const url = useLocalFile(path);
-  const audioRef = useRef(null);
-  const stopRef = useRef(null);
-  const [playing, setPlaying] = useState(false);
-
-  if (!stopRef.current) {
-    stopRef.current = () => {
-      const audio = audioRef.current;
-      if (audio) {
-        audio.pause();
-        audio.currentTime = 0;
-      }
-      setPlaying(false);
-      if (activeQueueAudioStopper === stopRef.current) activeQueueAudioStopper = null;
-    };
-  }
-
+  const { playing, toggle, release, error } = useRoutedAudioPreview(USAGE_QUEUE, path, { rewindOnPause: true });
+  useEffect(() => registerRelease(jobId, release), [jobId, registerRelease, release]);
   useEffect(() => {
-    setPlaying(false);
-    if (url) {
-      const audio = createAudioPlayer(url);
-      audioRef.current = audio;
-      audio.addEventListener('play', () => setPlaying(true));
-      audio.addEventListener('pause', () => setPlaying(false));
-      audio.addEventListener('ended', () => stopRef.current?.());
-    }
-    return () => {
-      if (activeQueueAudioStopper === stopRef.current) activeQueueAudioStopper = null;
-      disposeAudioPlayerRef(audioRef);
-    };
-  }, [url]);
+    if (error) logger.warn('ai:queue-audio-failed', path, error);
+  }, [error, path]);
+  // Échec de lecture montré sur la ligne, à la place du nom, jusqu'au clic suivant.
+  const errorMessage = error ? presentUserMessage(error).message : '';
 
-  async function togglePlayback(event) {
+  function togglePlayback(event) {
     event.stopPropagation();
-    const audio = audioRef.current;
-    if (!audio || !url) return;
-
-    if (!audio.paused) {
-      stopRef.current?.();
-      return;
-    }
-
-    activeQueueAudioStopper?.();
-    activeQueueAudioStopper = stopRef.current;
-    try {
-      await audio.play();
-      setPlaying(true);
-    } catch {
-      if (activeQueueAudioStopper === stopRef.current) activeQueueAudioStopper = null;
-      setPlaying(false);
-    }
+    void toggle();
   }
 
   const Icon = playing ? Pause : Play;
@@ -282,15 +242,24 @@ function QueueAudioButton({ path, filename }) {
         onClick={togglePlayback}
         aria-label={playing ? t("ai:queue.audio.stopFile", { filename }) : t("ai:queue.audio.playFile", { filename })}
         title={playing ? t("ai:queue.audio.stop") : t("ai:queue.audio.play")}
-        disabled={!url}
+        disabled={!path}
       >
         <Icon className="sd-row-icon" strokeWidth={2} absoluteStrokeWidth />
       </Button>
+      {errorMessage ? (
+        <Tooltip text={errorMessage} wrap className="sd-result-name-wrap">
+          <span className="sd-audio-preview-error" role="alert">{errorMessage}</span>
+        </Tooltip>
+      ) : (
+        <Tooltip text={path} wrap className="sd-result-name-wrap">
+          <span className="sd-result-name">{filename}</span>
+        </Tooltip>
+      )}
     </>
   );
 }
 
-function ResultCell({ job, isImageJob, onPreviewImage }) {
+function ResultCell({ job, isImageJob, onPreviewImage, registerRelease }) {
   useTranslation();
   if (job.status === 'error') {
     return (
@@ -336,15 +305,12 @@ function ResultCell({ job, isImageJob, onPreviewImage }) {
         label: filename,
       })}
     >
-      <QueueAudioButton path={job.resultPath} filename={filename} />
-      <Tooltip text={job.resultPath} wrap className="sd-result-name-wrap">
-        <span className="sd-result-name">{filename}</span>
-      </Tooltip>
+      <QueueAudioButton path={job.resultPath} filename={filename} jobId={job.id} registerRelease={registerRelease} />
     </div>
   );
 }
 
-function QueueRow({ job, onRemove, onPreviewImage, onRegenerateImage, getAudioUsage, getImageUsage }) {
+function QueueRow({ job, onRemove, onPreviewImage, onRegenerateImage, getAudioUsage, getImageUsage, registerRelease }) {
   useTranslation();
   const isImageJob = job.kind !== 'audio';
   const title = isImageJob ? (job.workflowName || t("ai:queue.image.name")) : (presentStoredError(job.labelRef) || job.label || t("ai:queue.audio.name"));
@@ -371,6 +337,7 @@ function QueueRow({ job, onRemove, onPreviewImage, onRegenerateImage, getAudioUs
           job={job}
           isImageJob={isImageJob}
           onPreviewImage={onPreviewImage}
+          registerRelease={registerRelease}
         />
       </div>
       <div className="sd-queue-cell">
@@ -434,7 +401,32 @@ export function SDQueuePanel({
   const scrollRef = useRef(null);
   const { colWidths, colWidthsRef, setColWidths, persistColWidths } = useQueueColumnWidths();
   const resolvedGrid = useMemo(() => resolveQueueGrid(colWidths, tableWidth), [colWidths, tableWidth]);
-  useEscapeKey(!embedded && !previewPath, () => onClose?.());
+  const audioReleasesRef = useRef(new Map());
+  const registerRelease = useCallback((id, release) => {
+    audioReleasesRef.current.set(id, release);
+    return () => { audioReleasesRef.current.delete(id); };
+  }, []);
+
+  async function releaseAllAudio() {
+    await Promise.all([...audioReleasesRef.current.values()].map(release => release()));
+  }
+
+  async function handleClose() {
+    await releaseAllAudio();
+    onClose?.();
+  }
+
+  async function handleRemoveAudio(id) {
+    await audioReleasesRef.current.get(id)?.();
+    onRemoveAudio?.(id);
+  }
+
+  async function handleClearDone() {
+    await releaseAllAudio();
+    onClearDone?.();
+  }
+
+  useEscapeKey(!embedded && !previewPath, handleClose);
 
   useEffect(() => {
     const table = tableRef.current;
@@ -512,12 +504,12 @@ export function SDQueuePanel({
         <span>{t("ai:queue.panel.title")}</span>
         <div className="sd-queue-header-actions">
           {hasDone && (
-            <Button size="sm" onClick={onClearDone}>
+            <Button size="sm" onClick={handleClearDone}>
               {t("ai:queue.completed.clear")}
             </Button>
           )}
           {!embedded && (
-            <Button variant="icon" className="modal-close" onClick={onClose} aria-label={t("common:dialog.close.label")}>
+            <Button variant="icon" className="modal-close" onClick={handleClose} aria-label={t("common:dialog.close.label")}>
               <X className="sd-modal-close-icon" strokeWidth={2} absoluteStrokeWidth />
             </Button>
           )}
@@ -547,7 +539,8 @@ export function SDQueuePanel({
                 <QueueRow
                   key={job.id}
                   job={job}
-                  onRemove={job.kind === 'audio' ? onRemoveAudio : onRemoveImage}
+                  onRemove={job.kind === 'audio' ? handleRemoveAudio : onRemoveImage}
+                  registerRelease={registerRelease}
                   onPreviewImage={setPreviewPath}
                   onRegenerateImage={onRegenerateImage}
                   getAudioUsage={getAudioUsage}

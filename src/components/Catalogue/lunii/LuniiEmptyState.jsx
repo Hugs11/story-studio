@@ -6,7 +6,6 @@ import { Button } from '../../common/Button.jsx';
 const states = t => ({
   detected: [t('catalogue:lunii.detectedTitle'), t('catalogue:lunii.detected'), LuniiIcon],
   opening: [t('catalogue:lunii.openingTitle'), t('catalogue:lunii.opening'), Loader2],
-  unsupported: [t('catalogue:lunii.unsupportedTitle'), t('catalogue:lunii.unsupported'), LuniiIcon],
   ejected: [t('catalogue:lunii.ejectedTitle'), null, CircleCheck],
   disconnected: [t('catalogue:lunii.disconnectedTitle'), t('catalogue:lunii.disconnected'), Unplug],
 });

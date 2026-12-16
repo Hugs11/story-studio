@@ -2,6 +2,8 @@ import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, us
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { copyAggregatePack, moveAggregatePack, refreshAggregateMetadata, aggregateSteps, canVisitAggregateStep, createAggregateGenerationRequest } from './aggregateLanding.js';
+import { confirmSavedPublications } from '../AudioWorkshop/pendingPublications.js';
+import { workshopProjectKey } from '../AudioWorkshop/workshopProject.js';
 import { nativeGenerationLock } from '../../store/nativeGenerationLock.js';
 import { catalogueAssemblyApi } from '../../store/catalogue/catalogueAssemblyApi.js';
 import { assemblyPacks } from '../../store/catalogue/assemblySelection.js';
@@ -15,8 +17,9 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
-import { openPath } from '@tauri-apps/plugin-opener';
-import { stat } from '@tauri-apps/plugin-fs';
+import { openOrNotify } from '../../utils/openOrNotify.js';
+import { openFailureText } from '../common/OpenFailureNotice.jsx';
+import { translateCommon } from '../../i18n/commonPresentation.js';
 import {
   FunnelDoneState,
   FunnelDropZone,
@@ -49,18 +52,19 @@ import { pickAudio, pickFolder, pickImage, pickMultipleZip, getLastExportDir, sa
 import { copyMediaToWorkspace, projectToRustExport } from '../../store/projectIO';
 import { buildAggregateProject, defaultMetadataForPacks } from './aggregateProject.js';
 import { sanitizeImportedName } from '../../store/projectStore';
-import { useProjectContext } from '../../store/ProjectContext';
+import { ProjectContext, useProjectContext } from '../../store/ProjectContext';
 import { isTtsAvailable } from '../../store/xttsSettings';
 import { parseConventionName, generateConventionName } from '../../utils/packConvention';
 import { generateUuid } from '../../utils/uuid';
-import { basename, basenameNoExt } from '../../utils/fileUtils';
+import { basename, basenameNoExt, pathKey } from '../../utils/fileUtils';
 import { logger } from '../../utils/logger';
 import { useLocalFile } from '../../hooks/useLocalFile';
-import { createAudioPlayer, disposeAudioPlayerRef } from '../../utils/audioPlayer';
+import { USAGE_AGGREGATE } from '../../audio/transportRouting.js';
+import { useRoutedAudioPreview } from '../../audio/useRoutedAudioPreview.js';
 import './AggregatePacksFunnel.css';
 
-const AudioEditorModal = lazy(() => import('../AudioEditorModal/AudioEditorModal')
-  .then((module) => ({ default: module.AudioEditorModal })));
+const AudioWorkshop = lazy(() => import('../AudioWorkshop/AudioWorkshop')
+  .then((module) => ({ default: module.AudioWorkshop })));
 const ImageEditorModal = lazy(() => import('../ImageEditorModal/ImageEditorModal')
   .then((module) => ({ default: module.ImageEditorModal })));
 const TextImagePromptModal = lazy(() => import('../TextImageGenerator/TextImagePromptModal')
@@ -132,20 +136,24 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
   const [phase, setPhase] = useState('collect'); // collect | landing | generating | done
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
+  const [openFolderFailure, setOpenFolderFailure] = useState(null);
   const [technicalDetail, setTechnicalDetail] = useState('');
+  const errorRef = useRef(error);
+  errorRef.current = error;
   const [result, setResult] = useState(null);
-  const [audioEditorOpen, setAudioEditorOpen] = useState(false);
+  const [audioWorkshopOpen, setAudioWorkshopOpen] = useState(false);
   const [imageEditorOpen, setImageEditorOpen] = useState(false);
   const [textImageOpen, setTextImageOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [recordOpen, setRecordOpen] = useState(false);
-  const [audioPlaying, setAudioPlaying] = useState(false);
+  const { playing: audioPlaying, toggle: toggleAudioPreview, release: releaseAudioPreview, error: audioPreviewError } = useRoutedAudioPreview(USAGE_AGGREGATE, rootAudio);
   const sessionDirRef = useRef('');
-  const audioRef = useRef(null);
+  const workshopRecipes = useRef({});
+  const workshopMedia = useRef(new Set());
   const imageUrl = useLocalFile(rootImage);
-  const audioUrl = useLocalFile(rootAudio);
 
   async function cleanupAssistantSession() {
+    await releaseAudioPreview();
     const sessionDir = sessionDirRef.current;
     if (!sessionDir) return;
     sessionDirRef.current = '';
@@ -158,14 +166,29 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
       mountedRef.current = false;
       // A native reader may outlive the surface that launched it.
       if (!busyRef.current) void cleanupAssistantSession();
-      disposeAudioPlayerRef(audioRef);
+      void releaseAudioPreview();
     };
   }, []);
 
+  // Échec d'écoute (fichier illisible, sortie absente) : message du code Rust dans la zone d'erreur
+  // du parcours, effacé au clic suivant s'il est encore celui affiché.
+  const audioPreviewErrorShownRef = useRef(null);
   useEffect(() => {
-    disposeAudioPlayerRef(audioRef);
-    setAudioPlaying(false);
-  }, [audioUrl]);
+    if (!audioPreviewError) {
+      const shown = audioPreviewErrorShownRef.current;
+      audioPreviewErrorShownRef.current = null;
+      if (shown && errorRef.current === shown) {
+        setError('');
+        setTechnicalDetail('');
+      }
+      return;
+    }
+    logger.warn('aggregate:audio-preview-failed', rootAudio, audioPreviewError);
+    const shown = { userMessage: audioPreviewError, codedOnly: true };
+    audioPreviewErrorShownRef.current = shown;
+    setError(shown);
+    setTechnicalDetail(presentUserMessage(audioPreviewError).technicalDetail);
+  }, [audioPreviewError]);
 
   useEffect(() => {
     setMetadata(current => refreshAggregateMetadata(current, packs, ageEdited.current));
@@ -208,10 +231,6 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
           const fileName = basename(sourcePath) || sourcePath;
           const parsed = parseConventionName(fileName);
           const title = sanitizeImportedName(data.title?.trim() || parsed?.title || basenameNoExt(sourcePath), fileName);
-          let sizeBytes = 0;
-          try {
-            sizeBytes = Number((await stat(path))?.size || 0);
-          } catch {}
           nextPacks.push({
             id: crypto.randomUUID(),
             path,
@@ -224,7 +243,7 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
             officialProvenance: data.officialProvenance ?? 'unknown',
             officialOriginUuid: data.officialOriginUuid,
             storyCount: getPackStoryCount(data),
-            sizeBytes,
+            sizeBytes: null,
           });
         } catch (packError) {
           const presented = presentUserMessage(packError);
@@ -232,7 +251,11 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
           setTechnicalDetail(presented.technicalDetail);
         }
       }
-      if (nextPacks.length) setPacks((current) => [...current, ...nextPacks]);
+      if (nextPacks.length) {
+        const stamps = await invoke('media_file_stamps', { paths: nextPacks.map(pack => pack.path) }).catch(() => []);
+        const sizes = new Map(stamps.map(stamp => [stamp.path, stamp.size_bytes]));
+        setPacks((current) => [...current, ...nextPacks.map(pack => ({ ...pack, sizeBytes: sizes.get(pack.path) ?? null }))]);
+      }
     } finally {
       setLoadingPacks(false);
     }
@@ -275,23 +298,6 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
       },
     });
     if (generatedPath) setRootAudio(generatedPath);
-  }
-
-  function toggleAudioPreview() {
-    if (!audioUrl) return;
-    if (audioRef.current && !audioRef.current.paused) {
-      audioRef.current.pause();
-      setAudioPlaying(false);
-      return;
-    }
-
-    const audio = audioRef.current ?? createAudioPlayer(audioUrl);
-    audioRef.current = audio;
-    audio.onended = () => setAudioPlaying(false);
-    audio.onpause = () => setAudioPlaying(false);
-    audio.play()
-      .then(() => setAudioPlaying(true))
-      .catch(() => setAudioPlaying(false));
   }
 
   async function handlePickImage() {
@@ -419,10 +425,8 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
       unlisten?.();
       unlisten = null;
       setProgress(1);
-      let sizeBytes = 0;
-      try {
-        sizeBytes = Number((await stat(resultPath))?.size || 0);
-      } catch {}
+      const stamps = await invoke('media_file_stamps', { paths: [resultPath] }).catch(() => []);
+      const sizeBytes = stamps.find(stamp => stamp.path === resultPath)?.size_bytes ?? null;
       setResult({
         path: resultPath,
         fileName: basename(resultPath) || `${generateConventionName(activeMetadata)}.zip`,
@@ -458,7 +462,9 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
 
   const totalStories = packs.reduce((sum, pack) => sum + (pack.storyCount || 0), 0);
   const sceneCountKnown = packs.every(pack => Number.isFinite(pack.storyCount));
-  const totalSize = packs.reduce((sum, pack) => sum + (pack.sizeBytes || 0), 0);
+  const totalSize = packs.every(pack => Number.isFinite(pack.sizeBytes) && pack.sizeBytes > 0)
+    ? packs.reduce((sum, pack) => sum + pack.sizeBytes, 0)
+    : null;
   const ttsAvailable = isTtsAvailable(xttsSettings);
   const primaryDisabled = !canGoTo(step + 1) || loadingPacks;
   const previewProject = buildAggregateProject({ packs, rootAudio, rootImage, metadata });
@@ -475,7 +481,7 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
       title={t('home:modeSelector.aggregate.label')}
       subtitle={t('home:aggregate.header.description')}
       onClose={() => handleClose()}
-      closeDisabled={phase === 'generating' || phase === 'landing'}
+      closeDisabled={audioWorkshopOpen || phase === 'generating' || phase === 'landing'}
       showChrome={phase === 'collect'}
       size="wide"
       ariaLabel={t('home:modeSelector.aggregate.label')}
@@ -533,13 +539,18 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
             </div>
           ) : null}
         >
-          <FunnelToolButton icon={<FolderOpen />} accent="neutral" onClick={() => outputDir && openPath(outputDir)}>{t('home:aggregate.done.openFolder')}</FunnelToolButton>
+          <FunnelToolButton icon={<FolderOpen />} accent="neutral" onClick={() => outputDir && void openOrNotify(outputDir, { onFailure: setOpenFolderFailure })}>{t('home:aggregate.done.openFolder')}</FunnelToolButton>
           <button type="button" className="funnel-btn funnel-btn-primary" onClick={() => handleClose()}>
             <span>{t('home:aggregate.done.finish')}</span>
             <House />
           </button>
         </FunnelDoneState>
       )}
+      {phase === 'done' && openFolderFailure && (() => {
+        // La pile des notifications reste sous le tunnel : le motif s'affiche ici.
+        const { title, detail } = openFailureText(translateCommon, openFolderFailure);
+        return <div className="funnel-error" role="alert">{title}{detail && <div>{detail}</div>}</div>;
+      })()}
 
       {phase === 'collect' && step === 0 && (
         <div className="funnel-step-content aggregate-step">
@@ -614,7 +625,7 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
             <button
               type="button"
               className="aggregate-play-btn"
-              disabled={!audioUrl}
+              disabled={!rootAudio}
               aria-label={audioPlaying ? t('home:aggregate.audio.pause') : t('home:aggregate.audio.play')}
               onClick={toggleAudioPreview}
             >
@@ -636,7 +647,8 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
             <FunnelToolButton icon={<Scissors />} accent="neutral" block onClick={async () => {
               if (!rootAudio) return;
               await ensureSessionDir();
-              setAudioEditorOpen(true);
+              await releaseAudioPreview();
+              setAudioWorkshopOpen(true);
             }} disabled={!rootAudio}>{t('home:aggregate.audio.edit')}</FunnelToolButton>
           </div>
         </div>
@@ -715,19 +727,39 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
         </div>
       )}
 
-      {audioEditorOpen && rootAudio && (
+      {audioWorkshopOpen && rootAudio && (
         <Suspense fallback={null}>
-          <AudioEditorModal
-            filePath={rootAudio}
-            savePath={null}
-            workspaceDir={sessionDirRef.current || null}
-            onConfirm={(result) => {
-              const outputPath = typeof result === 'string' ? result : result?.output_path;
-              if (outputPath) setRootAudio(outputPath);
-              setAudioEditorOpen(false);
-            }}
-            onCancel={() => setAudioEditorOpen(false)}
-          />
+          <ProjectContext.Provider value={{
+            workspaceDir: sessionDirRef.current,
+            savePath: null,
+            mediaStorage: null,
+            xttsSettings,
+            onUpdateXttsSettings,
+            readAudioRecipes: () => workshopRecipes.current,
+            addAudioRecipe: (path, recipe) => { workshopRecipes.current[path] = recipe; },
+            onMediaCreated: (path) => { workshopMedia.current.add(path); },
+            readMediaLibrary: () => ({
+              items: [...new Set([rootAudio, ...workshopMedia.current])].map((path) => ({ id: pathKey(path), path, name: basename(path), kind: 'audio', exists: true })),
+              mediaTags: {},
+            }),
+          }}>
+            <AudioWorkshop
+              field={{
+                file: rootAudio,
+                onPick: (path) => setRootAudio(path),
+                origin: { kind: 'other', name: t('home:aggregate.audio.title') },
+              }}
+              onClose={async () => {
+                // La destination est cette session éphémère, déjà affectée ; aucun projet à enregistrer ici.
+                await confirmSavedPublications({
+                  invoke, saved: { audioRecipes: workshopRecipes.current },
+                  project: workshopProjectKey({ workspaceDir: sessionDirRef.current }),
+                  onFailure: (entry, error) => logger.warn('aggregate:workshop-confirm-failed', entry.output, error),
+                });
+                setAudioWorkshopOpen(false);
+              }}
+            />
+          </ProjectContext.Provider>
         </Suspense>
       )}
 

@@ -3,11 +3,12 @@ import { decodeNavigationStoryId, isStoryNavigationTarget, isStoryHomeStepNaviga
 import i18next, { createInstance } from 'i18next';
 import frTree from '../locales/fr/tree.json' with { type: 'json' };
 import frCommon from '../locales/fr/common.json' with { type: 'json' };
+import frWorkshop from '../locales/fr/workshop.json' with { type: 'json' };
 
 // Les fonctions pures peuvent précéder le Provider ; résoudre uniquement à l'affichage.
 const source = createInstance();
 source.init({ lng: 'fr', defaultNS: 'tree', keySeparator: false, initAsync: false,
-  resources: { fr: { tree: frTree, common: frCommon } }, interpolation: { escapeValue: false } });
+  resources: { fr: { tree: frTree, common: frCommon, workshop: frWorkshop } }, interpolation: { escapeValue: false } });
 export function translateTree(key, params) {
   if (params) params = Object.fromEntries(Object.entries(params).map(([name, value]) => [name, presentTree(value)]));
   return i18next.isInitialized && i18next.hasResourceBundle(i18next.resolvedLanguage ?? 'fr', 'tree')

@@ -1,4 +1,5 @@
 import { Button } from '../common/Button';
+import { basename } from '../../utils/fileUtils.js';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { isMediaHeldByProject } from '../../store/mediaLibrary';
 import { translateMedia } from '../../i18n/mediaPresentation.js';
@@ -30,7 +31,10 @@ export function MediaDeleteDialog({
 
   const usedItems = items.filter(isMediaHeldByProject);
   const usedCount = usedItems.length;
-  const actionLabel = deleteDisk ? t('media:delete.permanent.title') : t('media:delete.remove.action');
+  const protectedItems = items.filter((item) => item.recipeSource);
+  const diskBlocked = protectedItems.length > 0;
+  const effectiveDeleteDisk = deleteDisk && !diskBlocked;
+  const actionLabel = effectiveDeleteDisk ? t('media:delete.permanent.title') : t('media:delete.remove.action');
 
   return (
     // data-modal-surface : overlay à styles inline, reconnu par la garde des
@@ -41,7 +45,7 @@ export function MediaDeleteDialog({
           <span className="gen-title">
             {usedCount > 0
               ? (usedCount === 1 ? t('media:delete.used.single') : t('media:delete.used.count', { count: usedCount }))
-              : (deleteDisk ? t('media:delete.permanent.title') : t('media:delete.library.title'))}
+              : (effectiveDeleteDisk ? t('media:delete.permanent.title') : t('media:delete.library.title'))}
           </span>
         </div>
         <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -59,16 +63,35 @@ export function MediaDeleteDialog({
               </ul>
             </div>
           )}
+          {diskBlocked && (
+            <div className="info-box" data-recipe-delete-blocked="">
+              {t('media:delete.disk.recipeProtected', { count: protectedItems.length })}
+              <ul style={{ margin: '8px 0 0', paddingLeft: 18 }}>
+                {protectedItems.map((item) => {
+                  const products = [...new Set(item.recipeProducts.map(basename))];
+                  return (
+                    <li key={item.id}>
+                      {t('media:delete.disk.recipeSource', {
+                        name: item.name,
+                        count: products.length,
+                        montages: products.join(', '),
+                      })}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
           {usedCount === 0 && (
             <>
               <label className="media-delete-option" onClick={() => onDeleteDiskChange(false)}>
-                <input type="radio" readOnly checked={!deleteDisk} />
+                <input type="radio" readOnly checked={!effectiveDeleteDisk} />
                 <span>
                   <strong>{t('media:delete.library.title')}</strong><br />
                   <small>{t('media:delete.library.hint')}</small>
                 </span>
               </label>
-              {canDeleteFromDisk ? (
+              {!diskBlocked && (canDeleteFromDisk ? (
                 <label className="media-delete-option" onClick={() => onDeleteDiskChange(true)}>
                   <input type="radio" readOnly checked={deleteDisk} />
                   <span>
@@ -80,7 +103,7 @@ export function MediaDeleteDialog({
                 <div className="info-box">
                   {t('media:delete.disk.unavailable')}
                 </div>
-              )}
+              ))}
             </>
           )}
         </div>
@@ -90,7 +113,7 @@ export function MediaDeleteDialog({
           ) : (
             <>
               <Button type="button" onClick={onCancel}>{t('common:dialog.cancel.label')}</Button>
-              <Button type="button" variant="danger" onClick={onConfirm}>{actionLabel}</Button>
+              <Button type="button" variant="danger" onClick={() => onConfirm({ deleteFromDisk: effectiveDeleteDisk })}>{actionLabel}</Button>
             </>
           )}
         </div>

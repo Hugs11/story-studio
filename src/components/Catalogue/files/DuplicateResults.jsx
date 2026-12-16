@@ -25,7 +25,7 @@ export function DuplicateDialog({ ficheId = null, cards, onClose }) {
     {state.error && <p role="alert">{presentCatalogueError(state.error).message}</p>}
     {state.phase === 'running' ? <><p role="status">{t('catalogue:files.running')}</p><button type="button" onClick={() => void flow.cancel()}>{t('catalogue:tracker.cancel.label')}</button></>
       : <button type="button" onClick={() => void flow.start()}>{t('catalogue:diagnostics.start')}</button>}
-    {state.phase !== 'idle' && state.phase !== 'running' && <p role="status">{t('catalogue:files.finished')}</p>}
+    {state.phase === 'success' && <p role="status">{t('catalogue:files.finished')}</p>}
     {state.phase === 'success' && <DuplicateResults results={state.results} cards={cards} />}
     {state.results.cursor !== null && <button type="button" onClick={() => void flow.more()}>{t('catalogue:diagnostics.more')}</button>}
     <button type="button" onClick={onClose}>{t('catalogue:data.close')}</button>

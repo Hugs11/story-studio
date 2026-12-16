@@ -11,7 +11,7 @@ function list(values, language) {
 /** What an entry was, in the words of the report. */
 export function queueKindLabel(t, entry) {
   switch (entry.kind) {
-    case 'send': return t('catalogue:lunii.queueReport.kind.send');
+    case 'send': return entry.failureReplacement ? t('catalogue:lunii.queueReport.kind.update') : t('catalogue:lunii.queueReport.kind.send');
     case 'repatriate': return t('catalogue:lunii.queueReport.kind.repatriate');
     case 'remove': return t('catalogue:lunii.queueReport.kind.remove');
     case 'orphan': return entry.args?.[0]?.restore ? t('catalogue:lunii.queueReport.kind.putBack') : t('catalogue:lunii.queueReport.kind.delete');
@@ -21,6 +21,8 @@ export function queueKindLabel(t, entry) {
     case 'reorder': return t('catalogue:lunii.queueReport.kind.move');
     case 'rename': return t('catalogue:lunii.queueReport.kind.rename');
     case 'repair': return t('catalogue:lunii.queueReport.kind.repair');
+    case 'resumeReplacement': return t('catalogue:lunii.replacement.resume');
+    case 'releaseQuarantines': return t('catalogue:lunii.quarantine.action');
     case 'restore': return t('catalogue:lunii.queueReport.kind.restore');
     default: return t('catalogue:lunii.queueReport.kind.other');
   }
@@ -63,7 +65,7 @@ export function luniiQueueEntries(t, input) {
     const entries = queue.entries?.[report.deviceId]?.filter(entry => entry.run === report.run);
     return !(entries?.length === 1 && entries[0].sendInterruption);
   }).map(report => ({
-    key: `queue-report:${report.run}`, kind: 'summary', tone: 'issue', signature: null,
+    key: `queue-report:${report.run}`, kind: 'summary', tone: 'issue', signature: null, luniiAttentionKey: `queue-report:${report.run}`,
     label: t('catalogue:lunii.queueReport.title', { name: report.deviceName || t('catalogue:lunii.name') }),
     onDismiss: () => queue.onDismiss?.(report.deviceId, report.run),
     detail: <LuniiQueueReport report={report} handlers={input.sends?.handlers} />,

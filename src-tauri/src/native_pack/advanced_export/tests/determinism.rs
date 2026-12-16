@@ -222,6 +222,7 @@ fn the_export_owns_and_destroys_its_own_workspace() {
         None,
         &|_| {},
         &|| false,
+        &crate::native_pack::assets::sound_facts::test_context(),
         workspace_root.clone(),
     )
     .expect("export réussi");
@@ -264,6 +265,7 @@ fn a_refused_export_destroys_its_workspace_too() {
         None,
         &|_| {},
         &|| false,
+        &crate::native_pack::assets::sound_facts::test_context(),
         workspace_root.clone(),
     )
     .expect_err("média manquant");

@@ -145,6 +145,10 @@ export function selectionTagStates(mediaTags, paths, tags, fallbackTags = []) {
   });
 }
 
+// Liste vide partagée : une identité stable évite de re-rendre les consommateurs
+// mémoïsés pour un média sans étiquette.
+const NO_TAGS = Object.freeze([]);
+
 /**
  * Un lecteur préparé une fois pour une liste de médias.
  *
@@ -167,5 +171,5 @@ export function createMediaTagLookup(mediaTags) {
     if (merged) for (const tag of tags) { if (!merged.includes(tag)) merged.push(tag); }
     else index.set(key, [...tags]);
   }
-  return (path) => (path ? index.get(pathKey(path)) ?? [] : []);
+  return (path) => (path ? index.get(pathKey(path)) ?? NO_TAGS : NO_TAGS);
 }

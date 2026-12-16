@@ -16,8 +16,10 @@ import { launchApp } from '../lib/launch.mjs';
 import { createRun } from '../lib/run-context.mjs';
 import { importPack, projectMenuButton } from '../lib/actions.mjs';
 import { answerNext, dialogLog } from '../lib/dialogs.mjs';
-import { smallestArchive } from '../lib/corpus.mjs';
+import { archivesForRole } from '../lib/corpus.mjs';
 import { managedDirsBeside, missingMediaModal, openMediaExplorer, openProjectDialog } from '../lib/c2-helpers.mjs';
+import { createGraphStage } from '../lib/c4-helpers.mjs';
+import { waitGraphImportSettled } from '../lib/graph-import.mjs';
 
 const SESSIONS_DIR = join(process.env.LOCALAPPDATA ?? '', 'com.hugs11.story-studio.e2e', 'sessions');
 
@@ -91,10 +93,35 @@ export async function run(args = []) {
       await page.reload();
       await page.getByText('Modifier un pack existant').waitFor({ timeout: 60_000 });
     }
-    const archive = smallestArchive('01 - Editable');
+    const archive = archivesForRole('editable')[0];
     await importPack(page, archive, { editor: 'graphe' });
-    await page.waitForTimeout(8000);
+    await waitGraphImportSettled(page, app.events);
+    const counter = page.locator('.advanced-search__count').first();
+    const before = /(\d+)\s+Écrans?/i.exec(await counter.innerText());
+    if (!before) throw new Error('Compteur Écrans introuvable avant le geste d’auteur');
+    const expected = Number(before[1]) + 1;
+    if (!await createGraphStage(page)) throw new Error('Geste d’auteur sans effet : création impossible');
+    const effectDeadline = Date.now() + 5000;
+    let after;
+    do {
+      // eslint-disable-next-line no-await-in-loop
+      after = /(\d+)\s+Écrans?/i.exec(await counter.innerText());
+      if (Number(after?.[1]) === expected) break;
+      // eslint-disable-next-line no-await-in-loop
+      await page.waitForTimeout(100);
+    } while (Date.now() < effectDeadline);
+    if (Number(after?.[1]) !== expected) throw new Error(`Geste d’auteur sans effet : ${before[1]} Écrans → ${expected} Écrans attendu, reçu ${after?.[0]}`);
+    ctx.check('[A] geste d’auteur : compteur Écrans incrémenté', true, { before: Number(before[1]), after: expected, at: Date.now() });
     const sessionDir = latestSessionDir();
+    if (!sessionDir) throw new Error('Aucun dossier de session après le geste d’auteur');
+    const recoveryPath = join(sessionDir, '.session-recovery.mbah');
+    const recoveryDeadline = Date.now() + 15_000;
+    while (!existsSync(recoveryPath) && Date.now() < recoveryDeadline) {
+      // eslint-disable-next-line no-await-in-loop
+      await page.waitForTimeout(100);
+    }
+    ctx.check('[A] instantané de reprise écrit après modification', existsSync(recoveryPath), { recoveryPath });
+    if (!existsSync(recoveryPath)) throw new Error('Instantané de reprise absent après 15 s');
     const sessionFiles = filesUnder(sessionDir).filter((path) => !path.endsWith('.mbah'));
     ctx.check('[A] session créée avec ses médias', !!sessionDir && sessionFiles.length > 0, { sessionDir, count: sessionFiles.length, files: sessionFiles.map((path) => path.slice(sessionDir.length + 1)) });
     await app.stop();

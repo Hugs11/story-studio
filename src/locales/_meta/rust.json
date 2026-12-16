@@ -1,4 +1,26 @@
 {
+  "AUDIO_WORKSHOP_FILE_NOT_FOUND": {
+    "context": "Motif de fichier dans le détail d’un avis de l’atelier audio.",
+    "en": {
+      "sourceHash": "0c9698b9f690",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0c9698b9f690",
+      "status": "ai-reviewed"
+    }
+  },
+  "AUDIO_WORKSHOP_ACCESS_DENIED": {
+    "context": "Motif de fichier dans le détail d’un avis de l’atelier audio.",
+    "en": {
+      "sourceHash": "1f631714ae1b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1f631714ae1b",
+      "status": "ai-reviewed"
+    }
+  },
   "CHECKER_ROLE_ROOT": {
     "context": "Rôle de l’écran dans les lignes du vérificateur de pack.",
     "en": {
@@ -175,17 +197,6 @@
     },
     "it": {
       "sourceHash": "14bae69079fd",
-      "status": "ai-reviewed"
-    }
-  },
-  "AUDIO_INVALID_LEVEL_LABEL": {
-    "context": "Libellé P1 imbriqué ; rendu récursif dans la langue active ; sens : mesure de niveau invalide",
-    "en": {
-      "sourceHash": "53434b865db7",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "53434b865db7",
       "status": "ai-reviewed"
     }
   },
@@ -1590,17 +1601,6 @@
       "status": "ai-reviewed"
     }
   },
-  "GRAPH_COPY_UNFAITHFUL": {
-    "context": "Production Libre / export avancé : erreur, avertissement ou détail média ; graph_copy.rs:refusal ; sens : La copie graphe ne produirait pas exactement le même pack que ton projet. Rien n'a été créé.",
-    "en": {
-      "sourceHash": "84bfe91fe814",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "84bfe91fe814",
-      "status": "ai-reviewed"
-    }
-  },
   "GRAPH_COPY_UNFAITHFUL_DETAIL": {
     "context": "Production Libre / export avancé : erreur, avertissement ou détail média ; graph_copy.rs:technical fidelity gaps ; sens : La copie graphe ne produirait pas exactement le même pack que ton projet. Rien n'a été créé.\n{{reason}}",
     "en": {
@@ -2670,17 +2670,6 @@
       "status": "ai-reviewed"
     }
   },
-  "AUDIO_ROLE_FFMPEG_MISSING": {
-    "context": "Production Libre / export avancé : erreur, avertissement ou détail média ; native_pack/assets/audio.rs:292 ; sens : ffmpeg introuvable pour {{role}} : {{reason}}",
-    "en": {
-      "sourceHash": "f319bb6fe7ad",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "f319bb6fe7ad",
-      "status": "ai-reviewed"
-    }
-  },
   "GENERATION_AUDIO_FFMPEG_MISSING": {
     "context": "Production Libre / export avancé : erreur, avertissement ou détail média ; native_pack/assets/pipeline.rs:129 ; sens : ffmpeg requis pour la preparation audio native mais introuvable.",
     "en": {
@@ -3564,17 +3553,6 @@
       "status": "ai-reviewed"
     }
   },
-  "GENERATION_AUDIO_SILENCE_MEASURE_FAILED": {
-    "context": "Production Libre / export avancé : erreur, avertissement ou détail média ; native_pack/assets/audio.rs:455 ; sens : Mesure des silences native échouée pour {{role}} : {{reason}}",
-    "en": {
-      "sourceHash": "755178a79752",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "755178a79752",
-      "status": "ai-reviewed"
-    }
-  },
   "LABEL_REFUSAL_REASONS_COUNT_one": {
     "context": "Production Libre / export avancé : erreur, avertissement ou détail média ; native_pack/observed_gates.rs:494 ; sens : \n• {{observation_label}} — {{observation_reasons}} motif(s) :",
     "en": {
@@ -3783,14 +3761,14 @@
       "status": "ai-reviewed"
     }
   },
-  "GENERATION_AUDIO_PREPARE_UNAVAILABLE": {
-    "context": "Production Libre / export avancé : erreur, avertissement ou détail média ; native_pack/assets/audio.rs:510 ; sens : Preparation audio native impossible pour {{role}} : {{loudness_action_reason_action}}",
+  "GENERATION_AUDIO_CONTENT_REFUSED": {
+    "context": "Refus de génération Libre quand FFmpeg ne peut pas décoder le son associé au libellé d’auteur.",
     "en": {
-      "sourceHash": "2447b0dc7538",
+      "sourceHash": "15632b393fff",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "2447b0dc7538",
+      "sourceHash": "15632b393fff",
       "status": "ai-reviewed"
     }
   },
@@ -3802,6 +3780,46 @@
     },
     "it": {
       "sourceHash": "fd0ad5b9e7a4",
+      "status": "ai-reviewed"
+    }
+  },
+  "AUDIO_LEVEL_UNMEASURED_KEPT": {
+    "context": "Avis non bloquant dans les deux éditeurs et leurs rapports de génération : le volume du son n'a pas pu être mesuré (résumé de mesure absent après un succès de l'outil, ou niveau non fini). Le son est gardé tel quel, sans harmonisation ; nom lisible de l'emplacement, jamais un rôle technique.",
+    "en": {
+      "sourceHash": "fc09c545e603",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fc09c545e603",
+      "status": "ai-reviewed"
+    }
+  },
+  "AUDIO_INCLUDED_PACK_CONVERTED_one": {
+    "context": "Avis non bloquant du bilan d'une agrégation : un pack inclus contient des sons qui ne sont pas au format de la Lunii (MP3 mono 44,1 kHz). Ils restent tels quels dans le ZIP, aucun octet n'est modifié, et seront convertis à l'envoi vers la Lunii ; {{label}} est le nom du pack inclus, {{count}} le nombre de sons distincts concernés.",
+    "en": {
+      "sourceHash": "ba92da2a61c2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ba92da2a61c2",
+      "status": "ai-reviewed"
+    }
+  },
+  "AUDIO_INCLUDED_PACK_CONVERTED_many": {
+    "context": "Avis non bloquant du bilan d'une agrégation : un pack inclus contient des sons qui ne sont pas au format de la Lunii (MP3 mono 44,1 kHz). Ils restent tels quels dans le ZIP, aucun octet n'est modifié, et seront convertis à l'envoi vers la Lunii ; {{label}} est le nom du pack inclus, {{count}} le nombre de sons distincts concernés.",
+    "it": {
+      "sourceHash": "705b9f8a6707",
+      "status": "ai-reviewed"
+    }
+  },
+  "AUDIO_INCLUDED_PACK_CONVERTED_other": {
+    "context": "Avis non bloquant du bilan d'une agrégation : un pack inclus contient des sons qui ne sont pas au format de la Lunii (MP3 mono 44,1 kHz). Ils restent tels quels dans le ZIP, aucun octet n'est modifié, et seront convertis à l'envoi vers la Lunii ; {{label}} est le nom du pack inclus, {{count}} le nombre de sons distincts concernés.",
+    "en": {
+      "sourceHash": "705b9f8a6707",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "705b9f8a6707",
       "status": "ai-reviewed"
     }
   },
@@ -8948,31 +8966,31 @@
     }
   },
   "CHECKER_AUTHORING_EDITABLE_LOG_one": {
-    "context": "COMMUNITY_PACK_CHECKER > erreur ou journal utilisateur ; src-tauri/src/services/community_pack_checker/mod.rs:790 ; [OK] Structure éditable dans Story Studio : {{projectedEntryCount}} entrée(s), nativeGraph={{hasNativeGraph}}",
+    "context": "COMMUNITY_PACK_CHECKER > erreur ou journal utilisateur ; src-tauri/src/services/community_pack_checker/mod.rs:790 ; [OK] Structure éditable dans Story Studio : {{projectedEntryCount}} entrée(s)",
     "en": {
-      "sourceHash": "934f61ba4aee",
+      "sourceHash": "997902bb6920",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "934f61ba4aee",
+      "sourceHash": "997902bb6920",
       "status": "ai-reviewed"
     }
   },
   "CHECKER_AUTHORING_EDITABLE_LOG_many": {
-    "context": "COMMUNITY_PACK_CHECKER > erreur ou journal utilisateur ; src-tauri/src/services/community_pack_checker/mod.rs:790 ; [OK] Structure éditable dans Story Studio : {{projectedEntryCount}} entrée(s), nativeGraph={{hasNativeGraph}}",
+    "context": "COMMUNITY_PACK_CHECKER > erreur ou journal utilisateur ; src-tauri/src/services/community_pack_checker/mod.rs:790 ; [OK] Structure éditable dans Story Studio : {{projectedEntryCount}} entrée(s)",
     "it": {
-      "sourceHash": "b376cc94f87e",
+      "sourceHash": "6abe915b6411",
       "status": "ai-reviewed"
     }
   },
   "CHECKER_AUTHORING_EDITABLE_LOG_other": {
-    "context": "COMMUNITY_PACK_CHECKER > erreur ou journal utilisateur ; src-tauri/src/services/community_pack_checker/mod.rs:790 ; [OK] Structure éditable dans Story Studio : {{projectedEntryCount}} entrée(s), nativeGraph={{hasNativeGraph}}",
+    "context": "COMMUNITY_PACK_CHECKER > erreur ou journal utilisateur ; src-tauri/src/services/community_pack_checker/mod.rs:790 ; [OK] Structure éditable dans Story Studio : {{projectedEntryCount}} entrée(s)",
     "en": {
-      "sourceHash": "b376cc94f87e",
+      "sourceHash": "6abe915b6411",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "b376cc94f87e",
+      "sourceHash": "6abe915b6411",
       "status": "ai-reviewed"
     }
   },
@@ -8999,31 +9017,31 @@
     }
   },
   "CHECKER_AUTHORING_REFUSAL_LOG_one": {
-    "context": "COMMUNITY_PACK_CHECKER > erreur ou journal utilisateur ; src-tauri/src/services/community_pack_checker/mod.rs:805 ; [WARN] Édition Story Studio refusée : {{reason}} ({{projectedEntryCount}} entrée(s), roundTripFaithful={{roundTripFaithful}}, usesGraphProjection={{usesGraphProjection}}, nativeGraph={{hasNativeGraph}}, écarts={{differenceCount}})",
+    "context": "COMMUNITY_PACK_CHECKER > erreur ou journal utilisateur ; src-tauri/src/services/community_pack_checker/mod.rs:805 ; [WARN] Édition Story Studio refusée : {{reason}} ({{projectedEntryCount}} entrée(s) ; écarts de fidélité : {{differenceCount}})",
     "en": {
-      "sourceHash": "6d2524534d46",
+      "sourceHash": "ecd9bf6fa096",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "6d2524534d46",
+      "sourceHash": "ecd9bf6fa096",
       "status": "ai-reviewed"
     }
   },
   "CHECKER_AUTHORING_REFUSAL_LOG_many": {
-    "context": "COMMUNITY_PACK_CHECKER > erreur ou journal utilisateur ; src-tauri/src/services/community_pack_checker/mod.rs:805 ; [WARN] Édition Story Studio refusée : {{reason}} ({{projectedEntryCount}} entrée(s), roundTripFaithful={{roundTripFaithful}}, usesGraphProjection={{usesGraphProjection}}, nativeGraph={{hasNativeGraph}}, écarts={{differenceCount}})",
+    "context": "COMMUNITY_PACK_CHECKER > erreur ou journal utilisateur ; src-tauri/src/services/community_pack_checker/mod.rs:805 ; [WARN] Édition Story Studio refusée : {{reason}} ({{projectedEntryCount}} entrée(s) ; écarts de fidélité : {{differenceCount}})",
     "it": {
-      "sourceHash": "d14eb16afc7f",
+      "sourceHash": "0fa8152cfadd",
       "status": "ai-reviewed"
     }
   },
   "CHECKER_AUTHORING_REFUSAL_LOG_other": {
-    "context": "COMMUNITY_PACK_CHECKER > erreur ou journal utilisateur ; src-tauri/src/services/community_pack_checker/mod.rs:805 ; [WARN] Édition Story Studio refusée : {{reason}} ({{projectedEntryCount}} entrée(s), roundTripFaithful={{roundTripFaithful}}, usesGraphProjection={{usesGraphProjection}}, nativeGraph={{hasNativeGraph}}, écarts={{differenceCount}})",
+    "context": "COMMUNITY_PACK_CHECKER > erreur ou journal utilisateur ; src-tauri/src/services/community_pack_checker/mod.rs:805 ; [WARN] Édition Story Studio refusée : {{reason}} ({{projectedEntryCount}} entrée(s) ; écarts de fidélité : {{differenceCount}})",
     "en": {
-      "sourceHash": "d14eb16afc7f",
+      "sourceHash": "0fa8152cfadd",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "d14eb16afc7f",
+      "sourceHash": "0fa8152cfadd",
       "status": "ai-reviewed"
     }
   },
@@ -10298,14 +10316,14 @@
     }
   },
   "PIPER_AUDIO_GENERATED": {
-    "context": "PIPER > erreur ou journal utilisateur ; src-tauri/src/services/piper/generation.rs:119 ; Audio Piper genere : {{destMp3}}",
+    "context": "PIPER > erreur ou journal utilisateur ; src-tauri/src/services/piper/generation.rs:119 ; Audio Piper genere : {{destPath}}",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "d4534d39bc35"
+      "sourceHash": "bc91393464e5"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "d4534d39bc35"
+      "sourceHash": "bc91393464e5"
     }
   },
   "PIPER_SPEECH_SYNTHESIS_IN_PROGRESS": {
@@ -10396,26 +10414,26 @@
       "sourceHash": "bad252dc2f77"
     }
   },
-  "PIPER_MP3_FFMPEG_UNAVAILABLE": {
-    "context": "PIPER > erreur ou journal utilisateur ; src-tauri/src/services/piper/generation.rs:210 ; Conversion MP3 impossible (ffmpeg) : {{error}}",
+  "PIPER_FLAC_FFMPEG_UNAVAILABLE": {
+    "context": "PIPER > erreur ou journal utilisateur ; src-tauri/src/services/piper/generation.rs:210 ; Conversion FLAC impossible (FFmpeg) : {{error}}",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "2acd03b1ab6d"
+      "sourceHash": "bf1e87854bfb"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "2acd03b1ab6d"
+      "sourceHash": "bf1e87854bfb"
     }
   },
-  "PIPER_MP3_CONVERSION_FAILED": {
-    "context": "PIPER > erreur ou journal utilisateur ; src-tauri/src/services/piper/generation.rs:214 ; Conversion MP3 échouée : {{stderr}}",
+  "PIPER_FLAC_CONVERSION_FAILED": {
+    "context": "PIPER > erreur ou journal utilisateur ; src-tauri/src/services/piper/generation.rs:214 ; Conversion FLAC échouée : {{stderr}}",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "083c90534261"
+      "sourceHash": "e6688cb33a8f"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "083c90534261"
+      "sourceHash": "e6688cb33a8f"
     }
   },
   "PIPER_OUTPUT_NAME_INVALID": {
@@ -11195,81 +11213,136 @@
       "sourceHash": "cf86df4eaa8f"
     }
   },
-  "AUDIO_EDIT_FFMPEG_START_FAILED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/edit/ffmpeg.rs:300 ; Impossible de lancer ffmpeg : {{error}}",
+  "AUDIO_WORKSHOP_CHECK_FAILED": {
+    "context": "Atelier audio, vérification d’une source",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "915fee04a791"
+      "sourceHash": "3c867b7d2689"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "915fee04a791"
+      "sourceHash": "3c867b7d2689"
     }
   },
-  "FILES_AUDIO_DELETION_FAILED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/edit/ffmpeg.rs:34 ; Suppression audio échouée :\n{{stderr}}",
+  "AUDIO_WORKSHOP_SOURCE_CHANGED": {
+    "context": "Atelier audio, contenu d’une source modifié",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "3a0c69fe5c9e"
+      "sourceHash": "ac2f33a42aa8"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "3a0c69fe5c9e"
+      "sourceHash": "ac2f33a42aa8"
     }
   },
-  "FILES_INVALID_AUDIO_SELECTION": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/edit/ffmpeg.rs:73 ; La sélection audio est invalide.",
+  "AUDIO_WORKSHOP_DECODE_CHANGED": {
+    "context": "Atelier audio, repères ou longueur du décodage différents",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "1bb4aca6585b"
+      "sourceHash": "c67784fffc64"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "1bb4aca6585b"
+      "sourceHash": "c67784fffc64"
     }
   },
-  "AUDIO_DELETE_CONTENT_EMPTY": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/edit/ffmpeg.rs:110 ; La suppression ne peut pas vider tout l'audio.",
+  "AUDIO_WORKSHOP_PUBLISH_FAILED": {
+    "context": "AUDIO > erreur ou journal utilisateur ; src-tauri/src/services/audio_workshop/publish/mod.rs ; Publication d’un montage audio impossible (rien n’est remplacé ; une annulation ne s’affiche pas)",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "bdd86bcd54d2"
+      "sourceHash": "4a203d37538e"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "bdd86bcd54d2"
+      "sourceHash": "4a203d37538e"
     }
   },
-  "FILES_UNKNOWN_AUDIO_EDITING_MODE": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/edit/ffmpeg.rs:161 ; Mode d'édition audio inconnu.",
+  "AUDIO_WORKSHOP_GESTURE_REFUSED": {
+    "context": "Atelier audio, geste refusé par le moteur (le paramètre reason nomme la règle ; l’interface choisit son propre texte)",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "09cf3289623c"
+      "sourceHash": "8af7bbba0274"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "09cf3289623c"
+      "sourceHash": "8af7bbba0274"
     }
   },
-  "FILES_AUDIO_EDITING_FAILED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/edit/ffmpeg.rs:198 ; Édition audio échouée :\n{{stderr}}",
+  "AUDIO_WORKSHOP_PUBLICATION_UNKNOWN": {
+    "context": "Atelier audio, publication à confirmer ou annuler introuvable (déjà traitée, ou application redémarrée)",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "1e35571f7a29"
+      "sourceHash": "76e09a139a51"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "1e35571f7a29"
+      "sourceHash": "76e09a139a51"
     }
   },
-  "FILES_AUDIO_VALIDATION_FAILED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/edit/ffmpeg.rs:226 ; Validation audio échouée :\n{{stderr}}",
+  "AUDIO_OUTPUT_NO_DEVICE": {
+    "context": "AUDIO > erreur utilisateur ; src-tauri/src/services/audio_output/session.rs ; Écoute impossible : aucune sortie audio (enceintes, casque) n’est disponible",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "30bb6fa7b845"
+      "sourceHash": "948aed877b1c"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "30bb6fa7b845"
+      "sourceHash": "948aed877b1c"
+    }
+  },
+  "AUDIO_OUTPUT_OPEN_FAILED": {
+    "context": "AUDIO > erreur utilisateur ; src-tauri/src/services/audio_output/session.rs ; Écoute impossible : le périphérique de sortie refuse de s’ouvrir (occupé ou indisponible)",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "5f62ecf862a0"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "5f62ecf862a0"
+    }
+  },
+  "AUDIO_OUTPUT_SOURCE_UNREADABLE": {
+    "context": "AUDIO > erreur utilisateur ; src-tauri/src/services/audio_output/session.rs ; Écoute impossible : le fichier est absent ou n’est pas un son lisible : {{path}}",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "c354894bc0f6"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "c354894bc0f6"
+    }
+  },
+  "AUDIO_OUTPUT_SOURCE_CHANGED": {
+    "context": "AUDIO > erreur utilisateur ; src-tauri/src/services/audio_output/session.rs ; Écoute interrompue : le fichier a été modifié pendant la lecture : {{path}}",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "da199d08bd47"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "da199d08bd47"
+    }
+  },
+  "AUDIO_OUTPUT_STREAM_FAILED": {
+    "context": "AUDIO > erreur utilisateur ; src-tauri/src/services/audio_output/session.rs ; La lecture s’est arrêtée : le décodage du fichier a échoué en cours de route",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "b91d6c8c18ff"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "b91d6c8c18ff"
+    }
+  },
+  "AUDIO_PEAKS_FAILED": {
+    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/support/audio_peaks/compute.rs ; Forme d'onde d'un fichier audio impossible à calculer (ffmpeg a échoué ou le fichier est illisible) : {{error}}",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "5ceffc3d8e21"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "5ceffc3d8e21"
     }
   },
   "FILES_FILE_INACCESSIBLE": {
@@ -11294,17 +11367,6 @@
       "sourceHash": "9b6728e9e03a"
     }
   },
-  "FILES_AUDIO_SPLITTING_FAILED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/edit/ffmpeg.rs:305 ; Découpage audio échoué :\n{{stderr}}",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "c00cda0dd4dc"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "c00cda0dd4dc"
-    }
-  },
   "AUDIO_FOLDER_RESOLUTION_FAILED": {
     "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/edit/mod.rs:111 ; Impossible de déterminer le dossier audio.",
     "en": {
@@ -11325,171 +11387,6 @@
     "it": {
       "status": "ai-reviewed",
       "sourceHash": "96263b276abb"
-    }
-  },
-  "AUDIO_ORIGINAL_VARIANT_LIMIT": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/edit/mod.rs:137 ; Trop de variantes d'originaux existent déjà pour ce fichier audio.",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "bc03d9d3a5c8"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "bc03d9d3a5c8"
-    }
-  },
-  "AUDIO_ORIGINAL_FOLDER_CREATE_FAILED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/edit/mod.rs:192 ; Impossible de créer le dossier original audio : {{error}}",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "ed0ff8bdd2d9"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "ed0ff8bdd2d9"
-    }
-  },
-  "AUDIO_ORIGINAL_SAVE_FAILED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/edit/mod.rs:195 ; Impossible de sauvegarder l'audio original : {{error}}",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "bea210174f40"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "bea210174f40"
-    }
-  },
-  "AUDIO_EDIT_FOLDER_CREATE_FAILED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/edit/mod.rs:236 ; Impossible de créer le dossier d'édition audio : {{error}}",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "73461c6ad594"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "73461c6ad594"
-    }
-  },
-  "AUDIO_EDIT_ENCODE_FAILED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/edit/mod.rs:239 ; Impossible de sérialiser l'édition audio : {{error}}",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "c35741fd4c63"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "c35741fd4c63"
-    }
-  },
-  "AUDIO_EDIT_WRITE_FAILED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/edit/mod.rs:241 ; Impossible d'écrire l'édition audio : {{error}}",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "b312afc2a567"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "b312afc2a567"
-    }
-  },
-  "AUDIO_SELECTION_START_NEGATIVE": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/edit/operations.rs:13 ; Le point de départ ne peut pas être négatif.",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "ab38b8f1e517"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "ab38b8f1e517"
-    }
-  },
-  "AUDIO_SELECTION_END_INVALID": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/edit/operations.rs:16 ; Le point de fin doit être après le point de départ.",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "28da2722a870"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "28da2722a870"
-    }
-  },
-  "FILES_AUDIO_FILE_NOT_FOUND": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/edit/operations.rs:125 ; Fichier audio introuvable : {{inputPath}}",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "a7575864a6c6"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "a7575864a6c6"
-    }
-  },
-  "AUDIO_ORIGINAL_REPLACE_FAILED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/edit/operations.rs:529 ; Impossible de remplacer le fichier original : {{error}}",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "80b2469b9499"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "80b2469b9499"
-    }
-  },
-  "AUDIO_TRIM_WORKSPACE_REQUIRED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/edit/operations.rs:79 ; Définissez un emplacement de travail pour découper un fichier externe.",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "72b52664cff3"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "72b52664cff3"
-    }
-  },
-  "AUDIO_IMPORT_FOLDER_CREATE_FAILED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/split.rs:57 ; Impossible de créer fichiers-importes : {{error}}",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "212e399b5700"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "212e399b5700"
-    }
-  },
-  "AUDIO_CUT_INPOINT_INVALID": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/edit/operations.rs:117 ; Le point d'entrée doit être après le début du fichier.",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "21af3d3ab8c2"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "21af3d3ab8c2"
-    }
-  },
-  "AUDIO_CUT_OUTPOINT_INVALID": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/split.rs:72 ; Le point de sortie doit être après le point d'entrée.",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "d0fe86d89f2d"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "d0fe86d89f2d"
-    }
-  },
-  "AUDIO_CUT_WORKSPACE_REQUIRED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/edit/operations.rs:187 ; Définissez un emplacement de travail pour couper un fichier externe.",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "cc5c77f52652"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "cc5c77f52652"
     }
   },
   "AUDIO_FILE_LABEL": {
@@ -11545,28 +11442,6 @@
     "it": {
       "status": "ai-reviewed",
       "sourceHash": "30a7e25f10cc"
-    }
-  },
-  "AUDIO_PREVIEW_FOLDER_CREATE_FAILED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/edit/operations.rs:304 ; Impossible de créer le dossier des aperçus audio : {{error}}",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "af8279319e77"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "af8279319e77"
-    }
-  },
-  "FILES_AUDIO_PREVIEW_NOT_FOUND": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/edit/operations.rs:349 ; Aperçu audio introuvable.",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "f17c65101217"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "f17c65101217"
     }
   },
   "AUDIO_EDIT_WORKSPACE_REQUIRED": {
@@ -11778,17 +11653,6 @@
       "sourceHash": "d09f4946bce4"
     }
   },
-  "AUDIO_ASSEMBLY_FORMAT_UNSUPPORTED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/pipeline.rs:83 ; Format audio non pris en charge pour l'assemblage : {{input}}",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "d0e8dc861a9d"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "d0e8dc861a9d"
-    }
-  },
   "FILES_UNKNOWN_FFMPEG_ERROR": {
     "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/pipeline.rs:98 ; Erreur FFmpeg inconnue.",
     "en": {
@@ -11809,160 +11673,6 @@
     "it": {
       "status": "ai-reviewed",
       "sourceHash": "915fee04a791"
-    }
-  },
-  "FILES_AUDIO_PREPARATION_FAILED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/pipeline.rs:129 ; Préparation audio échouée :\n{{toolError}}",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "27cf6db3dff5"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "27cf6db3dff5"
-    }
-  },
-  "FILES_SILENCE_CREATION_FAILED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/pipeline.rs:160 ; Création du silence échouée :\n{{toolError}}",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "8b00ea4c7034"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "8b00ea4c7034"
-    }
-  },
-  "FILES_AUDIO_ASSEMBLY_FAILED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/pipeline.rs:200 ; Assemblage audio échoué :\n{{toolError}}",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "73a88383907e"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "73a88383907e"
-    }
-  },
-  "AUDIO_ASSEMBLY_INPUTS_REQUIRED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/pipeline.rs:215 ; Sélectionnez au moins deux audios à assembler.",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "f61cd919be4d"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "f61cd919be4d"
-    }
-  },
-  "AUDIO_SILENCE_DURATION_INVALID": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/pipeline.rs:218 ; La durée du silence doit être comprise entre 0 et 30 secondes.",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "e74d23a297bb"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "e74d23a297bb"
-    }
-  },
-  "AUDIO_ASSEMBLY_WORKSPACE_REQUIRED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/pipeline.rs:230 ; Aucun emplacement de travail : impossible de créer un fichier assemblé.",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "71780be5e24c"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "71780be5e24c"
-    }
-  },
-  "AUDIO_IMPORT_FOLDER_INACCESSIBLE": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/split.rs:59 ; Dossier fichiers-importes inaccessible : {{error}}",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "8f45e628a8fa"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "8f45e628a8fa"
-    }
-  },
-  "AUDIO_TEMP_FOLDER_CREATE_FAILED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/pipeline.rs:245 ; Impossible de créer le dossier temporaire audio : {{error}}",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "f9608df2af53"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "f9608df2af53"
-    }
-  },
-  "AUDIO_ASSEMBLY_LIST_PREPARE_FAILED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/pipeline.rs:268 ; Impossible de préparer la liste d'assemblage : {{error}}",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "f170b4eef01d"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "f170b4eef01d"
-    }
-  },
-  "AUDIO_SPLIT_WORKSPACE_REQUIRED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/split.rs:54 ; Aucun emplacement de travail : impossible de découper un audio.",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "9d6384cda08a"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "9d6384cda08a"
-    }
-  },
-  "FILES_INVALID_IN_POINT": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/split.rs:69 ; Le point d'entrée est invalide.",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "5a6576d8ec4b"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "5a6576d8ec4b"
-    }
-  },
-  "AUDIO_CLIPS_SELECTION_EMPTY": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/audio/split.rs:117 ; Ajoutez au moins un extrait à générer.",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "cbe53ca13d4f"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "cbe53ca13d4f"
-    }
-  },
-  "FILES_PATH_BYTES_READ_FAILED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/delete.rs:43 ; Impossible de lire {{dirName}} : {{error}}",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "c8d6b1b594af"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "c8d6b1b594af"
-    }
-  },
-  "FILES_DELETE_METADATA_READ_FAILED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/delete.rs:45 ; Erreur lecture {{dirName}} : {{error}}",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "13cc37e3efac"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "13cc37e3efac"
     }
   },
   "FILES_DELETION_IMPOSSIBLE": {
@@ -12216,50 +11926,6 @@
     "it": {
       "status": "ai-reviewed",
       "sourceHash": "a1abca38b432"
-    }
-  },
-  "FILES_DELETE_SAVED_PROJECT_REQUIRED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/paths.rs:62 ; Suppression disque reservee aux fichiers d'un projet sauvegarde.",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "8a684518f17c"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "8a684518f17c"
-    }
-  },
-  "FILES_PROJECT_DELETE_TARGET_MISSING": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/paths.rs:65 ; Fichier a supprimer introuvable ou inaccessible : {{error}}",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "0edfb1f2761d"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "0edfb1f2761d"
-    }
-  },
-  "FILES_MANAGED_FOLDER_CHECK_FAILED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/paths.rs:75 ; Impossible de verifier le dossier gere {{dirName}} : {{error}}",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "bbc837132028"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "bbc837132028"
-    }
-  },
-  "FILES_DELETE_MANAGED_PATH_REQUIRED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/paths.rs:85 ; Refus de supprimer un fichier hors dossiers geres par Story Studio ({{managedDirectories}}) : {{target}}",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "64f26d7b9a5a"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "64f26d7b9a5a"
     }
   },
   "FILES_EXTRACT_WORKSPACE_REQUIRED": {
@@ -12538,7 +12204,7 @@
     }
   },
   "AUDIO_RECORDING_NAME_LENGTH_LIMIT_one": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/recording.rs:25 ; Nom d'enregistrement trop long (maximum {{maxFilenameLength}} caracteres).",
+    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/recording.rs:25 ; Nom d'enregistrement trop long (maximum {{maxFilenameLength}} caractère).",
     "en": {
       "sourceHash": "6a00c97856da",
       "status": "ai-reviewed"
@@ -12549,14 +12215,14 @@
     }
   },
   "AUDIO_RECORDING_NAME_LENGTH_LIMIT_many": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/recording.rs:25 ; Nom d'enregistrement trop long (maximum {{maxFilenameLength}} caracteres).",
+    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/recording.rs:25 ; Nom d'enregistrement trop long (maximum {{maxFilenameLength}} caractères).",
     "it": {
       "sourceHash": "8daaac3c874d",
       "status": "ai-reviewed"
     }
   },
   "AUDIO_RECORDING_NAME_LENGTH_LIMIT_other": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/recording.rs:25 ; Nom d'enregistrement trop long (maximum {{maxFilenameLength}} caracteres).",
+    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/recording.rs:25 ; Nom d'enregistrement trop long (maximum {{maxFilenameLength}} caractères).",
     "en": {
       "sourceHash": "8daaac3c874d",
       "status": "ai-reviewed"
@@ -12567,7 +12233,7 @@
     }
   },
   "AUDIO_RECORDING_NAME_CHARS_INVALID": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/recording.rs:32 ; Nom d'enregistrement contient des caracteres interdits.",
+    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/recording.rs:32 ; Le nom d'enregistrement contient des caractères interdits.",
     "en": {
       "status": "ai-reviewed",
       "sourceHash": "e90519c37029"
@@ -12599,17 +12265,6 @@
       "sourceHash": "ea67b346df27"
     }
   },
-  "AUDIO_RECORDING_SIZE_LIMIT": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/recording.rs:55 ; Enregistrement trop volumineux (maximum {{maxRecordingMb}} Mo).",
-    "en": {
-      "status": "ai-reviewed",
-      "sourceHash": "9dfc3715107b"
-    },
-    "it": {
-      "status": "ai-reviewed",
-      "sourceHash": "9dfc3715107b"
-    }
-  },
   "AUDIO_RECORDING_WORKSPACE_REQUIRED": {
     "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/recording.rs:65 ; Aucun emplacement de travail : impossible d'enregistrer un audio.",
     "en": {
@@ -12622,7 +12277,7 @@
     }
   },
   "AUDIO_RECORDING_FOLDER_CREATE_FAILED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/recording.rs:68 ; Impossible de creer le dossier d'enregistrements : {{error}}",
+    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/recording.rs:68 ; Impossible de créer le dossier d'enregistrements : {{error}}",
     "en": {
       "status": "ai-reviewed",
       "sourceHash": "f29d3d77884a"
@@ -12644,14 +12299,212 @@
     }
   },
   "AUDIO_RECORDING_NAME_EXHAUSTED": {
-    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/recording.rs:103 ; Impossible de trouver un nom libre pour l'enregistrement : {{directory}}",
+    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/recording.rs:103 ; Impossible de trouver un nom libre pour l’enregistrement : {{directory}}",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "14d6c687cc9e"
+      "sourceHash": "ce3efd2925ec"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "14d6c687cc9e"
+      "sourceHash": "ce3efd2925ec"
+    }
+  },
+  "AUDIO_RECORDING_START_NO_SPACE": {
+    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/recording/journal.rs:98 ; Pas assez d’espace disque pour démarrer l’enregistrement. Libère de l’espace, puis réessaie.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "8b420e406bba"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "8b420e406bba"
+    }
+  },
+  "AUDIO_RECORDING_STOPPED_NO_SPACE": {
+    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/recording/journal.rs:105 ; L’enregistrement s’est arrêté : il n’y a plus assez d’espace disque. Ce qui a été enregistré jusque-là est conservé.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "3f662d7fa15e"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "3f662d7fa15e"
+    }
+  },
+  "AUDIO_RECORDING_FINISH_NO_SPACE": {
+    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/recording/journal.rs:112 ; Pas assez d’espace disque pour terminer l’enregistrement. Libère de l’espace, puis relance l’application : il sera terminé automatiquement.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "c95deb8f4390"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "c95deb8f4390"
+    }
+  },
+  "AUDIO_RECORDING_JOURNAL_FAILED": {
+    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/recording/journal.rs:451 ; Impossible d’écrire l’enregistrement en cours : {{error}}",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "223fdb4c0343"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "223fdb4c0343"
+    }
+  },
+  "AUDIO_RECORDING_JOURNAL_UNREADABLE": {
+    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/recording/journal.rs:119 ; Le fichier de sauvegarde d’un enregistrement est illisible. Il a été laissé tel quel.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "c3a0fd7a1beb"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "c3a0fd7a1beb"
+    }
+  },
+  "AUDIO_RECORDING_SAMPLE_RATE_INVALID": {
+    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/recording/journal.rs:426 ; La fréquence d’échantillonnage du micro n’est pas prise en charge.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "3a660c233320"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "3a660c233320"
+    }
+  },
+  "AUDIO_RECORDING_ENCODE_FAILED": {
+    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/recording/finalize.rs:231 ; Impossible de produire le fichier audio de l’enregistrement : {{error}}. L’enregistrement est conservé : relance l’application, il sera terminé automatiquement.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "7430c2ab07b0"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "7430c2ab07b0"
+    }
+  },
+  "AUDIO_RECORDING_VERIFY_FAILED": {
+    "context": "FILES > erreur ou journal utilisateur ; src-tauri/src/services/project_files/recording/journal.rs:125 ; Le fichier audio produit ne correspond pas à l’enregistrement. L’enregistrement est conservé : relance l’application, il sera terminé automatiquement.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "8898c1d33b86"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "8898c1d33b86"
+    }
+  },
+  "AUDIO_MICROPHONE_NOT_FOUND": {
+    "context": "AUDIO > erreur ou journal utilisateur ; src-tauri/src/services/microphone/failure.rs ; Aucun micro détecté. Branche un micro, puis réessaie.",
+    "en": {
+      "sourceHash": "856b7a34114f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "856b7a34114f",
+      "status": "ai-reviewed"
+    }
+  },
+  "AUDIO_MICROPHONE_PERMISSION_DENIED": {
+    "context": "AUDIO > erreur ou journal utilisateur ; src-tauri/src/services/microphone/failure.rs ; Impossible d’accéder au micro : le système en refuse l’accès. Autorise Story Studio à utiliser le micro dans les réglages de confidentialité du système, puis réessaie.",
+    "en": {
+      "sourceHash": "0653a1a8f19f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0653a1a8f19f",
+      "status": "ai-reviewed"
+    }
+  },
+  "AUDIO_MICROPHONE_BUSY": {
+    "context": "AUDIO > erreur ou journal utilisateur ; src-tauri/src/services/microphone/failure.rs ; Le micro est utilisé par une autre application. Ferme-la, puis réessaie.",
+    "en": {
+      "sourceHash": "e663bb006e71",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e663bb006e71",
+      "status": "ai-reviewed"
+    }
+  },
+  "AUDIO_MICROPHONE_DISCONNECTED": {
+    "context": "AUDIO > erreur ou journal utilisateur ; src-tauri/src/services/microphone/failure.rs ; Le micro n’est plus disponible (débranché ?) : l’enregistrement s’est arrêté. Ce qui a été enregistré est conservé.",
+    "en": {
+      "sourceHash": "0d1953d987f2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0d1953d987f2",
+      "status": "ai-reviewed"
+    }
+  },
+  "AUDIO_MICROPHONE_BUFFER_OVERFLOW": {
+    "context": "AUDIO > erreur ou journal utilisateur ; src-tauri/src/services/microphone/failure.rs ; L’ordinateur n’a pas pu suivre : l’enregistrement s’est arrêté. Ce qui a été enregistré est conservé.",
+    "en": {
+      "sourceHash": "44ada7f75f53",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "44ada7f75f53",
+      "status": "ai-reviewed"
+    }
+  },
+  "AUDIO_MICROPHONE_SIGNAL_LOST": {
+    "context": "AUDIO > erreur ou journal utilisateur ; src-tauri/src/services/microphone/failure.rs ; Plus aucun son n’arrive du micro (ordinateur mis en veille ou micro qui ne répond plus) : l’enregistrement s’est arrêté. Ce qui a été enregistré est conservé.",
+    "en": {
+      "sourceHash": "882d1335d724",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "882d1335d724",
+      "status": "ai-reviewed"
+    }
+  },
+  "AUDIO_MICROPHONE_STREAM_FAILED": {
+    "context": "AUDIO > erreur ou journal utilisateur ; src-tauri/src/services/microphone/failure.rs ; Le micro a cessé de fonctionner ({{error}}). L'enregistrement s'est arrêté ; Le micro a cessé de fonctionner ({{error}}). L’enregistrement s’est arrêté ; ce qui a été enregistré est conservé.",
+    "en": {
+      "sourceHash": "b4700ce7132f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b4700ce7132f",
+      "status": "ai-reviewed"
+    }
+  },
+  "AUDIO_MICROPHONE_OPEN_FAILED": {
+    "context": "AUDIO > erreur ou journal utilisateur ; src-tauri/src/services/microphone/failure.rs ; Impossible d’ouvrir le micro : {{error}}",
+    "en": {
+      "sourceHash": "b2f51e606610",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b2f51e606610",
+      "status": "ai-reviewed"
+    }
+  },
+  "AUDIO_MICROPHONE_NOT_RECORDING": {
+    "context": "AUDIO > erreur ou journal utilisateur ; src-tauri/src/services/microphone/failure.rs ; Aucun enregistrement n’est en cours.",
+    "en": {
+      "sourceHash": "5cd94db06959",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5cd94db06959",
+      "status": "ai-reviewed"
+    }
+  },
+  "AUDIO_RECORDING_TAKE_MISSING": {
+    "context": "AUDIO > erreur ou journal utilisateur ; src-tauri/src/services/microphone/failure.rs ; L’enregistrement n’existe plus : recommence.",
+    "en": {
+      "sourceHash": "e2629f34ffb4",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e2629f34ffb4",
+      "status": "ai-reviewed"
     }
   },
   "XTTS_HTTP_CLIENT_CREATE_FAILED": {
@@ -17944,13 +17797,13 @@
     }
   },
   "STORYTELLER_CIPHER_METADATA_REFUSED": {
-    "context": "Refus du transport AES V3 : métadonnées absentes, invalides ou différentes de v6/v7 ; aucun repli.",
+    "context": "Refus STORYTELLER_CIPHER_METADATA_REFUSED : métadonnées invalides ou non prises en charge pour les transports Lunii V1, V2 et V3 ; aucun repli.",
     "en": {
-      "sourceHash": "bd054080f8c5",
+      "sourceHash": "9debddf062c6",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "bd054080f8c5",
+      "sourceHash": "9debddf062c6",
       "status": "ai-reviewed"
     }
   },
@@ -18394,6 +18247,17 @@
       "status": "ai-reviewed"
     }
   },
+  "STORYTELLER_PROJECT_CHANGED": {
+    "context": "Refus au traitement d’un envoi du projet ouvert vers la Lunii : le fichier enregistré a changé depuis le clic.",
+    "en": {
+      "sourceHash": "4486063f41a0",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4486063f41a0",
+      "status": "ai-reviewed"
+    }
+  },
   "STORYTELLER_PROJECT_IDENTITY_SAVE_FAILED": {
     "context": "Refus avant envoi du projet du catalogue vers la Lunii.",
     "en": {
@@ -18446,6 +18310,215 @@
     },
     "it": {
       "sourceHash": "15d5492cd3f5",
+      "status": "ai-reviewed"
+    }
+  },
+  "CHECKER_VOLUME_ALREADY_AT_BEST": {
+    "context": "Vérificateur audio : volume hors fenêtre dont aucune correction ne rapprocherait le son d'au moins 0,5 LU ; annonce sans correction automatique (la correction « au mieux » du passage 0 garde CHECKER_VOLUME_BEST_EFFORT).",
+    "en": {
+      "sourceHash": "4261fb166094",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4261fb166094",
+      "status": "ai-reviewed"
+    }
+  },
+  "FILES_MEDIA_RENAME_INVALID": {
+    "context": "Médiathèque : renommage disque hors historique.",
+    "en": {
+      "sourceHash": "f2ef94f5154e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f2ef94f5154e",
+      "status": "ai-reviewed"
+    }
+  },
+  "FILES_MEDIA_RENAME_COMPANION_USED": {
+    "context": "Médiathèque : refus avant toute écriture si une sauvegarde sœur ou historique à déplacer est référencée par un champ, la médiathèque ou une source de montage.",
+    "en": {
+      "sourceHash": "90842b4f677c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "90842b4f677c",
+      "status": "ai-reviewed"
+    }
+  },
+  "FILES_MEDIA_RENAME_COLLISION": {
+    "context": "Médiathèque : renommage disque hors historique.",
+    "en": {
+      "sourceHash": "bf0b8d4025b6",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "bf0b8d4025b6",
+      "status": "ai-reviewed"
+    }
+  },
+  "FILES_MEDIA_RENAME_FAILED": {
+    "context": "Médiathèque : renommage disque hors historique.",
+    "en": {
+      "sourceHash": "0c3ebcb259bb",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0c3ebcb259bb",
+      "status": "ai-reviewed"
+    }
+  },
+  "FILES_MEDIA_RENAME_TOO_LONG": {
+    "context": "Médiathèque : renommage disque hors historique.",
+    "en": {
+      "sourceHash": "2b93d61e88ec",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2b93d61e88ec",
+      "status": "ai-reviewed"
+    }
+  },
+  "AUDIO_MONO_VANISHES": {
+    "context": "Avis non bloquant de compatibilité mono, rapport de génération des deux éditeurs, détail de la ligne de format du vérificateur et bilan d'envoi vers la Lunii ; les deux canaux du son s'annulent une fois rabattus en mono (la Lunii joue en mono) ; {{label}} est le nom lisible de l'emplacement, à ne pas traduire.",
+    "en": {
+      "sourceHash": "ce844e565dc8",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ce844e565dc8",
+      "status": "ai-reviewed"
+    }
+  },
+  "AUDIO_MONO_DROPOUTS": {
+    "context": "Avis non bloquant de compatibilité mono, rapport de génération des deux éditeurs, détail de la ligne de format du vérificateur et bilan d'envoi vers la Lunii ; des passages du son s'annulent en mono ; {{label}} est le nom lisible de l'emplacement, à ne pas traduire.",
+    "en": {
+      "sourceHash": "9251c51357bd",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9251c51357bd",
+      "status": "ai-reviewed"
+    }
+  },
+  "AUDIO_MONO_CANCELLATION": {
+    "context": "Avertissement non bloquant de compatibilité mono, rapport de génération des deux éditeurs, détail de la ligne de format du vérificateur et bilan d'envoi vers la Lunii ; le son perd nettement du volume en mono ; {{label}} est le nom lisible de l'emplacement, à ne pas traduire.",
+    "en": {
+      "sourceHash": "5371860741ed",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5371860741ed",
+      "status": "ai-reviewed"
+    }
+  },
+  "AUDIO_MONO_FOLDED": {
+    "context": "Compatibilité mono ; repli automatique (G−D)/2 appliqué. {{label}} est le nom de l’emplacement.",
+    "en": {
+      "sourceHash": "5e2b5939a7f3",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5e2b5939a7f3",
+      "status": "ai-reviewed"
+    }
+  },
+  "CHECKER_MONO_FOLD_DESCRIPTION": {
+    "context": "Compatibilité mono ; correction sûre par repli (G−D)/2 proposée par le vérificateur.",
+    "en": {
+      "sourceHash": "01ecb54ce187",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "01ecb54ce187",
+      "status": "ai-reviewed"
+    }
+  },
+  "CHECKER_MONO_FOLD_PROPOSED": {
+    "context": "Vérificateur de packs > détail de la ligne canaux, avant correction ; CHECKER_MONO_FOLD_PROPOSED : les canaux s’annulent en mono, correction sûre par repli (G−D)/2 proposée au futur ; {{label}} est le nom lisible de l’emplacement, à ne pas traduire ; clé rust:CHECKER_MONO_FOLD_PROPOSED.",
+    "en": {
+      "sourceHash": "d12a91f2ad4b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d12a91f2ad4b",
+      "status": "ai-reviewed"
+    }
+  },
+  "STORYTELLER_V2_IMAGE_REQUIRED": {
+    "context": "Refus STORYTELLER_V2_IMAGE_REQUIRED : le transport V2 exige au moins une image pour construire bt avec ri.",
+    "en": {
+      "sourceHash": "76ba265321f5",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "76ba265321f5",
+      "status": "ai-reviewed"
+    }
+  },
+  "STORYTELLER_REPLACEMENT_PENDING": {
+    "context": "Refus du pilote Lunii pendant un remplacement explicite.",
+    "en": {
+      "sourceHash": "87de3ddc6221",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "87de3ddc6221",
+      "status": "ai-reviewed"
+    }
+  },
+  "STORYTELLER_BARRIER_UNAVAILABLE": {
+    "context": "Refus du pilote Lunii pendant un remplacement explicite.",
+    "en": {
+      "sourceHash": "bce8ac898cca",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "bce8ac898cca",
+      "status": "ai-reviewed"
+    }
+  },
+  "STORYTELLER_REPLACEMENT_RESTORED": {
+    "context": "Résultat du remplacement explicite sur Lunii.",
+    "en": {
+      "sourceHash": "5884f821764c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5884f821764c",
+      "status": "ai-reviewed"
+    }
+  },
+  "STORYTELLER_REPLACEMENT_CARD_REFUSED": {
+    "context": "Résultat du remplacement explicite sur Lunii.",
+    "en": {
+      "sourceHash": "77a40884d087",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "77a40884d087",
+      "status": "ai-reviewed"
+    }
+  },
+  "STORYTELLER_BARRIER_INTERRUPTED": {
+    "context": "Mise à jour sur la Lunii : bouton, confirmation commune, reprise et bilan.",
+    "en": {
+      "sourceHash": "2d190ad922da",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2d190ad922da",
+      "status": "ai-reviewed"
+    }
+  },
+  "STORYTELLER_RELEASE_UNAVAILABLE": {
+    "context": "Refus de la libération explicite des copies conservées sur une Lunii : barrière indisponible.",
+    "en": {
+      "sourceHash": "b398eea94fe3",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b398eea94fe3",
       "status": "ai-reviewed"
     }
   }

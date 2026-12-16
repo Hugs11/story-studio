@@ -11,12 +11,18 @@
 //! comme **donnée** dans `detail`, pour que l'auteur voie ce que l'outil a dit ;
 //! elle n'entre dans aucune décision.
 
+#[cfg(test)]
 use std::io::Read;
+#[cfg(test)]
 use std::path::Path;
+#[cfg(test)]
 use std::process::{Command, ExitStatus, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+#[cfg(test)]
+use std::time::Instant;
 
-use crate::support::ffmpeg::apply_no_window;
+#[cfg(test)]
+use crate::support::ffmpeg::{apply_no_window, audio_stream_specifier};
 
 use super::MediaCause;
 
@@ -26,12 +32,15 @@ use super::MediaCause;
 /// qui ne rend jamais la main devienne un refus lisible plutôt qu'un blocage.
 pub(crate) const DEFAULT_TOOL_DEADLINE: Duration = Duration::from_secs(600);
 
+#[cfg(test)]
 /// Pas d'attente entre deux constats de fin de processus.
 const POLL_INTERVAL: Duration = Duration::from_millis(20);
 
+#[cfg(test)]
 /// Queue de `stderr` reprise dans le `detail` d'un refus.
 const STDERR_TAIL_BYTES: usize = 2048;
 
+#[cfg(test)]
 /// Plafond des diagnostics. Les mesures ont besoin du flux complet.
 const STDERR_MAX_BYTES: usize = 8 * 1024 * 1024;
 
@@ -56,6 +65,7 @@ pub(crate) enum InvocationOutcome {
     Succeeded,
 }
 
+#[cfg(test)]
 /// Ce qu'une invocation laisse : son issue, ce que l'outil a dit, ce qu'il a
 /// produit.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,6 +80,7 @@ pub(crate) struct ToolRun {
     pub(crate) produced_bytes: u64,
 }
 
+#[cfg(test)]
 impl ToolRun {
     pub(crate) fn produced_data(&self) -> bool {
         self.produced_bytes > 0
@@ -123,12 +134,14 @@ pub(crate) fn classify(
     }
 }
 
+#[cfg(test)]
 /// Décode entièrement un média audio pour constater deux faits séparés : le
 /// décodage s'est-il **achevé avec succès**, et a-t-il **produit des données**.
 ///
 /// Le flux décodé est compté puis jeté : rien n'est conservé en mémoire, et
 /// aucune de ces deux constatations n'est un texte à interpréter.
 pub(crate) fn decode_probe(ffmpeg: &Path, input: &Path, deadline: Duration) -> ToolRun {
+    let stream = audio_stream_specifier(None);
     let args = [
         "-hide_banner",
         "-nostats",
@@ -137,7 +150,7 @@ pub(crate) fn decode_probe(ffmpeg: &Path, input: &Path, deadline: Duration) -> T
         "-i",
         &input.to_string_lossy(),
         "-map",
-        "0:a:0",
+        &stream,
         "-f",
         "s16le",
         "-",
@@ -146,6 +159,34 @@ pub(crate) fn decode_probe(ffmpeg: &Path, input: &Path, deadline: Duration) -> T
     run_tool(ffmpeg, &args, deadline, StdoutHandling::Count)
 }
 
+#[cfg(test)]
+/// Décodage de contrôle d'un MP3 candidat à la copie à l'identique : `true` seulement si FFmpeg
+/// décode **toutes** les trames sans la moindre erreur. `-xerror` fait sortir l'outil en échec
+/// à la première erreur de décodage (sans lui, une trame aux données corrompues est signalée
+/// sur `stderr` mais l'outil sort avec le code 0). Seul le statut de sortie est consulté.
+/// Lancement impossible, délai dépassé, échec ou flux vide : `false`, et le fichier est encodé.
+pub(crate) fn decode_is_clean(ffmpeg: &Path, input: &Path, deadline: Duration) -> bool {
+    let stream = audio_stream_specifier(None);
+    let args = [
+        "-hide_banner",
+        "-nostats",
+        "-v",
+        "error",
+        "-xerror",
+        "-i",
+        &input.to_string_lossy(),
+        "-map",
+        &stream,
+        "-f",
+        "s16le",
+        "-",
+    ]
+    .map(str::to_string);
+    let run = run_tool(ffmpeg, &args, deadline, StdoutHandling::Count);
+    run.outcome == InvocationOutcome::Succeeded && run.produced_data()
+}
+
+#[cfg(test)]
 /// Ce que l'invocation fait de la sortie standard de l'outil.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum StdoutHandling {
@@ -155,6 +196,7 @@ pub(crate) enum StdoutHandling {
     Discard,
 }
 
+#[cfg(test)]
 /// Lance l'outil, draine ses deux flux, et attend sa fin sous délai.
 ///
 /// Les deux flux sont drainés par des fils dédiés : sans cela un tube plein
@@ -175,12 +217,14 @@ pub(crate) fn run_tool(
     )
 }
 
+#[cfg(test)]
 /// Les analyseurs RMS et EBU ont besoin de la vraie fin du flux, quelle que
 /// soit la durée du son. Même collecte que les menus, sans plafond silencieux.
 pub(crate) fn run_measurement(tool: &Path, args: &[String], deadline: Duration) -> ToolRun {
     run_tool_with_stderr_limit(tool, args, deadline, StdoutHandling::Discard, None)
 }
 
+#[cfg(test)]
 fn run_tool_with_stderr_limit(
     tool: &Path,
     args: &[String],
@@ -260,6 +304,7 @@ fn run_tool_with_stderr_limit(
     })
 }
 
+#[cfg(test)]
 fn drain_counting(stream: &mut impl Read) -> u64 {
     let mut scratch = [0_u8; 64 * 1024];
     let mut total = 0_u64;
@@ -272,6 +317,7 @@ fn drain_counting(stream: &mut impl Read) -> u64 {
     total
 }
 
+#[cfg(test)]
 fn drain_capped(stream: &mut impl Read, limit: Option<usize>) -> String {
     let mut collected = Vec::new();
     let mut scratch = [0_u8; 8 * 1024];
@@ -294,13 +340,13 @@ fn drain_capped(stream: &mut impl Read, limit: Option<usize>) -> String {
 /// imposée par le système, pas par un symptôme : sur Windows un processus tué
 /// retombe dans `Failed`, et seul le dépassement de délai — que nous mesurons
 /// nous-mêmes, sur les trois plateformes — produit `tool-interrupted`.
-#[cfg(unix)]
+#[cfg(all(test, unix))]
 fn was_terminated_by_signal(status: &ExitStatus) -> bool {
     use std::os::unix::process::ExitStatusExt;
     status.signal().is_some()
 }
 
-#[cfg(not(unix))]
+#[cfg(all(test, not(unix)))]
 fn was_terminated_by_signal(_status: &ExitStatus) -> bool {
     false
 }

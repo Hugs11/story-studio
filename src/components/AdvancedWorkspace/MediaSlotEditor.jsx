@@ -16,6 +16,7 @@ import { useState } from 'react';
 import { AudioField } from '../editors/AudioField.jsx';
 import { ImageField } from '../editors/ImageField.jsx';
 import { TextImagePromptModal } from '../TextImageGenerator/TextImagePromptModal.jsx';
+import { assignSlotMedia } from './mediaSlotAssign.js';
 import { advancedGestures, presence } from '../../store/projectModel/advancedGestures.js';
 
 export function MediaSlotEditor({
@@ -29,10 +30,8 @@ export function MediaSlotEditor({
   const [textImageOpen, setTextImageOpen] = useState(false);
   const stageName = stage.name?.presence === 'value' ? stage.name.value : '';
 
-  const assign = async (path) => {
-    if (!path || disabled || !onAssignMedia) return;
-    await onAssignMedia(stage.uuid, field, path);
-  };
+  // Le statut du geste est rendu tel quel : l'atelier audio s'en sert pour savoir si le champ a été affecté.
+  const assign = (path) => assignSlotMedia({ path, disabled, onAssignMedia, stageUuid: stage.uuid, field });
 
   const clear = () => {
     if (disabled) return;

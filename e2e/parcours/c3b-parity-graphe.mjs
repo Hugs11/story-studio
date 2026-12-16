@@ -4,8 +4,8 @@
 //   trace A = simulation du projet en cours (DocumentSimulationPanel, bouton
 //   « Lancer le simulateur » de la barre du canvas — même catalogue que
 //   l'Éditeur par menus, `data-media-tool="simulator"`) ;
-//   trace B = « Relire cette archive » (bouton du compte rendu d'export,
-//   ExportReport → ZipReviewPanel), sur l'archive que la même session vient de
+//   trace B = « Simuler le pack généré » (carte de la file de rendu,
+//   AdvancedJobReport → ZipReviewPanel), sur l'archive que la même session vient de
 //   produire.
 //
 // Contrairement à l'Éditeur par menus, il n'y a pas de nœud d'arbre à déposer :
@@ -22,14 +22,13 @@ import { config } from '../lib/config.mjs';
 import { launchApp } from '../lib/launch.mjs';
 import { createRun } from '../lib/run-context.mjs';
 import { generatePack, goHome, importPack, returnHome } from '../lib/actions.mjs';
-import { smallestArchives } from '../lib/corpus.mjs';
+import { archivesForRole } from '../lib/corpus.mjs';
 import { readStoryJson } from '../lib/oracles.mjs';
 import {
   DEFAULT_SCRIPT, runTrace, compareTraces, launchSimulatorFromToolbar,
-  closeSimulator, waitForSimulator,
+  closeSimulator, waitForSimulator, generatedArchiveReviewButton,
 } from '../lib/simulator.mjs';
 
-const EDITABLE_DIR = '01 - Editable';
 // Distincts des 2 plus petits, déjà utilisés par `c3b-parity-menus` : on
 // prend les 2 suivants par taille pour ne pas rejouer exactement les mêmes
 // archives dans les deux chaînes.
@@ -53,7 +52,7 @@ export async function run() {
   const workspaceDir = ctx.dir('workspace');
   const dataDir = reportDataDir();
 
-  const pool = smallestArchives(EDITABLE_DIR, SKIP + GRAPHE_COUNT);
+  const pool = archivesForRole('editable', { count: SKIP + GRAPHE_COUNT });
   const sample = pool.slice(SKIP);
 
   const app = await launchApp({ runDir: ctx.runDir, fresh: true, workspaceDir });
@@ -96,13 +95,12 @@ export async function run() {
       const { storyJson } = await readStoryJson(app.page, gen.zip);
       rec.producedStageCount = Array.isArray(storyJson?.stageNodes) ? storyJson.stageNodes.length : null;
 
-      // « Relire cette archive » — bouton du compte rendu d'export
-      // (ExportReport), affiché juste après une génération réussie.
-      const reviewBtn = app.page.getByRole('button', { name: /Relire cette archive/ }).first();
-      const reviewAppeared = await reviewBtn.waitFor({ timeout: 15_000 }).then(() => true, () => false);
+      // Même archive produite, depuis le rapport de CE travail dans la file de rendu.
+      const reviewBtn = await generatedArchiveReviewButton(app.page, outDir).catch(() => null);
+      const reviewAppeared = !!reviewBtn;
       rec.reviewButtonAvailable = reviewAppeared;
       if (!reviewAppeared) {
-        ctx.check(`${label} : « Relire cette archive » disponible après export`, false, rec);
+        ctx.check(`${label} : simulation de l’archive produite disponible après export`, false, rec);
         results.push(rec);
         await returnHome(app.page).catch(() => {});
         continue;

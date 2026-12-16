@@ -20,9 +20,8 @@ export const MENU_DEPTH_LIMIT_REACHED_REF = { key: 'tree:depth.limit.reached', p
 export const MENU_CYCLE_PASTE_TITLE_REF = { key: 'tree:depth.paste.title' };
 export const MENU_CYCLE_PASTE_MESSAGE_REF = { key: 'tree:depth.paste.message' };
 
-// Adaptateur de présentation partagé par l’hôte et le test du vrai dialogue.
-// Une demande conserve ses références, même après clearMutationError.
-export function getMenuMutationDialog(rejection) {
+// Préserve les références traduisibles pour le rendu de la notification.
+export function getMenuMutationMessage(rejection) {
   return {
     title: rejection.titleRef ?? rejection.title ?? MENU_DEPTH_LIMIT_TITLE_REF,
     message: rejection.messageRef ?? rejection.message,

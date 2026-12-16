@@ -216,6 +216,7 @@ fn run_pack(entry: &PlanEntry, zip: &str, work: &Path, out: &Path) -> Value {
         cover,
         &|_| {},
         &|| false,
+        &crate::native_pack::assets::sound_facts::test_context(),
     ) {
         Ok(result) => json!({"zip": result.zip_path}),
         Err(error) => json!({"error": format!("{error:?}")}),

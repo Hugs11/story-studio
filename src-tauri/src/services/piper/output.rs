@@ -1,7 +1,7 @@
 //! Résolution sécurisée des noms et dossiers de sortie pour Piper. Même
 //! discipline que `services/xtts/output.rs` : on borne strictement la sortie à
 //! `voix-generees/` et on rejette tout segment de chemin dans le hint
-//! utilisateur. Piper produit un MP3 final (WAV intermédiaire converti).
+//! utilisateur. Piper produit un FLAC final (WAV intermédiaire converti).
 
 use super::PiperGenerateRequest;
 use crate::services::project_files::media_output_dir;
@@ -99,7 +99,7 @@ fn reject_unsafe_hint(raw_hint: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Nom de fichier MP3 final, dérivé du hint utilisateur + timestamp. `ext` permet
+/// Nom de fichier final, dérivé du hint utilisateur + timestamp. `ext` permet
 /// d'obtenir le nom du WAV intermédiaire avec la même base.
 pub(super) fn output_filename(filename_hint: Option<&str>, ext: &str) -> Result<String, String> {
     if let Some(raw_hint) = filename_hint

@@ -364,5 +364,6 @@
   "train.exit.stage": "Torna al capolinea.",
   "train.exit.farewell": "Il treno torna piano piano al capolinea. Grazie per il viaggio! Premi OK per tornare alle stazioni.",
   "train.exit.action": "Torna al capolinea dopo il viaggio",
-  "train.wheel.choose": "Scegli tra le dieci stazioni o torna al capolinea"
+  "train.wheel.choose": "Scegli tra le dieci stazioni o torna al capolinea",
+  "error.paste.identifiers": "L’incollaggio non ha restituito gli identificativi dei nodi creati."
 }

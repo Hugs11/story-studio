@@ -8,7 +8,7 @@ import { preferences, closePreferences, openCatalogue, addSource, settledScans, 
 import { until, json, hash, mediaFile, filesUnder, importGraphAudio } from '../lib/c10-helpers.mjs';
 import { answerNext } from '../lib/dialogs.mjs';
 import { synthImage, synthTone, probeAudio } from '../lib/fixtures.mjs';
-import { newProject, generatePack, returnHome, openPackMetadata } from '../lib/actions.mjs';
+import { newProject, generatePack, returnHome, openPackMetadata, waitValidationSettled } from '../lib/actions.mjs';
 import { selectGraphNode, repairGraphEndings } from '../lib/c4-helpers.mjs';
 import { ffmpeg, extractArchive } from '../lib/audio-oracles.mjs';
 import { dropOnTree, editorCard, pickAudioField, pickImageField, setPackTitle } from '../lib/c2-helpers.mjs';
@@ -333,14 +333,35 @@ async function longAudio(ctx, app) {
   await importGraphAudio(page, page.locator('.advanced-media-field--audio [data-drop-kind="audio"]'), audio);
   assert(await pickImageField(page, page.locator('.advanced-media-field--image'), synthImage(ctx.dir('medias'), 'entree.png')));
   assert(await setPackTitle(page, 'Audio long synthétique'));
-  // Les fins sont réparées comme l'utilisateur ; un éventuel diagnostic restant
-  // est journalisé, et c'est le refus ou non de la génération qui tranche.
+  // Sur l'entrée seule, « En faire une fin » peut laisser Accueil boucler sur lui-même.
   const endings = await repairGraphEndings(page);
-  ctx.check('#32 diagnostics de fin réparés (restant journalisé)', true, endings);
+  ctx.check('#32 diagnostics de fin réparés', true, endings);
   if (endings.remaining) {
-    await page.locator('[data-toolbar-id="toggleValidation"]').first().click();
-    await page.waitForTimeout(800);
-    await ctx.shot(page, '32-diagnostic-restant');
+    const panel = page.locator('[aria-label="Éléments à corriger"]');
+    const pill = page.locator('[data-toolbar-id="toggleValidation"]').first();
+    const openDiagnostics = async () => {
+      await pill.hover();
+      const opened = await panel.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true, () => false);
+      if (!opened) await pill.click();
+      await panel.waitFor({ state: 'visible', timeout: 15_000 });
+      await panel.hover();
+    };
+    await openDiagnostics();
+    const issue = panel.locator('details.validation-pill-details').filter({
+      hasText: /Le bouton Accueil ramène cet Écran sur lui-même/,
+    }).first();
+    if (await issue.count()) {
+      if (await issue.getAttribute('open') === null) await issue.locator('summary.validation-pill-item').click();
+      await issue.getByRole('button', { name: 'Désactiver le bouton Accueil sur l’Écran d’entrée', exact: true }).click();
+    }
+    const validation = await waitValidationSettled(page);
+    if (!validation.settled || validation.count !== 0) {
+      await openDiagnostics();
+      const diagnostics = await panel.locator('.validation-pill-item-label').allInnerTexts();
+      await ctx.shot(page, '32-diagnostic-restant');
+      assert.fail(`#32 éléments à corriger après réparation Accueil (${JSON.stringify(validation)}) : ${diagnostics.join(' ; ')}`);
+    }
+    ctx.check('#32 aucun diagnostic restant après réparation Accueil', true, validation);
     await page.keyboard.press('Escape');
   }
   const sheet = await openPackMetadata(page);

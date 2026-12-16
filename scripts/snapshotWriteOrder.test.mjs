@@ -18,6 +18,7 @@ import { createDiskHarness } from './tauriDiskHarness.mjs';
 
 const { useProjectStore } = await import('../src/store/projectStore.js');
 const { useWorkSession } = await import('../src/hooks/useWorkSession.js');
+const { useSaveProgress } = await import('../src/hooks/useSaveProgress.js');
 const { useAutosave } = await import('../src/hooks/useAutosave.js');
 const { createWorkSnapshot } = await import('../src/store/projectHelpers.js');
 const { normalizeProjectData } = await import('../src/store/projectModel.js');
@@ -73,8 +74,12 @@ test('une tick périodique ancienne ne remplace pas l’instantané immédiat pl
       mediaLibraryCountRef: ref(0),
       importedPackPendingMetaRef: ref(false),
     };
+    const saveWriteReporterRef = ref(null);
+    const saves = runner(() => useSaveProgress({ ...refs, store, setSaveToast: noop }));
+    saveWriteReporterRef.current = saves.render();
     const props = {
       ...refs,
+      saveWriteReporterRef,
       sdStore: { clearDone: noop },
       xttsStore: { clearDone: noop },
       showErrorDialog: noop,
@@ -116,10 +121,11 @@ test('une tick périodique ancienne ne remplace pas l’instantané immédiat pl
       workEpochRef: store.workEpochRef,
       isSavingRef: ref(false),
       mediaTagsRef: ref({}),
+      readAudioRecipes: store.readAudioRecipes,
       mediaLibraryPathsRef: ref([]),
       mediaLibraryCountRef: refs.mediaLibraryCountRef,
       setAutoSavedPath: noop,
-      setSaveToast: noop,
+      saveWriteReporterRef,
       saveHandlerRef: ref(noop),
     }));
     autosave.render();
@@ -161,6 +167,26 @@ test('une tick périodique ancienne ne remplace pas l’instantané immédiat pl
       createWorkSnapshot(store.project, [], {}),
       'l’état de référence désigne le travail le plus récent',
     );
+    harness.injectFailure({ cmd: 'plugin:fs|write_text_file', match: '.session-recovery.mbah' });
+    store.updateProjectName('Échec de la reprise immédiate');
+    store = storeRunner.render();
+    session = sessions.render();
+    sessions.flush();
+    await session.ephemeralSnapshotSeedStateRef.current.writeChain;
+    const failure = saves.render();
+    assert.match(failure.saveFailure.path, /\.session-recovery\.mbah$/);
+    assert.deepEqual(failure.saveFailureAnnouncement, failure.saveFailure);
+    assert.equal(await readName(snapshotPath), 'Après', 'l’ancien fichier est encore lisible');
+    assert.equal(store.savePath, null);
+
+    store.updateProjectName('Reprise suivante');
+    store = storeRunner.render();
+    sessions.render();
+    sessions.flush();
+    await session.ephemeralSnapshotSeedStateRef.current.writeChain;
+    assert.equal(await readName(snapshotPath), 'Reprise suivante');
+    assert.equal(saves.render().saveFailure, null);
+    saves.unmount();
     autosave.unmount();
     sessions.unmount();
   } finally {

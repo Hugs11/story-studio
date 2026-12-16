@@ -2,13 +2,11 @@ import { getIntlLocale } from '../../i18n/language.js';
 import { translateMedia } from '../../i18n/mediaPresentation.js';
 import { fmtSize, fmtHz } from '../../hooks/useMediaMetadata';
 import { stripWindowsLongPathPrefix } from '../../utils/fileUtils';
+import { audioDurationLabel, formatDuration } from './durationLabel.js';
 
 export const cleanPath = stripWindowsLongPathPrefix;
 
-export function formatDuration(secs) {
-  const s = Math.round(secs);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
+export { audioDurationLabel, formatDuration };
 
 export function formatDate(ts) {
   if (!ts) return '—';

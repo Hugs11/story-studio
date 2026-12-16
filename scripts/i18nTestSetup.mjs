@@ -28,6 +28,9 @@ import itTree from "../src/locales/it/tree.json" with { type: 'json' };
 import frCatalogue from '../src/locales/fr/catalogue.json' with { type: 'json' };
 import enCatalogue from '../src/locales/en/catalogue.json' with { type: 'json' };
 import itCatalogue from '../src/locales/it/catalogue.json' with { type: 'json' };
+import frWorkshop from '../src/locales/fr/workshop.json' with { type: 'json' };
+import enWorkshop from '../src/locales/en/workshop.json' with { type: 'json' };
+import itWorkshop from '../src/locales/it/workshop.json' with { type: 'json' };
 import itHome from '../src/locales/it/home.json' with { type: 'json' };
 import enHome from '../src/locales/en/home.json' with { type: 'json' };
 import frHome from '../src/locales/fr/home.json' with { type: 'json' };
@@ -51,9 +54,9 @@ export function createTestI18n() {
     lng: 'fr', fallbackLng: 'fr', defaultNS: 'common', initAsync: false,
     returnNull: false, keySeparator: false, interpolation: { escapeValue: false },
     resources: {
-      fr: { examples: frExamples, help: frHelp, checker: frChecker, production: frProduction, ai: frAi, media: frMedia, import: frImport, native: frNative, common: frCommon, settings: frSettings, rust: frRust, graph: frGraph, home: frHome, tree: frTree, catalogue: frCatalogue },
-      en: { examples: enExamples, help: enHelp, checker: enChecker, production: enProduction, ai: enAi, media: enMedia, import: enImport, native: enNative, common: enCommon, settings: enSettings, rust: enRust, graph: enGraph, home: enHome, tree: enTree, catalogue: enCatalogue },
-      it: { examples: itExamples, help: itHelp, checker: itChecker, production: itProduction, ai: itAi, media: itMedia, import: itImport, native: itNative, common: itCommon, settings: itSettings, rust: itRust, graph: itGraph, home: itHome, tree: itTree, catalogue: itCatalogue },
+      fr: { examples: frExamples, help: frHelp, checker: frChecker, production: frProduction, ai: frAi, media: frMedia, import: frImport, native: frNative, common: frCommon, settings: frSettings, rust: frRust, graph: frGraph, home: frHome, tree: frTree, catalogue: frCatalogue, workshop: frWorkshop },
+      en: { examples: enExamples, help: enHelp, checker: enChecker, production: enProduction, ai: enAi, media: enMedia, import: enImport, native: enNative, common: enCommon, settings: enSettings, rust: enRust, graph: enGraph, home: enHome, tree: enTree, catalogue: enCatalogue, workshop: enWorkshop },
+      it: { examples: itExamples, help: itHelp, checker: itChecker, production: itProduction, ai: itAi, media: itMedia, import: itImport, native: itNative, common: itCommon, settings: itSettings, rust: itRust, graph: itGraph, home: itHome, tree: itTree, catalogue: itCatalogue, workshop: itWorkshop },
     },
   });
   return instance;

@@ -7,7 +7,7 @@ const MAX_REBASE = 20;
 // committed value stays shown until the list carries it; `applyLocal`
 // applies a committed outcome to the loaded list and returns true, which
 // spares the full reload.
-export function useCatalogueSelectionActions({ ids, cards, visibleIds, revision, onReload, onAnnounce, onError, onOutcome, onFailure, optimistic, applyLocal, api = catalogueDataApi }) {
+export function useCatalogueSelectionActions({ ids, cards, visibleIds, revision, onReload, onError, onOutcome, onFailure, optimistic, applyLocal, api = catalogueDataApi }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false); const lock = useRef(false); const pending = useRef(null);
   const composition = selectionActions(ids, cards, visibleIds, { busy });
@@ -37,7 +37,6 @@ export function useCatalogueSelectionActions({ ids, cards, visibleIds, revision,
       pending.current = null;
       if (outcome) {
         onOutcome?.(outcome);
-        onAnnounce?.({ key: 'catalogue:data.done', params: { count: outcome.affectedCardIds.length } });
       }
       const local = Boolean(outcome && applyLocal?.(applied, outcome));
       if (pendingFavorite) { optimistic?.settle(pendingFavorite.ids, pendingFavorite.value, outcome?.catalogueRevision ?? null); pendingFavorite = null; }

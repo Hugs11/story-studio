@@ -39,25 +39,9 @@ import { releaseTauriListener } from '../utils/tauriListener';
 import { productionRefusalMessage } from '../i18n/productionPresentation.js';
 import { presentUserMessage } from '../i18n/userMessage.js';
 
-function playNotification(type) {
+export async function playNotification(type, invoke = tauriInvoke) {
   try {
-    const ctx = new AudioContext();
-    const notes = type === 'done'
-      ? [{ f: 523, t: 0, d: 0.12 }, { f: 659, t: 0.13, d: 0.12 }, { f: 784, t: 0.26, d: 0.2 }]
-      : [{ f: 400, t: 0, d: 0.15 }, { f: 280, t: 0.16, d: 0.25 }];
-    notes.forEach(({ f, t, d }) => {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.connect(g);
-      g.connect(ctx.destination);
-      osc.type = type === 'done' ? 'sine' : 'sawtooth';
-      osc.frequency.value = f;
-      g.gain.setValueAtTime(0.18, ctx.currentTime + t);
-      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + d);
-      osc.start(ctx.currentTime + t);
-      osc.stop(ctx.currentTime + t + d);
-    });
-    setTimeout(() => ctx.close(), 1500);
+    await invoke('audio_output_notify', { notification: type });
   } catch {}
 }
 

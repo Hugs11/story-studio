@@ -80,7 +80,15 @@ fn send(
     let cache = base.join(format!("cache-{}", uuid::Uuid::new_v4()));
     let output = Scratch::new(base).unwrap();
     let cancel = AtomicBool::new(false);
-    let plain = write_catalogue_pack_with(target, catalogue, &output.0, &cache, &cancel, route)?;
+    let plain = write_catalogue_pack_with(
+        target,
+        catalogue,
+        &output.0,
+        &cache,
+        &cancel,
+        route,
+        &crate::support::audio_norm::analysis::AnalysisContext::for_tests(),
+    )?;
     let encrypted_dir = Scratch::new(base).unwrap();
     let encrypted = cipher::DeviceCipher::from_metadata(&device(base))?.encrypt_story(
         &plain,

@@ -7384,5 +7384,900 @@
       "status": "ai-reviewed",
       "sourceHash": "5b21f5c8b8b8"
     }
+  },
+  "history.setStageControls.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (set-stage-controls), phrase complète.",
+    "en": {
+      "sourceHash": "fd7ff047913f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fd7ff047913f",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setStageControls.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (set-stage-controls), phrase complète.",
+    "en": {
+      "sourceHash": "cd384e3a5c6f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "cd384e3a5c6f",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setStagesControls.undone_one": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape set-stages-controls avec un nombre (one), phrase complète.",
+    "en": {
+      "sourceHash": "fd7ff047913f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fd7ff047913f",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setStagesControls.undone_many": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape set-stages-controls avec un nombre (many), phrase complète.",
+    "it": {
+      "sourceHash": "692844a910ab",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setStagesControls.undone_other": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape set-stages-controls avec un nombre (other), phrase complète.",
+    "en": {
+      "sourceHash": "692844a910ab",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "692844a910ab",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setStagesControls.redone_one": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape set-stages-controls avec un nombre (one), phrase complète.",
+    "en": {
+      "sourceHash": "cd384e3a5c6f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "cd384e3a5c6f",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setStagesControls.redone_many": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape set-stages-controls avec un nombre (many), phrase complète.",
+    "it": {
+      "sourceHash": "93427a3e6a8a",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setStagesControls.redone_other": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape set-stages-controls avec un nombre (other), phrase complète.",
+    "en": {
+      "sourceHash": "93427a3e6a8a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "93427a3e6a8a",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setStageTransition.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (set-stage-transition), phrase complète.",
+    "en": {
+      "sourceHash": "0ec2d266970f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0ec2d266970f",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setStageTransition.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (set-stage-transition), phrase complète.",
+    "en": {
+      "sourceHash": "8275f42e5a75",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "8275f42e5a75",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.connectStageToEmptyAction.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (connect-stage-to-empty-action), phrase complète.",
+    "en": {
+      "sourceHash": "961988492d6d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "961988492d6d",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.connectStageToEmptyAction.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (connect-stage-to-empty-action), phrase complète.",
+    "en": {
+      "sourceHash": "0f42bce2f7db",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0f42bce2f7db",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.insertActionOption.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (insert-action-option), phrase complète.",
+    "en": {
+      "sourceHash": "273e895285c7",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "273e895285c7",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.insertActionOption.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (insert-action-option), phrase complète.",
+    "en": {
+      "sourceHash": "f0deb5a4ba35",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f0deb5a4ba35",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setActionOptionTarget.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (set-action-option-target), phrase complète.",
+    "en": {
+      "sourceHash": "890a333a9403",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "890a333a9403",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setActionOptionTarget.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (set-action-option-target), phrase complète.",
+    "en": {
+      "sourceHash": "d7c093f268d1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d7c093f268d1",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.reorderActionOptions.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (reorder-action-options), phrase complète.",
+    "en": {
+      "sourceHash": "c47cdf3aa4e5",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c47cdf3aa4e5",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.reorderActionOptions.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (reorder-action-options), phrase complète.",
+    "en": {
+      "sourceHash": "c6ea4e6fa6aa",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c6ea4e6fa6aa",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.removeActionOption.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (remove-action-option), phrase complète.",
+    "en": {
+      "sourceHash": "64c5c43da2f2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "64c5c43da2f2",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.removeActionOption.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (remove-action-option), phrase complète.",
+    "en": {
+      "sourceHash": "93ff2dfd7bf5",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "93ff2dfd7bf5",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.repointMedia.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (repoint-media), phrase complète.",
+    "en": {
+      "sourceHash": "49d158629b13",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "49d158629b13",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.repointMedia.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (repoint-media), phrase complète.",
+    "en": {
+      "sourceHash": "59d4e7704348",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "59d4e7704348",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setStageMedia.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (set-stage-media), phrase complète.",
+    "en": {
+      "sourceHash": "836388aedbae",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "836388aedbae",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setStageMedia.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (set-stage-media), phrase complète.",
+    "en": {
+      "sourceHash": "a3190d9c88b3",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a3190d9c88b3",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.createStage.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (create-stage), phrase complète.",
+    "en": {
+      "sourceHash": "4e8224beaecf",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4e8224beaecf",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.createStage.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (create-stage), phrase complète.",
+    "en": {
+      "sourceHash": "9b04963c205d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9b04963c205d",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.createAction.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (create-action), phrase complète.",
+    "en": {
+      "sourceHash": "65608e851e8a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "65608e851e8a",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.createAction.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (create-action), phrase complète.",
+    "en": {
+      "sourceHash": "75ba407d256c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "75ba407d256c",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.createConstruction.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (create-construction), phrase complète.",
+    "en": {
+      "sourceHash": "d68f7e5098a6",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d68f7e5098a6",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.createConstruction.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (create-construction), phrase complète.",
+    "en": {
+      "sourceHash": "e296bd73120f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e296bd73120f",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.createLinkedNode.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (create-linked-node), phrase complète.",
+    "en": {
+      "sourceHash": "8c75dfa2b921",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "8c75dfa2b921",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.createLinkedNode.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (create-linked-node), phrase complète.",
+    "en": {
+      "sourceHash": "c34955bb5262",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c34955bb5262",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.pasteSubgraph.undone_one": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape paste-subgraph avec un nombre (one), phrase complète.",
+    "en": {
+      "sourceHash": "343fe2839d2e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "343fe2839d2e",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.pasteSubgraph.undone_many": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape paste-subgraph avec un nombre (many), phrase complète.",
+    "it": {
+      "sourceHash": "68a57a6dd2bd",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.pasteSubgraph.undone_other": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape paste-subgraph avec un nombre (other), phrase complète.",
+    "en": {
+      "sourceHash": "68a57a6dd2bd",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "68a57a6dd2bd",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.pasteSubgraph.redone_one": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape paste-subgraph avec un nombre (one), phrase complète.",
+    "en": {
+      "sourceHash": "15bdffe11389",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "15bdffe11389",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.pasteSubgraph.redone_many": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape paste-subgraph avec un nombre (many), phrase complète.",
+    "it": {
+      "sourceHash": "aa549a2b24e6",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.pasteSubgraph.redone_other": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape paste-subgraph avec un nombre (other), phrase complète.",
+    "en": {
+      "sourceHash": "aa549a2b24e6",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "aa549a2b24e6",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.deleteStage.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (delete-stage), phrase complète.",
+    "en": {
+      "sourceHash": "615f45cf0f10",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "615f45cf0f10",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.deleteStage.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (delete-stage), phrase complète.",
+    "en": {
+      "sourceHash": "4d22743e4a51",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4d22743e4a51",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.deleteAction.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (delete-action), phrase complète.",
+    "en": {
+      "sourceHash": "06f57858a504",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "06f57858a504",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.deleteAction.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (delete-action), phrase complète.",
+    "en": {
+      "sourceHash": "d5b9a6abfc2c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d5b9a6abfc2c",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.deleteSubgraph.undone_one": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape delete-subgraph avec un nombre (one), phrase complète.",
+    "en": {
+      "sourceHash": "528089313291",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "528089313291",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.deleteSubgraph.undone_many": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape delete-subgraph avec un nombre (many), phrase complète.",
+    "it": {
+      "sourceHash": "ee1e0f1ea762",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.deleteSubgraph.undone_other": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape delete-subgraph avec un nombre (other), phrase complète.",
+    "en": {
+      "sourceHash": "ee1e0f1ea762",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ee1e0f1ea762",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.deleteSubgraph.redone_one": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape delete-subgraph avec un nombre (one), phrase complète.",
+    "en": {
+      "sourceHash": "656fa5fdac0c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "656fa5fdac0c",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.deleteSubgraph.redone_many": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape delete-subgraph avec un nombre (many), phrase complète.",
+    "it": {
+      "sourceHash": "239b9b6b9cc2",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.deleteSubgraph.redone_other": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape delete-subgraph avec un nombre (other), phrase complète.",
+    "en": {
+      "sourceHash": "239b9b6b9cc2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "239b9b6b9cc2",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setDocumentMetadata.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (set-document-metadata), phrase complète.",
+    "en": {
+      "sourceHash": "4c61e819c22a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4c61e819c22a",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setDocumentMetadata.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (set-document-metadata), phrase complète.",
+    "en": {
+      "sourceHash": "b0b64e91ad2f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b0b64e91ad2f",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setNodeName.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (set-node-name), phrase complète.",
+    "en": {
+      "sourceHash": "b09d1a3dd68c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b09d1a3dd68c",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setNodeName.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (set-node-name), phrase complète.",
+    "en": {
+      "sourceHash": "ef588571c93e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ef588571c93e",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.clearNodeName.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (clear-node-name), phrase complète.",
+    "en": {
+      "sourceHash": "5f7c5c6d49a9",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5f7c5c6d49a9",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.clearNodeName.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (clear-node-name), phrase complète.",
+    "en": {
+      "sourceHash": "13c31f168116",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "13c31f168116",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setNodeColor.undone_one": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape set-node-color avec un nombre (one), phrase complète.",
+    "en": {
+      "sourceHash": "262e9909a516",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "262e9909a516",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setNodeColor.undone_many": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape set-node-color avec un nombre (many), phrase complète.",
+    "it": {
+      "sourceHash": "76b2717535ff",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setNodeColor.undone_other": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape set-node-color avec un nombre (other), phrase complète.",
+    "en": {
+      "sourceHash": "76b2717535ff",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "76b2717535ff",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setNodeColor.redone_one": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape set-node-color avec un nombre (one), phrase complète.",
+    "en": {
+      "sourceHash": "10d950a62156",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "10d950a62156",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setNodeColor.redone_many": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape set-node-color avec un nombre (many), phrase complète.",
+    "it": {
+      "sourceHash": "65a9cb95143c",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setNodeColor.redone_other": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape set-node-color avec un nombre (other), phrase complète.",
+    "en": {
+      "sourceHash": "65a9cb95143c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "65a9cb95143c",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setSquareOne.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (set-square-one), phrase complète.",
+    "en": {
+      "sourceHash": "24617f24c106",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "24617f24c106",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setSquareOne.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (set-square-one), phrase complète.",
+    "en": {
+      "sourceHash": "c06549e07390",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c06549e07390",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setAuthoredPosition.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (set-authored-position), phrase complète.",
+    "en": {
+      "sourceHash": "5fcc920f782e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5fcc920f782e",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setAuthoredPosition.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (set-authored-position), phrase complète.",
+    "en": {
+      "sourceHash": "3b5875d7fdef",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3b5875d7fdef",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setAuthoredPositions.undone_one": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape set-authored-positions avec un nombre (one), phrase complète.",
+    "en": {
+      "sourceHash": "5fcc920f782e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5fcc920f782e",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setAuthoredPositions.undone_many": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape set-authored-positions avec un nombre (many), phrase complète.",
+    "it": {
+      "sourceHash": "d6f659097e71",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setAuthoredPositions.undone_other": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape set-authored-positions avec un nombre (other), phrase complète.",
+    "en": {
+      "sourceHash": "d6f659097e71",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d6f659097e71",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setAuthoredPositions.redone_one": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape set-authored-positions avec un nombre (one), phrase complète.",
+    "en": {
+      "sourceHash": "3b5875d7fdef",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3b5875d7fdef",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setAuthoredPositions.redone_many": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape set-authored-positions avec un nombre (many), phrase complète.",
+    "it": {
+      "sourceHash": "f5882024c1d9",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setAuthoredPositions.redone_other": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : étape set-authored-positions avec un nombre (other), phrase complète.",
+    "en": {
+      "sourceHash": "f5882024c1d9",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f5882024c1d9",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.applyViewLayout.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (apply-view-layout), phrase complète.",
+    "en": {
+      "sourceHash": "b32f785a0089",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b32f785a0089",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.applyViewLayout.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (apply-view-layout), phrase complète.",
+    "en": {
+      "sourceHash": "bd8cddfb63ac",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "bd8cddfb63ac",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.applyLayoutToAuthoring.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (apply-layout-to-authoring), phrase complète.",
+    "en": {
+      "sourceHash": "0fe4f07f81e2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0fe4f07f81e2",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.applyLayoutToAuthoring.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (apply-layout-to-authoring), phrase complète.",
+    "en": {
+      "sourceHash": "4c1930f8285a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4c1930f8285a",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setPositionExportDisposition.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (set-position-export-disposition), phrase complète.",
+    "en": {
+      "sourceHash": "6310d1ff7d43",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6310d1ff7d43",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setPositionExportDisposition.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (set-position-export-disposition), phrase complète.",
+    "en": {
+      "sourceHash": "9bc82b7a094d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9bc82b7a094d",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setOpaqueExportDisposition.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (set-opaque-export-disposition), phrase complète.",
+    "en": {
+      "sourceHash": "9abffce09488",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9abffce09488",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.setOpaqueExportDisposition.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (set-opaque-export-disposition), phrase complète.",
+    "en": {
+      "sourceHash": "44730f467e45",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "44730f467e45",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.flattenKnownGroup.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (flatten-known-group), phrase complète.",
+    "en": {
+      "sourceHash": "920f6c4e3c23",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "920f6c4e3c23",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.flattenKnownGroup.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (flatten-known-group), phrase complète.",
+    "en": {
+      "sourceHash": "cbc5743cbae5",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "cbc5743cbae5",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.insertExample.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (insert-example), phrase complète.",
+    "en": {
+      "sourceHash": "8524975d1c84",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "8524975d1c84",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.insertExample.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (insert-example), phrase complète.",
+    "en": {
+      "sourceHash": "503dbe3de1d4",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "503dbe3de1d4",
+      "status": "ai-reviewed"
+    }
+  },
+  "feedback.refusal.toast.title": {
+    "context": "Éditeur graphe. Notification d’un geste refusé quand l’inspecteur est fermé.",
+    "en": {
+      "sourceHash": "e99baa743ac8",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e99baa743ac8",
+      "status": "ai-reviewed"
+    }
+  },
+  "feedback.refusal.toast.details": {
+    "context": "Éditeur graphe. Notification d’un geste refusé quand l’inspecteur est fermé.",
+    "en": {
+      "sourceHash": "00a825bf6867",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "00a825bf6867",
+      "status": "ai-reviewed"
+    }
+  },
+  "canvas.notice.fallback": {
+    "context": "Éditeur graphe : canvas, repli non technique pour un type de notice inconnu.",
+    "en": {
+      "sourceHash": "31281e7bcc09",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "31281e7bcc09",
+      "status": "ai-reviewed"
+    }
   }
 }

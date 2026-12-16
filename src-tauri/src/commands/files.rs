@@ -5,33 +5,17 @@ use crate::support::user_message::codes;
 use crate::support::user_message::UserMessage;
 
 #[tauri::command]
-pub fn save_recording(
-    workspace_dir: Option<String>,
-    filename: String,
-    data: Vec<u8>,
-    project_destination: Option<project_files::ProjectMediaDestination>,
-) -> Result<String, UserMessage> {
-    crate::support::user_message::user_message_result(|| {
-        log::info!(target: "files",
-        "save_recording: name='{}' size={} bytes", filename, data.len());
-        project_files::save_recording(
-            workspace_dir.as_deref(),
-            &filename,
-            &data,
-            project_destination.as_ref(),
-        )
-        .inspect_err(|err| log::error!(target: "files", "save_recording failed: {}", err))
-    })
+pub fn validate_media_rename_name(path: String, name: String) -> Result<(), UserMessage> {
+    project_files::validate_media_rename_name(&path, &name)
 }
 
 #[tauri::command]
-pub fn delete_file(path: String, save_path: Option<String>) -> Result<(), UserMessage> {
-    crate::support::user_message::user_message_result(|| {
-        log::info!(target: "files", "delete_file: '{}'", path);
-        project_files::delete_file(&path, save_path.as_deref()).inspect_err(
-            |err| log::error!(target: "files", "delete_file failed for '{}': {}", path, err),
-        )
-    })
+pub fn rename_media_file(
+    path: String,
+    name: String,
+    related_paths: Vec<String>,
+) -> Result<String, UserMessage> {
+    project_files::rename_media_file(&path, &name, &related_paths)
 }
 
 #[tauri::command]
@@ -60,84 +44,6 @@ pub fn delete_workspace_media_file(
 }
 
 #[tauri::command]
-pub async fn concat_audio_files(
-    input_paths: Vec<String>,
-    output_file_name: String,
-    silence_between_sec: f64,
-    workspace_dir: Option<String>,
-    project_destination: Option<project_files::ProjectMediaDestination>,
-) -> Result<String, UserMessage> {
-    let result: Result<_, String> = async {
-        log::info!(target: "files",
-        "concat_audio_files: inputs={} output='{}' silence={}s",
-        input_paths.len(), output_file_name, silence_between_sec);
-        tauri::async_runtime::spawn_blocking(move || {
-            project_files::concat_audio_files(
-                &input_paths,
-                &output_file_name,
-                silence_between_sec,
-                workspace_dir.as_deref(),
-                project_destination.as_ref(),
-            )
-            .inspect_err(|err| log::error!(target: "files", "concat_audio_files failed: {}", err))
-        })
-        .await
-        .map_err(|e| {
-            let _msg_error = (e).to_string();
-            UserMessage::new(codes::FILES_TASK_ABANDONED)
-                .param("error", user_message::transport_param(_msg_error.clone()))
-                .with_detail(format!(
-                    "Tâche abandonnée : {_msg_error}",
-                    _msg_error = user_message::transport_detail(&_msg_error)
-                ))
-                .into_transport()
-        })?
-    }
-    .await;
-    result.map_err(UserMessage::from)
-}
-
-#[tauri::command]
-pub async fn split_audio_segments(
-    input_path: String,
-    segments: Vec<project_files::AudioSplitSegment>,
-    workspace_dir: Option<String>,
-    project_destination: Option<project_files::ProjectMediaDestination>,
-) -> Result<project_files::AudioSplitResult, UserMessage> {
-    let result: Result<_, String> = async {
-        log::info!(target: "files",
-        "split_audio_segments: input='{}' segments={}",
-        input_path, segments.len());
-        let input_for_log = input_path.clone();
-        tauri::async_runtime::spawn_blocking(move || {
-            project_files::split_audio_segments(
-                &input_path,
-                &segments,
-                workspace_dir.as_deref(),
-                project_destination.as_ref(),
-            )
-            .inspect_err(|err| {
-                log::error!(target: "files",
-                "split_audio_segments failed for '{}': {}", input_for_log, err)
-            })
-        })
-        .await
-        .map_err(|e| {
-            let _msg_error = (e).to_string();
-            UserMessage::new(codes::FILES_TASK_ABANDONED)
-                .param("error", user_message::transport_param(_msg_error.clone()))
-                .with_detail(format!(
-                    "Tâche abandonnée : {_msg_error}",
-                    _msg_error = user_message::transport_detail(&_msg_error)
-                ))
-                .into_transport()
-        })?
-    }
-    .await;
-    result.map_err(UserMessage::from)
-}
-
-#[tauri::command]
 pub fn extract_audio_embedded_image(
     app: tauri::AppHandle,
     audio_path: String,
@@ -150,349 +56,20 @@ pub fn extract_audio_embedded_image(
 }
 
 #[tauri::command]
-pub fn scan_unused_project_files(
-    save_path: String,
-    used_paths: Vec<String>,
-) -> Result<project_files::CleanupScanResult, UserMessage> {
-    crate::support::user_message::user_message_result(|| {
-        log::info!(target: "files",
-        "scan_unused_project_files: savePath='{}' usedCount={}", save_path, used_paths.len());
-        project_files::scan_unused_files(&save_path, &used_paths).inspect_err(
-            |err| log::error!(target: "files", "scan_unused_project_files failed: {}", err),
-        )
-    })
-}
-
-#[tauri::command]
-pub fn delete_unused_project_files(
-    paths: Vec<String>,
-    save_path: String,
-) -> Result<usize, UserMessage> {
-    crate::support::user_message::user_message_result(|| {
-        log::info!(target: "files",
-        "delete_unused_project_files: {} file(s) under '{}'", paths.len(), save_path);
-        project_files::delete_unused_files(&paths, &save_path).inspect_err(
-            |err| log::error!(target: "files", "delete_unused_project_files failed: {}", err),
-        )
-    })
-}
-
-#[tauri::command]
-pub async fn trim_audio(
-    input_path: String,
-    start_sec: f64,
-    end_sec: f64,
-    save_path: Option<String>,
-    workspace_dir: Option<String>,
-    project_destination: Option<project_files::ProjectMediaDestination>,
-) -> Result<project_files::TrimAudioResult, UserMessage> {
-    let result: Result<_, String> = async {
-        log::info!(target: "files",
-        "trim_audio: input='{}' start={}s end={}s", input_path, start_sec, end_sec);
-        tauri::async_runtime::spawn_blocking(move || {
-            project_files::trim_audio(
-            &input_path,
-            start_sec,
-            end_sec,
-            save_path.as_deref(),
-            workspace_dir.as_deref(),
-            project_destination.as_ref(),
-        )
-        .inspect_err(
-            |err| log::error!(target: "files", "trim_audio failed for '{}': {}", input_path, err),
-        )
-        })
-        .await
-        .map_err(|e| {
-            let _msg_error = (e).to_string();
-            UserMessage::new(codes::FILES_TASK_ABANDONED)
-                .param("error", user_message::transport_param(_msg_error.clone()))
-                .with_detail(format!(
-                    "Tâche abandonnée : {_msg_error}",
-                    _msg_error = user_message::transport_detail(&_msg_error)
-                ))
-                .into_transport()
-        })?
-    }
-    .await;
-    result.map_err(UserMessage::from)
-}
-
-#[tauri::command]
-pub async fn cut_audio(
-    input_path: String,
-    cut_start: f64,
-    cut_end: f64,
-    save_path: Option<String>,
-    workspace_dir: Option<String>,
-    project_destination: Option<project_files::ProjectMediaDestination>,
-) -> Result<project_files::TrimAudioResult, UserMessage> {
-    let result: Result<_, String> = async {
-        log::info!(target: "files",
-        "cut_audio: input='{}' cut={}..{}s", input_path, cut_start, cut_end);
-        tauri::async_runtime::spawn_blocking(move || {
-            project_files::cut_audio(
-            &input_path,
-            cut_start,
-            cut_end,
-            save_path.as_deref(),
-            workspace_dir.as_deref(),
-            project_destination.as_ref(),
-        )
-        .inspect_err(
-            |err| log::error!(target: "files", "cut_audio failed for '{}': {}", input_path, err),
-        )
-        })
-        .await
-        .map_err(|e| {
-            let _msg_error = (e).to_string();
-            UserMessage::new(codes::FILES_TASK_ABANDONED)
-                .param("error", user_message::transport_param(_msg_error.clone()))
-                .with_detail(format!(
-                    "Tâche abandonnée : {_msg_error}",
-                    _msg_error = user_message::transport_detail(&_msg_error)
-                ))
-                .into_transport()
-        })?
-    }
-    .await;
-    result.map_err(UserMessage::from)
-}
-
-#[tauri::command]
-pub async fn audio_edit_info(
+pub async fn audio_original_available(
     input_path: String,
     save_path: Option<String>,
     workspace_dir: Option<String>,
-) -> Result<project_files::AudioEditInfo, UserMessage> {
-    let result: Result<_, String> = async {
-    log::info!(target: "files", "audio_edit_info: '{}'", input_path);
-    let input_for_log = input_path.clone();
+) -> bool {
     tauri::async_runtime::spawn_blocking(move || {
-        project_files::audio_edit_info(&input_path, save_path.as_deref(), workspace_dir.as_deref())
-            .inspect_err(|err| log::error!(target: "files", "audio_edit_info failed for '{}': {}", input_for_log, err))
+        project_files::audio_original_available(
+            &input_path,
+            save_path.as_deref(),
+            workspace_dir.as_deref(),
+        )
     })
     .await
-    .map_err(|e| {
-            let _msg_error = (e).to_string();
-            UserMessage::new(
-                codes::FILES_TASK_ABANDONED,
-            )
-                .param("error", user_message::transport_param(_msg_error.clone()))
-                .with_detail(format!(
-                    "Tâche abandonnée : {_msg_error}",
-                    _msg_error = user_message::transport_detail(&_msg_error),
-                ))
-                .into_transport()
-            })?
-}.await;
-    result.map_err(UserMessage::from)
-}
-
-#[tauri::command]
-#[allow(clippy::too_many_arguments)]
-pub async fn preview_audio_edit(
-    app: tauri::AppHandle,
-    input_path: String,
-    mode: String,
-    start_sec: f64,
-    end_sec: f64,
-    save_path: Option<String>,
-    workspace_dir: Option<String>,
-    fade_in_sec: f64,
-    fade_out_sec: f64,
-    cut_fade_sec: f64,
-    project_destination: Option<project_files::ProjectMediaDestination>,
-) -> Result<String, UserMessage> {
-    let result: Result<_, String> = async {
-        let preview_root =
-            crate::support::temp::app_cache_subdir(&app, crate::support::temp::AUDIO_PREVIEWS_DIR)?;
-        log::info!(target: "files",
-        "preview_audio_edit: mode={} input='{}' range={}..{}s fades={}/{}/{}",
-        mode, input_path, start_sec, end_sec, fade_in_sec, fade_out_sec, cut_fade_sec);
-        let input_for_log = input_path.clone();
-        let mode_for_log = mode.clone();
-        tauri::async_runtime::spawn_blocking(move || {
-            project_files::preview_audio_edit(
-                project_files::AudioEditRequest {
-                    input_path: &input_path,
-                    preserve_input: false,
-                    save_path: save_path.as_deref(),
-                    workspace_dir: workspace_dir.as_deref(),
-                    project_destination: project_destination.as_ref(),
-                    params: project_files::AudioEditParams {
-                        mode: &mode,
-                        start_sec,
-                        end_sec,
-                        fade_in_sec,
-                        fade_out_sec,
-                        cut_fade_sec,
-                    },
-                },
-                &preview_root,
-            )
-            .inspect_err(|err| {
-                log::error!(target: "files",
-            "preview_audio_edit failed (mode={}) for '{}': {}", mode_for_log, input_for_log, err)
-            })
-        })
-        .await
-        .map_err(|e| {
-            let _msg_error = (e).to_string();
-            UserMessage::new(codes::FILES_TASK_ABANDONED)
-                .param("error", user_message::transport_param(_msg_error.clone()))
-                .with_detail(format!(
-                    "Tâche abandonnée : {_msg_error}",
-                    _msg_error = user_message::transport_detail(&_msg_error)
-                ))
-                .into_transport()
-        })?
-    }
-    .await;
-    result.map_err(UserMessage::from)
-}
-
-#[tauri::command]
-#[allow(clippy::too_many_arguments)]
-pub async fn apply_audio_edit(
-    input_path: String,
-    preserve_input: bool,
-    mode: String,
-    start_sec: f64,
-    end_sec: f64,
-    save_path: Option<String>,
-    workspace_dir: Option<String>,
-    fade_in_sec: f64,
-    fade_out_sec: f64,
-    cut_fade_sec: f64,
-    project_destination: Option<project_files::ProjectMediaDestination>,
-) -> Result<project_files::TrimAudioResult, UserMessage> {
-    let result: Result<_, String> = async {
-        log::info!(target: "files",
-        "apply_audio_edit: mode={} input='{}' range={}..{}s fades={}/{}/{}",
-        mode, input_path, start_sec, end_sec, fade_in_sec, fade_out_sec, cut_fade_sec);
-        let input_for_log = input_path.clone();
-        let mode_for_log = mode.clone();
-        tauri::async_runtime::spawn_blocking(move || {
-            project_files::apply_audio_edit(project_files::AudioEditRequest {
-                input_path: &input_path,
-                preserve_input,
-                save_path: save_path.as_deref(),
-                workspace_dir: workspace_dir.as_deref(),
-                project_destination: project_destination.as_ref(),
-                params: project_files::AudioEditParams {
-                    mode: &mode,
-                    start_sec,
-                    end_sec,
-                    fade_in_sec,
-                    fade_out_sec,
-                    cut_fade_sec,
-                },
-            })
-            .inspect_err(|err| {
-                log::error!(target: "files",
-            "apply_audio_edit failed (mode={}) for '{}': {}", mode_for_log, input_for_log, err)
-            })
-        })
-        .await
-        .map_err(|e| {
-            let _msg_error = (e).to_string();
-            UserMessage::new(codes::FILES_TASK_ABANDONED)
-                .param("error", user_message::transport_param(_msg_error.clone()))
-                .with_detail(format!(
-                    "Tâche abandonnée : {_msg_error}",
-                    _msg_error = user_message::transport_detail(&_msg_error)
-                ))
-                .into_transport()
-        })?
-    }
-    .await;
-    result.map_err(UserMessage::from)
-}
-
-#[tauri::command]
-#[allow(clippy::too_many_arguments)]
-pub async fn commit_audio_preview(
-    app: tauri::AppHandle,
-    input_path: String,
-    preview_path: String,
-    save_path: Option<String>,
-    workspace_dir: Option<String>,
-    project_destination: Option<project_files::ProjectMediaDestination>,
-    preserve_input: bool,
-) -> Result<project_files::TrimAudioResult, UserMessage> {
-    let result: Result<_, String> = async {
-        let preview_root =
-            crate::support::temp::app_cache_subdir(&app, crate::support::temp::AUDIO_PREVIEWS_DIR)?;
-        log::info!(target: "files",
-        "commit_audio_preview: input='{}' preview='{}'", input_path, preview_path);
-        let input_for_log = input_path.clone();
-        tauri::async_runtime::spawn_blocking(move || {
-            project_files::commit_audio_preview(
-                &input_path,
-                &preview_path,
-                save_path.as_deref(),
-                workspace_dir.as_deref(),
-                &preview_root,
-                project_destination.as_ref(),
-                preserve_input,
-            )
-            .inspect_err(|err| {
-                log::error!(target: "files",
-                "commit_audio_preview failed for '{}': {}", input_for_log, err)
-            })
-        })
-        .await
-        .map_err(|e| {
-            let _msg_error = (e).to_string();
-            UserMessage::new(codes::FILES_TASK_ABANDONED)
-                .param("error", user_message::transport_param(_msg_error.clone()))
-                .with_detail(format!(
-                    "Tâche abandonnée : {_msg_error}",
-                    _msg_error = user_message::transport_detail(&_msg_error)
-                ))
-                .into_transport()
-        })?
-    }
-    .await;
-    result.map_err(UserMessage::from)
-}
-
-#[tauri::command]
-pub async fn discard_audio_preview(
-    app: tauri::AppHandle,
-    preview_path: String,
-) -> Result<(), UserMessage> {
-    let result: Result<_, String> = async {
-        let preview_root =
-            crate::support::temp::app_cache_subdir(&app, crate::support::temp::AUDIO_PREVIEWS_DIR)?;
-        let preview_for_log = preview_path.clone();
-        tauri::async_runtime::spawn_blocking(move || {
-            project_files::discard_audio_preview(&preview_path, &preview_root).inspect_err(
-                |error| {
-                    log::warn!(
-                        target: "audio_preview",
-                        "discard rejected for '{}': {}",
-                        preview_for_log,
-                        error
-                    );
-                },
-            )
-        })
-        .await
-        .map_err(|error| {
-            let _msg_error = (error).to_string();
-            UserMessage::new(codes::FILES_TASK_ABANDONED)
-                .param("error", user_message::transport_param(_msg_error.clone()))
-                .with_detail(format!(
-                    "Tâche abandonnée : {_msg_error}",
-                    _msg_error = user_message::transport_detail(&_msg_error)
-                ))
-                .into_transport()
-        })?
-    }
-    .await;
-    result.map_err(UserMessage::from)
+    .unwrap_or(false)
 }
 
 #[tauri::command]
@@ -537,7 +114,6 @@ pub struct ScanEntry {
     pub children: Vec<ScanEntry>,
 }
 
-const AUDIO_EXTENSIONS: &[&str] = &["mp3", "ogg", "wav", "m4a", "webm", "flac"];
 const ARCHIVE_EXTENSIONS: &[&str] = &["zip", "7z"];
 const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp", "bmp", "gif"];
 
@@ -576,7 +152,7 @@ fn scan_dir_recursive(dir: &std::path::Path) -> Result<Vec<ScanEntry>, String> {
             }
         } else {
             // Ignorer les backups visibles d'édition audio (`{stem}.original{-N}.{ext}`)
-            if project_files::is_original_backup(&name) {
+            if project_files::is_original_backup(&name) || project_files::is_take_work_name(&name) {
                 continue;
             }
             let ext = path
@@ -584,7 +160,7 @@ fn scan_dir_recursive(dir: &std::path::Path) -> Result<Vec<ScanEntry>, String> {
                 .and_then(|e| e.to_str())
                 .unwrap_or("")
                 .to_lowercase();
-            let entry_type = if AUDIO_EXTENSIONS.contains(&ext.as_str()) {
+            let entry_type = if crate::support::media_formats::is_audio_extension(&ext) {
                 "audio"
             } else if ARCHIVE_EXTENSIONS.contains(&ext.as_str()) {
                 "zip"
@@ -673,7 +249,7 @@ fn collect_media_files_recursive(dir: &std::path::Path, out: &mut Vec<String>) {
                 .and_then(|e| e.to_str())
                 .unwrap_or("")
                 .to_lowercase();
-            if AUDIO_EXTENSIONS.contains(&ext.as_str())
+            if crate::support::media_formats::is_audio_extension(&ext)
                 || IMAGE_EXTENSIONS.contains(&ext.as_str())
                 || ARCHIVE_EXTENSIONS.contains(&ext.as_str())
             {
@@ -805,6 +381,178 @@ fn kinds_of(paths: &[String]) -> Vec<&'static str> {
         .iter()
         .map(|path| path_kind(std::path::Path::new(path)))
         .collect()
+}
+
+#[tauri::command]
+pub async fn audio_workshop_relink_fingerprints(
+    paths: Vec<String>,
+    sizes: Vec<u64>,
+) -> Result<std::collections::HashMap<String, String>, UserMessage> {
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::services::audio_workshop::source::fingerprints_for_relink(paths, &sizes)
+    })
+    .await
+    .map_err(|error| UserMessage::from(error.to_string()))
+}
+
+#[tauri::command]
+pub async fn audio_workshop_inspect_source(
+    id: String,
+    path: String,
+    stream: u32,
+    request_id: Option<String>,
+) -> Result<crate::services::audio_workshop::recipe::Source, UserMessage> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use crate::services::audio_workshop::recipe::Source;
+        with_source_request(request_id, |stop| {
+            let ffmpeg = crate::support::ffmpeg::get_ffmpeg_path().map_err(UserMessage::from)?;
+            Source::inspect(id, std::path::Path::new(&path), stream, &ffmpeg, stop)
+                .map_err(|error| error.user_message())
+        })
+    })
+    .await
+    .map_err(|error| UserMessage::from(error.to_string()))?
+}
+
+/// `quickKey` courant d'un son, pour revérifier une inspection anticipée avant de la poser.
+#[tauri::command]
+pub async fn audio_workshop_source_quick_key(
+    path: String,
+    request_id: Option<String>,
+) -> Result<crate::services::audio_workshop::source::QuickKey, UserMessage> {
+    tauri::async_runtime::spawn_blocking(move || {
+        with_source_request(request_id, |_| {
+            crate::services::audio_workshop::source::current_quick_key(std::path::Path::new(&path))
+                .map_err(|error| error.user_message())
+        })
+    })
+    .await
+    .map_err(|error| UserMessage::from(error.to_string()))?
+}
+
+#[tauri::command]
+pub async fn audio_workshop_check_source(
+    source: crate::services::audio_workshop::recipe::Source,
+    request_id: Option<String>,
+) -> Result<serde_json::Value, UserMessage> {
+    tauri::async_runtime::spawn_blocking(move || {
+        with_source_request(request_id, |stop| {
+            let ffmpeg = crate::support::ffmpeg::get_ffmpeg_path().map_err(UserMessage::from)?;
+            let status = source
+                .check(std::path::Path::new(&source.path), &ffmpeg, stop)
+                .map_err(|error| error.user_message())?;
+            Ok(serde_json::json!({ "status": status, "userMessage": status.user_message(&source.path) }))
+        })
+    })
+    .await
+    .map_err(|error| UserMessage::from(error.to_string()))?
+}
+
+// Un processus tué peut rendre une erreur d'E/S ou ffmpeg avant que le lecteur
+// observe son drapeau. Le jeton reste donc l'autorité à la sortie du travail.
+fn with_source_request<T>(
+    request_id: Option<String>,
+    work: impl FnOnce(&std::sync::atomic::AtomicBool) -> Result<T, UserMessage>,
+) -> Result<T, UserMessage> {
+    use crate::support::source_requests;
+    use crate::support::user_message::codes;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let guard = request_id.map(source_requests::claim).transpose()?;
+    let request = guard.as_ref().map(|guard| &guard.request);
+    let _processes = request.map(|request| request.processes.install());
+    let stop = AtomicBool::new(false);
+    let stop = request.map_or(&stop, |request| &request.stop);
+    if stop.load(Ordering::Acquire) {
+        return Err(UserMessage::new(codes::FILES_TASK_ABANDONED));
+    }
+    let result = work(stop);
+    if stop.load(Ordering::Acquire) {
+        Err(UserMessage::new(codes::FILES_TASK_ABANDONED))
+    } else {
+        result
+    }
+}
+
+#[cfg(test)]
+mod source_request_tests {
+    use super::*;
+    use crate::support::source_requests::{self, RequestGuard};
+
+    // Garder le jeton acquis simule une annulation arrivée alors que le
+    // lecteur est encore inscrit ; le travail n'a pas encore démarré.
+    fn cancelled_request() -> (String, RequestGuard) {
+        let id = crate::commands::source_requests::audio_source_request();
+        let guard = source_requests::claim(id.clone()).unwrap();
+        tauri::async_runtime::block_on(crate::commands::source_requests::audio_source_cancel(
+            id.clone(),
+        ));
+        (id, guard)
+    }
+
+    #[test]
+    fn inspect_source_cancelled_by_its_token_is_abandoned() {
+        let (id, _guard) = cancelled_request();
+        let error = tauri::async_runtime::block_on(audio_workshop_inspect_source(
+            "s1".into(),
+            "unused.wav".into(),
+            0,
+            Some(id),
+        ))
+        .unwrap_err();
+        assert_eq!(error.code, codes::FILES_TASK_ABANDONED);
+    }
+
+    #[test]
+    fn check_source_cancelled_by_its_token_is_abandoned() {
+        let source = serde_json::from_value(serde_json::json!({
+            "id": "s1", "path": "unused.wav", "stream": 0,
+            "nativeRate": 44100, "channels": 1, "nativeLength": 44100, "length": 44100,
+            "identity": { "sha256": "a".repeat(64), "quickKey": {
+                "size": 1, "modifiedMs": null, "createdMs": null, "edgesSha256": "b".repeat(64)
+            } },
+            "decode": { "ffmpeg": { "version": "test", "sha256": "c".repeat(64) },
+                "decoder": "pcm_s16le", "profile": "test", "positionMarkers": [null, null, null, null] }
+        })).unwrap();
+        let (id, _guard) = cancelled_request();
+        let error = tauri::async_runtime::block_on(audio_workshop_check_source(source, Some(id)))
+            .unwrap_err();
+        assert_eq!(error.code, codes::FILES_TASK_ABANDONED);
+    }
+
+    #[test]
+    fn source_quick_key_cancelled_by_its_token_is_abandoned() {
+        let (id, _guard) = cancelled_request();
+        let error = tauri::async_runtime::block_on(audio_workshop_source_quick_key(
+            "unused.wav".into(),
+            Some(id),
+        ))
+        .unwrap_err();
+        assert_eq!(error.code, codes::FILES_TASK_ABANDONED);
+    }
+
+    #[test]
+    fn cancellation_during_source_work_replaces_the_observed_check_failure() {
+        let id = source_requests::begin();
+        let cancel_id = id.clone();
+        let error = with_source_request::<()>(Some(id), |_| {
+            tauri::async_runtime::block_on(crate::commands::source_requests::audio_source_cancel(
+                cancel_id,
+            ));
+            Err(UserMessage::new(codes::AUDIO_WORKSHOP_CHECK_FAILED))
+        })
+        .unwrap_err();
+        assert_eq!(error.code, codes::FILES_TASK_ABANDONED);
+        let error = with_source_request::<()>(None, |_| {
+            Err(UserMessage::new(codes::AUDIO_WORKSHOP_CHECK_FAILED))
+        })
+        .unwrap_err();
+        assert_eq!(
+            error.code,
+            codes::AUDIO_WORKSHOP_CHECK_FAILED,
+            "une vraie erreur reste une erreur"
+        );
+    }
 }
 
 fn path_kind(path: &std::path::Path) -> &'static str {

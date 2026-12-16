@@ -4274,5 +4274,16 @@
       "sourceHash": "512460786fdf",
       "status": "ai-reviewed"
     }
+  },
+  "error.paste.identifiers": {
+    "context": "Insertion d’exemple : contrat de collage incomplet, projet inchangé.",
+    "en": {
+      "sourceHash": "5ef0f8054130",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5ef0f8054130",
+      "status": "ai-reviewed"
+    }
   }
 }

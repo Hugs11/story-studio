@@ -3,6 +3,8 @@
 pub(crate) mod cipher;
 mod indexes;
 mod media;
+#[cfg(test)]
+pub(crate) mod oracle_route;
 pub(crate) mod repatriate;
 pub(crate) mod send;
 #[cfg(test)]
@@ -13,11 +15,13 @@ mod tests;
 use crate::native_pack::{
     output_identity::{authorize_storyteller_path, StorytellerAuthorization},
     persistence::AdvancedMediaBinding,
+    ExecutorOutputs,
 };
 use crate::services::{
     catalogue::open::{materialize, target::Target},
     official_packs::OfficialCatalogue,
 };
+use crate::support::audio_norm::analysis::AnalysisContext;
 use crate::support::user_message::{codes, UserMessage};
 use std::{
     fs,
@@ -38,11 +42,13 @@ pub(crate) enum PrepStep {
 
 #[derive(Debug)]
 pub(crate) struct PlainStory {
+    pub(crate) input: Option<String>,
     pub(crate) path: PathBuf,
     /// Sum of actual file lengths, including short-index padding. Filesystem
     /// allocation units and transport encryption overhead are the driver's concern.
     pub(crate) total_bytes: u64,
     pub(crate) uuid: uuid::Uuid,
+    pub(crate) notices: Vec<UserMessage>,
 }
 
 pub(super) fn failure(reason: impl std::fmt::Display) -> UserMessage {
@@ -84,6 +90,9 @@ pub(crate) fn write_catalogue_pack(
 ) -> Result<PlainStory> {
     let cache =
         crate::support::temp::app_cache_subdir(app, "storyteller").map_err(UserMessage::from)?;
+    let analysis =
+        tauri::Manager::state::<crate::support::audio_norm::analysis::SoundAnalysisState>(app)
+            .context_or_unavailable();
     write_catalogue_pack_observed(
         target,
         catalogue,
@@ -91,6 +100,7 @@ pub(crate) fn write_catalogue_pack(
         &cache,
         cancel,
         Route::Direct,
+        &analysis,
         on_step,
     )
 }
@@ -101,8 +111,17 @@ fn write_catalogue_pack_in(
     output: &Path,
     cache: &Path,
     cancel: &AtomicBool,
+    analysis: &AnalysisContext,
 ) -> Result<PlainStory> {
-    write_catalogue_pack_with(target, catalogue, output, cache, cancel, Route::Direct)
+    write_catalogue_pack_with(
+        target,
+        catalogue,
+        output,
+        cache,
+        cancel,
+        Route::Direct,
+        analysis,
+    )
 }
 
 /// `Direct` reads a STUdio folder in place (`studio_folder_for_storyteller`);
@@ -125,10 +144,21 @@ fn write_catalogue_pack_with(
     cache: &Path,
     cancel: &AtomicBool,
     route: Route,
+    analysis: &AnalysisContext,
 ) -> Result<PlainStory> {
-    write_catalogue_pack_observed(target, catalogue, output, cache, cancel, route, &mut |_| {})
+    write_catalogue_pack_observed(
+        target,
+        catalogue,
+        output,
+        cache,
+        cancel,
+        route,
+        analysis,
+        &mut |_| {},
+    )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn write_catalogue_pack_observed(
     target: &Target,
     catalogue: Option<&dyn OfficialCatalogue<Error = UserMessage>>,
@@ -136,6 +166,7 @@ fn write_catalogue_pack_observed(
     cache: &Path,
     cancel: &AtomicBool,
     route: Route,
+    analysis: &AnalysisContext,
     on_step: &mut dyn FnMut(PrepStep),
 ) -> Result<PlainStory> {
     target.require_unchanged(std::time::Duration::from_secs(5))?;
@@ -158,7 +189,15 @@ fn write_catalogue_pack_observed(
         None => read_converted(target, catalogue, &scratch.0, cancel)?,
     };
     target.require_unchanged(std::time::Duration::from_secs(5))?;
-    write_plain_story_observed(&authorized, &bindings, output, cache, cancel, on_step)
+    write_plain_story_observed(
+        &authorized,
+        &bindings,
+        analysis,
+        output,
+        cache,
+        cancel,
+        on_step,
+    )
 }
 
 /// Archive member of a story reference, as the converted archive names it.
@@ -256,9 +295,13 @@ pub(crate) fn write_plain_story(
     cache_root: &Path,
     cancel: &AtomicBool,
 ) -> Result<PlainStory> {
+    // Sans état de session : un contexte neuf, ffmpeg comme l'application le résout.
+    let analysis =
+        AnalysisContext::new(crate::support::ffmpeg::get_ffmpeg_path().unwrap_or_default());
     write_plain_story_observed(
         authorized,
         bindings,
+        &analysis,
         output,
         cache_root,
         cancel,
@@ -270,6 +313,32 @@ pub(crate) fn write_plain_story(
 pub(crate) fn write_plain_story_observed(
     authorized: &StorytellerAuthorization,
     bindings: &[AdvancedMediaBinding],
+    analysis: &AnalysisContext,
+    output: &Path,
+    cache_root: &Path,
+    cancel: &AtomicBool,
+    on_step: &mut dyn FnMut(PrepStep),
+) -> Result<PlainStory> {
+    write_plain_story_from_generation(
+        authorized,
+        bindings,
+        analysis,
+        &ExecutorOutputs::none(),
+        output,
+        cache_root,
+        cancel,
+        on_step,
+    )
+}
+
+/// Same output, for an archive the executor of this generation just wrote: the sounds in
+/// `outputs` are copied without a control decode. The bytes written are the same.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn write_plain_story_from_generation(
+    authorized: &StorytellerAuthorization,
+    bindings: &[AdvancedMediaBinding],
+    analysis: &AnalysisContext,
+    outputs: &ExecutorOutputs,
     output: &Path,
     cache_root: &Path,
     cancel: &AtomicBool,
@@ -312,7 +381,15 @@ pub(crate) fn write_plain_story_observed(
     }
     let conversions = Scratch::new(&cache_root)?;
     let layout = indexes::encode(document)?;
-    let assets = media::prepare(document, bindings, &conversions.0, cancel, on_step)?;
+    let (assets, notices) = media::prepare_from_generation(
+        document,
+        bindings,
+        analysis,
+        outputs,
+        &conversions.0,
+        cancel,
+        on_step,
+    )?;
     let scratch = Scratch::new(&output)?;
     let story = scratch.0.join("story");
     fs::create_dir(&story).map_err(failure)?;
@@ -349,9 +426,11 @@ pub(crate) fn write_plain_story_observed(
     check(cancel)?;
     crate::services::catalogue::files::publish::no_replace(&story, &destination)?;
     Ok(PlainStory {
+        input: None,
         path: destination,
         total_bytes: total,
         uuid: authorized.uuid(),
+        notices,
     })
 }
 

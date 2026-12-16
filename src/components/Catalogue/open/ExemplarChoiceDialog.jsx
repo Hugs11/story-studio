@@ -22,7 +22,7 @@ const TEXTS = Object.freeze({
 });
 
 /** Short copy identity; unavailable copies expose their reason on hover. */
-function ChoiceOption({ item, index, active, latest, onChoose, onHover }) {
+function ChoiceOption({ item, index, showName, active, latest, onChoose, onHover }) {
   const { t } = useCatalogueTranslation();
   const id = domId('catalogue-choice-option', item.id);
   const reasonId = `${id}-reason`;
@@ -36,7 +36,7 @@ function ChoiceOption({ item, index, active, latest, onChoose, onHover }) {
     onClick={() => onChoose(item)}
     onPointerMove={() => onHover(index)}
   >
-    <span className="catalogue-choice-option-label"><CompactExemplar exemplar={item.exemplar} latest={latest} /></span>
+    <span className="catalogue-choice-option-label"><CompactExemplar showName={showName} exemplar={item.exemplar} latest={latest} /></span>
     {!item.enabled && item.reasonKey && <Tooltip text={t(item.reasonKey, item.reasonParams)} asChild wrap><span id={reasonId} aria-label={t(item.reasonKey, item.reasonParams)}>ⓘ</span></Tooltip>}
   </li>;
 }
@@ -78,7 +78,7 @@ export function ExemplarChoicePanel({ choice, card, items, dispatch, onChoose, o
           else { setNavigated(true); dispatch(action); }
         }}
       >
-        {items.map((item, index) => <ChoiceOption key={item.id} item={item} index={index} active={navigated && index === choice.activeIndex} latest={item.exemplar.id === latestId}
+        {items.map((item, index) => <ChoiceOption showName={choice.command === 'send'} key={item.id} item={item} index={index} active={navigated && index === choice.activeIndex} latest={item.exemplar.id === latestId}
           onChoose={onChoose} onHover={(target) => dispatch({ type: 'focus', index: target })} />)}
       </ul>
       <div className="catalogue-choice-actions">

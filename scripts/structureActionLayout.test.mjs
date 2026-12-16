@@ -87,7 +87,6 @@ test('la largeur nécessaire suit le nombre d’actions et les widgets de fin', 
 
 test('le L du graphe tient sur le canvas à sa largeur minimale', () => {
   const mediaTools = [
-    { id: 'import-media', priority: 'primary' },
     { id: 'import-podcast', priority: 'secondary' },
     { id: 'import-youtube', priority: 'secondary' },
     { id: 'record', priority: 'secondary' },

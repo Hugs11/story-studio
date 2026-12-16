@@ -5,8 +5,8 @@ import { cardTitle } from './entryModel.js';
 import { coverAddress } from './coverAddress.js';
 import { damagedLine, damagedRefusal } from './damagedMedia.js';
 
-export const OPEN_STATES = Object.freeze(['ready', 'readOnly', 'damaged']);
-const SETTLED = Object.freeze(['done', 'refused', 'failed', 'interrupted', 'notStarted']);
+export const OPEN_STATES = Object.freeze(['ready', 'readOnly', 'damaged', 'replacementPending']);
+const SETTLED = Object.freeze(['done', 'updated', 'refused', 'failed', 'interrupted', 'notStarted']);
 /** Steps of a story being sent, in the order the engine enters them (a step is skipped when it does not happen). */
 export const ACTIVE_STEPS = Object.freeze(['preparing', 'generating', 'convertingSounds', 'convertingImages', 'encrypting', 'copying', 'finalizing']);
 const CANCEL_CODES = Object.freeze(['STORYTELLER_SEND_CANCELLED', 'GENERATION_CANCELLED']);
@@ -96,8 +96,8 @@ export function sendButtonState(card, devices, activeId) {
   if (!sendableExemplar(card)) return { kind: 'blocked', targets, reasonKey: 'catalogue:reason.action.fileUnavailable' };
   if (open.length >= 2) return { kind: 'choose', targets };
   const [target] = targets;
-  if (target.presence) return { kind: 'present', targets, target };
   if (target.refusal) return { kind: 'blocked', targets, target, refusal: target.refusal };
+  if (target.presence) return { kind: 'present', targets, target };
   return { kind: 'ready', targets, target: targets.find(t => t.device.id === activeId) ?? target };
 }
 
@@ -172,12 +172,18 @@ export function buildSelection(cards, revision, devices = [], chosen = new Map()
   return { entries, skipped, official, damaged };
 }
 
+/**
+ * Identifier of one element of a send, as the engine echoes it in the progress and the bilan:
+ * a catalogue copy, or the opaque « projet ouvert » selection of an editor (never a path).
+ */
+export function selectionKey(selection) { return selection?.openProject ?? selection?.exemplarId ?? null; }
+
 /** What a send shows of each story, from the moment it is queued until its bilan. */
 export function sendEntryItems(entries) {
-  return entries.map(({ selection, card }) => ({ exemplarId: selection.exemplarId, ficheId: card.id, title: cardTitle(card), coverSignature: card.coverSignature ?? null }));
+  return entries.map(({ selection, card, replacement }) => ({ ...(replacement ? { replacement } : {}), exemplarId: selectionKey(selection), ficheId: card.id, title: cardTitle(card), coverSignature: card.coverSignature ?? null }));
 }
 
-export function sendContext({ operationId, device, startIndex, cards, entries, skipped = [], official = [], damaged = [] }) {
+export function sendContext({ operationId, device, startIndex, cards, entries, skipped = [], official = [], damaged = [], refused: localRefused = [] }) {
   const refused = (card, code, params = {}) => ({ ficheId: card.id, title: cardTitle(card), reason: { code, params } });
   const refusedCard = card => {
     if (official.includes(card)) return refused(card, 'STORYTELLER_OFFICIAL_REFUSED');
@@ -189,7 +195,7 @@ export function sendContext({ operationId, device, startIndex, cards, entries, s
     startPosition: screenPosition(device, startIndex),
     entries: sendEntryItems(entries),
     // Catalogue order, like the cards themselves.
-    refused: [...official, ...damaged, ...skipped].sort((a, b) => cards.indexOf(a) - cards.indexOf(b)).map(refusedCard),
+    refused: [...[...official, ...damaged, ...skipped].map(refusedCard), ...localRefused].sort((a, b) => cards.findIndex(c => c.id === a.ficheId) - cards.findIndex(c => c.id === b.ficheId)),
     cards: cards.length,
   };
 }
@@ -212,7 +218,7 @@ export function sendProgress(context, snapshot) {
 const STEP_KEYS = {
   pending: 'catalogue:lunii.sendStep.pending', preparing: 'catalogue:lunii.sendStep.preparing', generating: 'catalogue:lunii.sendStep.generating',
   convertingSounds: 'catalogue:lunii.sendStep.convertingSounds', convertingImages: 'catalogue:lunii.sendStep.convertingImages', encrypting: 'catalogue:lunii.sendStep.encrypting',
-  copying: 'catalogue:lunii.sendStep.copying', finalizing: 'catalogue:lunii.sendStep.finalizing', done: 'catalogue:lunii.sendStep.done',
+  copying: 'catalogue:lunii.sendStep.copying', finalizing: 'catalogue:lunii.sendStep.finalizing', done: 'catalogue:lunii.sendStep.done', updated: 'catalogue:lunii.sendStep.updated',
 };
 export function sendStepKey(step) { return STEP_KEYS[step] ?? STEP_KEYS.pending; }
 
@@ -222,6 +228,7 @@ export function virtualRows(context, snapshot) {
   const rows = [];
   let shown = 0;
   for (const item of items) {
+    if (item.replacement || item.step === 'updated') continue;
     if (['refused', 'failed', 'interrupted', 'notStarted'].includes(item.step) || (item.step === 'pending' && sendTerminal(snapshot))) continue;
     rows.push({ key: `sending:${item.exemplarId}`, index: context.startIndex + shown, origin: context.startIndex, position: context.startPosition + shown, title: item.title, ficheId: item.ficheId, coverSignature: item.coverSignature, step: item.step, progress: item.progress });
     shown += 1;
@@ -251,17 +258,19 @@ function missingFileCount(cause) {
 }
 
 /** Why a story did not leave: i18n key, parameters and the follow-up action. */
-export function refusalPresentation(reason, { position = null } = {}) {
+export function refusalPresentation(reason, { position = null, replacement = false } = {}) {
+  if (reason?.key === 'catalogue:lunii.replacement.unreadable') return { key: 'catalogue:lunii.replacement.unreadable', params: {}, action: null };
   const code = reason?.code;
   switch (code) {
+    case 'STORYTELLER_DEVICE_CHANGED': return replacement ? { key: 'catalogue:lunii.replacement.changed', params: {}, action: null } : { key: null, params: {}, reason, action: null };
     case 'STORYTELLER_OFFICIAL_REFUSED': return { key: 'catalogue:lunii.officialReason', params: {}, action: null };
     case 'STORYTELLER_STORY_DUPLICATE': {
       const at = position ?? reason?.params?.position ?? null;
       return at == null ? { key: 'catalogue:lunii.sendRefused.duplicateUnlisted', params: {}, action: 'see' } : { key: 'catalogue:lunii.sendRefused.duplicate', params: { position: at }, action: 'see' };
     }
     case 'STORYTELLER_STORY_DUPLICATE_UNLISTED': return { key: 'catalogue:lunii.sendRefused.duplicateUnlisted', params: {}, action: 'see' };
-    case 'STORYTELLER_NO_SPACE': return { key: 'catalogue:lunii.sendRefused.noSpace', params: {}, bytes: reason?.params?.missingBytes ?? null, action: null };
-    case 'STORYTELLER_NO_SPACE_UNKNOWN': return { key: 'catalogue:lunii.sendRefused.noSpaceUnknown', params: {}, action: null };
+    case 'STORYTELLER_NO_SPACE': return { key: replacement ? 'catalogue:lunii.replacement.noSpace' : 'catalogue:lunii.sendRefused.noSpace', params: {}, bytes: reason?.params?.missingBytes ?? null, action: null };
+    case 'STORYTELLER_NO_SPACE_UNKNOWN': return { key: replacement ? 'catalogue:lunii.replacement.noSpaceUnknown' : 'catalogue:lunii.sendRefused.noSpaceUnknown', params: {}, action: null };
     case 'STORYTELLER_PROJECT_INCOMPLETE': {
       const count = missingFileCount(reason?.params?.cause);
       return { key: count == null ? 'catalogue:lunii.sendRefused.incomplete' : 'catalogue:lunii.sendRefused.incompleteCount', params: count == null ? {} : { count }, action: 'editor' };
@@ -287,22 +296,23 @@ export function sendReport(context, snapshot, devices = []) {
   const items = sendItems(context, snapshot);
   const device = devices.find(d => d.id === context.deviceId);
   const done = [], refused = [], failed = [], notStarted = [];
-  let interrupted = null, warning = false;
+  let interrupted = null, warning = false, inserted = 0;
   items.forEach(item => {
-    if (item.step === 'done') { done.push({ ...item, position: context.startPosition + done.length }); if (item.reason) warning = true; return; }
+    if (['done', 'updated'].includes(item.step)) { done.push({ ...item, position: item.step === 'updated' ? item.replacement?.position ?? null : context.startPosition + inserted++ }); if (item.reason) warning = true; return; }
     if (item.step === 'interrupted') { if (interrupted) notStarted.push(item); else interrupted = item; return; }
     if (['pending', 'notStarted'].includes(item.step)) { notStarted.push(item); return; }
     if (!['refused', 'failed'].includes(item.step)) return;
     if (CANCEL_CODES.includes(item.reason?.code)) { notStarted.push(item); return; }
     const card = { id: item.ficheId, uuids: [] };
     const here = device ? presenceOn(device, card) : null;
-    (item.step === 'refused' ? refused : failed).push({ ...item, presentation: refusalPresentation(item.reason, { position: here?.position ?? null }), seeKey: here?.key ?? null });
+    (item.step === 'refused' ? refused : failed).push({ ...item, presentation: refusalPresentation(item.reason, { position: here?.position ?? null, replacement: Boolean(item.replacement) }), seeKey: here?.key ?? null });
   });
-  for (const local of context.refused ?? []) refused.push({ ...local, presentation: refusalPresentation(local.reason), seeKey: null });
-  return { done, refused, failed, interrupted, notStarted, deviceFault: items.some(item => item.deviceFault === true), cancelled: notStarted.length, warning, status: snapshot?.status ?? 'running', deviceName: context.deviceName };
+  for (const local of context.refused ?? []) refused.push({ ...local, presentation: refusalPresentation(local.reason, { replacement: Boolean(local.replacement) }), seeKey: null });
+  const notices = done.flatMap(item => (item.notices ?? []).map(notice => ({ title: item.title, notice })));
+  return { done, refused, failed, interrupted, notStarted, notices, deviceFault: items.some(item => item.deviceFault === true), cancelled: notStarted.length, warning, status: snapshot?.status ?? 'running', deviceName: context.deviceName };
 }
 /** "4 et 5" style list is formatted by the view; here just the numbers. */
-export function reportPositions(report) { return report.done.map(d => d.position); }
+export function reportPositions(report) { return report.done.filter(d => d.step !== 'updated').map(d => d.position); }
 
 /** Only an explicitly queued, unplugged send delegates its story to the queue report. */
 export function queueSendInterruption(context, snapshot) {
@@ -318,6 +328,9 @@ export function queueCoversSend(context, queues = {}) {
   if (!context?.queueEntryId) return false;
   const entries = queues[context.deviceId] ?? [];
   const entry = entries.find(item => item.id === context.queueEntryId);
+  // A refused single replacement is told by the queue report alone, which carries the reason;
+  // a grouped send keeps its own bilan (successes, other refusals and their actions).
+  if (entry?.state === 'failed' && entry.failureReplacement && entry.items?.length === 1 && !entry.sendInterruption) return !entries.some(item => item.run === entry.run && ['queued', 'running'].includes(item.state));
   if (!entry?.sendInterruption) return false;
   const run = entries.filter(item => item.run === entry.run);
   return run.length >= 2 && !run.some(item => ['queued', 'running'].includes(item.state));
@@ -345,8 +358,13 @@ export function sendNowKey(step) { return NOW_KEYS[step] ?? NOW_KEYS.preparing; 
  */
 export function sendBilanKind(report) {
   if (report.interrupted) return { kind: 'interrupted', tone: 'issue', titleKey: 'catalogue:lunii.sendBilan.interrupted' };
-  if (report.status === 'cancelled') return { kind: 'cancelled', tone: 'info', titleKey: 'catalogue:lunii.sendBilan.cancelled' };
-  if (!report.done.length) return { kind: 'failed', tone: 'issue', titleKey: 'catalogue:lunii.sendBilan.failed' };
+  if (report.status === 'cancelled' && !report.done.some(item => item.step === 'updated') && !report.failed.some(item => item.reason?.code === 'STORYTELLER_REPLACEMENT_RESTORED')) return { kind: 'cancelled', tone: 'info', titleKey: 'catalogue:lunii.sendBilan.cancelled' };
+  if (!report.done.length) {
+    // Nothing left, and every story was an update of a story already on the Lunii: say « update ».
+    const missed = [...report.refused, ...report.failed, ...report.notStarted];
+    const updates = missed.length > 0 && missed.every(item => item.replacement);
+    return { kind: 'failed', tone: 'issue', titleKey: updates ? 'catalogue:lunii.replacement.failedBilan' : 'catalogue:lunii.sendBilan.failed' };
+  }
   if (report.refused.length || report.failed.length || report.cancelled || report.status === 'failed') return { kind: 'partial', tone: 'issue', titleKey: 'catalogue:lunii.sendBilan.partial' };
   return { kind: 'done', tone: 'success', titleKey: 'catalogue:lunii.sendBilan.done' };
 }

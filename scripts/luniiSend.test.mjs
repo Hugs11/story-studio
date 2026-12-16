@@ -13,6 +13,17 @@ import {
 import { luniiRows } from '../src/store/catalogue/luniiDevices.js';
 import { choiceItems } from '../src/store/catalogue/exemplarChoice.js';
 
+test('updated is a settled success in the existing transfer report', () => {
+  const context = { deviceId: 'd', deviceName: 'Lunii', startPosition: 1, entries: [{ exemplarId: 'entry', title: 'Story' }] };
+  const snapshot = { status: 'success', result: { stories: [{ exemplarId: 'entry', step: 'updated', progress: 100 }] } };
+  const report = sendReport(context, snapshot);
+  assert.equal(report.done.length, 1);
+  assert.equal(report.failed.length, 0);
+  assert.equal(sendProgress(context, snapshot).settled, 1);
+  assert.equal(sendProgress(context, snapshot).current, null);
+  assert.equal(sendProgress(context, snapshot).percent, 100);
+});
+
 registerHooks({ resolve(specifier, context, next) { return next(specifier.endsWith('/panelResize') ? specifier + '.js' : specifier, context); }, load(url, context, next) {
   if (url.endsWith('.css')) return { format: 'module', source: '', shortCircuit: true };
   if (url.endsWith('.jsx')) return { format: 'module', source: `import * as InteractionReact from '${new URL('../node_modules/react/index.js', import.meta.url).href}';\n` + transformSync(fileURLToPath(url), readFileSync(fileURLToPath(url), 'utf8'), { jsx: { runtime: 'classic', pragma: 'InteractionReact.createElement', pragmaFrag: 'InteractionReact.Fragment' } }).code, shortCircuit: true };
@@ -96,7 +107,7 @@ test('Send button renders its five states with their wording and handlers', () =
   ready.props.onClick({ stopPropagation() {}, detail: 1 });
   assert.deepEqual(sent, ['d']);
   const present = elements(show(sendButtonState(card('fc'), [device()], 'd'))).find(e => e.type === Button);
-  assert.equal(present.props['aria-disabled'], 'true'); assert.match(present.props['aria-label'], /Déjà sur Lunii d’Armand, en position 2\./);
+  assert.equal(present.props['aria-disabled'], undefined); assert.equal(present.props['aria-label'], 'Mettre à jour sur Lunii d’Armand');
   const official = elements(show(sendButtonState(card('o', { official: true }), [device()], 'd'))).find(e => e.type === Button);
   assert.equal(official.props['aria-disabled'], 'true'); assert.match(official.props['aria-label'], /Histoire Lunii : elle s’installe/);
   const menu = show(sendButtonState(x, [device(), device({ id: 'e', name: 'Salon' })], 'd'));
@@ -183,6 +194,11 @@ test('a simulated unplugging is an interruption: nothing is shown as sent for th
   assert.equal(report.done.length, 0); assert.equal(report.interrupted.title, 'X'); assert.equal(report.cancelled, 1);
   assert.deepEqual(report.notStarted.map(story => story.title), ['Y']);
   assert.match(text(render(LuniiSendBilan, { report })), /Non lancée : « Y »/, 'the pending story is named separately from the interrupted copy');
+  assert.match(text(render(LuniiSendBilan, { report })), /Les restes de la copie/);
+  const updated = sendReport({ ...ctx, entries: ctx.entries.map(entry => ({ ...entry, replacement: { key: 'a' } })) }, snap);
+  const message = text(render(LuniiSendBilan, { report: updated }));
+  assert.match(message, /Tu pourras terminer la mise à jour en rebranchant la Lunii/);
+  assert.doesNotMatch(message, /Les restes de la copie/);
   assert.deepEqual(sendBilanKind(report), { kind: 'interrupted', tone: 'issue', titleKey: 'catalogue:lunii.sendBilan.interrupted' });
   assert.deepEqual(virtualRows(ctx, snap), [], 'no row for an interrupted story or one that never started');
 });
@@ -731,7 +747,7 @@ test('selection action and context-menu entries follow the open Lunii, with the 
   readOnly.runSelection(); assert.equal(sent.length, 1);
   assert.equal(mk([device()], []).action.enabled, false);
   const entries = one.menuEntries([], { kind: 'card', step: null }, card('fc'));
-  assert.equal(entries.length, 1); assert.equal(entries[0].action.enabled, false); assert.match(entries[0].detail, /Déjà sur/);
+  assert.equal(entries.length, 1); assert.equal(entries[0].action.enabled, true); assert.match(entries[0].detail, /En position 2 · à mettre à jour/);
   const two = mk([device(), device({ id: 'e', name: 'Salon' })], [x]);
   const menu = two.menuEntries([{ key: 'edit' }], { kind: 'card', step: null }, x);
   assert.deepEqual(menu.map(e => e.key), ['edit', 'luniiSend:d', 'luniiSend:e']);
@@ -1006,6 +1022,10 @@ test('damaged: the chooser marks the damaged copy, disabled, with the sentence n
   const panel = render(ExemplarChoicePanel, { choice: { command: 'send', activeIndex: 0 }, card: three, items, dispatch() {}, onChoose() {}, onCancel() {} });
   const options = elements(panel).filter(e => e.props?.item);
   assert.equal(options.length, 3);
+  for (const entry of options) {
+    const row = elements(render(entry.type, entry.props)).find(node => node.type === CompactExemplar);
+    assert.ok(text(render(row.type, row.props)).includes(entry.props.item.exemplar.fileName));
+  }
   const option = render(options[2].type, options[2].props);
   assert.equal(option.props['aria-disabled'], 'true');
   const reason = elements(option).find(e => e.type === AppTooltip);

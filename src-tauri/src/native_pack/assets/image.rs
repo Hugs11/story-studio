@@ -1,4 +1,5 @@
 use crate::support::user_message::{codes, UserMessage};
+use sha2::Digest as _;
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -105,6 +106,7 @@ pub(crate) fn reencode_png_320x240(bytes: &[u8], role: &str) -> Result<Vec<u8>, 
     Ok(out)
 }
 
+#[cfg(test)]
 pub(crate) fn stage_binary_asset(
     role: &str,
     source_path: &str,
@@ -141,6 +143,30 @@ pub(crate) fn stage_binary_asset_as(
     seen_assets: &mut HashMap<String, PathBuf>,
     transformed: bool,
 ) -> Result<PreparedAsset, String> {
+    stage_binary_asset_digested(
+        role,
+        source_path,
+        source_kind,
+        extension,
+        assets_dir,
+        seen_assets,
+        transformed,
+    )
+    .map(|(asset, _)| asset)
+}
+
+/// Même staging, et le SHA-256 (hexadécimal) des octets mis en dossier, calculé sur les
+/// octets déjà lus : aucune seconde lecture.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn stage_binary_asset_digested(
+    role: &str,
+    source_path: &str,
+    source_kind: &str,
+    extension: &str,
+    assets_dir: &Path,
+    seen_assets: &mut HashMap<String, PathBuf>,
+    transformed: bool,
+) -> Result<(PreparedAsset, String), String> {
     let source = validate_existing_file_path(source_path, role)?;
     let bytes = fs::read(&source).map_err(|e| {
         UserMessage::new(codes::FILES_NAMED_FILE_READ_FAILED)
@@ -149,6 +175,7 @@ pub(crate) fn stage_binary_asset_as(
             .with_detail((e).to_string())
             .into_transport()
     })?;
+    let digest = format!("{:x}", sha2::Sha256::digest(&bytes));
     let asset_name = hashed_asset_name(&bytes, extension);
     let staged_path = assets_dir.join(&asset_name);
     let deduplicated = seen_assets.contains_key(&asset_name);
@@ -163,15 +190,18 @@ pub(crate) fn stage_binary_asset_as(
         seen_assets.insert(asset_name.clone(), staged_path.clone());
     }
 
-    Ok(PreparedAsset {
-        role: role.to_string(),
-        source_path: source.to_string_lossy().to_string(),
-        source_kind: source_kind.to_string(),
-        staged_asset_name: asset_name,
-        staged_asset_path: staged_path.to_string_lossy().to_string(),
-        transformed,
-        deduplicated,
-    })
+    Ok((
+        PreparedAsset {
+            role: role.to_string(),
+            source_path: source.to_string_lossy().to_string(),
+            source_kind: source_kind.to_string(),
+            staged_asset_name: asset_name,
+            staged_asset_path: staged_path.to_string_lossy().to_string(),
+            transformed,
+            deduplicated,
+        },
+        digest,
+    ))
 }
 
 pub(crate) fn stage_binary_asset_bytes(

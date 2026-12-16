@@ -555,3 +555,8 @@
 }
 
 .opts-catalogue-source-managed { color: var(--control-text-muted); }
+
+.diagnostic-copy-failed {
+  color: var(--danger-text);
+  margin-left: 6px;
+}

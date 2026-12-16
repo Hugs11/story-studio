@@ -11,8 +11,8 @@ test('organization surfaces FR/EN/IT: 0/1/N selection, pressed star, mixed membe
  try {
   const { initializeI18n } = await server.ssrLoadModule('/src/i18n/index.js'); const engine = initializeI18n('fr');
   const component = async path => (await server.ssrLoadModule(`/src/components/Catalogue/${path}.jsx`))[path.split('/').at(-1)];
-  const { FicheSelectionSummary } = await server.ssrLoadModule('/src/components/Catalogue/fiche/SelectionPanel.jsx'); const FavoriteButton = await component('FavoriteButton');
-  const TagInput = await component('tags/TagInput'); const TagSubmenu = await component('tags/TagSubmenu');
+  const { FicheSelectionSummary } = await server.ssrLoadModule('/src/components/Catalogue/fiche/SelectionPanel.jsx'); const FavoriteStar = await component('FavoriteStar');
+  const TagSubmenu = await component('tags/TagSubmenu');
   const render = (Component, props) => {
    const html = renderToStaticMarkup(React.createElement(Component, props));
    assert.doesNotMatch(html, /catalogue:|\[object Object\]/); return html;
@@ -33,9 +33,8 @@ test('organization surfaces FR/EN/IT: 0/1/N selection, pressed star, mixed membe
     }
    }
    for (const favorite of [false, true]) {
-    const html = render(FavoriteButton, { favorite, busy: true }); assert.match(html, new RegExp(`aria-pressed="${favorite}"`)); assert.match(html, /aria-describedby=/); assert.match(html, favorite ? /★/ : /☆/);
+    const html = render(FavoriteStar, { favorite, busy: true, describedBy: 'busy-reason' }); assert.match(html, new RegExp(`aria-pressed="${favorite}"`)); assert.match(html, /aria-describedby=/); assert.match(html, /aria-disabled="true"/);
    }
-   const input = render(TagInput, { tags, busy: false, onAdd: noop }); assert.match(input, /role="combobox"/); assert.match(input, /role="listbox"/); assert.match(input, /role="option"/); assert.match(input, /aria-expanded="false"/);
    const html = render(TagSubmenu, { tags, targets: [], filterValue: { ids: ['t'], mode: 'any' }, onFilterChange: noop,  onClose: noop, position: { x: 0, y: 0 } });
    assert.match(html, /role="menuitemcheckbox" aria-checked="true"/);
    assert.match(html, /role="menuitemcheckbox" aria-checked="false"/);

@@ -46,9 +46,15 @@ function expectedPresentation(base, name) {
   const counts = PRESENTATION_COUNTS[name];
   if (counts) {
     const [listen, review, assisted, automatic, optional] = counts;
-    const band = `<strong>${listen}</strong> à écouter · <strong>${review}</strong> à vérifier · <strong>${assisted}</strong> assistée · <strong>${automatic}</strong> ${automatic > 1 ? 'automatiques' : 'automatique'} · <strong>${optional}</strong> ${optional > 1 ? 'facultatives' : 'facultative'}`;
+    const band = `<strong>${listen}</strong> à écouter · <strong>${review}</strong> à vérifier · <strong>${assisted}</strong> à renommer · <strong>${automatic}</strong> ${automatic > 1 ? 'automatiques' : 'automatique'} · <strong>${optional}</strong> ${optional > 1 ? 'facultatives' : 'facultative'}`;
     text = text.replace(/<strong>\d+<\/strong> à écouter · <strong>\d+<\/strong> automatique[s]? · <strong>\d+<\/strong> facultative[s]?/g, band);
   }
+  text = text.replaceAll('>Assisté<', '>À renommer<');
+  // les lignes d'un groupe « Auto » portent « Correction automatique » (même teinte) ;
+  // les autres lignes gardent « Avertissement ».
+  text = text.split(/(?=<(?:details|div) class="(?:checker-)?group )/).map((chunk) => (
+    /group-badge">Auto</.test(chunk) ? chunk.replaceAll('--warning">Avertissement<', '--warning">Correction automatique<') : chunk
+  )).join('');
   text = text.replace(/Pack corrigeable, avec (?:un fichier|\d+ fichiers) à écouter/g, 'Pack avec des sons à écouter')
     .replace(/Pack conforme, avec \d+ ajustements? facultatifs?/g, 'Pack conforme')
     .replaceAll('checker-group--listen checker-group--structure', 'checker-group--review checker-group--structure')
@@ -266,6 +272,16 @@ test('Vérificateur : rendus FR identiques à BASE, puis EN/IT distincts et pseu
     // FICHED deliberately replaces the description guidance; BASE stays independent.
     const correctedBase = fixed(baseHtml).replaceAll('Description ou notes de version…', 'Texte libre : présentation, contenu, notes de version…');
     let expected = name.startsWith('Metadata:') ? metadataWithoutDefaultAge(correctedBase) : correctedBase;
+    // lignes sans groupe autour (Details) ; l'ordre des lignes vient de la base, la règle des données
+    // (correction automatique non facultative), pas du code de production.
+    if (name.startsWith('Details:')) {
+      const rows = old.buildProblemGroups(REPORTS[name.split(':')[1]]).flatMap((group) => group.records);
+      let row = 0;
+      expected = expected.replace(/(checker-mini-severity--\w+">)([^<]*)</g, (all, head, label) => {
+        const issue = rows[row++]?.issue;
+        return label === 'Avertissement' && issue?.autoFixAvailable && issue.fixDisposition !== 'optional' ? `${head}Correction automatique<` : all;
+      });
+    }
     // L76A-3 : compte inconnu volontairement affiché « — », uniquement pour ce scénario.
     if (name === 'Conforming:2') {
       const storyCount = 'Histoires</span><strong>0</strong>';
@@ -293,27 +309,26 @@ test('Vérificateur : rendus FR identiques à BASE, puis EN/IT distincts et pseu
   assert.match(busyBase, /Correction\.\.\.</);
 });
 
-test('Vérificateur : exports HTML/Markdown/journal/JSON identiques à BASE en FR, langue du clic ensuite', async () => {
+test('Vérificateur : exports HTML/journal/JSON identiques à BASE en FR, langue du clic ensuite', async () => {
   const [now, old] = await load('/src/components/CommunityPackChecker/communityPackExports.js');
   const dateless = (text) => text.replace(/(_AUTHOR_PACK_\.zip|Pack analysé|\[[^\]]*\]) · [^<]+</g, '$1 · DATE<');
   for (const [name, value] of [...Object.entries(REPORTS), ['empty-name', { ...REPORTS.fixable, packName: '' }]]) {
     await engine.changeLanguage('fr');
-    for (const format of ['formatHtmlReport', 'formatReadableReport', 'formatTechnicalLog', 'formatDiagnosticJson']) {
+    for (const format of ['formatHtmlReport', 'formatTechnicalLog', 'formatDiagnosticJson']) {
       assertPresentation(dateless(now[format](value)), format === 'formatHtmlReport' ? expectedPresentation(fixed(dateless(old[format](value))), name) : fixed(dateless(old[format](value))), `${format}:${name}`);
     }
     assert.equal(now.reportBaseName(value), old.reportBaseName(value));
     const seen = [];
     for (const lng of ['fr', 'en', 'it', 'pseudo']) {
       await engine.changeLanguage(lng);
-      const htmlReport = now.formatHtmlReport(value); const markdown = now.formatReadableReport(value);
-      assert.doesNotMatch(htmlReport + markdown, /\[object Object\]|checker:[a-z]+\./);
+      const htmlReport = now.formatHtmlReport(value);
+      assert.doesNotMatch(htmlReport, /\[object Object\]|checker:[a-z]+\./);
       assert.match(htmlReport, new RegExp(`<html lang="${lng === 'pseudo' ? 'fr' : lng}">`));
       if (lng === 'pseudo') {
         surface(htmlReport);
-        for (const line of markdown.split('\n').filter((row) => /\p{L}{2}/u.test(row) && !/_AUTHOR_|_RAW_|^```/.test(row))) assert.ok(/\[|[ëïüàô]/.test(line), `markdown hors catalogue : ${line}`);
-      } else seen.push([htmlReport, markdown, now.reportBaseName({})]);
+      } else seen.push([htmlReport, now.reportBaseName({})]);
     }
-    for (let i = 0; i < 3; i++) { assert.notEqual(seen[0][i], seen[1][i], `EN ${name}`); assert.notEqual(seen[0][i], seen[2][i], `IT ${name}`); }
+    for (let i = 0; i < 2; i++) { assert.notEqual(seen[0][i], seen[1][i], `EN ${name}`); assert.notEqual(seen[0][i], seen[2][i], `IT ${name}`); }
   }
   await engine.changeLanguage('fr');
 });

@@ -100,8 +100,8 @@ function VoiceModalShell({
 
           {children}
 
-          {statusMessage && <div className="tts-status">{!statusMessage?.key && !rustMessageEnvelope(statusMessage)?.code ? <details><summary>{t("common:error.technicalDetails.summary")}</summary><pre>{presentTechnicalMessage(statusMessage)}</pre></details> : presentTechnicalMessage(statusMessage)}</div>}
-          {error && <div className="tts-error">{presentStoredError(error)}{presentUserMessage(error?.userMessage ?? error).technicalDetail && <details><summary>{t("common:error.technicalDetails.summary")}</summary><pre>{presentUserMessage(error?.userMessage ?? error).technicalDetail}</pre></details>}</div>}
+          {statusMessage && <div className="tts-status" role={['ai:voice.piper.ready', 'ai:voice.xtts.connecting'].includes(statusMessage?.key) ? undefined : 'status'}>{!statusMessage?.key && !rustMessageEnvelope(statusMessage)?.code ? <details><summary>{t("common:error.technicalDetails.summary")}</summary><pre>{presentTechnicalMessage(statusMessage)}</pre></details> : presentTechnicalMessage(statusMessage)}</div>}
+          {error && <div className="tts-error" role="alert">{presentStoredError(error)}{presentUserMessage(error?.userMessage ?? error).technicalDetail && <details><summary>{t("common:error.technicalDetails.summary")}</summary><pre>{presentUserMessage(error?.userMessage ?? error).technicalDetail}</pre></details>}</div>}
         </div>
 
         <div className="tts-footer">

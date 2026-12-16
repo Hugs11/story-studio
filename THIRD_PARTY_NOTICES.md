@@ -416,7 +416,41 @@ per-file** limit.
 
 yt-dlp and Deno remain downloaded at runtime and are not bundled. Piper 1.6 is bundled
 without its voice models; corresponding-source availability for the exact
-runtime build must accompany each release, including Story Studio 0.9.13.
+runtime build must accompany each release, including Story Studio 0.9.14.
+
+## cpal
+
+- **Used by:** native microphone capture (default input device, mono, device sample rate).
+- **Version:** `0.18.2`, pinned in `src-tauri/Cargo.toml`, resolved in `src-tauri/Cargo.lock`; default features only.
+- **Upstream project:** <https://github.com/RustAudio/cpal>.
+- **License:** Apache-2.0.
+- **Bundled license text:** `public/licenses/cpal-Apache-2.0.txt`, copied verbatim from the crate's `LICENSE`.
+- **Platform backends:** ALSA on Linux (`alsa` `0.11.0`, MIT, `public/licenses/alsa-MIT.txt`;
+  `alsa-sys` `0.4.0`, MIT, `public/licenses/alsa-sys-MIT.txt`), CoreAudio on macOS
+  (`coreaudio-rs` `0.14.2`, MIT OR Apache-2.0, `public/licenses/coreaudio-rs-MIT.txt`) and WASAPI on
+  Windows (through the `windows` crates, see windows-rs). `dasp_sample` `0.11.0` (MIT OR Apache-2.0)
+  converts sample formats.
+- **macOS bindings (authorization check and CoreAudio):** `objc2` `0.6.4`, `block2` `0.6.2`,
+  `objc2-av-foundation`, `objc2-core-audio`, `objc2-core-audio-types`, `objc2-audio-toolbox` and
+  `objc2-avf-audio` `0.3.2` (<https://github.com/madsmtm/objc2>; MIT, or Zlib OR Apache-2.0 OR MIT
+  for the generated framework bindings; MIT retained, `public/licenses/objc2-MIT.txt`), and
+  `mach2` `0.6.0` (MIT retained, `public/licenses/mach2-MIT.txt`).
+- **Windows registry access (microphone privacy setting):** `windows-sys` `0.61.2`, pinned in
+  `src-tauri/Cargo.toml` (MIT OR Apache-2.0, MIT retained; text in `public/licenses/windows-rs-MIT.txt`).
+- On Linux the system library `libasound` (LGPL-2.1-or-later) is loaded dynamically from the
+  system: it is a declared dependency of the DEB and RPM packages and is not bundled in the AppImage.
+
+## nnnoiseless
+
+- **Used by:** automatic RNNoise denoising of microphone recordings, including recovered takes.
+- **Version:** `0.5.2`, resolved in `src-tauri/Cargo.lock`, with default features disabled.
+- **Upstream project:** <https://github.com/jneem/nnnoiseless>.
+- **License:** BSD-3-Clause.
+- **Bundled license text:** `public/licenses/nnnoiseless-BSD-3-Clause.txt`, copied verbatim from the crate's `COPYING`.
+- **Transitive (FFT):** realfft `3.5.1`, MIT, text bundled at `public/licenses/realfft-MIT.txt`; easyfft `0.4.2`,
+  rustfft `6.4.1`, transpose `0.2.3`, strength_reduce `0.2.4`, primal-check `0.3.4`, num-complex `0.4.6`,
+  num-integer `0.1.47`, array-init `2.1.0`, generic_singleton `0.5.3`, all MIT OR Apache-2.0 (MIT retained);
+  anymap3 `1.1.0`, BlueOak-1.0.0 OR MIT OR Apache-2.0 (MIT retained).
 
 ## rusqlite and SQLite
 

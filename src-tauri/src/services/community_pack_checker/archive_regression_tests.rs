@@ -248,6 +248,7 @@ fn preview_patch(title: &str, producer: Option<&str>, export_name: &str) -> Pack
         uuid: None,
         naming_mode: Some("convention".to_string()),
         export_name: Some(export_name.to_string()),
+        fallback_name: None,
     }
 }
 
@@ -298,5 +299,45 @@ fn metadata_patch_without_preview_keeps_legacy_naming() {
     assert_eq!(
         convention_zip_stem(&patch).as_deref(),
         Some("5+]Le_prince[by_Auteur_V2")
+    );
+}
+
+/// Signal C1 : le titre « 6+] » produit un aperçu vide, transmis comme tel à
+/// create_fixed_community_pack. Le fichier écrit doit pouvoir être réimporté.
+#[test]
+fn empty_preview_writes_a_readable_zip_named_after_the_source() {
+    let dir = dir("empty_preview");
+    let source = dir.join("source.zip");
+    zip(
+        &source,
+        &[
+            ("story.json", serde_json::to_vec(&story("6+]")).unwrap()),
+            ("assets/cover.png", png(320, 240)),
+        ],
+    );
+    for (index, title) in ["6+]", "", "   ", "6+]  "].into_iter().enumerate() {
+        let patch = preview_patch(title, None, "");
+        let result = create_fixed_pack_with_log(&source, Some(&dir), Some(patch), None, &|_| {})
+            .expect("write corrected pack");
+        let path = PathBuf::from(result.fixed_zip_path);
+        let expected = if index == 0 {
+            "source - corrigé.zip".to_string()
+        } else {
+            format!("source - corrigé {}.zip", index + 1)
+        };
+        assert_eq!(path.file_name().unwrap().to_str().unwrap(), expected);
+        assert_eq!(path.extension().unwrap(), "zip");
+        read_pack_doc(&path).expect("corrected ZIP can be read again");
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn empty_preview_and_source_use_the_translated_fallback() {
+    let mut patch = preview_patch("6+]", None, "");
+    patch.fallback_name = Some("raccolta-corretta".into());
+    assert_eq!(
+        unique_fixed_zip_path(Path::new(""), Some(Path::new("out")), Some(&patch)),
+        Path::new("out").join("raccolta-corretta.zip")
     );
 }

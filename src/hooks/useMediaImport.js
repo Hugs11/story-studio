@@ -1,3 +1,4 @@
+import { partialImportBatchNotice } from '../store/importBatchResult.js';
 import { presentUserMessage } from '../i18n/userMessage.js';
 import { translateImport as t, importPresentationError } from '../i18n/importPresentation.js';
 import { useRef, useState } from 'react';
@@ -7,9 +8,10 @@ import { MEDIA_LANDING_TREE } from '../store/mediaToolSurface';
 import { isFallbackProjectName } from '../store/projectSaveName.js';
 import { basename } from '../utils/fileUtils';
 import { logger } from '../utils/logger';
-import { youtubeBlockedNoticeRef, youtubeImportFailureRef } from '../utils/youtubeErrors.js';
+import { youtubeImportFailureRef } from '../utils/youtubeErrors.js';
 import { useImportSession } from './useImportSession';
 import { useOsFileDrop } from './useOsFileDrop';
+import { HISTORY_TYPE, historyAction } from '../store/historyActions.js';
 
 function isImportedPackPath(filePath) {
   return /\.(zip|7z)$/i.test(filePath || '');
@@ -29,20 +31,28 @@ const MEDIA_FUNNEL_COPY = {
     coverFilePrefix: 'podcast',
     logPrefix: 'podcast-funnel',
     allFailedRef: { key: 'import:podcast.import.failure' },
-    someFailedNotice: (failures, total) => ({ key: 'import:podcast.batch.partial', params: { count: failures, total } }),
   },
   youtube: {
     defaultTitle: 'YouTube',
     coverFilePrefix: 'youtube',
     logPrefix: 'youtube-funnel',
     allFailedRef: { key: 'import:youtube.import.failure' },
-    someFailedNotice: (failures, total) => ({ key: 'import:youtube.batch.partial', params: { count: failures, total } }),
   },
 };
 
-function partialFailureNotice(source, copy, result) {
-  return (source === 'youtube' && youtubeBlockedNoticeRef(result))
-    || copy.someFailedNotice(result.failures, result.total);
+function presentBatchResult(source, result, setImportNotice) {
+  if (result.total > 0 && !result.imported) {
+    if (result.stopReason && !result.failed) throw result.stopReason;
+    const copy = MEDIA_FUNNEL_COPY[source];
+    throw importPresentationError(source === 'youtube'
+            ? youtubeImportFailureRef(result, copy.allFailedRef)
+            : copy.allFailedRef, {}, {
+      code: 'IMPORT_MEDIA_BATCH_FAILED', cause: result.firstError,
+      detail: result.firstError ? presentUserMessage(result.firstError).technicalDetail : '',
+    });
+  }
+  const notice = partialImportBatchNotice(source, result);
+  if (notice) setImportNotice(notice);
 }
 
 // Coordonne les funnels média d'accueil et les hooks d'import
@@ -142,7 +152,7 @@ export function useMediaImport({
               ...(project.packMetadata ?? {}),
               ...(listTitle ? { title: listTitle } : {}),
             },
-          }));
+          }), { action: historyAction(HISTORY_TYPE.MEDIA_LIST_IMPORT) });
         }
         store.setSelectedId('root');
         const result = await handleImportMediaEpisodes(items, list, {
@@ -154,17 +164,9 @@ export function useMediaImport({
           // l'installation de la session et cet import.
           landing: MEDIA_LANDING_TREE,
           onProgress,
-          suppressDialog: true,
         });
         if (!mediaRequest.isCurrent()) throw importPresentationError('import:media.import.projectChanged', {}, { code: 'IMPORT_PROJECT_CHANGED' });
-        if (result.total > 0 && result.failures >= result.total) {
-          throw importPresentationError(source === 'youtube'
-            ? youtubeImportFailureRef(result, copy.allFailedRef)
-            : copy.allFailedRef, {}, { code: 'IMPORT_MEDIA_BATCH_FAILED', cause: result.firstError, detail: result.firstError ? presentUserMessage(result.firstError).technicalDetail : '' });
-        }
-        if (result.failures > 0) {
-          setImportNotice(partialFailureNotice(source, copy, result));
-        }
+        presentBatchResult(source, result, setImportNotice);
         if (!mediaRequest.isCurrent()) throw importPresentationError('import:media.import.projectChanged', {}, { code: 'IMPORT_PROJECT_CHANGED' });
         subscriptions?.applyRequest?.(request, result.importedEpisodeIds);
         logger.info(`${copy.logPrefix}:landed count=${result.imported}`);
@@ -184,40 +186,45 @@ export function useMediaImport({
     const request = subscriptionRequest && subscriptions
       ? await subscriptions.prepareRequest(subscriptionRequest) : subscriptionRequest;
     if (projectEpoch !== store.workEpochRef.current) throw importPresentationError('import:media.follow.projectChanged', {}, { code: 'IMPORT_PROJECT_CHANGED' });
-    const copy = MEDIA_FUNNEL_COPY[source];
     const result = await handleImportMediaEpisodes(items, list, {
       source,
       onProgress,
-      suppressDialog: source === 'youtube',
     });
     const liveStore = liveStoreRef.current;
     const sourceTitle = String(list?.title ?? '').trim();
     if (result.imported > 0 && sourceTitle
       && projectEpoch === liveStore.workEpochRef.current
-      && !liveStore.savePath && isFallbackProjectName(liveStore.project.projectName)) {
+      && !liveStore.savePath && isFallbackProjectName((liveStore.readProject?.() ?? liveStore.project).projectName)) {
       // Le premier import réussi fournit un nom local de secours, dans les
       // deux éditeurs. Les titres d'auteur et les noms de fichiers choisis
       // restent indépendants ; un import tardif ne nomme pas un autre projet.
       liveStore.setProject((project) => isFallbackProjectName(project.projectName)
         ? { ...project, projectName: sourceTitle }
-        : project);
+        : project, { action: historyAction(HISTORY_TYPE.PROJECT_RENAME, { name: sourceTitle }) });
     }
     if (result.importedPaths.length > 0 && projectEpoch === store.workEpochRef.current) {
       onRevealImportedMedia?.(result.importedPaths);
     }
-    if (source === 'youtube' && result.total > 0 && result.failures >= result.total) {
-      throw importPresentationError(youtubeImportFailureRef(result, copy.allFailedRef), {}, { code: 'IMPORT_MEDIA_BATCH_FAILED', cause: result.firstError, detail: result.firstError ? presentUserMessage(result.firstError).technicalDetail : '' });
+    if (projectEpoch === liveStore.workEpochRef.current) {
+      presentBatchResult(source, result, setImportNotice);
+      subscriptions?.applyRequest?.(request, result.importedEpisodeIds);
     }
-    if (source === 'youtube' && result.failures > 0) {
-      setImportNotice(partialFailureNotice(source, copy, result));
-    }
-    if (projectEpoch === liveStore.workEpochRef.current) subscriptions?.applyRequest?.(request, result.importedEpisodeIds);
     logger.info(`${source}-editor:imported count=${result.imported}`);
     return result;
   }
 
   async function handlePodcastEditorImport(episodes, feed, onProgress, request) {
-    return importIntoEditor('podcast', episodes, feed, onProgress, request);
+    try {
+      return await importIntoEditor('podcast', episodes, feed, onProgress, request);
+    } catch (error) {
+      showErrorDialog({
+        get title() { return t('import:podcast.import.title'); },
+        message: error?.presentationRef ?? { userMessage: error },
+        technicalDetail: presentUserMessage(error).technicalDetail,
+        variant: 'error',
+      });
+      return null;
+    }
   }
 
   async function handleYoutubeFunnelImport(videos, list, onProgress, request) {
@@ -240,7 +247,7 @@ export function useMediaImport({
     setImporting,
     setActiveDropZone,
     getImportDisplayName,
-    showErrorDialog,
+    setImportNotice,
   });
 
   return {

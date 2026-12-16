@@ -6,6 +6,7 @@ use crate::native_pack::advanced_export::{export_advanced_pack_with_cancel, Adva
 use crate::native_pack::generate_native_pack_v1_with_cancel;
 use crate::native_pack::graph_copy::graph_copy_of_project;
 use serde_json::json;
+use sha2::{Digest, Sha256};
 use std::fs;
 
 struct Scratch(std::path::PathBuf);
@@ -135,11 +136,23 @@ fn audio_loudness_parity_with_both_editor_generations() {
             Some("AUDIO_NEAR_MUTE_BOOST"),
         ),
         ("edges", edged, None),
+        // Sons plus courts qu'un bloc EBU : mesurés sur leur propre durée.
+        ("short-strong", tone(0.3, 0.5), None),
+        (
+            "short-weak",
+            tone(0.3, 0.005),
+            Some("AUDIO_NEAR_MUTE_BOOST"),
+        ),
     ];
     for (name, samples, expected) in cases {
         let source = scratch.0.join(format!("{name}.wav"));
         fs::write(&source, wav(&samples)).unwrap();
-        let report = measure_audio_level(&ffmpeg, &source).unwrap();
+        let report = measure_audio_level(
+            &AnalysisContext::for_tests(),
+            &source,
+            Sha256::digest(source.to_string_lossy().as_bytes()).into(),
+        )
+        .unwrap();
         assert_eq!(report.notice, expected, "fixture {name}");
         let silent = name == "silent";
         assert_eq!(report.silent, silent, "fixture {name}");
@@ -205,6 +218,7 @@ fn audio_loudness_parity_with_both_editor_generations() {
                     None,
                     &|_| {},
                     &|| false,
+                    &crate::support::audio_norm::analysis::AnalysisContext::for_tests(),
                 )
                 .unwrap_or_else(|error| panic!("{name}/{mode_name}: graph {error:?}"));
                 let menus =
@@ -289,7 +303,7 @@ fn audio_loudness_strict_rejects_digital_silence_but_level_variant_accepts_it() 
     fs::write(&source, wav(&vec![0; 88200])).unwrap();
     let error = super::super::measure_loudness_ebur128(&ffmpeg, &source, &[]).unwrap_err();
     assert!(error.contains("AUDIO_EBUR128_MEASURE_INCOMPLETE"));
-    let measure = super::super::loudness::measure_loudness_for_level(
+    let measure = super::legacy::measure_loudness_for_level(
         &ffmpeg,
         &source,
         &[],
@@ -322,8 +336,162 @@ fn audio_level_deadline_kills_and_reaps_a_hanging_tool() {
         .env("STORY_STUDIO_AUDIO_HANG_FIXTURE", "1");
     let started = std::time::Instant::now();
     let error =
-        run_level_command(command, started + std::time::Duration::from_millis(150)).unwrap_err();
+        super::legacy::run_level_command(command, started + std::time::Duration::from_millis(150))
+            .unwrap_err();
     assert!(error.contains("FILES_TASK_ABANDONED"));
     assert!(started.elapsed() < std::time::Duration::from_secs(5));
     // Return proves the pipe reader saw EOF and joined after kill + wait.
+}
+
+// ---- La pastille sur l'analyse unique -------------------------------------------
+
+mod analysis {
+    use super::super::legacy;
+    use super::super::*;
+    use crate::sound_oracle::witnesses::shared_set;
+    use crate::support::audio_norm::analysis::{analyze, LoudnessMeasure};
+    use crate::support::ffmpeg::get_ffmpeg_path;
+    use sha2::{Digest, Sha256};
+
+    fn key_of(path: &Path) -> [u8; 32] {
+        Sha256::digest(path.to_string_lossy().as_bytes()).into()
+    }
+
+    fn context() -> (AnalysisContext, std::path::PathBuf) {
+        let ffmpeg = get_ffmpeg_path().expect("FFmpeg requis");
+        (AnalysisContext::new(ffmpeg.clone()), ffmpeg)
+    }
+
+    /// Témoins où l'ancienne pastille rendait une erreur : seuls les cas du tableau des issues
+    /// (niveau illisible) peuvent y différer. Aucun témoin synthétique n'en fait partie
+    /// aujourd'hui : la liste est vide, et toute différence est un échec.
+    const MAY_DIFFER: [&str; 0] = [];
+
+    /// `AudioLevelReport` égal champ par champ (f64 exacts) à la copie de référence ; une
+    /// erreur de l'une est une erreur de l'autre (même cause : illisible, vide).
+    #[test]
+    fn the_report_equals_the_reference_copy_on_every_witness() {
+        let (ctx, ffmpeg) = context();
+        let (mut reports, mut errors) = (0, 0);
+        for item in shared_set().iter().filter(|item| item.failure.is_none()) {
+            let old = legacy::measure_audio_level(&ffmpeg, &item.path);
+            let new = measure_audio_level(&ctx, &item.path, key_of(&item.path));
+            match (&old, &new) {
+                (Ok(before), Ok(after)) => {
+                    assert_eq!(before, after, "{}", item.id);
+                    reports += 1;
+                }
+                (Err(_), Err(_)) => errors += 1,
+                _ => assert!(
+                    MAY_DIFFER.contains(&item.id.as_str()),
+                    "{} : {old:?} / {new:?}",
+                    item.id
+                ),
+            }
+        }
+        assert!(reports > 20, "trop peu de rapports comparés : {reports}");
+        assert!(
+            errors >= 3,
+            "les sons illisibles doivent être couverts : {errors}"
+        );
+    }
+
+    #[test]
+    fn an_ordinary_sound_costs_two_launches_and_writes_nothing_to_the_shared_cache() {
+        let (ctx, _) = context();
+        let item = shared_set()
+            .iter()
+            .find(|item| item.id == "wav-mono-44k")
+            .unwrap();
+        let key = key_of(&item.path);
+        measure_audio_level(&ctx, &item.path, key).unwrap();
+        assert_eq!(ctx.launch_count(), 2, "passe A + passe B");
+        assert_eq!(ctx.cached_entries(), 0, "LocalOnly : rien au cache partagé");
+        // Une génération `Shared` sur la même clé n'est pas servie par la pastille.
+        let request = AnalysisRequest {
+            source: &item.path,
+            content_sha256: key,
+            stream_rank: None,
+            measures: MeasureSet::WITH_ENVELOPE,
+            downmix: DownmixLaw::Ordinary,
+            sharing: Sharing::Shared,
+            deadline: Instant::now() + Duration::from_secs(60),
+        };
+        analyze(&ctx, &request, &|| false).unwrap();
+        assert_eq!(
+            ctx.launch_count(),
+            3,
+            "la passe A de la génération est relancée"
+        );
+        assert_eq!(ctx.cached_entries(), 1);
+    }
+
+    #[test]
+    fn a_missing_file_is_an_error_never_an_unmeasured_verdict() {
+        let (ctx, _) = context();
+        let missing = std::env::temp_dir().join("story-studio-e43-missing-sound.wav");
+        let _ = std::fs::remove_file(&missing);
+        let error = measure_audio_level(&ctx, &missing, key_of(&missing)).unwrap_err();
+        assert!(!error.contains(codes::AUDIO_LEVEL_UNMEASURED_KEPT));
+    }
+
+    fn measure(integrated_lufs: f64, true_peak_db: f64) -> LoudnessMeasure {
+        LoudnessMeasure {
+            integrated_lufs,
+            true_peak_db,
+            loudness_range_lu: 3.0,
+        }
+    }
+
+    /// Les issues du tableau de la pastille, sur des issues synthétiques.
+    #[test]
+    fn unreadable_levels_give_the_yellow_notice_with_null_levels() {
+        for outcome in [
+            LoudnessOutcome::SummaryMissing,
+            LoudnessOutcome::ShortRetryFailed,
+            // Niveau non fini sans être un silence numérique.
+            LoudnessOutcome::Silent(measure(f64::INFINITY, -3.0)),
+        ] {
+            let report = report_of(outcome.clone()).unwrap();
+            assert_eq!(
+                report,
+                AudioLevelReport {
+                    mono_notice: None,
+                    silent: false,
+                    integrated_lufs: None,
+                    true_peak_db: None,
+                    notice: Some("AUDIO_LEVEL_UNMEASURED_KEPT"),
+                },
+                "{outcome:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_finite_measure_a_digital_silence_and_the_tool_failures_keep_their_answers() {
+        let report = report_of(LoudnessOutcome::Measured(measure(-14.0, -3.0))).unwrap();
+        assert_eq!(
+            (report.silent, report.integrated_lufs, report.notice),
+            (false, Some(-14.0), None)
+        );
+        let silent = report_of(LoudnessOutcome::Silent(measure(-70.0, f64::NEG_INFINITY))).unwrap();
+        assert!(silent.silent && silent.notice.is_none());
+        for outcome in [
+            LoudnessOutcome::ToolFailed {
+                tail: "boom".into(),
+            },
+            LoudnessOutcome::NotLaunched,
+            LoudnessOutcome::TimedOut,
+            LoudnessOutcome::Interrupted,
+            LoudnessOutcome::OutputLimit,
+            LoudnessOutcome::Internal,
+            LoudnessOutcome::Cancelled,
+        ] {
+            let error = report_of(outcome.clone()).unwrap_err();
+            assert!(
+                !error.contains(codes::AUDIO_LEVEL_UNMEASURED_KEPT),
+                "{outcome:?}"
+            );
+        }
+    }
 }

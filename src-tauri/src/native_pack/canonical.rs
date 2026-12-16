@@ -363,6 +363,15 @@ fn canonicalize_after_playback_step(
     }
 }
 
+/// Une chaîne vide ou blanche vaut « absent », comme dans la validation et les miroirs JS :
+/// sans cela le constructeur croirait à une destination ou à un son d'invite inexistants.
+fn non_blank(value: &Option<String>) -> Option<String> {
+    value
+        .as_ref()
+        .filter(|text| !text.trim().is_empty())
+        .cloned()
+}
+
 fn canonicalize_project_entry(entry: &ProjectEntry) -> CanonicalEntry {
     match entry.entry_type.as_str() {
         "menu" => CanonicalEntry::Menu(CanonicalMenu {
@@ -396,8 +405,8 @@ fn canonicalize_project_entry(entry: &ProjectEntry) -> CanonicalEntry {
                 .as_ref()
                 .and_then(|c| c.pause)
                 .unwrap_or(false),
-            return_after_play: entry.return_after_play.clone(),
-            return_on_home: entry.return_on_home.clone(),
+            return_after_play: non_blank(&entry.return_after_play),
+            return_on_home: non_blank(&entry.return_on_home),
             children: entry
                 .children
                 .iter()
@@ -416,7 +425,7 @@ fn canonicalize_project_entry(entry: &ProjectEntry) -> CanonicalEntry {
             audio: entry.audio.clone(),
             item_audio: entry.item_audio.clone(),
             item_image: entry.item_image.clone(),
-            after_playback_prompt_audio: entry.after_playback_prompt_audio.clone(),
+            after_playback_prompt_audio: non_blank(&entry.after_playback_prompt_audio),
             after_playback_prompt_control_settings: entry
                 .after_playback_prompt_control_settings
                 .clone(),
@@ -457,8 +466,8 @@ fn canonicalize_project_entry(entry: &ProjectEntry) -> CanonicalEntry {
                 .as_ref()
                 .and_then(|c| c.home)
                 .unwrap_or(true),
-            return_after_play: entry.return_after_play.clone(),
-            return_on_home: entry.return_on_home.clone(),
+            return_after_play: non_blank(&entry.return_after_play),
+            return_on_home: non_blank(&entry.return_on_home),
             return_on_home_none: entry.return_on_home_none,
             title_return_on_home: entry.title_return_on_home.clone(),
             title_return_on_home_none: entry.title_return_on_home_none,

@@ -7,11 +7,10 @@ export function LuniiCloseNotice() {
   const { t } = useTranslation('common');
   const { waiting, failed, cancel, dismiss } = useLuniiCloseWaiting();
   if (failed && !waiting) {
-    return <NotificationToast visible title={t('common:app.luniiClose.closeFailed')}
-      actionLabel={t('common:app.luniiClose.dismiss')} onAction={dismiss} onClose={dismiss}
-      closeLabel={t('common:app.luniiClose.dismiss')} />;
+    return <NotificationToast severity="error" autoCloseMs={null} visible title={t('common:app.luniiClose.closeFailed')}
+      onClose={dismiss} />;
   }
-  return <NotificationToast visible={waiting}
+  return <NotificationToast autoCloseMs={null} visible={waiting}
     title={t('common:app.luniiClose.notice')}
     actionLabel={t('common:app.luniiClose.keepOpen')}
     closeLabel={t('common:app.luniiClose.keepOpen')}

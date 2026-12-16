@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import WebAudioPlayer from 'wavesurfer.js/dist/webaudio.js';
-import { SharedAudioPlayer } from '../src/utils/audioPlayer.js';
+import WebAudioPlayer from '../src/bench/webaudio/webaudio.js';
+import { SharedAudioPlayer } from '../src/bench/audioPlayer.js';
 
 // Même backend que l'application ; seule l'horloge et les nœuds natifs sont
 // simulés. Le cas 44101/44100 vient de la reproduction de l'incident.

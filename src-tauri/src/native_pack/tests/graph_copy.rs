@@ -265,6 +265,25 @@ fn une_identite_illisible_refuse_la_copie() {
 }
 
 #[test]
+fn preparation_refusal_has_readable_detail() {
+    let project = free_project(json!([story("s1", json!({}))]), json!({}));
+    let copy = graph_copy_of_project(&project).expect("copie");
+    let mut decoded = decode_authoring_payload(&copy.payload).expect("payload");
+    decoded.document.stage_nodes.clear();
+    let altered = encode_authoring_payload(&decoded).expect("payload réécrit");
+    let refusal = verify_graph_copy(&project, &altered).expect_err("graphe invalide");
+    let message: crate::support::user_message::UserMessage =
+        serde_json::from_str(&refusal).unwrap();
+    assert_eq!(message.code, "GRAPH_COPY_UNFAITHFUL_DETAIL");
+    let detail = message.detail.expect("motif lisible");
+    assert!(
+        detail.starts_with("Intégrité du graphe invalide"),
+        "{detail}"
+    );
+    assert!(!detail.contains("GraphIntegrity"), "{detail}");
+}
+
+#[test]
 fn la_garde_refuse_une_copie_qui_ne_produirait_pas_le_meme_pack() {
     let project = free_project(
         json!([story("s1", json!({})), story("s2", json!({}))]),
@@ -363,6 +382,7 @@ fn les_projets_temoins_produisent_le_meme_pack_depuis_leur_copie_graphe() {
             project.thumbnail_image.as_deref().map(Path::new),
             &|_| {},
             &|| false,
+            &crate::native_pack::assets::sound_facts::test_context(),
         )
         .unwrap_or_else(|error| panic!("[{label}] export graphe : {error:?}"));
 

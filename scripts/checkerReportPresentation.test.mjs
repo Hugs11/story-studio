@@ -118,6 +118,14 @@ test('les descriptions des corrections combinées et des silences restent lisibl
   }
 });
 
+test('L2: the pack name counts once however many name findings it has', () => {
+  const nameIssue = (code) => ({ category: 'title', severity: 'warning', autoFixAvailable: false, fixDisposition: 'manual', filePath: null, label: 'Nom', code, message: code });
+  const both = { ...base, issues: [nameIssue('CHECKER_TITLE_FORBIDDEN_CHARS'), nameIssue('CHECKER_TITLE_CONVENTION')] };
+  assert.equal(reportPresentationCounts(both).assisted, 1);
+  assert.equal(reportPresentationCounts({ ...base, issues: [nameIssue('CHECKER_TITLE_CONVENTION')] }).assisted, 1);
+  assert.equal(reportPresentationCounts({ ...base, issues: [] }).assisted, 0);
+});
+
 test('M1: missing story title belongs only to assisted naming; other missing fields still need structural review', async () => {
   for (const lng of ['fr', 'en', 'it']) {
     await engine.changeLanguage(lng);
@@ -193,5 +201,21 @@ test('m7: two optional edges on one file have distinct rows and each suggestion 
     const summaries = [...html.split('class="section-head"')[0].matchAll(/class="(?:checker-)?mini-problem"[^>]*>([^<]*)</g)].map(match => match[1]);
     assert.equal(summaries.length, 2);
     assert.notEqual(summaries[0], summaries[1]);
+  }
+});
+
+test('an automatic correction is labelled as such, on screen and in the HTML export, and keeps the warning tint', async () => {
+  const labels = { fr: 'Correction automatique', en: 'Automatic fix', it: 'Correzione automatica' };
+  const warning = { fr: 'Avertissement', en: 'Warning', it: 'Avviso' };
+  for (const lng of ['fr', 'en', 'it']) {
+    await engine.changeLanguage(lng);
+    const groups = ui.buildProblemGroups(base);
+    const screen = render(React.createElement('div', null, groups.map(group => React.createElement(ui.ProblemGroupCard, { key: group.id, group, expanded: true, onToggle() {} }))));
+    const html = formatHtmlReport(base).replace(/<style>[\s\S]*?<\/style>/g, '');
+    assert.match(screen, new RegExp(`checker-mini-severity--warning">${labels[lng]}<`), `écran ${lng}`);
+    assert.match(html, new RegExp(`mini-severity--warning">${labels[lng]}<`), `HTML ${lng}`);
+    // Une ligne sans correction automatique garde « Avertissement » : seule l'étiquette des corrections change.
+    assert.match(screen, new RegExp(`checker-mini-severity--warning">${warning[lng]}<`), `écran ${lng}`);
+    assert.match(html, new RegExp(`mini-severity--warning">${warning[lng]}<`), `HTML ${lng}`);
   }
 });

@@ -4200,11 +4200,11 @@ fn compl3_imported_cover_without_exemplar_survives_rescan_assembly_and_cache() {
         assert!(exemplar.is_none());
         Ok(())
     }).unwrap();
-    let first = f.store.get_thumbnail(None, Some(id), None).unwrap();
+    let first = f.store.fiche_thumbnail(id).unwrap();
     assert_eq!(first.state, "ready");
     // Cached bytes remain usable even if the physical pack is temporarily absent.
     fs::rename(&path, root.join("parked")).unwrap();
-    let cached = f.store.get_thumbnail(None, Some(id), None).unwrap();
+    let cached = f.store.fiche_thumbnail(id).unwrap();
     assert_eq!(cached.state, "ready");
     assert_eq!(first.bytes, cached.bytes);
     fs::rename(root.join("parked"), &path).unwrap();

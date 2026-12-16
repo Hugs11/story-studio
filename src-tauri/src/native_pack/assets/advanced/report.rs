@@ -87,7 +87,7 @@ pub(crate) fn transformation_of(
     resized: bool,
 ) -> Transformation {
     match plan {
-        ConversionPlan::AudioVerbatim | ConversionPlan::ImageVerbatim { .. } => {
+        ConversionPlan::AudioVerbatim { .. } | ConversionPlan::ImageVerbatim { .. } => {
             if source_extension_matches_output {
                 Transformation::Verbatim
             } else {

@@ -8,7 +8,7 @@
   <a href=".github/workflows/ci.yml"><img alt="CI: build desktop" src="https://img.shields.io/badge/CI-desktop%20builds-2ea44f.svg"></a>
   <a href="LICENSE"><img alt="Licenza: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <a href="#requisiti"><img alt="Piattaforme: Windows, Linux e macOS" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D4.svg"></a>
-  <a href="CHANGELOG.md"><img alt="Versione 0.9.13" src="https://img.shields.io/badge/version-0.9.13-2F80ED.svg"></a>
+  <a href="CHANGELOG.md"><img alt="Versione 0.9.14" src="https://img.shields.io/badge/version-0.9.14-2F80ED.svg"></a>
   <a href="#stato-beta"><img alt="Stato: beta" src="https://img.shields.io/badge/status-beta-f59e0b.svg"></a>
   <a href="https://tauri.app/"><img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24C8DB.svg"></a>
   <a href="https://react.dev/"><img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB.svg"></a>
@@ -20,12 +20,15 @@ La [documentazione online](https://hugs11.github.io/story-studio/docs/) è attua
 
 Story Studio permette di creare e modificare audiolibri per **La mia Fabbrica delle Storie di Lunii**. Include strumenti per l'audio e le immagini, così puoi realizzare un audiolibro senza passare da Audacity ad altri programmi. Tutto rimane in locale: immagini, audio, navigazione, simulazione e generazione dello ZIP.
 
-Due editor adattano l'area di lavoro al progetto:
+Tre editor adattano l'area di lavoro al progetto:
 
+- l'**Editor semplificato** offre un punto di partenza più guidato per una storia singola;
 - l'**Editor a menu** organizza cartelle e storie in un semplice albero;
 - l'**Editor a grafo** mostra Schermate, liste di scelte e connessioni per storie a bivi, quiz e percorsi che si incrociano. [Leggi la guida in francese](https://hugs11.github.io/story-studio/docs/editeur-graphe/).
 
-Per una storia singola, l'**Editor semplificato** offre un punto di partenza più guidato. Importa i media, assembla e taglia l'audio, ritaglia le immagini, organizza menu e percorsi e genera uno ZIP compatibile con Lunii.
+Importa i media, assembla e taglia l'audio, ritaglia le immagini, organizza menu e percorsi e genera uno ZIP compatibile con Lunii.
+
+In tutti e tre gli editor puoi scegliere **Invia alla Lunii** per trasferire l’audiolibro o **Aggiorna sulla Lunii** per mantenere la posizione di un audiolibro già presente.
 
 > Story Studio è uno strumento della community. Non è affiliato, approvato o sponsorizzato da Lunii.
 
@@ -41,15 +44,15 @@ Story Studio è in beta: è utilizzabile, ma può ancora presentare bug, casi pa
 
 ## Usare Story Studio con la tua Lunii
 
-La scrittura sul dispositivo (invio, eliminazione, riordino e recupero di audiolibri) è stata testata su una **Lunii V3 con firmware 3.1.5 e 3.3.4**, su Windows, Linux e macOS. Altri modelli e versioni del firmware non sono stati verificati su un dispositivo reale, e un aggiornamento del firmware può cambiare il modo in cui il dispositivo memorizza gli audiolibri.
+La scrittura sul dispositivo (invio, eliminazione, riordino e recupero di audiolibri) è stata testata su una **Lunii V3 con firmware 3.1.5 e 3.3.4**, su Windows, Linux e macOS. Altri modelli e versioni del firmware non sono stati verificati su un dispositivo reale, e un aggiornamento del firmware può cambiare il modo in cui il dispositivo memorizza gli audiolibri. Anche una **Lunii V2 con firmware 2.22** è supportata: invio, eliminazione, riordino, occultamento, denominazione e recupero sono stati testati su un dispositivo reale, su Windows. Grazie a nicorominet per il supporto alla Lunii V2.
 
 - Fai un backup della Lunii prima della prima scrittura e conserva copie dei tuoi audiolibri.
 - Gli audiolibri ufficiali Lunii non vengono mai copiati sul tuo computer.
 - Story Studio è fornito "così com'è", senza alcuna garanzia (vedi la [licenza](LICENSE)). **Lo usi con il tuo dispositivo a tuo rischio**: gli autori non possono essere ritenuti responsabili di perdite di dati o malfunzionamenti del dispositivo.
 
-## Versione 0.9.13
+## Versione 0.9.14
 
-Una versione correttiva rapida dopo la 0.9.12: il salvataggio di un nuovo progetto funziona di nuovo, l’editor a grafo può attivare la modalità notte della Lunii e la finestra delle novità si apre anche quando il Catalogo è la tua schermata iniziale.
+Un nuovo laboratorio audio sostituisce il vecchio editor audio, il divisore e l’assemblatore. Ora puoi inviare un progetto alla Lunii, o aggiornare una storia già presente, direttamente dall’Editor semplificato, dall’Editor a menu e dall’Editor a grafo. La Lunii V2 è supportata, grazie a un contributo di nicorominet, e il microfono e la riproduzione audio usano un motore nativo.
 
 Dalla 0.9.10, Story Studio ha un catalogo locale e gestisce direttamente la Lunii. Puoi consultare, inviare e recuperare audiolibri, gestire la lista del dispositivo ed espellerlo. Titoli e copertine ufficiali sono facoltativi e richiedono il tuo consenso.
 
@@ -95,7 +98,7 @@ Gli audiolibri sono distribuiti separatamente dal software. Storie, audio e illu
 | **Formato del progetto** | `.mbah` |
 | **Formato di generazione** | ZIP compatibili con Lunii |
 | **Stack principale** | React 19, Vite, Tauri 2, Rust |
-| **Flusso di lavoro** | Procedure guidate iniziali, Editor a menu, Editor a grafo, unione di ZIP, Media, simulatore e generazione ZIP controllata |
+| **Flusso di lavoro** | Procedure guidate iniziali, Editor a menu, Editor a grafo, unione di ZIP, Media, simulatore e generazione ZIP controllata, Editor semplificato, laboratorio audio e invio diretto alla Lunii |
 | **Privacy** | Applicazione locale, nessun backend ospitato, nessuna telemetria |
 
 ## Dalla prima importazione all'audiolibro pronto
@@ -123,15 +126,11 @@ inviare audiolibri, recuperarli nel catalogo ed espellere il dispositivo in sicu
 
 </details>
 
-### 3. Prepara l'audio
+### 3. Laboratorio audio
 
-Importa o registra l'audio e modificalo prima di usarlo. Puoi dividere una lunga registrazione in clip riutilizzabili oppure riordinare e assemblare più file in una traccia senza modificare gli originali.
+Nel campo del racconto, scegli **Modifica audio**. Trascina la musica dalla libreria multimediale su una seconda traccia. Rifinisci i tagli, sfuma la musica e collega due registrazioni con una dissolvenza incrociata. Ascolta l’anteprima, poi scegli **Convalida** per salvare il montaggio nel campo audio di partenza. I file originali restano intatti.
 
-![Modifica della forma d'onda](docs/public/assets/screenshots/audio-editor-dark.png)
-
-| Dividi una registrazione in clip | Assembla più file in una traccia |
-|---|---|
-| ![Divisione audio in clip](docs/public/assets/screenshots/Audio-decoupe-light.png) | ![Assemblaggio di file audio](docs/public/assets/screenshots/Audio-assemble-light.png) |
+![Laboratorio audio con la forma d’onda del file sorgente e le tracce del racconto e della musica](docs/public/assets/screenshots/audio-workshop-dark.png)
 
 ### 4. Crea voci, genera illustrazioni e adatta immagini
 
@@ -155,7 +154,7 @@ Con l'**Editor a grafo**, lavora direttamente su Schermate, liste di scelte e co
 
 ![Editor a grafo con elenco dei nodi e Ispettore](docs/public/assets/screenshots/graph-editor-overview-dark.png)
 
-I due editor condividono Media, strumenti audio, coda di generazione e simulatore flottante. Puoi provare la navigazione come sulla Lunii prima di generare lo ZIP.
+I due editor condividono la libreria multimediale, il laboratorio audio, la coda di generazione e il simulatore flottante. Puoi provare la navigazione come sulla Lunii prima di generare lo ZIP.
 
 ![Diagramma del progetto provato nel simulatore](docs/public/assets/screenshots/diagram-simulator-dark.png)
 
@@ -173,16 +172,16 @@ Puoi anche analizzare separatamente gli audiolibri della community. Lo strumento
 
 ## Funzionalità
 
-- **Catalogo & Lunii**: organizza gli audiolibri locali, collega la Lunii, invia e recupera audiolibri e gestisci la sua lista.
-- **Editor a menu** con cartelle, storie, menu annidati, selezione multipla, trascinamento e Diagramma.
-- **Editor a grafo** con Schermate, liste di scelte, connessioni, selezione multipla, appunti e disposizione automatica.
-- **Procedure guidate iniziali** per modificare un audiolibro, creare da podcast o YouTube, unire ZIP e verificare o correggere un audiolibro della community.
+- **Lunii V2 e V3**: invia o aggiorna gli audiolibri da tutti e tre gli editor. Il catalogo ti permette di organizzarli, riordinarli e recuperarli.
+- **Editor a menu**: cartelle, storie, menu annidati, selezione multipla, trascinamento e Diagramma.
+- **Editor a grafo**: Schermate, liste di scelte, connessioni, selezione multipla, appunti e disposizione automatica.
+- **Procedure guidate iniziali**: modificare un audiolibro, creare da podcast o YouTube, unire ZIP e verificare o correggere un audiolibro della community.
 - **Importazione di ZIP Lunii**: scelta dell'editor quando possibile, apertura nel grafo delle strutture complesse e scelta di un audiolibro negli archivi che ne contengono diversi.
-- **Strumenti audio integrati**: registrazione dal microfono, ritaglio, tagli, dissolvenze, assemblaggio e inserimento di silenzio.
+- **Laboratorio audio**: mixa più tracce, salva estratti riutilizzabili e unisci storie consecutive. Il registratore nativo acquisisce l’audio dal microfono senza perdita di qualità e riduce automaticamente il rumore di fondo.
 - **Strumenti immagine integrati**: ritaglio automatico a 320×240 e generazione di immagini con testo dai nomi dei nodi.
-- **Sintesi vocale locale** con Piper predefinito e XTTS come opzione avanzata.
-- **Media** con tag, filtri, contatori di utilizzo e anteprime rapide.
-- **Simulatore integrato** per provare navigazione e nodi finali prima della generazione ZIP.
+- **Sintesi vocale locale**: Piper predefinito e XTTS come opzione avanzata.
+- **Media**: tag, filtri, contatori di utilizzo e anteprime rapide.
+- **Simulatore integrato**: provare navigazione e nodi finali prima della generazione ZIP.
 - **Convalida e coda di generazione**: controlli di compatibilità e generazione in serie con registro.
 - **Integrazioni locali facoltative**: YouTube tramite yt-dlp, XTTS per la voce e ComfyUI per le immagini.
 - **Gestione del progetto**: sessioni senza salvataggio obbligatorio, salvataggio automatico, istantanee di recupero, versioni di sicurezza, scorciatoie configurabili, temi chiaro e scuro e vista Diagramma completa.
@@ -199,7 +198,7 @@ Story Studio nasce da questa esigenza: riunire importazione, immagini, audio, na
 |---|---|
 | Windows x64 | Windows 10 o successivo con WebView2 |
 | Linux x86_64 | Distribuzione basata su glibc con WebKitGTK 4.1 e i consueti codec GStreamer; disponibili pacchetti AppImage, DEB e RPM |
-| macOS Apple Silicon | macOS 11 o successivo su Mac M1 o successivo; i Mac Intel non sono supportati |
+| macOS Apple Silicon | macOS 13.3 o successivo su Mac M1 o successivo; i Mac Intel non sono supportati |
 
 I binari di terze parti mantengono le rispettive licenze e una provenienza fissata: vedi [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) e [l'offerta del codice sorgente corrispondente](THIRD_PARTY_SOURCE_OFFER.md).
 

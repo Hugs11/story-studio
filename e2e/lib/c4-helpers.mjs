@@ -297,7 +297,7 @@ export function tauriLogErrors(runDir) {
 // Attend que le bouton « Générer le pack » soit présent (barre d'outils), sans
 // exiger qu'il soit actif — utile pour un projet dont la fiche est incomplète.
 export async function waitAdvancedToolbarReady(page, { timeout = 60_000 } = {}) {
-  await page.getByRole('button', { name: /Générer le pack/ }).first().waitFor({ timeout });
+  await page.locator('[data-toolbar-id="generate"]').waitFor({ timeout });
 }
 
 export { MODALS, clickButton };

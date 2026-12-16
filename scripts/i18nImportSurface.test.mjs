@@ -110,7 +110,7 @@ test('pluriels CLDR 0/1/2/1000000 ; fuite FR détectée par mutation en mémoire
     runtime.changeLanguage(lng);
     const catalogue = { fr, en, it }[lng];
     assert.ok(!Object.keys(catalogue).some(k => k.endsWith('_zero')));
-    for (const base of ['bundle.archive.description', 'podcast.episodes.count', 'podcast.import.action', 'youtube.import.action', 'media.selected.count', 'youtube.selection.notice', 'podcast.batch.partial', 'youtube.batch.partial', 'youtube.blocked.imported', 'youtube.blocked.skipped']) {
+    for (const base of ['bundle.archive.description', 'podcast.episodes.count', 'podcast.import.action', 'youtube.import.action', 'media.selected.count', 'youtube.selection.notice', 'podcast.batch.imported', 'youtube.batch.imported', 'media.batch.failed', 'media.batch.notAttempted', 'youtube.blocked.imported', 'youtube.blocked.skipped']) {
       for (const count of [0, 1, 2, 1000000]) {
         const category = new Intl.PluralRules(lng).select(count);
         assert.equal(runtime.t(`import:${base}`, { count, name: '_AUTHOR_', total: 10, notice: '_NOTICE_' }), catalogue[`${base}_${category}`].replaceAll('{{count}}', String(count)).replaceAll('{{name}}', '_AUTHOR_').replaceAll('{{total}}', '10').replaceAll('{{notice}}', '_NOTICE_'));
@@ -198,7 +198,7 @@ test('Provider avec dialogue déjà ouvert, notices et progression réellement r
     const progress = { lines: [{ key: 'import:project.save.progress' }, { key: 'import:project.media.copy', params: { done: 2, total: 7 } }, { key: 'import:project.save.done' }], complete: false };
     cursor = 0;
     let provider = ErrorDialogProvider({ children: null });
-    provider.props.value.showErrorDialog({ get title() { return runtime.t('import:youtube.import.title'); }, message: batch, technicalDetail: '_RAW_TOOL_' });
+    provider.props.value.showErrorDialog({ get title() { return runtime.t('import:media.import.failure'); }, message: batch, technicalDetail: '_RAW_TOOL_' });
     const retainedState = slots[0];
     const serialized = JSON.stringify([batch, notice, progress]);
     const output = [];

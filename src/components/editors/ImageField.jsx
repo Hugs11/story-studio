@@ -1,7 +1,7 @@
 import { presentTree } from "../../i18n/treePresentation.js";
 import { useTranslation } from 'react-i18next';
 import { lazy, Suspense, useMemo, useRef, useEffect, useState } from 'react';
-import { revealItemInDir } from '@tauri-apps/plugin-opener';
+import { revealOrNotify } from '../../utils/openOrNotify.js';
 import { imageClipboard } from '../../store/fieldClipboard';
 import { useMediaTransfer } from '../../store/MediaTransferContext';
 import { pickImage } from '../../hooks/useFileDialog';
@@ -260,6 +260,10 @@ export function ImageField({
             <div
               ref={dropRef}
               data-drop-kind="image"
+              data-media-field={mediaTarget?.field}
+              data-media-entry={mediaTarget?.entryId || 'root'}
+              data-media-step={mediaTarget?.stepId}
+              data-media-scope={mediaTarget?.kind}
               className={`image-drop ${showFilledState ? 'filled' : file && !fileAvailable ? 'missing' : 'empty'}`}
               onClick={showFilledState ? undefined : handlePick}
             >
@@ -359,7 +363,7 @@ export function ImageField({
               { icon: <Copy />, label: t("tree:media.clipboard.copy"), fn: () => imageClipboard.set(file) },
               // eslint-disable-next-line i18next/no-literal-string -- enum du presse-papiers
               { icon: <Scissors />, label: t("tree:media.clipboard.cut"), fn: () => imageClipboard.set(file, { mode: 'cut', source: mediaTarget ?? { clear: onClear } }) },
-              { icon: <FolderOpen />, label: t("tree:media.file.reveal"), fn: () => revealItemInDir(file) },
+              { icon: <FolderOpen />, label: t("tree:media.file.reveal"), fn: () => revealOrNotify(file) },
             ] : []),
             ...(imageClipboard.get() && onPick ? [
               {

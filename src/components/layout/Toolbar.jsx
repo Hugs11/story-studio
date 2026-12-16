@@ -13,14 +13,13 @@ import { presentCommon, translateCommon as t, useCommonTranslation } from '../..
 // L'état d'enregistrement n'est **pas** ici : il est dit une seule fois, dans
 // la barre de titre, présente elle aussi dans les deux éditeurs.
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import {
-  CircleCheck,
   Network,
-  Package,
   PanelLeft,
   SlidersHorizontal,
   Undo2,
+  Info,
 } from '../icons/LucideLocal';
 import { Tooltip } from '../common/Tooltip';
 import { DEFAULT_SHORTCUT_LABELS } from '../../store/keyboardShortcuts';
@@ -34,6 +33,7 @@ import {
   WORKSPACE_PANEL_IDS,
 } from '../../workspace/panelLayout';
 import './Toolbar.css';
+import { EditorProduction } from './EditorProduction.jsx';
 
 export function ToolbarIcon({ Icon, className = 'chrome-icon' }) {
   return <Icon className={className} aria-hidden="true" strokeWidth={2} absoluteStrokeWidth />;
@@ -193,6 +193,10 @@ export function Toolbar({
   // chaîne du projet ouvert. La barre ne sait pas laquelle, et n'a pas à le
   // savoir.
   onGenerate,
+  onOpenLuniiCatalogue,
+  packMetadata,
+  // Le projet ouvert, pour le bouton d'envoi : modifié, jamais enregistré, son titre.
+  project = null,
   issueKind = 'hierarchical',
   validationIssues = [],
   advancedIssues = null,
@@ -203,19 +207,6 @@ export function Toolbar({
 }) {
   const { t } = useCommonTranslation();
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
-  const [successToast, setSuccessToast] = useState(false);
-  const successToastTimerRef = useRef(null);
-
-  useEffect(() => () => {
-    if (successToastTimerRef.current) clearTimeout(successToastTimerRef.current);
-  }, []);
-
-  function handleCountZeroTransition() {
-    setSuccessToast(true);
-    if (successToastTimerRef.current) clearTimeout(successToastTimerRef.current);
-    successToastTimerRef.current = setTimeout(() => setSuccessToast(false), 2200);
-  }
-
   const find = (id) => inventory.find((entry) => entry.id === id) ?? null;
   const fileGroup = toolbarGroup(inventory, TOOLBAR_GROUPS.FILE);
   const hasPanels = toolbarGroup(inventory, TOOLBAR_GROUPS.PANELS).length > 0;
@@ -226,7 +217,7 @@ export function Toolbar({
   if (inventory.length === 0) return null;
 
   return (
-    <div className="chrome-toolbar">
+    <div className={`chrome-toolbar${suspensionNotice ? ' has-suspension-notice' : ''}`}>
       <div className="chrome-toolbar-left">
         <ProjectMenuPopover
           open={projectMenuOpen}
@@ -332,7 +323,13 @@ export function Toolbar({
 
         {/* La raison de la suspension, à côté des commandes tenues. */}
         {suspensionNotice ? (
-          <span className="chrome-toolbar-notice" role="status" aria-live="polite">{presentCommon(suspensionNotice)}</span>
+          <Tooltip text={presentCommon(suspensionNotice)} asChild>
+            <span className="chrome-toolbar-notice" role="status" aria-live="polite" tabIndex={0}>
+              <ToolbarIcon Icon={Info} />
+              {/* Texte toujours dans l'arbre d'accessibilité, même coupé ou masqué à l'œil : l'annonce reste entière. */}
+              <span className="chrome-toolbar-notice-text">{presentCommon(suspensionNotice)}</span>
+            </span>
+          </Tooltip>
         ) : null}
       </div>
 
@@ -347,39 +344,23 @@ export function Toolbar({
               open={validationOpen}
               onOpenChange={onValidationOpenChange}
               onSelectIssue={onSelectIssue}
-              onCountZeroTransition={handleCountZeroTransition}
               shortcutLabel={shortcutLabels.toggleValidation}
             />
             <span className="chrome-toolbar-sep" />
           </>
         ) : null}
 
-        {/* Un seul bouton de production, au même rang et sous le même
-            libellé des deux côtés. `data-toolbar-id` porte son identifiant :
-            c'est par lui que la recette de sortie contrôle à l'œil que les deux
-            éditeurs montrent bien la même commande. */}
-        {generate ? (
-          <div className="chrome-generate-split">
-            {successToast ? (
-              <div className="validation-success-toast" role="status" aria-live="polite">
-                <CircleCheck width={13} height={13} aria-hidden="true" />
-                <span>{t('common:toolbar.issues.empty')}</span>
-              </div>
-            ) : null}
-            <Tooltip text={commandTitle(generate)}>
-              <button
-                className="chrome-toolbar-cta chrome-generate-main"
-                data-toolbar-id={generate.id}
-                onClick={onGenerate}
-                disabled={!generate.available}
-                aria-label={commandTitle(generate)}
-              >
-                <ToolbarIcon Icon={Package} />
-                <span className="chrome-generate-main-label">{generate.label}</span>
-              </button>
-            </Tooltip>
-          </div>
-        ) : null}
+        {/* La commande de production et sa destination (« Dossier » ou une Lunii
+            prête). `data-toolbar-id` du bouton reste celui de « Générer » : la
+            recette de sortie s'en sert pour contrôler les éditeurs. */}
+        <EditorProduction
+          generate={generate}
+          onGenerate={onGenerate}
+          onOpenCatalogue={onOpenLuniiCatalogue}
+          project={project}
+          packMetadata={packMetadata}
+          onSaveProject={onSaveProject}
+        />
       </div>
     </div>
   );

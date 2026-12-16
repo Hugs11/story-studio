@@ -125,6 +125,7 @@ async function addNearMuteSound(page, events, editor, file, { stageName = 'Presq
   await renameSelectedNode(page, stageName);
   await dropOnMediaExplorer(page, file);
   const assigned = await assignMediaToGraphStage(page, events, { fileStem, stageName });
+  await page.locator('.advanced-media-field--audio [data-drop-kind="audio"]').first().scrollIntoViewIfNeeded();
   if (!assigned.via) throw new Error(`Audio non posé : ${JSON.stringify(assigned)}`);
 }
 

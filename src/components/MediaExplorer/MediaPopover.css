@@ -107,41 +107,54 @@
   gap: 8px;
 }
 
-.mp-waveform {
+/* Barre de l'écoute rapide : clic ou glisser = saut. */
+.mp-seekbar {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  height: 32px;
-  padding: 4px 0;
+  height: 18px;
   cursor: pointer;
-  border-radius: var(--border-radius-md);
-  overflow: hidden;
+  touch-action: none;
+  outline: none;
 }
 
-.mp-wave-bar {
-  flex: 1;
-  min-width: 0;
+.mp-seekbar-track,
+.mp-seekbar-fill {
+  position: absolute;
+  left: 0;
+  top: 7px;
+  height: 4px;
   border-radius: 2px;
-  background: var(--borderLt);
-  transition: background 80ms;
-  position: relative;
-  z-index: 1;
+  pointer-events: none;
 }
 
-.mp-wave-bar.is-played {
+.mp-seekbar-track {
+  right: 0;
+  background: var(--borderLt);
+}
+
+.mp-seekbar-fill {
   background: var(--accent);
 }
 
-.mp-waveform-progress {
+.mp-seekbar-thumb {
   position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  background: var(--accent-dim);
+  top: 3px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: var(--accent);
   pointer-events: none;
-  z-index: 0;
-  border-radius: var(--border-radius-md);
+}
+
+.mp-keys {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--text-secondary);
+}
+
+.mp-audio-error {
+  font-size: 11px;
+  color: var(--danger-text);
 }
 
 .mp-transport {

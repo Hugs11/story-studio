@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runner } from './reactHookDriver.mjs';
-import './tauriDiskHarness.mjs';
+import { createDiskHarness } from './tauriDiskHarness.mjs';
 
 const { useProjectStore } = await import('../src/store/projectStore.js');
 const { useProjectLoading } = await import('../src/hooks/useProjectLoading.js');
@@ -9,6 +9,50 @@ const { decodeProjectFile } = await import('../src/store/projectModel/codec.js')
 const { hasUnsavedWork } = await import('../src/store/projectHelpers.js');
 const { askSaveBeforeLeave } = await import('../src/hooks/saveBeforeLeave.js');
 const noop = () => {};
+
+test('annuler la copie graphe du projet B préserve les octets du graphe A', async () => {
+  const { createGraphCopyFlow } = await import('../src/hooks/graphCopyFlow.js');
+  const { createAdvancedProject } = await import('../src/store/projectModel/authoring.js');
+  const { saveProject } = await import('../src/store/projectIO.js');
+  const disk = await createDiskHarness({ commands: { validate_advanced_payload: () => ({}) } });
+  const graph = createAdvancedProject({ payload: '{"payloadVersion":1,"document":{},"context":{}}', projectName: 'A' });
+  const a = await disk.writeFile('a.mbah', `${JSON.stringify(graph).slice(0, -1)},"audioRecipes":{"./x.flac":1.0}}`);
+  const b = await disk.writeFile('b.mbah', '{"projectType":"pack","projectName":"B","rootEntries":[],"audioRecipes":{"./x.flac":1}}');
+  let store, loading;
+  let prompts = 0;
+  const errors = [];
+  const app = runner(() => {
+    store = useProjectStore();
+    const flow = createGraphCopyFlow({
+      currentProject: () => store.readProject(),
+      fileExists: async () => false,
+      choose: async () => { prompts++; return null; },
+      buildCopy: () => assert.fail('la copie est annulée'),
+    });
+    loading = useProjectLoading({
+      store, routeLoadedProject: flow.routeLoadedProject,
+      savedSnapshotRef: { current: null }, sdStore: { clearDone: noop }, xttsStore: { clearDone: noop },
+      setMediaLibraryPaths: noop, setRecentProjects: noop, setAutoSavedPath: noop,
+      autoSavePathRef: { current: null }, autoSaveSnapshotRef: { current: null },
+      confirmSaveBeforeLeaveCurrent: async () => true, showErrorDialog: (error) => errors.push(error),
+    });
+  });
+  try {
+    app.render();
+    assert.equal(await loading.openProjectFromPath(a), true);
+    app.render();
+    disk.answerOpen(b);
+    await loading.handleLoad();
+    assert.equal(prompts, 1);
+    assert.deepEqual(errors, []);
+    assert.equal(store.readProject().projectName, 'A');
+    await saveProject(store.readProject(), a, null, { audioRecipes: structuredClone(store.readAudioRecipes()) });
+    assert.match(await disk.readFile(a), /"\.\/x\.flac": 1\.0\n/);
+  } finally {
+    app.unmount();
+    await disk.dispose();
+  }
+});
 
 for (const savedStorage of [false, true]) test(`opening a menu project stays clean without edits (saved storage: ${savedStorage})`, async () => {
   const raw = { projectType: 'pack', projectName: 'Musiques Armand', rootEntries: [

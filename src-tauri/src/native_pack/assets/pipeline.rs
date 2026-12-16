@@ -2,28 +2,34 @@ use crate::support::user_message::{codes, MessageLabel, UserMessage};
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::Instant;
-
-use rayon::prelude::*;
 
 use uuid::Uuid;
 
 use super::super::{
     build_asset_notes, canonicalize_project, end_home_step_is_active, end_prompt_is_active,
     end_sequence_is_active, global_end_message_is_reached, sanitize_stage_label, scoped_label_id,
-    CanonicalEntry, CanonicalProject, NativeAssetPreparationReport, NativeAssetStats,
-    NativeGenerationWarning, PreparedAsset,
+    CanonicalEntry, CanonicalProject, ExecutorOutputs, ImportedZipBundle,
+    NativeAssetPreparationReport, NativeAssetStats, NativeGenerationWarning, PreparedAsset,
 };
+use super::advanced::executor::TaskExecutor;
+use super::advanced::inventory::frames_fit_device;
+use super::advanced::probe::DEFAULT_TOOL_DEADLINE;
+use super::advanced::workspace::AdvancedWorkspace;
 use super::audio::{
-    generation_audio_label, prepare_audio_asset, stage_audio_label, AudioPreparation,
+    generation_audio_label, included_pack_converted_at_send_warning, stage_audio_label,
 };
 use super::image::{
     ensure_image_320x240, image_request, plan_image_from_bytes, reencode_png_320x240,
-    stage_binary_asset, stage_binary_asset_as, stage_binary_asset_bytes, ImagePlan,
+    stage_binary_asset_as, stage_binary_asset_bytes, stage_binary_asset_digested, ImagePlan,
 };
+use super::menu_sounds::{finish, prepare, MenuSounds, PreparedSound, SoundRequest};
+use super::parallel::try_map_parallel;
 use super::zip_bundle::stage_imported_zip_bundle;
 use crate::domain::project::Project;
+use crate::support::audio_norm::analysis::AnalysisContext;
 use crate::support::ffmpeg::{get_ffmpeg_path, now_millis};
 use crate::support::imported_pack::ensure_studio_pack_zip;
 
@@ -68,7 +74,10 @@ struct PreprocessedRequest {
 enum PreprocessedAsset {
     /// 7z eventuellement converti en zip. Le staging final (extraction
     /// + dedup) reste sequentiel via stage_imported_zip_bundle.
-    Zip { canonical_zip_path: String },
+    Zip {
+        canonical_zip_path: String,
+        label: MessageLabel,
+    },
     /// Image deja conforme 320x240, on staged le fichier source tel quel.
     /// Les octets partent tels quels, sous l'extension de leur **vrai** format —
     /// pas sous celle que porte le fichier source.
@@ -79,17 +88,42 @@ enum PreprocessedAsset {
     /// Image re-encodee via image crate (resize 320x240). On a deja les
     /// bytes PNG ; la phase suivante les staged via stage_binary_asset_bytes.
     ImageResized { png_bytes: Vec<u8> },
-    /// Audio passe par ffmpeg, fichier resultant dans processed_audio_dir.
-    AudioProcessed { prepared_source: PathBuf },
-    /// Audio inchange, on prend le source apres validation du chemin.
-    AudioPassthrough { prepared_source: PathBuf },
+    /// Audio prepare par une tache (instantane, analyse, plan, execution) : la
+    /// sortie se relit a son adresse pendant le staging sequentiel, dans l'ordre
+    /// d'entree.
+    AudioTask {
+        prepared: PreparedSound,
+        label: MessageLabel,
+    },
+}
+
+/// Point d'accroche des tests : retarde le début de la préparation d'un son donné
+/// (par chemin source), pour éprouver l'ordre des refus indépendamment de la vitesse.
+#[cfg(test)]
+pub(crate) mod hooks {
+    use std::sync::Mutex;
+    use std::time::Duration;
+
+    pub(crate) static DELAYS: Mutex<Vec<(String, Duration)>> = Mutex::new(Vec::new());
+
+    pub(crate) fn before_audio(source_path: &str) {
+        let delay = DELAYS
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|(path, _)| path == source_path)
+            .map(|(_, delay)| *delay);
+        if let Some(delay) = delay {
+            std::thread::sleep(delay);
+        }
+    }
 }
 
 fn preprocess_request(
     request: &AssetRequest,
     canonical_options: &crate::native_pack::CanonicalOptions,
-    ffmpeg: Option<&PathBuf>,
-    processed_audio_dir: &Path,
+    sounds: Option<&MenuSounds<'_>>,
+    should_cancel: &(dyn Fn() -> bool + Sync),
 ) -> Result<PreprocessedRequest, String> {
     let start = Instant::now();
     let (asset, warnings) = match request.source_kind {
@@ -101,6 +135,7 @@ fn preprocess_request(
             (
                 PreprocessedAsset::Zip {
                     canonical_zip_path: canonical,
+                    label: request.audio_label.clone(),
                 },
                 Vec::new(),
             )
@@ -134,27 +169,30 @@ fn preprocess_request(
             (asset, Vec::new())
         }
         AssetSourceKind::Audio => {
-            let ffmpeg = ffmpeg.ok_or_else(|| {
+            #[cfg(test)]
+            hooks::before_audio(&request.source_path);
+            let sounds = sounds.ok_or_else(|| {
                 UserMessage::new(codes::GENERATION_AUDIO_FFMPEG_MISSING).into_transport()
             })?;
-            let prepared = prepare_audio_asset(
-                &request.source_path,
-                ffmpeg,
-                processed_audio_dir,
-                canonical_options,
-                request.leading_silence_sec,
-                request.trailing_silence_sec,
-                (&request.role, request.audio_label.clone()),
+            let prepared = prepare(
+                sounds,
+                &SoundRequest {
+                    source_path: &request.source_path,
+                    role: &request.role,
+                    label: &request.audio_label,
+                    options: canonical_options,
+                    leading_silence_sec: request.leading_silence_sec,
+                    trailing_silence_sec: request.trailing_silence_sec,
+                },
+                should_cancel,
             )?;
-            let asset = match prepared.preparation {
-                AudioPreparation::Encoded { output } => PreprocessedAsset::AudioProcessed {
-                    prepared_source: output,
+            (
+                PreprocessedAsset::AudioTask {
+                    prepared,
+                    label: request.audio_label.clone(),
                 },
-                AudioPreparation::Verbatim { source } => PreprocessedAsset::AudioPassthrough {
-                    prepared_source: source,
-                },
-            };
-            (asset, prepared.warnings)
+                Vec::new(),
+            )
         }
     };
     Ok(PreprocessedRequest {
@@ -191,7 +229,21 @@ pub(crate) fn prepare_native_pack_assets_report_with_cancel(
     project: &Project,
     emit: &dyn Fn(&str),
     should_cancel: &(dyn Fn() -> bool + Sync),
+    analysis: &AnalysisContext,
 ) -> Result<NativeAssetPreparationReport, String> {
+    // Signal « collant » : une fois vu leve, il le reste (le drapeau partage de
+    // l'application peut etre remis a zero par une nouvelle generation).
+    let seen_cancel = AtomicBool::new(false);
+    let should_cancel: &(dyn Fn() -> bool + Sync) = &|| {
+        if seen_cancel.load(Ordering::SeqCst) {
+            return true;
+        }
+        if should_cancel() {
+            seen_cancel.store(true, Ordering::SeqCst);
+            return true;
+        }
+        false
+    };
     let canonical = canonicalize_project(project);
     let requests = collect_asset_requests(
         &canonical,
@@ -215,10 +267,8 @@ pub(crate) fn prepare_native_pack_assets_report_with_cancel(
         Uuid::new_v4()
     ));
     let assets_dir = stage_dir.join("assets");
-    let processed_audio_dir = stage_dir.join("_processed_audio");
     let mut stage_guard = TempDirGuard::new(stage_dir.clone());
     fs::create_dir_all(&assets_dir).map_err(|e| e.to_string())?;
-    fs::create_dir_all(&processed_audio_dir).map_err(|e| e.to_string())?;
 
     let mut prepared_assets = Vec::new();
     let mut imported_zips = Vec::new();
@@ -258,60 +308,71 @@ pub(crate) fn prepare_native_pack_assets_report_with_cancel(
     );
 
     let canonical_options = &canonical.options;
-    let ffmpeg_ref = ffmpeg.as_ref();
-    let processed_audio_dir_ref = &processed_audio_dir;
+    // Espace de travail des sons : instantanes et sorties adressees par cle de tache.
+    // Efface avec le dossier de preparation.
+    let workspace = AdvancedWorkspace::open(&stage_dir.join("_analysis")).map_err(|error| {
+        UserMessage::new(codes::GENERATION_PREPARED_ASSET_WRITE_FAILED)
+            .param("staged_path", error.path)
+            .param("reason", error.message.clone())
+            .with_detail(error.message)
+            .into_transport()
+    })?;
+    let executor = ffmpeg.as_ref().map(|ffmpeg| {
+        TaskExecutor::new(&workspace, ffmpeg, DEFAULT_TOOL_DEADLINE)
+            .with_cancel(Some(should_cancel))
+    });
+    let sound_tools = executor
+        .as_ref()
+        .map(|executor| MenuSounds::new(analysis, &workspace, executor));
+    let sound_tools_ref = sound_tools.as_ref();
     let (progress_tx, progress_rx) = mpsc::channel::<String>();
 
     let preprocessed: Result<Vec<PreprocessedRequest>, String> = std::thread::scope(|scope| {
         let worker_tx = progress_tx.clone();
-        let handle =
-            scope.spawn(move || {
-                requests
-                    .par_iter()
-                    .map(|request| {
-                        if should_cancel() {
-                            return Err(crate::support::user_message::generation_cancelled()
-                                .into_transport());
-                        }
-                        let tx = worker_tx.clone();
+        let handle = scope.spawn(move || {
+            // Premier refus **dans l'ordre d'entree**, comme le graphe : jamais
+            // celui qui arrive le premier dans le temps.
+            try_map_parallel(&requests, |request| {
+                if should_cancel() {
+                    return Err(
+                        crate::support::user_message::generation_cancelled().into_transport()
+                    );
+                }
+                let tx = worker_tx.clone();
+                let _ = tx.send(
+                    UserMessage::new(codes::GENERATION_LOG_ASSET_START)
+                        .param("request_role", (request.role).to_string())
+                        .into_transport(),
+                );
+                let result =
+                    preprocess_request(request, canonical_options, sound_tools_ref, should_cancel);
+                match &result {
+                    Ok(pre) => {
                         let _ = tx.send(
-                            UserMessage::new(codes::GENERATION_LOG_ASSET_START)
-                                .param("request_role", (request.role).to_string())
+                            UserMessage::new(codes::GENERATION_LOG_MS)
+                                .param("pre_role", (pre.role).to_string())
+                                .param("pre_preprocess_ms", (pre.preprocess_ms).to_string())
                                 .into_transport(),
                         );
-                        let result = preprocess_request(
-                            request,
-                            canonical_options,
-                            ffmpeg_ref,
-                            processed_audio_dir_ref,
+                    }
+                    Err(err) => {
+                        let _ = tx.send(
+                            UserMessage::new(codes::GENERATION_LOG_ASSET_FAILED)
+                                .param("request_role", (request.role).to_string())
+                                .param("reason", (err).to_string())
+                                .with_detail((err).to_string())
+                                .into_transport(),
                         );
-                        match &result {
-                            Ok(pre) => {
-                                let _ = tx.send(
-                                    UserMessage::new(codes::GENERATION_LOG_MS)
-                                        .param("pre_role", (pre.role).to_string())
-                                        .param("pre_preprocess_ms", (pre.preprocess_ms).to_string())
-                                        .into_transport(),
-                                );
-                            }
-                            Err(err) => {
-                                let _ = tx.send(
-                                    UserMessage::new(codes::GENERATION_LOG_ASSET_FAILED)
-                                        .param("request_role", (request.role).to_string())
-                                        .param("reason", (err).to_string())
-                                        .with_detail((err).to_string())
-                                        .into_transport(),
-                                );
-                            }
-                        }
-                        if should_cancel() {
-                            return Err(crate::support::user_message::generation_cancelled()
-                                .into_transport());
-                        }
-                        result
-                    })
-                    .collect()
-            });
+                    }
+                }
+                if should_cancel() {
+                    return Err(
+                        crate::support::user_message::generation_cancelled().into_transport()
+                    );
+                }
+                result
+            })
+        });
         drop(progress_tx);
         for message in progress_rx {
             emit(&message);
@@ -320,6 +381,11 @@ pub(crate) fn prepare_native_pack_assets_report_with_cancel(
             UserMessage::new(codes::GENERATION_ASSET_PREPROCESS_INTERRUPTED).into_transport()
         })?
     });
+    // L'annulation prime sur un refus deja rendu : l'issue ne depend pas du moment
+    // ou le son refuse a fini (le signal est collant).
+    if preprocessed.is_err() && should_cancel() {
+        return Err(crate::support::user_message::generation_cancelled().into_transport());
+    }
     let preprocessed = preprocessed?;
     let preprocess_ms = preprocess_start.elapsed().as_millis();
 
@@ -329,6 +395,9 @@ pub(crate) fn prepare_native_pack_assets_report_with_cancel(
     let mut audio_processing_ms: u128 = 0;
     let mut audio_passthrough_ms: u128 = 0;
     let mut image_resize_count: usize = 0;
+    // SHA-256 des sons que l'exécuteur de cette génération écrit (jamais un membre de pack
+    // inclus) : l'envoi d'un projet les recopie sans décodage de contrôle.
+    let mut executor_digests: Vec<String> = Vec::new();
     let mut warnings = Vec::new();
 
     if should_cancel() {
@@ -342,7 +411,10 @@ pub(crate) fn prepare_native_pack_assets_report_with_cancel(
         }
         warnings.extend(pre.warnings);
         match pre.asset {
-            PreprocessedAsset::Zip { canonical_zip_path } => {
+            PreprocessedAsset::Zip {
+                canonical_zip_path,
+                label,
+            } => {
                 emit(
                     &UserMessage::new(codes::GENERATION_NATIVE_ZIP_MERGE)
                         .param("pre_role", (pre.role).to_string())
@@ -357,6 +429,13 @@ pub(crate) fn prepare_native_pack_assets_report_with_cancel(
                 for asset in &zip_assets {
                     emit_asset_result(asset, emit);
                 }
+                warnings.extend(included_pack_notice(
+                    &pre.role,
+                    label,
+                    &bundle,
+                    &assets_dir,
+                    emit,
+                ));
                 prepared_assets.append(&mut zip_assets);
                 imported_zips.push(bundle);
                 zip_ms += pre.preprocess_ms;
@@ -396,34 +475,40 @@ pub(crate) fn prepare_native_pack_assets_report_with_cancel(
                 prepared_assets.push(prepared);
                 image_ms += pre.preprocess_ms;
             }
-            PreprocessedAsset::AudioProcessed { prepared_source } => {
-                transformed_audio_count += 1;
-                let prepared = stage_binary_asset(
+            PreprocessedAsset::AudioTask { prepared, label } => {
+                // Sortie relue a son adresse, dans l'ordre d'entree.
+                let tools = sound_tools_ref.expect("une tache audio vient d'un outil resolu");
+                let (prepared_source, audio_warnings) =
+                    finish(tools, &prepared, &pre.role, &label, should_cancel)?;
+                warnings.extend(audio_warnings);
+                if !prepared.verbatim {
+                    transformed_audio_count += 1;
+                }
+                // La sortie adressee n'a pas d'extension : l'asset est un MP3.
+                let (prepared_asset, digest) = stage_binary_asset_digested(
                     &pre.role,
                     &prepared_source.to_string_lossy(),
                     "audio",
+                    "mp3",
                     &assets_dir,
                     &mut seen_assets,
-                    true,
+                    !prepared.verbatim,
                 )?;
-                emit_asset_result(&prepared, emit);
-                prepared_assets.push(prepared);
-                audio_processing_ms += pre.preprocess_ms;
-            }
-            PreprocessedAsset::AudioPassthrough { prepared_source } => {
-                let prepared = stage_binary_asset(
-                    &pre.role,
-                    &prepared_source.to_string_lossy(),
-                    "audio",
-                    &assets_dir,
-                    &mut seen_assets,
-                    false,
-                )?;
-                emit_asset_result(&prepared, emit);
-                prepared_assets.push(prepared);
-                audio_passthrough_ms += pre.preprocess_ms;
+                executor_digests.push(digest);
+                emit_asset_result(&prepared_asset, emit);
+                prepared_assets.push(prepared_asset);
+                if prepared.verbatim {
+                    audio_passthrough_ms += pre.preprocess_ms;
+                } else {
+                    audio_processing_ms += pre.preprocess_ms;
+                }
             }
         }
+    }
+    // Une annulation levee pendant la mise en dossier (mesure d'un avis) arrete la
+    // generation ici, sans attendre le writer : le signal est collant.
+    if should_cancel() {
+        return Err(crate::support::user_message::generation_cancelled().into_transport());
     }
     let stage_ms = stage_start.elapsed().as_millis();
 
@@ -499,6 +584,7 @@ pub(crate) fn prepare_native_pack_assets_report_with_cancel(
         notes,
         warnings,
         for_simulation: false,
+        executor_outputs: ExecutorOutputs::from_digests(executor_digests),
     })
 }
 
@@ -765,12 +851,48 @@ fn collect_entry_requests(
             if let Some(path) = zip.zip_path.as_ref() {
                 requests.push(zip_request(
                     &format!("{}/zip", scoped_label_id(prefix, &zip.id, &zip.name)),
+                    &zip.name,
                     path,
                 ));
             }
             stamp_entry_id(requests, first, &zip.id);
         }
     }
+}
+
+/// Avis d'un pack inclus : ses sons **distincts** (nommés par contenu après la mise en
+/// dossier) qui ne vérifient pas le prédicat de trames. Deux lectures d'octets par son,
+/// aucun ffmpeg ; aucun octet du ZIP ne change. Un son illisible ne donne ni avis ni
+/// refus : une ligne de journal.
+fn included_pack_notice(
+    role: &str,
+    label: MessageLabel,
+    bundle: &ImportedZipBundle,
+    assets_dir: &Path,
+    emit: &dyn Fn(&str),
+) -> Option<NativeGenerationWarning> {
+    let mut sounds: Vec<&str> = bundle
+        .document
+        .stage_nodes
+        .iter()
+        .filter_map(|stage| stage.audio.value().map(String::as_str))
+        .collect();
+    sounds.sort_unstable();
+    sounds.dedup();
+    let mut count = 0usize;
+    for sound in sounds {
+        match frames_fit_device(&assets_dir.join(sound)) {
+            Ok(true) => {}
+            Ok(false) => count += 1,
+            Err(error) => emit(
+                &UserMessage::new(codes::FILES_NAMED_FILE_READ_FAILED)
+                    .param("role", format!("{role} / {sound}"))
+                    .param("reason", error.to_string())
+                    .into_transport(),
+            ),
+        }
+    }
+    (count > 0).then(|| included_pack_converted_at_send_warning(role.to_string(), label, count))
 }
 
 fn emit_asset_result(asset: &PreparedAsset, emit: &dyn Fn(&str)) {
@@ -815,14 +937,14 @@ fn audio_request(
     }
 }
 
-fn zip_request(role: &str, source_path: &str) -> AssetRequest {
+fn zip_request(role: &str, name: &str, source_path: &str) -> AssetRequest {
     AssetRequest {
         role: role.to_string(),
         source_path: source_path.to_string(),
         source_kind: AssetSourceKind::Zip,
         leading_silence_sec: 0.0,
         trailing_silence_sec: 0.0,
-        audio_label: MessageLabel::data(""),
+        audio_label: MessageLabel::data(name),
         entry_id: None,
     }
 }

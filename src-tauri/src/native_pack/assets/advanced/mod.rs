@@ -31,7 +31,7 @@
 //! un résultat non concluant.
 
 use crate::support::user_message::{codes, MessageLabel, UserMessage};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -39,7 +39,8 @@ use std::time::Duration;
 use serde::Serialize;
 
 use crate::native_pack::persistence::AdvancedMediaBinding;
-use crate::native_pack::{NativeGenerationWarning, StoryDocument};
+use crate::native_pack::{ExecutorOutputs, NativeGenerationWarning, StoryDocument};
+use crate::support::audio_norm::analysis::AnalysisContext;
 use crate::support::ffmpeg::file_ext;
 
 mod bmp_rle4;
@@ -59,15 +60,21 @@ pub(crate) mod conformance;
 #[cfg(test)]
 mod tests;
 
-use super::audio::{audio_silent_warning, harmonization_warning};
+use super::audio::{audio_level_unmeasured_warning, audio_silent_warning, harmonization_warning};
 use super::parallel::{partition_map_parallel, try_map_parallel};
+use super::sound_facts::{
+    gather_audio_facts, FactsError, MeasureNeeds, SoundSettings, SoundSource,
+};
 use executor::{read_registry, ExecutedConversion, ExecutionFailure, TaskExecutor};
 use inventory::{
     inventory_media_with_cancel, media_destinations, InventoriedMedia, InventoryError,
 };
 use naming::{build_archive_name_table, ArchiveNameConflict, NameCandidate, NamingError};
 use oracle::{verify_attachment, OracleDisagreement};
-use plan::{plan_audio, plan_image, AdvancedAudioOptions, ConversionPlan, ConversionTask};
+use plan::{
+    facts_failure, plan_audio, plan_image, AdvancedAudioOptions, AudioPlanOptions, ConversionPlan,
+    ConversionTask,
+};
 use probe::DEFAULT_TOOL_DEADLINE;
 use report::{
     transformation_of, AdvancedAssetPreparation, AssetConversionRecord, PreparedDestination,
@@ -174,6 +181,7 @@ pub(crate) fn prepare_advanced_assets(
     bindings: &[AdvancedMediaBinding],
     workspace_root: &Path,
     ffmpeg: &Path,
+    analysis: &AnalysisContext,
     options: &AdvancedAudioOptions,
 ) -> Result<AdvancedAssetPreparation, AssetPreparationError> {
     prepare_advanced_assets_within(
@@ -181,8 +189,36 @@ pub(crate) fn prepare_advanced_assets(
         bindings,
         workspace_root,
         ffmpeg,
+        analysis,
         options,
         DEFAULT_TOOL_DEADLINE,
+    )
+}
+
+/// Même chaîne, avec le signal d'annulation de l'export : lu entre deux tâches
+/// et pendant chaque ffmpeg (l'outil est tué, rien n'est publié). `Ok(None)` :
+/// annulé.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn prepare_advanced_assets_cancellable(
+    document: &StoryDocument,
+    bindings: &[AdvancedMediaBinding],
+    workspace_root: &Path,
+    ffmpeg: &Path,
+    analysis: &AnalysisContext,
+    options: &AdvancedAudioOptions,
+    should_cancel: &(dyn Fn() -> bool + Sync),
+) -> Result<Option<AdvancedAssetPreparation>, AssetPreparationError> {
+    prepare_assets(
+        document,
+        bindings,
+        workspace_root,
+        ffmpeg,
+        analysis,
+        options,
+        DEFAULT_TOOL_DEADLINE,
+        false,
+        should_cancel,
+        &mut |_| {},
     )
 }
 
@@ -193,6 +229,7 @@ pub(crate) fn prepare_advanced_assets_within(
     bindings: &[AdvancedMediaBinding],
     workspace_root: &Path,
     ffmpeg: &Path,
+    analysis: &AnalysisContext,
     options: &AdvancedAudioOptions,
     deadline: Duration,
 ) -> Result<AdvancedAssetPreparation, AssetPreparationError> {
@@ -201,10 +238,11 @@ pub(crate) fn prepare_advanced_assets_within(
         bindings,
         workspace_root,
         ffmpeg,
+        analysis,
         options,
         deadline,
         false,
-        None,
+        &|| false,
         &mut |_| {},
     )
     .map(|prepared| prepared.expect("préparation sans signal d'annulation"))
@@ -226,18 +264,48 @@ pub(crate) fn prepare_storyteller_assets(
     bindings: &[AdvancedMediaBinding],
     workspace_root: &Path,
     ffmpeg: &Path,
+    analysis: &AnalysisContext,
     cancel: Option<&AtomicBool>,
     on_conversion: &mut dyn FnMut(ConversionNotice),
 ) -> Result<Option<AdvancedAssetPreparation>, AssetPreparationError> {
-    prepare_assets(
+    prepare_storyteller_assets_from_generation(
         document,
         bindings,
         workspace_root,
         ffmpeg,
+        analysis,
+        &ExecutorOutputs::none(),
+        cancel,
+        on_conversion,
+    )
+}
+
+/// Même préparation, pour un document dont les sons viennent d'être écrits par l'exécuteur
+/// d'une génération : un son dont l'empreinte est dans `outputs` (et dont les trames tiennent
+/// sur la Lunii) est recopié sans décodage de contrôle. Tout autre son suit le chemin
+/// ordinaire. Les octets produits sont ceux qu'`ExecutorOutputs::none()` donne.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn prepare_storyteller_assets_from_generation(
+    document: &StoryDocument,
+    bindings: &[AdvancedMediaBinding],
+    workspace_root: &Path,
+    ffmpeg: &Path,
+    analysis: &AnalysisContext,
+    outputs: &ExecutorOutputs,
+    cancel: Option<&AtomicBool>,
+    on_conversion: &mut dyn FnMut(ConversionNotice),
+) -> Result<Option<AdvancedAssetPreparation>, AssetPreparationError> {
+    prepare_assets_trusting(
+        document,
+        bindings,
+        workspace_root,
+        ffmpeg,
+        analysis,
         &AdvancedAudioOptions::default(),
         DEFAULT_TOOL_DEADLINE,
         true,
-        cancel,
+        outputs,
+        &|| is_cancelled(cancel),
         on_conversion,
     )
 }
@@ -248,22 +316,82 @@ fn prepare_assets(
     bindings: &[AdvancedMediaBinding],
     workspace_root: &Path,
     ffmpeg: &Path,
+    analysis: &AnalysisContext,
     options: &AdvancedAudioOptions,
     deadline: Duration,
     storyteller: bool,
-    cancel: Option<&AtomicBool>,
+    cancel: &(dyn Fn() -> bool + Sync),
     on_conversion: &mut dyn FnMut(ConversionNotice),
 ) -> Result<Option<AdvancedAssetPreparation>, AssetPreparationError> {
-    if is_cancelled(cancel) {
+    prepare_assets_trusting(
+        document,
+        bindings,
+        workspace_root,
+        ffmpeg,
+        analysis,
+        options,
+        deadline,
+        storyteller,
+        &ExecutorOutputs::none(),
+        cancel,
+        on_conversion,
+    )
+}
+
+/// `prepare_assets`, avec la confiance des sorties de la génération (`outputs`).
+#[allow(clippy::too_many_arguments)]
+fn prepare_assets_trusting(
+    document: &StoryDocument,
+    bindings: &[AdvancedMediaBinding],
+    workspace_root: &Path,
+    ffmpeg: &Path,
+    analysis: &AnalysisContext,
+    options: &AdvancedAudioOptions,
+    deadline: Duration,
+    storyteller: bool,
+    outputs: &ExecutorOutputs,
+    cancel: &(dyn Fn() -> bool + Sync),
+    on_conversion: &mut dyn FnMut(ConversionNotice),
+) -> Result<Option<AdvancedAssetPreparation>, AssetPreparationError> {
+    // Signal « collant » : une fois vu levé, il le reste. Le drapeau partagé de
+    // l'application peut être remis à zéro par une nouvelle génération ; sans cela, une
+    // préparation annulée pourrait reprendre en ayant perdu des éléments.
+    let seen = AtomicBool::new(false);
+    let cancel: &(dyn Fn() -> bool + Sync) = &|| {
+        if seen.load(Ordering::SeqCst) {
+            return true;
+        }
+        if cancel() {
+            seen.store(true, Ordering::SeqCst);
+            return true;
+        }
+        false
+    };
+    if cancel() {
         return Ok(None);
     }
     let workspace = AdvancedWorkspace::open(workspace_root)?;
     let destinations = media_destinations(document);
 
+    // Les mesures dont les plans auront besoin sont demandées dès l'inventaire :
+    // la validation et le plan partagent une seule passe A.
+    let plan_options = AudioPlanOptions::ordinary(options);
+    let sound = sound_settings(analysis, &plan_options, deadline);
+    // La confiance ne vaut que sous le plan neutre de l'envoi : pas d'harmonisation, pas de
+    // silences à poser. Hors de ce cadre, aucun son n'est dispensé de l'analyse.
+    debug_assert!(
+        outputs.is_empty() || (storyteller && *options == AdvancedAudioOptions::default()),
+        "la confiance n'existe que pour l'envoi, sous le plan neutre"
+    );
+    let outputs = if storyteller && *options == AdvancedAudioOptions::default() {
+        outputs.clone()
+    } else {
+        ExecutorOutputs::none()
+    };
     let media =
-        inventory_media_with_cancel(document, bindings, &workspace, ffmpeg, deadline, cancel)
+        inventory_media_with_cancel(document, bindings, &workspace, &sound, &outputs, cancel)
             .map_err(inventory_refusal)?;
-    if is_cancelled(cancel) {
+    if cancel() {
         return Ok(None);
     }
 
@@ -274,12 +402,32 @@ fn prepare_assets(
     // son propre instantané — d'où le parallélisme, qui ne change ni les
     // descripteurs produits, ni l'ordre dans lequel les défauts sont annoncés.
     let (planned, plan_failures) = partition_map_parallel(&media, |item| {
-        if is_cancelled(cancel) {
+        if cancel() {
             return Ok(None);
         }
         let snapshot = workspace.snapshot_path(&item.snapshot_sha256);
         let plan = match item.kind {
-            MediaKind::Audio => plan_audio(ffmpeg, &snapshot, item.mpeg_header, options, deadline),
+            // Sortie de cette génération dont les trames tiennent sur la Lunii : l'inventaire
+            // n'a pas décodé ce son, et le plan neutre le copierait (`plan_audio` sur un son
+            // `Clean` qui vérifie le prédicat). Même plan, sans faits ni lancement.
+            MediaKind::Audio if item.from_executor => {
+                Ok((ConversionPlan::AudioVerbatim { silent: false }, false))
+            }
+            MediaKind::Audio => {
+                let source = SoundSource {
+                    settings: &sound,
+                    snapshot: &snapshot,
+                    sha256_hex: &item.snapshot_sha256,
+                };
+                match gather_audio_facts(&source, item.mpeg_header.is_some(), &|| cancel()) {
+                    Ok(facts) => plan_audio(&facts, &plan_options)
+                        .map(|planned| (planned.plan, planned.level_unmeasured)),
+                    Err(FactsError::Cancelled) => return Ok(None),
+                    Err(error) => {
+                        Err(facts_failure(error).expect("une erreur d'outil a une cause"))
+                    }
+                }
+            }
             MediaKind::Image => {
                 let facts = item
                     .image_facts
@@ -287,29 +435,30 @@ fn prepare_assets(
                 if storyteller {
                     std::fs::read(&snapshot)
                         .map(|bytes| {
-                            if bmp_rle4::is_conformant(&bytes) {
+                            let plan = if bmp_rle4::is_conformant(&bytes) {
                                 ConversionPlan::ImageVerbatim { extension: "bmp" }
                             } else {
                                 ConversionPlan::ImageBmpRle4
-                            }
+                            };
+                            (plan, false)
                         })
                         .map_err(|e| plan::PlanFailure {
                             cause: MediaCause::ProcessingFailed,
                             detail: e.to_string(),
                         })
                 } else {
-                    Ok(plan_image(
-                        facts.width,
-                        facts.height,
-                        facts.studio_extension,
+                    Ok((
+                        plan_image(facts.width, facts.height, facts.studio_extension),
+                        false,
                     ))
                 }
             }
         };
         match plan {
-            Ok(plan) => Ok(Some((
+            Ok((plan, level_unmeasured)) => Ok(Some((
                 item.asset_ref.clone(),
                 ConversionTask::new(item.snapshot_sha256.clone(), plan),
+                level_unmeasured,
             ))),
             Err(failure) => Err(MediaUnavailable {
                 asset_ref: item.asset_ref.clone(),
@@ -321,13 +470,23 @@ fn prepare_assets(
             }),
         }
     });
-    if is_cancelled(cancel) {
+    if cancel() {
         return Ok(None);
     }
     if !plan_failures.is_empty() {
         return Err(AssetPreparationError::MediaUnavailable(plan_failures));
     }
-    let tasks: BTreeMap<String, ConversionTask> = planned.into_iter().flatten().collect();
+    let planned: Vec<(String, ConversionTask, bool)> = planned.into_iter().flatten().collect();
+    // Les sons dont le volume n'a pas pu être mesuré : un avis au bilan, par média.
+    let level_unmeasured: BTreeSet<String> = planned
+        .iter()
+        .filter(|(_, _, unmeasured)| *unmeasured)
+        .map(|(asset_ref, _, _)| asset_ref.clone())
+        .collect();
+    let tasks: BTreeMap<String, ConversionTask> = planned
+        .into_iter()
+        .map(|(asset_ref, task, _)| (asset_ref, task))
+        .collect();
 
     // Deux références de même instantané et de même plan sont **la même
     // tâche** : une exécution, une adresse.
@@ -363,22 +522,26 @@ fn prepare_assets(
     // adressée par sa clé de tâche, dérivée de son contenu, jamais par un chemin
     // reçu. Le registre est relu **après**, aux adresses dérivées — l'ordre de
     // retour des conversions n'entre donc nulle part.
-    let executor = TaskExecutor::new(&workspace, ffmpeg, deadline);
+    let executor = TaskExecutor::new(&workspace, ffmpeg, deadline).with_cancel(Some(cancel));
     // Le reçu n'est pas conservé : le registre relit les adresses.
     try_map_parallel(&distinct_tasks, |task| {
         // Les tâches déjà en cours finissent ; aucune tâche en attente ne
         // lance sa conversion une fois le signal observé.
-        if is_cancelled(cancel) {
+        if cancel() {
             return Ok(());
         }
-        let result = executor
-            .run(task)
-            .map_err(|failure| execution_refusal(failure, task, &media, &destinations));
+        let result = match executor.run(task) {
+            // Annulé en plein encodage : le signal est relu après la boucle.
+            Err(ExecutionFailure::Cancelled) => Ok(()),
+            other => other
+                .map(|_| ())
+                .map_err(|failure| execution_refusal(failure, task, &media, &destinations)),
+        };
         #[cfg(test)]
         tests::after_conversion();
-        result.map(|_| ())
+        result
     })?;
-    if is_cancelled(cancel) {
+    if cancel() {
         return Ok(None);
     }
 
@@ -416,11 +579,42 @@ fn prepare_assets(
     )
     .map_err(AssetPreparationError::MediaOracle)?;
 
-    let audio_warnings =
-        harmonization_warnings(document, ffmpeg, &media, &destinations, &tasks, &registry);
+    let audio_warnings = harmonization_warnings(
+        document,
+        analysis,
+        cancel,
+        &media,
+        &destinations,
+        &tasks,
+        &registry,
+        &level_unmeasured,
+    );
     let mut preparation = build_preparation(&media, &destinations, &tasks, &registry, name_table);
     preparation.audio_warnings = audio_warnings;
     Ok(Some(preparation))
+}
+
+/// Les réglages des mesures d'une préparation : ce que les plans demanderont à
+/// l'analyse, la loi de rabattement et le délai d'outil.
+pub(crate) fn sound_settings<'a>(
+    analysis: &'a AnalysisContext,
+    options: &AudioPlanOptions,
+    tool_deadline: Duration,
+) -> SoundSettings<'a> {
+    SoundSettings {
+        ctx: analysis,
+        needs: MeasureNeeds {
+            normalize_edges: matches!(
+                options.audio.silence_mode,
+                crate::domain::project::SilenceMode::Normalize
+            ),
+            harmonize_loudness: options.audio.harmonize_loudness,
+            leading_silence_sec: options.audio.leading_silence_sec,
+            trailing_silence_sec: options.audio.trailing_silence_sec,
+        },
+        downmix: options.downmix,
+        tool_deadline,
+    }
 }
 
 fn is_cancelled(cancel: Option<&AtomicBool>) -> bool {
@@ -430,24 +624,46 @@ fn is_cancelled(cancel: Option<&AtomicBool>) -> bool {
 /// Les avertissements d'harmonisation, un par média qui en porte un, avec
 /// le même message et les mêmes mesures que l'éditeur par menus. Le libellé
 /// est celui de l'Écran qui fait entendre ce son.
+#[allow(clippy::too_many_arguments)]
 fn harmonization_warnings(
     document: &StoryDocument,
-    ffmpeg: &Path,
+    analysis: &AnalysisContext,
+    cancel: &(dyn Fn() -> bool + Sync),
     media: &[InventoriedMedia],
     destinations: &[inventory::MediaDestination],
     tasks: &BTreeMap<String, ConversionTask>,
     registry: &BTreeMap<String, ExecutedConversion>,
+    level_unmeasured: &BTreeSet<String>,
 ) -> Vec<NativeGenerationWarning> {
     let mut warnings = Vec::new();
     for item in media {
         let task = &tasks[&item.asset_ref];
         let executed = &registry[&task.task_key()];
+        let mut replaces_level = false;
+        if let ConversionPlan::AudioEncode { mono, .. } = task.plan() {
+            if let Some(warning) = super::audio::mono_warning(
+                *mono,
+                item.asset_ref.clone(),
+                stage_label_of(document, destinations, &item.asset_ref),
+            ) {
+                warnings.push(warning);
+            }
+            replaces_level = mono.replaces_level_notices();
+        }
         let silent = match task.plan() {
-            ConversionPlan::AudioEncode { silent, .. } => *silent,
+            ConversionPlan::AudioVerbatim { silent }
+            | ConversionPlan::AudioEncode { silent, .. } => *silent,
             _ => false,
         };
-        if silent {
+        if silent && !replaces_level {
             warnings.push(audio_silent_warning(
+                item.asset_ref.clone(),
+                stage_label_of(document, destinations, &item.asset_ref),
+            ));
+            continue;
+        }
+        if level_unmeasured.contains(&item.asset_ref) && !replaces_level {
+            warnings.push(audio_level_unmeasured_warning(
                 item.asset_ref.clone(),
                 stage_label_of(document, destinations, &item.asset_ref),
             ));
@@ -460,12 +676,16 @@ fn harmonization_warnings(
         else {
             continue;
         };
+        if replaces_level && notice.code != codes::AUDIO_STRONG_LIMITING {
+            continue;
+        }
         warnings.push(harmonization_warning(
-            ffmpeg,
+            analysis,
             &executed.output_path,
             item.asset_ref.clone(),
             stage_label_of(document, destinations, &item.asset_ref),
             notice.clone(),
+            cancel,
         ));
     }
     warnings
@@ -616,12 +836,12 @@ fn extensions_agree(source: &str, output: &str) -> bool {
 
 fn reason_for(item: &InventoriedMedia, plan: &ConversionPlan) -> String {
     match plan {
-        ConversionPlan::AudioVerbatim => {
-            "format réel conforme et aucune option demandée".to_string()
+        ConversionPlan::AudioVerbatim { .. } => {
+            "format audio conforme et aucun traitement nécessaire".to_string()
         }
         ConversionPlan::AudioEncode { .. } => match item.mpeg_header {
             Some(header) if header.is_studio_conform() => {
-                "options d'harmonisation ou de silences demandées".to_string()
+                "traitement audio ou retrait des données hors trames nécessaire".to_string()
             }
             Some(header) => format!("audio non conforme : {}", header.label()),
             None => format!("audio non conforme : {}", item.detected_source_format),
@@ -712,6 +932,11 @@ fn execution_refusal(
 fn execution_refusal_without_media(failure: ExecutionFailure) -> AssetPreparationError {
     match failure {
         ExecutionFailure::Write(error) => AssetPreparationError::OutputWrite(error),
+        // Jamais atteint : l'annulation est relue par l'appelant avant tout refus.
+        ExecutionFailure::Cancelled => AssetPreparationError::OutputWrite(WorkspaceError {
+            path: String::new(),
+            message: "cancelled".to_string(),
+        }),
         ExecutionFailure::Oracle(message) => {
             AssetPreparationError::MediaOracle(vec![OracleDisagreement {
                 asset_ref: String::new(),

@@ -152,7 +152,7 @@ async function measureHandles(page, path) {
 
 // Survole la carte, puis rejoint la prise OK **en glissant** depuis le centre,
 // comme une main : un saut direct masquerait un interstice où le survol se perd.
-async function grabOk(page, stagePath) {
+export async function grabOk(page, stagePath) {
   const card = await nodeBox(page, stagePath);
   if (!card) return { ok: false, why: 'carte source absente de la couche' };
   const cx = card.x + card.width / 2;
@@ -172,7 +172,7 @@ async function grabOk(page, stagePath) {
   return { ok: true };
 }
 
-async function dropOn(page, targetPath) {
+export async function dropOn(page, targetPath) {
   const target = await nodeBox(page, targetPath);
   if (!target) {
     await page.mouse.up();

@@ -12,6 +12,13 @@ import { Tooltip } from '../../common/Tooltip.jsx';
 export function LuniiBanner({ kind, device, gestures, repairWaiting = false, marks = new Map() }) {
   const { t, cell } = useCatalogueTranslation();
   let Icon = CircleAlert, title, description, action, tone = 'danger';
+  if (kind === 'replacementPending') {
+    const reason = writeReason(device, t, 'resumeReplacement') || (device.busy ? t('catalogue:lunii.queue.repairWaiting') : null);
+    return <section className="lunii-banner lunii-banner--warning" role="status">
+      <h3><History width={15} height={15} />{t('catalogue:lunii.replacement.pending')}</h3>
+      <Tooltip text={reason} disabled={!reason} wrap><Button size="sm" variant="secondary" disabled={!!reason} onClick={() => gestures?.resumeReplacement(device)}>{t('catalogue:lunii.replacement.resume')}</Button></Tooltip>
+    </section>;
+  }
   if (kind === 'damagedTruncated' || kind === 'damagedMissingStories' || kind === 'damaged') {
     title = t('catalogue:lunii.damagedTitle');
     description = kind === 'damagedTruncated' ? t('catalogue:lunii.damagedTruncated') : t('catalogue:lunii.damagedMissing');
@@ -20,7 +27,7 @@ export function LuniiBanner({ kind, device, gestures, repairWaiting = false, mar
     Icon = History; tone = 'info'; title = t('catalogue:lunii.resumeTitle'); description = t('catalogue:lunii.resume'); action = t('catalogue:lunii.restore');
   } else if (kind === 'readOnly') {
     // The engine names the cause; the firmware version is never one.
-    const reason = device.readOnlyReason ?? (![6, 7].includes(device.metadataVersion) || !device.firmware ? 'metadata' : null);
+    const reason = device.readOnlyReason ?? (![1, 2, 3, 4, 5, 6, 7].includes(device.metadataVersion) || !device.firmware ? 'metadata' : null);
     if (reason === 'volume') {
       Icon = TriangleAlert; tone = 'warning'; title = t('catalogue:lunii.readOnlyVolumeTitle'); description = t('catalogue:lunii.readOnlyVolume');
     } else if (reason === 'unavailable') {

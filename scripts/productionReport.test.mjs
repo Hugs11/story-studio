@@ -69,6 +69,27 @@ test('AUDIO_SILENT_KEPT reste un avis nommé accompagnant un pack produit dans l
   }
 });
 
+test('AUDIO_INCLUDED_PACK_CONVERTED accompagne un pack produit, sans ligne de mesure', async () => {
+  const warning = {
+    code: 'AUDIO_INCLUDED_PACK_CONVERTED', role: 'root/Mon pack/zip', label: 'Mon pack',
+    message: JSON.stringify({ code: 'AUDIO_INCLUDED_PACK_CONVERTED', params: { label: 'Mon pack', count: '2' } }),
+    initialIntegratedLufs: null, finalIntegratedLufs: null, gainDb: 0, expectedLimitingDb: 0,
+  };
+  for (const report of [
+    freeReport({ status: 'done', resultPath: '/sorties/pack.zip', warnings: [warning] }),
+    graphReport({ status: 'done', resultPath: '/sorties/pack.zip', result: { zipPath: '/sorties/pack.zip', warnings: [warning] } }),
+  ]) {
+    assert.equal(report.status, PRODUCTION_STATUS.SUCCEEDED);
+    assert.deepEqual(report.result.warnings, [warning]);
+  }
+  // Pas de ligne « gain » : l'avis ne mesure rien. Le rendu écarte le code avant tout calcul.
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../src/components/production/ProductionReport.jsx', import.meta.url), 'utf8');
+  const details = source.slice(source.indexOf('function warningDetails'));
+  const guard = details.slice(0, details.indexOf('const measurements'));
+  assert.ok(guard.includes("'AUDIO_INCLUDED_PACK_CONVERTED'") && guard.includes("return ''"), guard);
+});
+
 // ── Le même vocabulaire des deux côtés ──────────────────────────────────────
 
 test('les deux chaînes rendent les mêmes états, sous les mêmes noms', () => {

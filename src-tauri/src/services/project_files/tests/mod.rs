@@ -13,14 +13,6 @@ fn temp_project_dir(name: &str) -> PathBuf {
     ))
 }
 
-fn path_without_windows_extended_prefix(path: &Path) -> String {
-    let value = path.to_string_lossy();
-    value
-        .strip_prefix("\\\\?\\")
-        .unwrap_or(value.as_ref())
-        .to_string()
-}
-
 fn temp_workspace_with_dirs(name: &str) -> PathBuf {
     let workspace = temp_project_dir(name);
     for dir in [
@@ -45,4 +37,4 @@ fn write_temp_file(path: &Path, contents: &[u8]) {
 mod audio;
 mod delete;
 mod paths;
-mod recording;
+mod recording_take;

@@ -51,7 +51,7 @@ test('réglages : quatre messages complets FR identiques aux sources BASE à 0/1
         return { model: '_AUTHOR_MODEL_', device: 'cpu', voices: { length: count, join: () => '_AUTHOR_VOICES_' } };
       };
       function App() {
-        preferences = useAppPreferences({ store: { project }, setSaveProgress(value) { progress = typeof value === 'function' ? value(progress) : value; }, showConfirmDialog(dialog) { confirmation = dialog; return Promise.resolve(false); }, showErrorDialog() {} });
+        preferences = useAppPreferences({ store: { project, readAudioRecipes: () => ({}) }, setSaveProgress(value) { progress = typeof value === 'function' ? value(progress) : value; }, showConfirmDialog(dialog) { confirmation = dialog; return Promise.resolve(false); }, showErrorDialog() {} });
         xtts = useXttsVoiceOptions({ xttsSettings: { serverUrl: '_AUTHOR_URL_' }, onUpdateXttsSettings() { assert.fail('pas de mutation de préférence outil'); } });
         return React.createElement(React.Fragment, null,
           React.createElement('span', { className: 'count-probe' }, xtts.xttsProbe.message),
@@ -64,16 +64,17 @@ test('réglages : quatre messages complets FR identiques aux sources BASE à 0/1
       const messages = {
         confirmation: presentStoredError(confirmation.message),
         xtts: host.querySelector('.count-probe').textContent,
-        media: host.querySelector('.info-box').textContent.trim(),
+        media: host.querySelector('.info-box').childNodes.filter(node => node.localName !== 'p').map(node => node.textContent).join('').trim(),
         files: presentStoredError(progress.lines.at(-1)),
       };
       if (srv === current) {
+        for (const error of errors) assert.ok(host.querySelector('.info-box').textContent.includes(error.path), 'le détail retiré du dialogue reste dans le bilan durable');
         for (const language of ['en', 'it', 'pseudo']) {
           await act(async () => engine.changeLanguage(language));
           const translated = {
             confirmation: presentStoredError(confirmation.message),
             xtts: host.querySelector('.count-probe').textContent,
-            media: host.querySelector('.info-box').textContent.trim(),
+            media: host.querySelector('.info-box').childNodes.filter(node => node.localName !== 'p').map(node => node.textContent).join('').trim(),
             files: presentStoredError(progress.lines.at(-1)),
           };
           for (const key of Object.keys(messages)) {

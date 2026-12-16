@@ -1,0 +1,103 @@
+{
+    "ipc":  [
+                {
+                    "at":  1796553177585,
+                    "step":  "ecouter",
+                    "cmd":  "audio_workshop_check_source",
+                    "body":  {
+                                 "source":  {
+                                                "id":  "source-1",
+                                                "path":  "C:\\Users\\Moi\\AppData\\Local\\Temp\\ss-e2e\\b1\\menus\\workspace\\fichiers-importes\\Histoire d\u0027Émile\\A.wav",
+                                                "stream":  0,
+                                                "nativeRate":  44100,
+                                                "channels":  1,
+                                                "nativeLength":  176400,
+                                                "length":  176400,
+                                                "identity":  {
+                                                                 "sha256":  "fd0175c210d6868161fe31794d12830c20b10132e7def527b61d5aee3f96b86f",
+                                                                 "quickKey":  {
+                                                                                  "size":  352878,
+                                                                                  "modifiedMs":  1796553119895,
+                                                                                  "createdMs":  1796553133636,
+                                                                                  "edgesSha256":  "86ccde579dc79074b82653e2be1a1e6882c29a99d2bb186696a57648cdbe10e5"
+                                                                              }
+                                                             },
+                                                "decode":  {
+                                                               "ffmpeg":  {
+                                                                              "version":  "8.1-essentials_build-www.gyan.dev",
+                                                                              "sha256":  "1a65d5b0b10d8d9a81d2824a3538046a40ed3607c906b335a166add87613f705"
+                                                                          },
+                                                               "decoder":  "pcm_s16le",
+                                                               "profile":  "v1",
+                                                               "positionMarkers":  [
+                                                                                       25,
+                                                                                       44125,
+                                                                                       88225,
+                                                                                       132325
+                                                                                   ]
+                                                           }
+                                            },
+                                 "requestId":  "bbd298e8-762f-4894-a72a-c49187f49f63"
+                             }
+                },
+                {
+                    "at":  1796553177585,
+                    "step":  "ecouter",
+                    "cmd":  "audio_source_cancel",
+                    "body":  {
+                                 "requestId":  "bbd298e8-762f-4894-a72a-c49187f49f63"
+                             }
+                },
+                {
+                    "at":  1796553177586,
+                    "step":  "ecouter",
+                    "cmd":  "audio_workshop_check_source",
+                    "body":  {
+                                 "source":  {
+                                                "id":  "source-1",
+                                                "path":  "C:\\Users\\Moi\\AppData\\Local\\Temp\\ss-e2e\\b1\\menus\\workspace\\fichiers-importes\\Histoire d\u0027Émile\\A.wav",
+                                                "stream":  0,
+                                                "nativeRate":  44100,
+                                                "channels":  1,
+                                                "nativeLength":  176400,
+                                                "length":  176400,
+                                                "identity":  {
+                                                                 "sha256":  "fd0175c210d6868161fe31794d12830c20b10132e7def527b61d5aee3f96b86f",
+                                                                 "quickKey":  {
+                                                                                  "size":  352878,
+                                                                                  "modifiedMs":  1796553119895,
+                                                                                  "createdMs":  1796553133636,
+                                                                                  "edgesSha256":  "86ccde579dc79074b82653e2be1a1e6882c29a99d2bb186696a57648cdbe10e5"
+                                                                              }
+                                                             },
+                                                "decode":  {
+                                                               "ffmpeg":  {
+                                                                              "version":  "8.1-essentials_build-www.gyan.dev",
+                                                                              "sha256":  "1a65d5b0b10d8d9a81d2824a3538046a40ed3607c906b335a166add87613f705"
+                                                                          },
+                                                               "decoder":  "pcm_s16le",
+                                                               "profile":  "v1",
+                                                               "positionMarkers":  [
+                                                                                       25,
+                                                                                       44125,
+                                                                                       88225,
+                                                                                       132325
+                                                                                   ]
+                                                           }
+                                            },
+                                 "requestId":  "8ab8881e-776c-4993-ba84-519523f27c6d"
+                             }
+                }
+            ],
+    "events":  [
+                   {
+                       "at":  "2026-12-06T10:32:57.592Z",
+                       "step":  "ecouter",
+                       "kind":  "ipc.error",
+                       "cmd":  "audio_workshop_check_source",
+                       "status":  200,
+                       "text":  "{\"code\":\"FILES_TASK_ABANDONED\",\"params\":{}}",
+                       "requestId":  "bbd298e8-762f-4894-a72a-c49187f49f63"
+                   }
+               ]
+}

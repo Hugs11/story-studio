@@ -1,6 +1,7 @@
-import { Children, cloneElement, isValidElement, useLayoutEffect, useRef, useState } from 'react';
+import { Children, cloneElement, isValidElement, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import './Tooltip.css';
+import { describeTooltip, tooltipTrigger } from './tooltipDescription.js';
 
 // `asChild` : la bulle se branche sur l'enfant (un seul élément DOM) au lieu
 // de l'envelopper dans un bloc — pour un élément positionné en absolu, dans
@@ -12,14 +13,20 @@ export function Tooltip({
   text, children, placement = 'below', wrap = false, className = '', style, disabled = false,
   asChild = false, whenTruncated = false,
 }) {
+  const tooltipId = useId();
+  const triggerRef = useRef(null);
   const [pos, setPos] = useState(null);
   const timerRef = useRef(null);
   const wrapRef = useRef(null);
   const bubbleRef = useRef(null);
 
-  function handleEnter() {
+  function handleEnter(event) {
     if (disabled) return;
     const anchor = wrapRef.current;
+    // Le focus désigne directement le contrôle ; le survol peut partir d’une icône interne.
+    const target = event?.target;
+    triggerRef.current = tooltipTrigger(anchor, target, asChild);
+    clearTimeout(timerRef.current);
     if (whenTruncated && anchor && anchor.scrollWidth <= anchor.clientWidth) return;
     timerRef.current = setTimeout(() => {
       if (wrapRef.current) {
@@ -40,6 +47,13 @@ export function Tooltip({
     clearTimeout(timerRef.current);
     setPos(null);
   }
+
+  useLayoutEffect(() => () => clearTimeout(timerRef.current), []);
+
+  useLayoutEffect(() => {
+    if (!pos || disabled || !bubbleRef.current) return;
+    return describeTooltip(triggerRef.current, bubbleRef.current.textContent, tooltipId);
+  }, [pos, disabled, text, tooltipId]);
 
   useLayoutEffect(() => {
     if (!disabled) return;
@@ -77,6 +91,7 @@ export function Tooltip({
   const bubble = !disabled && pos && createPortal(
     <div
       ref={bubbleRef}
+      role="tooltip" id={tooltipId}
       className={`tooltip-bubble${pos.placement === 'above' ? ' is-above' : ''}${wrap ? ' is-wrap' : ''}`}
       style={{ left: pos.left, top: pos.top, '--tooltip-arrow-left': `${pos.arrowX}px` }}
     >
@@ -97,9 +112,9 @@ export function Tooltip({
             if (typeof childRef === 'function') childRef(node);
             else if (childRef) childRef.current = node;
           },
-          onMouseEnter: (event) => { child.props.onMouseEnter?.(event); handleEnter(); },
+          onMouseEnter: (event) => { child.props.onMouseEnter?.(event); handleEnter(event); },
           onMouseLeave: (event) => { child.props.onMouseLeave?.(event); handleLeave(); },
-          onFocus: (event) => { child.props.onFocus?.(event); if (event.currentTarget.matches(':focus-visible')) handleEnter(); },
+          onFocus: (event) => { child.props.onFocus?.(event); if (event.currentTarget.matches(':focus-visible')) handleEnter(event); },
           onBlur: (event) => { child.props.onBlur?.(event); handleLeave(); },
         })}
         {bubble}
@@ -108,7 +123,9 @@ export function Tooltip({
   }
 
   return (
-    <div className={`tooltip-wrap${className ? ` ${className}` : ''}`} style={style} ref={wrapRef} onMouseEnter={handleEnter} onMouseLeave={handleLeave}>
+    <div className={`tooltip-wrap${className ? ` ${className}` : ''}`} style={style} ref={wrapRef} onMouseEnter={handleEnter} onMouseLeave={handleLeave}
+      onFocus={event => { if (event.target.matches(':focus-visible')) handleEnter(event); }}
+      onBlur={handleLeave}>
       {renderChildrenWithoutNativeTitle()}
       {bubble}
     </div>

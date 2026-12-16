@@ -8,6 +8,7 @@ import { TriangleAlert } from '../icons/LucideLocal';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import './Dialog.css';
 import { TechnicalDetail } from './UserMessage';
+import { createDialogQueue, DIALOG_CALLBACK, normalizeErrorDialog } from './dialogQueue.js';
 
 const ErrorDialogContext = createContext(null);
 
@@ -20,14 +21,19 @@ function actionVariant(kind) {
   return 'secondary';
 }
 
-function Dialog({ dialog, onClose, onConfirm, onAction }) {
+function Dialog({ entry, onClose, onConfirm, onAction }) {
   const { t } = useCommonTranslation();
+  const [draft, setDraft] = useState(entry?.dialog.form?.initial);
   const closeButtonRef = useRef(null);
-  useEscapeKey(Boolean(dialog), onClose);
+  useEscapeKey(Boolean(entry), onClose);
 
-  if (!dialog) return null;
+  if (!entry) return null;
+  const { id, dialog } = entry;
 
   const variant = dialog.variant || 'error';
+  const Icon = dialog.icon ?? TriangleAlert;
+  const form = dialog.form;
+  const parsed = form?.parse(draft);
   const title = presentTree(dialog.title) || t('common:dialog.error.title');
   const closeLabel = dialog.okLabel || t('common:dialog.close.label');
   const hasConfirm = typeof dialog.onConfirm === 'function';
@@ -43,17 +49,21 @@ function Dialog({ dialog, onClose, onConfirm, onAction }) {
       >
         <div className="dialog-header">
           <span className="dialog-icon" aria-hidden="true">
-            <TriangleAlert size={20} />
+            <Icon size={20} />
           </span>
           <h2 id="app-dialog-title">{title}</h2>
         </div>
-        <div className="dialog-message">{presentStoredError(dialog.message)}<TechnicalDetail value={dialog.technicalDetail} /></div>
+        <div className="dialog-message">
+          {presentStoredError(dialog.message)}<TechnicalDetail value={dialog.technicalDetail} />
+          {form?.render(draft, setDraft, parsed)}
+        </div>
         <div className="dialog-actions">
           {actions ? actions.map((action) => (
             <Button
               key={String(action.value)}
               variant={actionVariant(action.kind)}
-              onClick={() => onAction(action.value)}
+              disabled={!!form && action.value === true && !parsed}
+              onClick={() => onAction(form && action.value === true ? parsed : action.value)}
               autoFocus={!!action.autoFocus}
             >
               {action.label}
@@ -77,53 +87,47 @@ function Dialog({ dialog, onClose, onConfirm, onAction }) {
       </div>
     </div>,
     document.body,
+    id,
   );
 }
 
 export function ErrorDialogProvider({ children }) {
   const { t } = useCommonTranslation();
-  const [dialog, setDialog] = useState(null);
+  const [queue] = useState(createDialogQueue);
+  const [entry, setEntry] = useState(null);
   const previousFocusRef = useRef(null);
 
-  const rememberFocus = useCallback(() => {
-    previousFocusRef.current = document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null;
-  }, []);
+  const enqueue = useCallback((dialog) => {
+    if (!queue.current() && !previousFocusRef.current) {
+      previousFocusRef.current = document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    }
+    queue.enqueue(dialog);
+    setEntry(queue.current());
+  }, [queue]);
 
-  const restoreFocus = useCallback(() => {
-    const target = previousFocusRef.current;
-    previousFocusRef.current = null;
-    if (target?.isConnected) window.setTimeout(() => target.focus(), 0);
-  }, []);
+  const settle = useCallback((kind, value) => {
+    if (!entry || entry !== queue.current()) return;
+    try {
+      queue.settle(kind, value);
+    } finally {
+      setEntry(queue.current());
+      if (!queue.current()) {
+        // La file peut être réalimentée avant que React ait retiré le dialogue.
+        const target = previousFocusRef.current;
+        window.setTimeout(() => {
+          if (queue.current() || previousFocusRef.current !== target) return;
+          previousFocusRef.current = null;
+          if (target?.isConnected) target.focus();
+        }, 0);
+      }
+    }
+  }, [entry, queue]);
 
-  const closeDialog = useCallback(() => {
-    setDialog((current) => {
-      current?.onClose?.();
-      return null;
-    });
-    restoreFocus();
-  }, [restoreFocus]);
-
-  const confirmDialog = useCallback(() => {
-    setDialog((current) => {
-      current?.onConfirm?.();
-      return null;
-    });
-    restoreFocus();
-  }, [restoreFocus]);
-
-  const actionDialog = useCallback((value) => {
-    setDialog((current) => {
-      current?.onAction?.(value);
-      return null;
-    });
-    restoreFocus();
-  }, [restoreFocus]);
-
-  const showErrorDialog = useCallback((nextDialog) => {
-    rememberFocus();
-    setDialog({
+  const showErrorDialog = useCallback((value) => {
+    const nextDialog = normalizeErrorDialog(value, t);
+    enqueue({
       get title() { return nextDialog?.title || t('common:dialog.error.title'); },
       get message() { return nextDialog?.message ?? ''; },
       technicalDetail: nextDialog?.technicalDetail,
@@ -132,11 +136,10 @@ export function ErrorDialogProvider({ children }) {
       okKind: nextDialog?.okKind,
       onClose: nextDialog?.onClose,
     });
-  }, [rememberFocus]);
+  }, [enqueue, t]);
 
   const showConfirmDialog = useCallback((nextDialog) => new Promise((resolve) => {
-    rememberFocus();
-    setDialog({
+    enqueue({
       get title() { return nextDialog?.title || t('common:dialog.confirmation.fallbackTitle'); },
       get message() { return nextDialog?.message ?? ''; },
       technicalDetail: nextDialog?.technicalDetail,
@@ -147,21 +150,22 @@ export function ErrorDialogProvider({ children }) {
       onConfirm: () => resolve(true),
       onClose: () => resolve(false),
     });
-  }), [rememberFocus]);
+  }), [enqueue, t]);
 
   const showChoiceDialog = useCallback((nextDialog) => new Promise((resolve) => {
-    rememberFocus();
     const cancelValue = nextDialog?.cancelValue ?? null;
-    setDialog({
+    enqueue({
       get title() { return nextDialog?.title || t('common:dialog.choice.title'); },
       get message() { return nextDialog?.message ?? ''; },
       technicalDetail: nextDialog?.technicalDetail,
       variant: nextDialog?.variant || 'warning',
+      form: nextDialog?.form,
+      icon: nextDialog?.icon,
       actions: nextDialog?.actions ?? [],
       onAction: (value) => resolve(value),
       onClose: () => resolve(cancelValue),
     });
-  }), [rememberFocus]);
+  }), [enqueue, t]);
 
   const value = useMemo(() => ({
     showErrorDialog,
@@ -169,12 +173,21 @@ export function ErrorDialogProvider({ children }) {
     showChoiceDialog,
   }), [showChoiceDialog, showConfirmDialog, showErrorDialog]);
 
+  const closeDialog = () => settle(DIALOG_CALLBACK.close);
+  const confirmDialog = () => settle(DIALOG_CALLBACK.confirm);
+  const actionDialog = (choice) => settle(DIALOG_CALLBACK.action, choice);
+
   return (
     <ErrorDialogContext.Provider value={value}>
       {children}
-      <Dialog dialog={dialog} onClose={closeDialog} onConfirm={confirmDialog} onAction={actionDialog} />
+      <Dialog key={entry?.id} entry={entry} onClose={closeDialog} onConfirm={confirmDialog} onAction={actionDialog} />
     </ErrorDialogContext.Provider>
   );
+}
+
+// Variante sans erreur hors Provider : une surface montée seule (banc, fixture) n'a pas de boîte d'erreur à montrer.
+export function useOptionalErrorDialog() {
+  return useContext(ErrorDialogContext);
 }
 
 export function useErrorDialog() {

@@ -30,6 +30,8 @@ import {
   resolveDropTargetForNode,
 } from '../tree/treeOperations';
 import { hasVisibleEndNode } from '../../store/generatedNavigation';
+import { useStoryMerge } from '../../hooks/useStoryMerge.js';
+import { StoryMergeNotice } from '../common/StoryMergeNotice.jsx';
 import './TreePanel.css';
 
 // Les natures qu'on duplique, comme le menu contextuel de l'arbre.
@@ -69,6 +71,7 @@ export function TreePanel({
   const [hoverGuide, setHoverGuide] = useState(null);
   const [inlineRename, setInlineRename] = useState(null);
   const shortcutLabels = useShortcutLabels();
+  const { merge: onMergeStories, running: mergeRunning } = useStoryMerge({ project });
   const osDropHover = activeDropZone === 'treepanel';
 
   const isExpanded = useCallback((id) => !collapsedIds.has(id), [collapsedIds]);
@@ -560,6 +563,7 @@ export function TreePanel({
         </DragOverlay>
       </DndContext>
 
+      <StoryMergeNotice />
       {ctxMenu && (
         <ContextMenu
           x={ctxMenu.x}
@@ -602,6 +606,8 @@ export function TreePanel({
             onBulkUpdateItems,
             onSetNodeColor,
             onOpenMediaAudioTool,
+            onMergeStories,
+            mergeRunning,
             closeContextMenu: () => setCtxMenu(null),
           })}
         />

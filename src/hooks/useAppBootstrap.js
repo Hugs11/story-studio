@@ -66,7 +66,9 @@ export function useAppBootstrap() {
         })
         .catch(() => {});
     }
-    return detach;
+    return () => {
+      detach?.();
+    };
   }, []);
 
   useEffect(() => {

@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "timelineRate": 44100,
+  "renderProfile": "v1",
+  "length": 4410,
+  "sources": [
+    {
+      "id": "voix",
+      "path": "./voix.wav",
+      "stream": 1,
+      "nativeRate": 48000,
+      "channels": 1,
+      "nativeLength": 4800,
+      "length": 4410,
+      "identity": {
+        "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        "quickKey": {
+          "size": 3,
+          "modifiedMs": 1795400000000,
+          "createdMs": null,
+          "edgesSha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        }
+      },
+      "decode": {
+        "ffmpeg": {
+          "version": "8.1",
+          "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "decoder": "pcm_s16le",
+        "profile": "v1",
+        "positionMarkers": [
+          80,
+          null,
+          3300,
+          4408
+        ]
+      }
+    }
+  ],
+  "backups": [
+    "./voix.original.wav"
+  ],
+  "tracks": [
+    {
+      "id": "piste",
+      "gainDb": 0.0,
+      "followTime": true,
+      "blocks": [
+        {
+          "id": "bloc",
+          "sourceId": "voix",
+          "in": 0,
+          "out": 4410,
+          "at": 0,
+          "gainDb": 0.0,
+          "fadeIn": 0,
+          "fadeOut": 0,
+          "crossfadeIn": 0
+        }
+      ]
+    }
+  ],
+  "markers": [
+    2205
+  ]
+}

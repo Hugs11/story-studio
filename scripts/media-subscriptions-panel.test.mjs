@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { transformSync } from 'rolldown/experimental';
 
 import { runner } from './reactHookDriver.mjs';
+import { installMountedDom } from './treeMountedDom.mjs';
 
 // Seul le runtime JSX est doublé : le panneau de production est rendu tel quel.
 const jsxRuntime = 'export const Fragment = "fragment"; export function jsx(type, props, key) { return { type, props, key }; } export const jsxs = jsx;';
@@ -31,9 +32,10 @@ registerHooks({
 
 const { MediaSubscriptionsPanel } = await import('../src/components/MediaSubscriptions/MediaSubscriptionsPanel.jsx');
 
-// Déplie les sous-composants dans le rendu du pilote, y compris le toast partagé.
+// Déplie les sous-composants et les portails dans le rendu du pilote.
 function elements(node) {
   if (Array.isArray(node)) return node.flatMap(elements);
+  if (node?.$$typeof === Symbol.for('react.portal')) return elements(node.children);
   if (!node || typeof node !== 'object' || !node.props) return [];
   if (typeof node.type === 'function') return elements(node.type(node.props));
   return [node, ...elements(node.props.children)];
@@ -135,6 +137,46 @@ test('preferences section exposes pending items first and every management actio
   assert.match(nav, /id: 'media-subscriptions', labelKey: 'media:subscriptions.section.title'/);
 });
 
+function renderToast(props) {
+  const dom = installMountedDom();
+  dom.document.getElementById = id => dom.document.body.querySelector('#' + id);
+  const view = runner(() => elements(MediaSubscriptionsToast(props)));
+  try {
+    view.render();
+    view.flush(); // Crée l’emplacement du portail.
+    view.render();
+    view.flush(); // Insère la carte après le montage de sa région live.
+    return view.render();
+  } finally {
+    view.unmount();
+    dom.restore();
+  }
+}
+
+
+const saveAndMenuNoticeDeps = {
+  projectOpen: false,
+  menuMutationNotice: null,
+  GenerationNotice: 'generation-notice',
+  MediaToolNotice: 'media-tool-notice',
+  mediaToolBridge: { refusal: null, closeRefusal() {} },
+  generationNotice: { refusal: null, onClose() {} },
+  // N5 : cartes communes branchées dans la même branche de rendu (image en cache, copie dans le projet).
+  ImageCacheNotice: 'image-cache-notice',
+  imageCacheNotice: { notice: { visible: false, onClose() {} } },
+  MediaCopyNotice: 'media-copy-notice',
+  mediaCopyNotice: { notice: { failures: [], transfer: null, closeCopyFailures() {}, closeTransferFailure() {} } },
+  // N5b : échec d'ouverture lié à la session du projet (deux branches) et échec de génération file non visible.
+  OpenFailureNotice: 'open-failure-notice',
+  store: { workEpochRef: { current: 0 } },
+  GenerationFailureNotice: 'generation-failure-notice',
+  generationFailureNotice: { visible: false, onClose() {}, onAction() {} },
+  SaveFailureNotice: 'save-failure-notice',
+  saveFailureAnnouncement: null,
+  titleBarName: null,
+  dismissSaveFailureNotice() {},
+};
+
 test('App renders the dedicated toast in Catalogue and workspace branches with the same live actions', () => {
   const source = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
   const start = source.indexOf("  if (modals.isOpen('catalogue')) return <ProjectContext.Provider");
@@ -145,14 +187,14 @@ test('App renders the dedicated toast in Catalogue and workspace branches with t
   const toastProps = { toast: { id: 'new', title: 'Nouveau', projectName: 'Projet', source: 'podcast', count: 1 }, onOpenNotification: id => calls.push(id), onCloseToast: () => calls.push('close') };
   for (const catalogue of [true, false]) {
     const modals = { isOpen: name => name === 'catalogue' && catalogue };
-    const deps = { React: { createElement: jsx, Fragment: 'fragment' }, jsx, Fragment: 'fragment', modals, ProjectContext: { Provider: 'provider' }, projectContextValue: {}, MediaSubscriptionsToast, subscriptions: { panelProps: toastProps }, CatalogueScreen: 'catalogue', catalogueLeaveGuard: { current: null }, handleLandAggregate() {}, useWorkspaceForNewProjects: false, configuredWorkspaceDir: '', catalogueEditorHost: {}, sessionRecoveries: [], appShellProps: { titleBar: {} }, shortcutLabels: {}, AppModals: 'modals', appModalsProps: {}, optionsTabProps: { openPreferences() {} }, handleIgnoreSessionRecovery() {}, AppShell: 'shell' };
+    const deps = { ...saveAndMenuNoticeDeps, React: { createElement: jsx, Fragment: 'fragment' }, jsx, Fragment: 'fragment', modals, ProjectContext: { Provider: 'provider' }, projectContextValue: {}, MediaSubscriptionsToast, HistoryToast: 'history-toast', historyNotice: { notice: null, close() {} }, subscriptions: { panelProps: toastProps }, CatalogueScreen: 'catalogue', catalogueLeaveGuard: { current: null }, handleLandAggregate() {}, useWorkspaceForNewProjects: false, configuredWorkspaceDir: '', catalogueEditorHost: {}, sessionRecoveries: [], appShellProps: { titleBar: {} }, shortcutLabels: {}, AppModals: 'modals', appModalsProps: {}, optionsTabProps: { openPreferences() {} }, handleIgnoreSessionRecovery() {}, AppShell: 'shell' };
     const render = new Function(...Object.keys(deps), `${code}; return render;`)(...Object.values(deps));
     const tree = render();
     const flat = node => !node || typeof node !== 'object' ? [] : [node, ...(node.props?.children ?? []).flatMap(flat)];
     const notice = flat(tree).find(node => node.type === MediaSubscriptionsToast);
     assert.ok(notice, `toast present: Catalogue=${catalogue}`);
     assert.equal(notice.props.toast, toastProps.toast);
-    const nodes = runner(() => elements(MediaSubscriptionsToast(notice.props))).render();
+    const nodes = renderToast(notice.props);
     buttons(nodes, 'Ouvrir')[0].props.onClick();
     nodes.find(node => node.type === 'button' && node.props['aria-label']).props.onClick();
     if (catalogue) assert.equal(flat(tree).find(node => node.type === 'catalogue').props.leaveGuard, deps.catalogueLeaveGuard);
@@ -172,10 +214,10 @@ test('startup reminder View targets media preferences from home, project and Cat
     let prefsOpen = false;
     let closed = 0;
     const targetRunner = runner(() => useOptionsTabProps({ onOpen: () => { prefsOpen = true; } }));
-    const deps = { React: { createElement: jsx, Fragment: 'fragment' }, jsx, Fragment: 'fragment', modals: { isOpen: name => name === 'catalogue' ? screen === 'catalogue' : name === 'prefs' && prefsOpen }, ProjectContext: { Provider: 'provider' }, projectContextValue: {}, MediaSubscriptionsToast, subscriptions: { panelProps: { toast: { kind: 'startup-reminder', count: 3 }, onCloseToast: () => { closed++; }, onOpenNotification: () => assert.fail('le rappel ne doit pas ouvrir un projet') } }, CatalogueScreen: 'catalogue', catalogueLeaveGuard: {}, handleLandAggregate() {}, useWorkspaceForNewProjects: false, configuredWorkspaceDir: '', catalogueEditorHost: {}, sessionRecoveries: [], appShellProps: { titleBar: {}, project: screen === 'project' ? {} : null }, shortcutLabels: {}, AppModals: 'modals', appModalsProps: {}, optionsTabProps: targetRunner.render(), handleIgnoreSessionRecovery() {}, AppShell: 'shell' };
+    const deps = { ...saveAndMenuNoticeDeps, React: { createElement: jsx, Fragment: 'fragment' }, jsx, Fragment: 'fragment', modals: { isOpen: name => name === 'catalogue' ? screen === 'catalogue' : name === 'prefs' && prefsOpen }, ProjectContext: { Provider: 'provider' }, projectContextValue: {}, MediaSubscriptionsToast, HistoryToast: 'history-toast', historyNotice: { notice: null, close() {} }, subscriptions: { panelProps: { toast: { kind: 'startup-reminder', count: 3 }, onCloseToast: () => { closed++; }, onOpenNotification: () => assert.fail('le rappel ne doit pas ouvrir un projet') } }, CatalogueScreen: 'catalogue', catalogueLeaveGuard: {}, handleLandAggregate() {}, useWorkspaceForNewProjects: false, configuredWorkspaceDir: '', catalogueEditorHost: {}, sessionRecoveries: [], appShellProps: { titleBar: {}, project: screen === 'project' ? {} : null }, shortcutLabels: {}, AppModals: 'modals', appModalsProps: {}, optionsTabProps: targetRunner.render(), handleIgnoreSessionRecovery() {}, AppShell: 'shell' };
     const render = () => new Function(...Object.keys(deps), `${code}; return render();`)(...Object.values(deps));
     const notice = flat(render()).find(node => node.type === MediaSubscriptionsToast);
-    const nodes = runner(() => elements(MediaSubscriptionsToast(notice.props))).render();
+    const nodes = renderToast(notice.props);
     assert.ok(nodes.some(node => node.type === 'strong' && text(node) === 'Nouveautés en attente'));
     assert.ok(nodes.some(node => node.type === 'span' && text(node) === '3 suivis ont des nouveautés'));
     nodes.find(node => node.type === 'button' && node.props['aria-label']).props.onClick();

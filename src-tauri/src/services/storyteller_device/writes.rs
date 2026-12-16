@@ -34,6 +34,15 @@ pub(crate) enum Action {
         cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
         progress: Option<super::install::CopyProgress>,
     },
+    Replace {
+        story: crate::services::storyteller::cipher::EncryptedStory,
+        expected_payload: String,
+        card: Option<cards::Card>,
+        cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+        progress: Option<super::install::CopyProgress>,
+    },
+    ResumeReplacement,
+    ReleaseQuarantines,
     Hide(Uuid),
     Show(Uuid),
     RestorePlaylist,
@@ -57,6 +66,10 @@ pub(crate) enum Action {
 #[serde(tag = "status", rename_all = "camelCase")]
 pub(crate) enum Outcome {
     Complete,
+    QuarantinesReleased {
+        deleted: usize,
+        retained: usize,
+    },
     /// Playlist committed; sidecar/folder finalization needs a retry, or the
     /// final volume synchronization failed: the gesture may not be durable.
     StateWarning,
@@ -202,7 +215,14 @@ impl Device {
     ) -> Result<Outcome> {
         let _guard = platform::access_guard();
         let mutation = mutation(&self.root);
-        let _lock = mutation.lock().map_err(|_| Error::Io)?;
+        let _lock = if matches!(action, Action::ReleaseQuarantines) {
+            mutation.try_lock().map_err(|error| match error {
+                std::sync::TryLockError::WouldBlock => Error::Busy,
+                std::sync::TryLockError::Poisoned(_) => Error::Io,
+            })?
+        } else {
+            mutation.lock().map_err(|_| Error::Io)?
+        };
         let _operation = self.backup_scope();
         let install = matches!(action, Action::Install { .. });
         let restore = matches!(
@@ -250,6 +270,18 @@ impl Device {
         if let Some(e) = metadata.read_only {
             return Err(e);
         }
+        if matches!(action, Action::ResumeReplacement) {
+            return self.resume_replacement(volumes, &metadata);
+        }
+        if matches!(action, Action::RepairPlaylist) {
+            read::require_content(&self.root)?;
+        }
+        if !replacement::pending(&self.root)?.is_empty() {
+            return Err(Error::ReplacementPending);
+        }
+        if matches!(action, Action::ReleaseQuarantines) {
+            return self.release_quarantines(&metadata, volumes);
+        }
         if matches!(action, Action::RestorePlaylist) {
             return self.restore_playlist(&metadata);
         }
@@ -273,6 +305,17 @@ impl Device {
                 other => other,
             })?
         };
+        if let Action::Replace {
+            ref story,
+            ref expected_payload,
+            ..
+        } = action
+        {
+            if recognizes_official(&story.uuid.to_string(), catalogue) != (false, false) {
+                return Err(Error::OfficialStory);
+            }
+            self.check_replacement(story.uuid, expected_payload, &old)?;
+        }
         if !repairing
             && !matches!(action, Action::DeleteOrphan(_))
             && read::has_missing_folders(&self.root, &old)?
@@ -288,7 +331,8 @@ impl Device {
         if !repairing {
             safe(&self.root.join(".content"), true)?;
         }
-        let mut hidden_state = state::normalized(&self.root, if repairing { &next } else { &old });
+        let mut hidden_state =
+            state::normalized_strict(&self.root, if repairing { &next } else { &old })?;
         let mut full_order = state::full_order(if repairing { &next } else { &old }, &hidden_state);
         let mut visibility = None;
         // A parked orphan moved to .content before its entry is published.
@@ -316,6 +360,28 @@ impl Device {
                 install_cancel = Some(cancel);
                 install_story = Some(story);
             }
+            Action::Replace {
+                story,
+                expected_payload,
+                card,
+                cancel,
+                progress,
+            } => {
+                if recognizes_official(&story.uuid.to_string(), catalogue) != (false, false) {
+                    return Err(Error::OfficialStory);
+                }
+                return self.replace_payload(
+                    &story,
+                    &expected_payload,
+                    card,
+                    &old,
+                    volumes,
+                    &metadata,
+                    &cancel,
+                    progress.as_ref(),
+                );
+            }
+            Action::ResumeReplacement | Action::ReleaseQuarantines => unreachable!(),
             Action::Hide(id) => {
                 visibility = Some((id, true));
             }
@@ -334,6 +400,7 @@ impl Device {
                 }
                 full_order.retain(|v| *v != id);
                 hidden_state.sent.remove(&id.to_string());
+                hidden_state.versions.remove(&id.to_string());
                 let path = state::story_path(&self.root, id);
                 if path.symlink_metadata().is_ok() {
                     check_tree(&path)?;
@@ -457,7 +524,9 @@ impl Device {
             Action::DeleteOrphan(name) => {
                 let parked_name = name.strip_prefix("parked:");
                 let name = parked_name.unwrap_or(&name).to_owned();
-                if !valid_folder(&name) && !install_temporary(&name) {
+                if replacement::quarantined(&name)
+                    || (!valid_folder(&name) && !install_temporary(&name))
+                {
                     return Err(Error::UnsafePath);
                 }
                 if parked_name.is_none() && old.iter().any(|v| folder(*v) == name) {
@@ -711,6 +780,9 @@ impl Device {
     /// Read-only preview uses the exact repair planner, including truncated records.
     pub(crate) fn repair_preview(&self) -> Result<Outcome> {
         read::require_content(&self.root)?;
+        if !replacement::pending(&self.root)?.is_empty() {
+            return Err(Error::ReplacementPending);
+        }
         let bytes = read::playlist_bytes(&self.root.join(".pi"))?;
         let (next, removed) = self.repair_plan(&bytes)?;
         Ok(Outcome::Repaired {
@@ -970,7 +1042,7 @@ impl Device {
         }
         result
     }
-    fn delete_tree(&self, path: &Path) -> Result<()> {
+    pub(super) fn delete_tree(&self, path: &Path) -> Result<()> {
         // A stray file under a parked name is deleted as such (DeleteOrphan).
         if safe(path, false).is_ok() {
             self.checkpoint()?;
@@ -1005,6 +1077,7 @@ pub(super) fn not_durable(outcome: Outcome, install: bool, restore: bool) -> Out
         Outcome::Complete if install => Outcome::InstalledNotDurable,
         Outcome::Complete if restore => Outcome::RestoredNotDurable,
         Outcome::Complete => Outcome::StateWarning,
+        Outcome::QuarantinesReleased { .. } => Outcome::StateWarning,
         // Residue: the list was durable, the cleanup and now the barrier not.
         Outcome::RestoredWithResidue => Outcome::RestoredNotDurable,
         Outcome::Repaired {

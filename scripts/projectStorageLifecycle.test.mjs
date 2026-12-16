@@ -2,6 +2,7 @@ import { presentStoredError } from '../src/i18n/userMessage.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeWindowsPath } from '../src/utils/fileUtils.js';
+import { validAudioRecipe } from './fixtures/validAudioRecipe.mjs';
 const portable = path => path.replaceAll('\\', '/');
 const portableTags = tags => Object.fromEntries(Object.entries(tags).map(([path, tags]) => [portable(path), tags]));
 import fs from 'node:fs/promises';
@@ -17,6 +18,7 @@ const { getProjectFilePrefix } = await import('../src/utils/projectPrefix.js');
 const { useMediaTransferHandlers } = await import('../src/hooks/useMediaTransferHandlers.js');
 const { beginProjectMediaOutput } = await import('../src/store/projectMediaOutput.js');
 const { createWorkSnapshot } = await import('../src/store/projectHelpers.js');
+const { createAdvancedProject } = await import('../src/store/projectModel/authoring.js');
 // Execute the exact triage option passed by App.jsx, rather than a copy of
 // its adapter. JSX is parsed only to locate that expression; hooks and I/O
 // below are real. This catches a dropped saveToken in the application wiring.
@@ -40,8 +42,8 @@ const bindApplicationTriage = new Function('triageSessionMedia', 'getProjectFile
   `return (${appSource.slice(...triageOption.range)});`);
 
 const noop=()=>{};const ref=(current)=>({current});
-async function withProject(run, { ephemeral=false, useTriage=false }={}) {
-  const disk=await createDiskHarness();
+async function withProject(run, { ephemeral=false, useTriage=false, confirmTransfer=false }={}) {
+  const disk=await createDiskHarness({ commands: { 'plugin:dialog|ask': () => confirmTransfer, validate_advanced_payload: () => ({ officialProvenance: 'unknown' }) } });
   const { KEYS } = await import('../src/store/persistentSettings.js');
   disk.settings.setItem(KEYS.WORKSPACE_DIR,disk.workspace);
   try {
@@ -56,7 +58,7 @@ async function withProject(run, { ephemeral=false, useTriage=false }={}) {
         store,copyImportedFilesEnabled:true,setCopyImportedFilesEnabled:noop,
         workspaceDir:disk.workspace,workspaceDirRef:ref(disk.workspace),setWorkspaceDirState:noop,
         savePathRef:{get current(){return store.savePath;}},pathAudit:{},dismissedTransferPromptRef:ref(null),
-        setSaveToast:noop,persistProjectSnapshotRef:ref(noop),showErrorDialog:(e)=>errors.push(e),addPathsToMediaLibrary:noop,
+        setSaveToast:noop,persistProjectSnapshotRef:{get current(){return saves.persistProjectSnapshot;}},showErrorDialog:(e)=>errors.push(e),addPathsToMediaLibrary:noop,
       });
       triage=useSessionMediaTriage({
         store, mediaLibraryPathsRef:library, setMediaLibraryPaths:(paths)=>{library.current=paths;},
@@ -75,7 +77,7 @@ async function withProject(run, { ephemeral=false, useTriage=false }={}) {
       return store;
     });
     app.render();store.setProjectType('pack');app.render();
-    const c={disk,library,saved,errors,moved,copyFailures,promotions,target,session,get triageRequest(){return triage.triageRequest;},render:()=>app.render(),get store(){return store;},get saves(){return saves;},
+    const c={disk,library,saved,errors,moved,copyFailures,promotions,target,session,get triageRequest(){return triage.triageRequest;},render:()=>app.render(),get store(){return store;},get saves(){return saves;},get transfers(){return transfers;},
       async media(category='voix-generees',filename='sound.mp3') {
         const output=beginProjectMediaOutput({root:ephemeral?sessionDir:disk.workspace,storage:store.readProject().storage,ephemeral});
         try {const directory=await output.directory(category);await fs.mkdir(directory,{recursive:true});const path=`${directory}/${filename}`;await fs.writeFile(path,'media');return path;}
@@ -171,11 +173,27 @@ test('cancelling the first manual save leaves the provisional folders and descri
 }));
 
 
-test('App wiring keeps the save token while retaining an unassigned session voice at the first save', async () => withProject(async (c) => {
+test('ephemeral promotion succeeds with a missing library sound and no incomplete transfer error', async () => withProject(async (c) => {
+  const missing = c.disk.dir('imports', 'deleted.wav');
+  c.library.current = [missing];
+  c.store.updateProjectName('Azuro');
+  c.render();
+  assert.equal(await c.saveAs(), c.target);
+  assert.equal(c.disk.countCalls('copy_project_media'), 0);
+  assert.deepEqual(c.errors, []);
+  assert.deepEqual(c.copyFailures, []);
+  assert.equal(c.triageRequest, null);
+  assert.equal(c.promotions.length, 1);
+  assert.equal(c.promotions[0].promote, true);
+  assert.equal(c.store.project.storage.provisional, false);
+  assert.equal((await loadProjectFromPath(c.target)).data.storage.provisional, false);
+}, { ephemeral: true, useTriage: true }));
+
+for (const inLibrary of [true, false]) test(`App wiring keeps the save token at the first save: unassigned voice in ${inLibrary ? 'library' : 'tags only'} asks what to keep`, async () => withProject(async (c) => {
   const source = await c.media('voix-generees', 'unused.mp3');
   c.store.updateProjectName('Azuro');
   c.store.addMediaTag(source, 'à conserver');
-  c.library.current = [source];
+  c.library.current = inLibrary ? [source] : [];
   c.render();
   const storageBefore = structuredClone(c.store.project.storage);
   const saving = c.saveAs();
@@ -189,6 +207,7 @@ test('App wiring keeps the save token while retaining an unassigned session voic
   c.triageRequest.resolve({ keptPaths: [source] });
   assert.equal(await saving, c.target);
   c.render();
+  assert.equal(c.triageRequest, null, 'triage closes after retention');
   const target = `${c.disk.workspace}/voix-generees/Azuro/unused.mp3`;
   assert.equal(c.disk.countCalls('copy_project_media'), 1);
   assert.equal(await c.disk.exists(target), true);
@@ -208,3 +227,220 @@ test('App wiring keeps the save token while retaining an unassigned session voic
   assert.equal(c.store.project.storage.provisional, false);
   assert.equal(c.store.project.storage.folder, 'Azuro');
 }, { ephemeral: true, useTriage: true }));
+
+for (const saveAs of [false, true]) {
+  test(`le rangement provisoire transporte les recettes et préserve une collision (${saveAs ? 'Enregistrer sous' : 'enregistrement'})`, async () => withProject(async (c) => {
+    const product = await c.media('voix-generees', 'produit.flac');
+    const source = await c.media('voix-generees', 'source.flac');
+    const colliding = await c.media('voix-generees', 'collision.flac');
+    const folder = `${c.disk.workspace}/voix-generees/Azuro`;
+    const newProduct = `${folder}/produit.flac`;
+    const newSource = `${folder}/source.flac`;
+    const occupied = `${folder}/collision.flac`;
+    c.store.updateProjectName('Azuro');
+    c.store.setAudioRecipes({
+      [product]: validAudioRecipe([source]),
+      [colliding]: { version: 99, origin: 'provisoire' },
+      [occupied]: { version: 99, origin: 'destination' },
+    });
+    if (!saveAs) c.store.setSavePath(c.target);
+    c.render();
+    assert.equal(await (saveAs ? c.saveAs() : c.saves.handleSave()), c.target);
+    c.render();
+    assert.equal(c.disk.countCalls('rename_project_folder'), 1);
+    assert.equal(await c.disk.exists(source), false);
+    assert.equal(await c.disk.readFile(newProduct), 'media');
+    assert.equal(await c.disk.readFile(newSource), 'media');
+    assert.equal(await c.disk.readFile(occupied), 'media');
+
+    for (const recipes of [c.store.readAudioRecipes(), (await loadProjectFromPath(c.target)).audioRecipes]) {
+      assert.deepEqual(Object.keys(recipes).map(portable).sort(), [newProduct, colliding, occupied].sort());
+      const moved = Object.entries(recipes).find(([path]) => portable(path) === newProduct)[1];
+      assert.deepEqual(moved.sources.map(({ path }) => portable(path)), [newSource]);
+      assert.deepEqual(recipes[colliding], { version: 99, origin: 'provisoire' });
+      assert.deepEqual(recipes[occupied], { version: 99, origin: 'destination' });
+    }
+    assert.equal(c.saved.current, createWorkSnapshot(c.store.project, c.library.current, c.store.readMediaTags(), c.store.readAudioRecipes()));
+  }));
+}
+
+test('Enregistrer sous éphémère ne propose jamais au tri le produit d’un montage non affecté', async () => withProject(async (c) => {
+  const product = await c.media('voix-generees', 'montage.flac');
+  const source = await c.disk.writeFile('projet/source.flac', 'source');
+  c.store.updateProjectName('Azuro');
+  c.store.setAudioRecipes({ [product]: validAudioRecipe([source]) });
+  c.render();
+  assert.equal(await c.saveAs(), c.target);
+  assert.equal(c.triageRequest, null, 'le produit appartient à sa recette : aucun abandon possible par le tri');
+  const reopened = await loadProjectFromPath(c.target);
+  const [[savedProduct]] = Object.entries(reopened.audioRecipes);
+  assert.equal(await c.disk.readFile(savedProduct), 'media');
+  assert.deepEqual(c.errors, []);
+}, { ephemeral: true, useTriage: true }));
+
+// Remplace l'oracle de la base « conserve la publication d'origine » : le projet change
+// pendant le transfert, la publication est périmée.
+for (const mode of ['free', 'advanced']) {
+  test(`la case Copier les fichiers importés garde la modification concurrente et ne publie pas, en mode ${mode}`, async () => withProject(async (c) => {
+    const product = await c.disk.writeFile('externe/produit.flac', 'produit');
+    const source = await c.disk.writeFile('externe/source.flac', 'source');
+    if (mode === 'free') {
+      c.store.updateRootMedia('rootAudio', product);
+      c.store.updateProjectName('Azuro');
+    } else {
+      c.store.loadProject(createAdvancedProject({
+        payload: '{"payloadVersion":1,"document":{"stageNodes":[],"actionNodes":[]},"context":{}}',
+        projectName: 'Azuro',
+        mediaBindings: [{ assetRef: 'produit.flac', path: product, status: 'resolved' }],
+      }));
+    }
+    c.store.setSavePath(c.target);
+    c.render();
+    const savedBefore = createWorkSnapshot(c.store.readProject(), [], {}, {});
+    c.saved.current = savedBefore;
+    c.store.addMediaTag(product, 'montage');
+    c.library.current = [product, source];
+    const recipes = { [product]: validAudioRecipe([source]) };
+    c.store.setAudioRecipes(recipes);
+    c.render();
+    // Le dialogue du transfert s'ouvre : l'auteur modifie le projet pendant qu'il est ouvert.
+    const base = window.__TAURI_INTERNALS__.invoke;
+    window.__TAURI_INTERNALS__.invoke = async (cmd, ...rest) => {
+      if (cmd === 'plugin:dialog|ask') c.store.updateProjectName('Azuro v2');
+      return base(cmd, ...rest);
+    };
+    await c.transfers.handleCopyImportedFilesChange(true);
+    c.render();
+    const project = c.store.readProject();
+    const movedProduct = mode === 'free' ? project.rootAudio : project.authoring.mediaBindings[0].path;
+    assert.equal(project.projectName, 'Azuro v2', 'la modification concurrente est gardée');
+    assert.notEqual(portable(movedProduct), product, 'avec ses chemins déplacés');
+    assert.equal(await c.disk.readFile(movedProduct), 'produit');
+    assert.equal(c.saved.current, savedBefore, 'la publication périmée conserve la dernière signature publiée');
+    assert.deepEqual(portableTags(c.store.readMediaTags()), { [portable(movedProduct)]: ['montage'] });
+    const [[recipeProduct]] = Object.entries(c.store.readAudioRecipes());
+    assert.equal(portable(recipeProduct), portable(movedProduct));
+    // La sauvegarde automatique suivante écrit la modification et les chemins déplacés.
+    const auto = await c.saves.handleSaveProject({ silent: true });
+    assert.deepEqual([auto.status, auto.path], ['saved', c.target]);
+    await fs.rename(c.disk.dir('externe'), c.disk.dir('debranche'));
+    const reopened = await loadProjectFromPath(c.target);
+    assert.equal(reopened.data.projectName, 'Azuro v2');
+    const reopenedProduct = mode === 'free' ? reopened.data.rootAudio : reopened.data.authoring.mediaBindings[0].path;
+    assert.equal(portable(reopenedProduct), portable(movedProduct));
+    assert.equal(await c.disk.readFile(reopenedProduct), 'produit');
+    assert.deepEqual(portableTags(reopened.mediaTags), portableTags(c.store.readMediaTags()));
+    assert.deepEqual(reopened.audioRecipes, c.store.readAudioRecipes());
+  }, { confirmTransfer: true }));
+}
+
+for (const mode of ['free', 'advanced']) {
+  test(`la case Copier les fichiers importés survit à l’autosave en mode ${mode}`, async () => withProject(async (c) => {
+    const product = await c.disk.writeFile('externe/produit.flac', 'produit');
+    const source = await c.disk.writeFile('externe/source.flac', 'source');
+    if (mode === 'free') {
+      c.store.updateRootMedia('rootAudio', product);
+      c.store.updateProjectName('Azuro');
+    } else {
+      c.store.loadProject(createAdvancedProject({
+        payload: '{"payloadVersion":1,"document":{"stageNodes":[],"actionNodes":[]},"context":{}}',
+        projectName: 'Azuro',
+        mediaBindings: [{ assetRef: 'produit.flac', path: product, status: 'resolved' }],
+      }));
+    }
+    c.store.setSavePath(c.target);
+    c.render();
+    c.store.addMediaTag(product, 'montage');
+    c.library.current = [product, source];
+    const recipes = { [product]: validAudioRecipe([source]) };
+    c.store.setAudioRecipes(recipes);
+    c.render();
+    await c.transfers.handleCopyImportedFilesChange(true);
+    c.render();
+    const auto = await c.saves.handleSaveProject({ silent: true });
+    assert.deepEqual([auto.status, auto.path], ['saved', c.target]);
+    await fs.rename(c.disk.dir('externe'), c.disk.dir('debranche'));
+    const reopened = await loadProjectFromPath(c.target);
+    const savedProduct = mode === 'free' ? reopened.data.rootAudio : reopened.data.authoring.mediaBindings[0].path;
+    assert.notEqual(portable(savedProduct), product);
+    assert.equal(await c.disk.readFile(savedProduct), 'produit');
+    assert.deepEqual(portableTags(c.store.readMediaTags()), { [portable(savedProduct)]: ['montage'] });
+    assert.deepEqual(portableTags(reopened.mediaTags), portableTags(c.store.readMediaTags()));
+    assert.deepEqual(c.store.readAudioRecipes(), reopened.audioRecipes);
+    const [[recipeProduct, savedRecipe]] = Object.entries(reopened.audioRecipes);
+    assert.equal(portable(recipeProduct), portable(savedProduct));
+    assert.equal(savedRecipe.sources.length, 1);
+    assert.notEqual(portable(savedRecipe.sources[0].path), source);
+    assert.equal(await c.disk.readFile(savedRecipe.sources[0].path), 'source');
+    assert.deepEqual(new Set(reopened.mediaLibraryPaths.map(portable)), new Set([savedProduct, savedRecipe.sources[0].path].map(portable)));
+    assert.deepEqual(c.library.current.map(portable).sort(), reopened.mediaLibraryPaths.map(portable).sort());
+    assert.equal(c.saved.current, createWorkSnapshot(c.store.readProject(), c.library.current, c.store.readMediaTags(), c.store.readAudioRecipes()));
+    assert.equal(c.disk.countCalls('copy_project_media'), 2, 'le produit et sa source sont transférés');
+    assert.deepEqual(c.errors, []);
+  }, { confirmTransfer: true }));
+}
+
+test('Enregistrer sous copie les dépendances de la recette une seule fois dans la destination', async () => withProject(async (c) => {
+  const original = await c.disk.writeFile('ancien/original.mbah', '{}');
+  const product = await c.disk.writeFile('ancien/produit.flac', 'produit');
+  const source = await c.disk.writeFile('ancien/source.wav', 'source');
+  const backup = await c.disk.writeFile('ancien/source.original.wav', 'sauvegarde');
+  await c.disk.writeFile('ancien/.story-studio-audio-edits/source.wav.edit.json', JSON.stringify({ original_path: backup }));
+  c.store.setSavePath(original);
+  c.store.updateRootMedia('rootAudio', product);
+  c.store.setAudioRecipes({ [product]: validAudioRecipe([source], [backup]) });
+  c.render();
+  assert.equal(await c.saveAs(), c.target);
+  assert.equal(c.disk.countCalls('plugin:dialog|ask'), 0);
+  await fs.rename(c.disk.dir('ancien'), c.disk.dir('débranché'));
+  const { data, audioRecipes } = await loadProjectFromPath(c.target);
+  const [[savedProduct, savedRecipe]] = Object.entries(audioRecipes);
+  assert.equal(portable(data.rootAudio), portable(savedProduct));
+  assert.equal(await c.disk.readFile(savedProduct), 'produit');
+  assert.equal(await c.disk.readFile(savedRecipe.sources[0].path), 'source');
+  assert.equal(await c.disk.readFile(savedRecipe.backups[0]), 'sauvegarde');
+  // Même copie que le transfert : le sidecar suit la source dans l'emplacement de travail.
+  const copiedSource = portable(savedRecipe.sources[0].path);
+  const sidecar = JSON.parse(await c.disk.readFile(`${copiedSource.slice(0, copiedSource.lastIndexOf('/'))}/.story-studio-audio-edits/source.wav.edit.json`));
+  assert.equal(portable(sidecar.original_path), portable(savedRecipe.backups[0]));
+  assert.equal(await c.disk.readFile(sidecar.original_path), 'sauvegarde');
+  assert.equal(c.disk.countCalls('copy_project_media'), 2, 'la copie audio inclut son original');
+  assert.deepEqual(c.errors, []);
+}));
+
+test('le premier enregistrement laisse en place les sources de recette rangées ailleurs, toujours référencées', async () => withProject(async (c) => {
+  const product = await c.disk.writeFile('externe/produit.flac', 'produit');
+  const source = await c.disk.writeFile('externe/source.wav', 'source');
+  const extra = await c.disk.writeFile('externe/autre.wav', 'hors montage');
+  c.store.updateRootMedia('rootAudio', product);
+  c.store.addStory(null, extra);
+  c.store.setAudioRecipes({ [product]: validAudioRecipe([source]) });
+  c.render();
+  assert.equal(c.store.savePath, null);
+  c.disk.answerSave(c.target);
+  assert.equal(await c.saves.handleSaveProject(), c.target);
+  assert.equal(c.disk.countCalls('plugin:dialog|ask'), 1);
+  // Comme tout import : l'original reste où il est, aucune copie n'est faite.
+  assert.deepEqual(await fs.readdir(c.disk.dir('workspace')).catch(() => []), []);
+  const { data, audioRecipes } = await loadProjectFromPath(c.target);
+  assert.equal(portable(data.rootAudio), product);
+  assert.equal(portable(Object.values(audioRecipes)[0].sources[0].path), source);
+  assert.equal(await c.disk.readFile(source), 'source');
+  assert.equal(portable(data.rootEntries[0].audio), extra);
+}));
+
+test('le premier enregistrement emporte les sources de recette venues d’une session temporaire', async () => withProject(async (c) => {
+  const product = await c.disk.writeFile('session/produit.flac', 'produit');
+  const source = await c.disk.writeFile('session/source.wav', 'source');
+  c.store.updateRootMedia('rootAudio', product);
+  c.store.setAudioRecipes({ [product]: validAudioRecipe([source]) });
+  c.render();
+  c.disk.answerSave(c.target);
+  assert.equal(await c.saves.handleSaveProject(), c.target);
+  await fs.rename(c.disk.dir('session'), c.disk.dir('debranche'));
+  const { data, audioRecipes } = await loadProjectFromPath(c.target);
+  assert.equal(await c.disk.readFile(data.rootAudio), 'produit');
+  const sourcePath = Object.values(audioRecipes)[0].sources[0].path;
+  assert.equal(await c.disk.readFile(sourcePath), 'source');
+  assert.notEqual(portable(sourcePath), source);
+}));

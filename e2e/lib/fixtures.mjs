@@ -1,8 +1,8 @@
 // Médias de test réutilisables.
 //
 // - `extractFixtureMedia` : extraction d'un audio et d'une image du fixture
-//   repo `advanced-export/export-mvp.zip` (aucune donnée personnelle, déjà
-//   versionné) avec le `7z` fourni à l'app — utile aux funnels qui demandent
+//   repo `advanced-export/export-mvp.zip` (aucune donnée personnelle, généré
+//   localement s'il manque) avec le `7z` fourni à l'app - utile aux funnels qui demandent
 //   un fichier « normal » (image/audio) hors pack, comme l'audio et l'image
 //   racine d'« Agréger des packs ».
 // - `synthTone` / `synthImage` : médias synthétiques générés par le `ffmpeg`
@@ -21,19 +21,26 @@
 //   un second passage, décodage complet vers `-f null -`, est l'oracle de
 //   lisibilité réelle (code 0 et stderr vide en `-v error`).
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { REPO_DIR } from './config.mjs';
 import { mediaTool } from './media-tools.mjs';
+import { buildProfile } from '../../scripts/advanced-export-fixtures.mjs';
 
 const SEVEN_ZIP = mediaTool('7z');
 const FFMPEG = mediaTool('ffmpeg');
 const FIXTURE_ZIP = join(REPO_DIR, 'src-tauri', 'tests', 'fixtures', 'advanced-export', 'export-mvp.zip');
 
 export function extractFixtureMedia(destDir) {
-  const result = spawnSync(SEVEN_ZIP, ['x', FIXTURE_ZIP, `-o${destDir}`, 'assets/cover.png', 'assets/intro.wav', '-y'], { encoding: 'utf8' });
+  let archive = FIXTURE_ZIP;
+  if (!existsSync(archive)) {
+    mkdirSync(destDir, { recursive: true });
+    archive = join(destDir, 'export-mvp.zip');
+    writeFileSync(archive, buildProfile('export-mvp').zip);
+  }
+  const result = spawnSync(SEVEN_ZIP, ['x', archive, `-o${destDir}`, 'assets/cover.png', 'assets/intro.wav', '-y'], { encoding: 'utf8' });
   if (result.status !== 0) {
-    throw new Error(`Extraction des médias fixture impossible :\n${result.stdout || result.stderr}`);
+    throw new Error(`Extraction des médias fixture impossible :\n${result.stdout || ''}\n${result.stderr || ''}`);
   }
   return {
     image: join(destDir, 'assets', 'cover.png'),

@@ -18,12 +18,64 @@ import fs from 'node:fs/promises';
 import { runner } from './reactHookDriver.mjs';
 import { createDiskHarness } from './tauriDiskHarness.mjs';
 
+import { validAudioRecipe } from './fixtures/validAudioRecipe.mjs';
 const { useSaveProgress } = await import('../src/hooks/useSaveProgress.js');
+const { useMediaTransferHandlers } = await import('../src/hooks/useMediaTransferHandlers.js');
 const { useWorkSession } = await import('../src/hooks/useWorkSession.js');
 const { useProjectStore } = await import('../src/store/projectStore.js');
 const { createAdvancedProject, withEditorState } = await import('../src/store/projectModel/authoring.js');
 const { createWorkSnapshot } = await import('../src/store/projectHelpers.js');
+const { pathKey } = await import('../src/utils/fileUtils.js');
 const { KEYS } = await import('../src/store/persistentSettings.js');
+const { loadProjectFromPath, transferProjectFilesToProject } = await import('../src/store/projectIO.js');
+
+for (const ephemeral of [false, true]) for (const duplicate of [false, true]) test(`premier enregistrement ${ephemeral ? 'éphémère' : 'workspace'} : médiathèque seule${duplicate ? ' et arbre' : ''}, copie à l'import coupée`, async () => withHooks(async c => {
+  const source = await c.harness.writeFile('imports/son.wav', 'son témoin');
+  c.store.loadProject({ schemaVersion: 3, authoringMode: 'free', projectType: 'pack', rootEntries: duplicate
+    ? [{ id: 'story', type: 'story', name: 'Son', audio: source }] : [] });
+  c.refs.mediaLibraryPathsRef.current = [source];
+  const tags = ['ambiance', '★', 'à écouter'];
+  c.store.setMediaTags({ [source]: tags });
+  c.render();
+  const invoke = window.__TAURI_INTERNALS__.invoke;
+  let copies = 0;
+  let prompts = 0;
+  window.__TAURI_INTERNALS__.invoke = async (command, args, ...rest) => {
+    if (command === 'plugin:dialog|ask') { prompts++; return true; }
+    if (command === 'copy_project_media' && pathKey(args.sourcePath) === pathKey(source)) copies++;
+    return invoke(command, args, ...rest);
+  };
+  const transferRunner = runner(() => useMediaTransferHandlers({
+    store: c.store, mediaLibraryPathsRef: c.refs.mediaLibraryPathsRef,
+    copyImportedFilesEnabled: false, workspaceDir: c.harness.workspace,
+    workspaceDirRef: c.refs.workspaceDirRef, savePathRef: ref(null),
+    dismissedTransferPromptRef: ref(null), showErrorDialog: dialog => assert.fail(JSON.stringify(dialog)),
+    setWorkspaceDirState: noop,
+  }));
+  c.props.maybeOfferTransferIntoProject = transferRunner.render().maybeOfferTransferIntoProject;
+  c.props.configuredWorkspaceDir = c.harness.workspace;
+  if (ephemeral) {
+    const sessionDir = await c.harness.mkdirp('session');
+    c.props.captureWorkSession = () => ({ mode: 'ephemeral', dir: sessionDir });
+  }
+  c.render();
+  await c.harness.mkdirp('projet');
+  const path = c.harness.dir('projet/premier.mbah');
+  c.harness.answerSave(path);
+  assert.equal(await c.api.handleSaveProject(), path);
+  c.render();
+  const reopened = await loadProjectFromPath(path);
+  assert.equal(reopened.mediaLibraryPaths.length, 1);
+  const target = reopened.mediaLibraryPaths[0];
+  assert.notEqual(pathKey(target), pathKey(source));
+  assert.equal(await fs.readFile(target, 'utf8'), 'son témoin');
+  assert.equal(copies, 1);
+  assert.equal(prompts, ephemeral ? 0 : 1);
+  assert.deepEqual(reopened.mediaTags[target], tags);
+  assert.deepEqual(c.store.mediaTags[target], tags);
+  assert.deepEqual(c.refs.mediaLibraryPathsRef.current.map(pathKey), [pathKey(target)]);
+  if (duplicate) assert.equal(pathKey(reopened.data.rootEntries[0].audio), pathKey(target));
+}));
 
 const PAYLOAD = '{"payloadVersion":1,"document":{"stageNodes":[],"actionNodes":[]},'
   + '"context":{"documentOrigin":"created","defaultValueOrigin":"authored"}}';
@@ -54,7 +106,12 @@ function suspendFileReplacement() {
 }
 
 async function withHooks(run) {
-  const harness = await createDiskHarness();
+  const harness = await createDiskHarness({ commands: {
+    validate_advanced_payload: ({ payload }) => {
+      assert.equal(payload, PAYLOAD);
+      return { officialProvenance: 'unknown' };
+    },
+  } });
   harness.settings.setItem(KEYS.WORKSPACE_DIR, harness.workspace);
   try {
     const storeRunner = runner(() => useProjectStore());
@@ -96,6 +153,164 @@ async function withHooks(run) {
     await harness.dispose();
   }
 }
+
+for (const mode of ['free', 'advanced']) {
+  for (const copy of [true, false]) {
+    test(`enregistrer sous en mode ${mode} ${copy ? 'avec' : 'sans'} copie des recettes`, async () => withHooks(async c => {
+      if (mode === 'free') {
+        c.store.loadProject({ schemaVersion: 3, authoringMode: 'free', projectType: 'pack', rootEntries: [] });
+      }
+      const product = await c.harness.writeFile('ancien/produit.flac', 'produit');
+      const source = await c.harness.writeFile('ancien/source.flac', 'source');
+      const opaqueProduct = await c.harness.writeFile('ancien/futur.flac', 'futur');
+      const missing = c.harness.dir('ancien/manquant.flac');
+      const future = { version: 99, sources: [{ path: source }], extra: 42 };
+      const original = { [product]: validAudioRecipe([source, missing]), [opaqueProduct]: future };
+      c.store.setAudioRecipes(original);
+      c.store.setSavePath(c.harness.dir('ancien/projet.mbah'));
+      await c.harness.mkdirp('nouveau');
+      const newPath = c.harness.dir('nouveau/projet.mbah');
+      // Transfert refusé : les dépendances du montage vont tout de même dans
+      // l'emplacement de travail, par la même copie média que le transfert.
+      const mediaDir = copy ? 'nouveau' : 'workspace/fichiers-importes/projet';
+      const relativeMediaDir = copy ? '.' : c.harness.dir(mediaDir);
+      const newProduct = c.harness.dir(`${mediaDir}/produit.flac`);
+      const newSource = c.harness.dir(`${mediaDir}/source.flac`);
+      const newOpaque = c.harness.dir(`${mediaDir}/futur.flac`);
+      const copies = new Map([[product, newProduct], [source, newSource], [opaqueProduct, newOpaque]]);
+      c.props.maybeOfferTransferIntoProject = async (project, path, options) => {
+        assert.deepEqual(options.audioRecipes, original);
+        if (!copy) return { project, changed: false };
+        const transfer = await transferProjectFilesToProject(project, path, async (from) => {
+          if (from === missing) throw new Error('copie impossible');
+          const target = copies.get(from);
+          await fs.copyFile(from, target);
+          return target;
+        }, null, options.audioRecipes);
+        assert.deepEqual(transfer.errors.map(({ path: errorPath }) => errorPath), [missing]);
+        return { ...transfer, changed: transfer.copiedCount > 0 };
+      };
+      c.render();
+      assert.equal(await c.api.handleSaveProjectAs({ targetPath: newPath }), newPath);
+      c.render();
+      const expected = { [newProduct]: validAudioRecipe([newSource, missing]), [newOpaque]: future };
+      const expectedOnDisk = {
+        [`${relativeMediaDir}/produit.flac`]: validAudioRecipe([`${relativeMediaDir}/source.flac`, missing]),
+        [`${relativeMediaDir}/futur.flac`]: future,
+      };
+      const slashes = (recipes) => JSON.parse(JSON.stringify(recipes).replace(/\\+/g, '/'));
+      assert.deepEqual(slashes(JSON.parse(await fs.readFile(newPath, 'utf8')).audioRecipes), slashes(expectedOnDisk));
+      assert.deepEqual(slashes(c.store.audioRecipes), slashes(expected));
+      assert.equal(c.refs.savedSnapshotRef.current,
+        createWorkSnapshot(c.store.project, c.refs.mediaLibraryPathsRef.current, c.store.mediaTags, expected));
+      const reopened = await loadProjectFromPath(newPath);
+      assert.equal(reopened.data.authoringMode, mode);
+      assert.deepEqual(slashes(reopened.audioRecipes), slashes(expected));
+    }));
+  }
+}
+
+test('enregistrer sous ne copie que les sources de l’ancien dossier : un original externe reste en place et référencé', async () => withHooks(async (c) => {
+  const product = await c.harness.writeFile('ancien/produit.flac', 'produit');
+  const inside = await c.harness.writeFile('ancien/voix.wav', 'dans l’ancien dossier');
+  const external = await c.harness.writeFile('musique/original.wav', 'original externe');
+  c.store.setAudioRecipes({ [product]: validAudioRecipe([inside, external]) });
+  c.store.setSavePath(c.harness.dir('ancien/projet.mbah'));
+  await c.harness.mkdirp('nouveau');
+  const newPath = c.harness.dir('nouveau/projet.mbah');
+  c.render();
+  assert.equal(await c.api.handleSaveProjectAs({ targetPath: newPath }), newPath);
+  const copiedDir = c.harness.dir('workspace/fichiers-importes/projet');
+  const [[newProduct, saved]] = Object.entries(JSON.parse(await fs.readFile(newPath, 'utf8')).audioRecipes);
+  const [newInside, keptExternal] = saved.sources.map(({ path }) => path);
+  const slashes = (value) => String(value).replace(/\\+/g, '/');
+  assert.equal(slashes(newProduct), `${slashes(copiedDir)}/produit.flac`);
+  assert.equal(slashes(newInside), `${slashes(copiedDir)}/voix.wav`);
+  assert.equal(slashes(keptExternal), slashes(external));
+  assert.deepEqual((await fs.readdir(copiedDir)).filter((name) => !name.startsWith('.')).sort(), ['produit.flac', 'voix.wav']);
+  assert.equal(await fs.readFile(external, 'utf8'), 'original externe');
+  await fs.rename(c.harness.dir('ancien'), c.harness.dir('debranche'));
+  const reopened = await loadProjectFromPath(newPath);
+  const [reopenedRecipe] = Object.values(reopened.audioRecipes);
+  assert.equal(await fs.readFile(reopenedRecipe.sources[0].path, 'utf8'), 'dans l’ancien dossier');
+  assert.equal(pathKey(reopenedRecipe.sources[1].path), pathKey(external));
+}));
+
+test('un transfert en collision préserve les deux recettes et garde la clé du produit en échec', async () => withHooks(async (c) => {
+  const product = await c.harness.writeFile('ancien/produit.flac', 'produit');
+  const failure = await c.harness.writeFile('ancien/echec.flac', 'produit en échec');
+  await c.harness.mkdirp('nouveau');
+  const destination = c.harness.dir('nouveau/produit.flac');
+  const newPath = c.harness.dir('nouveau/projet.mbah');
+  const original = {
+    [product]: { version: 99, origin: 'ancien' },
+    [destination]: { version: 99, origin: 'destination' },
+    [failure]: { version: 99, origin: 'échec' },
+  };
+  c.store.setAudioRecipes(original);
+  c.store.setSavePath(c.harness.dir('ancien/projet.mbah'));
+  c.props.maybeOfferTransferIntoProject = async (project, path, options) => {
+    const transfer = await transferProjectFilesToProject(project, path, async (from) => {
+      if (from === failure) throw new Error('copie impossible');
+      assert.equal(from, product);
+      await fs.copyFile(from, destination);
+      return destination;
+    }, null, options.audioRecipes);
+    assert.deepEqual(transfer.errors.map(({ path }) => path), [failure]);
+    assert.deepEqual(transfer.copies, [{ from: product, to: destination }]);
+    return { ...transfer, changed: true };
+  };
+  c.render();
+  assert.equal(await c.api.handleSaveProjectAs({ targetPath: newPath }), newPath);
+  c.render();
+  assert.deepEqual(c.store.readAudioRecipes(), original);
+  assert.deepEqual((await loadProjectFromPath(newPath)).audioRecipes, original);
+}));
+
+test('une recette ajoutée pendant la sauvegarde reste en mémoire et non enregistrée', async () => {
+  await withHooks(async c => {
+    const file = c.harness.dir('projet.mbah');
+    const first = c.harness.dir('premier.flac');
+    const second = c.harness.dir('second.flac');
+    c.store.setAudioRecipes({ [first]: null });
+    const barrier = suspendFileReplacement();
+    const pending = c.api.persistProjectSnapshot(c.store.project, file);
+    await barrier.entered;
+    c.store.setAudioRecipes({ [first]: null, [second]: { version: 99 } });
+    barrier.release();
+    assert.equal(await pending, file);
+    c.render();
+    assert.deepEqual(c.store.audioRecipes, { [first]: null, [second]: { version: 99 } });
+    assert.deepEqual(JSON.parse(await fs.readFile(file, 'utf8')).audioRecipes, { './premier.flac': null });
+    assert.notEqual(c.refs.savedSnapshotRef.current,
+      createWorkSnapshot(c.store.project, c.refs.mediaLibraryPathsRef.current, c.store.mediaTags, c.store.audioRecipes));
+  });
+});
+
+test('annuler et rétablir dans l’arbre conserve les recettes des deux produits', async () => {
+  await withHooks(async c => {
+    const first = c.harness.dir('premier.flac');
+    const second = c.harness.dir('second.flac');
+    c.store.loadProject({ schemaVersion: 3, authoringMode: 'free', projectType: 'pack', rootAudio: first, rootEntries: [] });
+    c.render();
+    c.store.setAudioRecipes({ [first]: validAudioRecipe() });
+    c.store.setProject((project) => ({ ...project, rootAudio: second }));
+    const recipes = { [first]: validAudioRecipe(), [second]: validAudioRecipe() };
+    c.store.setAudioRecipes(recipes);
+    c.render();
+    c.store.undo();
+    c.render();
+    assert.equal(pathKey(c.store.project.rootAudio), pathKey(first));
+    assert.deepEqual(c.store.audioRecipes, recipes);
+    c.store.redo();
+    c.render();
+    assert.equal(pathKey(c.store.project.rootAudio), pathKey(second));
+    assert.deepEqual(c.store.audioRecipes, recipes);
+    c.store.deleteMediaTagsForPath(first);
+    c.render();
+    assert.deepEqual(c.store.audioRecipes, { [second]: validAudioRecipe() });
+  });
+});
 
 test('un instantané ne réinstalle pas un projet antérieur à une mutation', async () => {
   await withHooks(async (c) => {
@@ -962,4 +1177,34 @@ for (const code of ['CATALOG_PROJECT_IN_USE', 'CATALOG_FILE_RECOVERY_REQUIRED'])
     assert.equal(dialogs.length, 1);
     assert.ok(dialogs[0].message);
   } finally { delete globalThis.isTauri; }
+}));
+
+test('Save as releases the old editor lease when the new lease is refused', async () => withHooks(async c => {
+  const { installProjectAccess, releaseActiveProjectAccess, activeProjectAccessSaved, setActiveProjectModified } = await import('../src/store/projectSessionAccess.js');
+  c.store.setSavePath(c.harness.dir('Old.mbah'));
+  const path = c.harness.dir('New.mbah');
+  c.harness.answerSave(path);
+  c.props.showErrorDialog = noop;
+  c.render();
+  const events = [];
+  const invoke = window.__TAURI_INTERNALS__.invoke;
+  globalThis.isTauri = true;
+  window.__TAURI_INTERNALS__.invoke = async (command, args, ...rest) => {
+    if (command === 'catalogue_project_access') {
+      events.push(args);
+      if (args.action === 'open') throw { code: 'CATALOG_FILE_RECOVERY_REQUIRED', params: {} };
+      return { token: 'write-lease' };
+    }
+    return invoke(command, args, ...rest);
+  };
+  try {
+    await installProjectAccess('old-lease');
+    setActiveProjectModified(false);
+    assert.equal(activeProjectAccessSaved(), true);
+    assert.equal(await c.api.handleSaveProjectAs(), path);
+    c.render();
+    assert.equal(c.store.savePath, path);
+    assert.ok(events.some(e => e.action === 'release' && e.token === 'old-lease'));
+    assert.equal(activeProjectAccessSaved(), false);
+  } finally { await releaseActiveProjectAccess(); setActiveProjectModified(true); delete globalThis.isTauri; }
 }));

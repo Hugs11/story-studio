@@ -5,9 +5,12 @@ import {
   buildRelinkSignature,
   collectMissingMedia,
   planAdvancedRelink,
+  recipeOnlyRelinks,
+  relinkAudioRecipes,
   relinkMediaLibraryPaths,
   relinkMediaTags,
   relinkProjectMedia,
+  verifyRecipeRelinks,
 } from '../store/missingMediaRelink';
 import { GESTURE_APPLIED } from '../store/advancedAuthoring/authoringSession';
 import { advancedGestures } from '../store/projectModel/advancedGestures';
@@ -16,6 +19,7 @@ import { createMediaTagLookup, withMediaTag } from '../store/mediaTags';
 import { isAdvancedProject } from '../store/projectWorkState';
 import { pathKey } from '../utils/fileUtils';
 import { logger } from '../utils/logger';
+import { HISTORY_TYPE, historyAction } from '../store/historyActions.js';
 
 // Grappe « média manquant » extraite d'AppContent. Détecte les médias introuvables
 // (dérivés mémoïsés du projet + audit disque),
@@ -69,6 +73,11 @@ async function applyAdvancedRelink(project, replacements, advancedAuthoring, ref
   return { applied, replacements: appliedReplacements, project: latest, refusal: null };
 }
 
+function normalizeRelinkKeys(replacements) {
+  const keys = replacements instanceof Map ? [...replacements.keys()] : Object.keys(replacements ?? {});
+  return keys.map(pathKey);
+}
+
 export function useMissingMediaRelink({
   store,
   advancedAuthoring,
@@ -92,8 +101,8 @@ export function useMissingMediaRelink({
     [advancedMediaUsages],
   );
   const missingMedia = useMemo(
-    () => collectMissingMedia(store.project, pathAudit, referencedAssetRefs),
-    [store.project, pathAudit, referencedAssetRefs, language],
+    () => collectMissingMedia(store.project, pathAudit, referencedAssetRefs, store.audioRecipes),
+    [store.project, store.audioRecipes, pathAudit, referencedAssetRefs, language],
   );
   const missingMediaSignature = useMemo(
     () => buildRelinkSignature(missingMedia),
@@ -102,21 +111,31 @@ export function useMissingMediaRelink({
 
   const handleApplyMissingMediaRelinks = useCallback(async (replacements, { saveAfter = false } = {}) => {
     const advanced = isAdvancedProject(store.project);
+    const epoch = store.workEpochRef?.current;
+    const audioRecipes = store.readAudioRecipes();
+    const verified = await verifyRecipeRelinks(audioRecipes, replacements);
+    if (store.workEpochRef?.current !== epoch || store.readAudioRecipes() !== audioRecipes) return;
+    // Un candidat dont l'empreinte a changé depuis la recherche est refusé : la
+    // ligne revient en échec dans la fenêtre au lieu de rester affichée « reliée ».
+    const verifiedKeys = new Set([...normalizeRelinkKeys(verified)]);
+    const rejected = normalizeRelinkKeys(replacements).filter((key) => !verifiedKeys.has(key));
+    if (verified instanceof Map && verified.size === 0) return { rejected };
     let nextProject;
-    let appliedReplacements = replacements;
+    let appliedReplacements = verified;
     let partiallyApplied = false;
     if (advanced) {
-      const outcome = await applyAdvancedRelink(store.project, replacements, advancedAuthoring, referencedAssetRefs);
-      // Les gestes ont déjà installé le projet par la session. Un refus au
-      // premier pas ne laisse rien : on n'écrit alors ni étiquettes, ni
-      // catalogue, ni signature, pour que la proposition se represente.
-      if (outcome.applied === 0) return;
-      nextProject = outcome.project;
-      appliedReplacements = outcome.replacements;
+      const outcome = await applyAdvancedRelink(store.project, verified, advancedAuthoring, referencedAssetRefs);
+      // Les gestes appliqués ont déjà installé le projet. Les sources propres
+      // aux recettes peuvent être reliées indépendamment des gestes graphe.
+      if (store.workEpochRef?.current !== epoch) return;
+      const recipeRelinks = recipeOnlyRelinks(store.project, audioRecipes, verified, referencedAssetRefs);
+      if (outcome.applied === 0 && recipeRelinks.size === 0) return;
+      nextProject = outcome.project ?? store.project;
+      appliedReplacements = new Map([...recipeRelinks, ...outcome.replacements]);
       partiallyApplied = outcome.refusal !== null;
     } else {
-      nextProject = relinkProjectMedia(store.project, replacements);
-      store.setProject(nextProject);
+      nextProject = relinkProjectMedia(store.project, verified);
+      if (nextProject !== store.project) store.setProject(nextProject, { action: historyAction(HISTORY_TYPE.MEDIA_RELINK) });
     }
 
     // Étiquettes et catalogue suivent uniquement les fichiers effectivement
@@ -138,10 +157,12 @@ export function useMissingMediaRelink({
         }
       }
     }
+    const nextAudioRecipes = relinkAudioRecipes(store.readAudioRecipes(), appliedReplacements);
+    store.setAudioRecipes(nextAudioRecipes);
     store.setMediaTags(nextMediaTags);
     setMediaLibraryPaths(nextMediaLibraryPaths);
     mediaLibraryPathsRef.current = nextMediaLibraryPaths;
-    setDismissedMissingMediaSignature(partiallyApplied ? '' : buildRelinkSignature(collectMissingMedia(nextProject, pathAudit, referencedAssetRefs)));
+    setDismissedMissingMediaSignature(partiallyApplied ? '' : buildRelinkSignature(collectMissingMedia(nextProject, pathAudit, referencedAssetRefs, nextAudioRecipes)));
     if (saveAfter) {
       await handleSaveProject({
         projectOverride: nextProject,
@@ -149,6 +170,7 @@ export function useMissingMediaRelink({
         mediaLibraryPathsOverride: nextMediaLibraryPaths,
       });
     }
+    return { rejected };
   }, [
     advancedAuthoring,
     handleSaveProject,

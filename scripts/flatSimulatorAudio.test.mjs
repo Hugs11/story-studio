@@ -10,7 +10,8 @@ class AudioFixture extends EventTarget {
   ended = false;
   destroyed = false;
   listeners = new Map();
-  play = async () => {};
+  plays = 0;
+  play = async () => { this.plays++; };
   destroy() { this.destroyed = true; }
   addEventListener(type, callback, options) {
     this.listeners.set(type, callback);
@@ -34,13 +35,13 @@ test('FlatSimulator monté : attachement tardif, fins mémorisées, navigation e
     configFile: false,
     plugins: [{
       name: 'simulator-media-boundary', enforce: 'pre',
-      transform(_code, id) {
+      transform(code, id) {
         if (id.endsWith('/EmulatorTab/flatMedia.js')) return `
           export const loadFlatMedia = () => globalThis.__simAudioTest.load();
           export const createFlatAudio = (audio) => audio;
         `;
-        if (id.endsWith('/EmulatorTab/LuniiShell.jsx')) return `
-          export function LuniiShell(props) { globalThis.__simAudioTest.shell = props; return null; }
+        if (id.endsWith('/EmulatorTab/LuniiShell.jsx')) return code.replace('export function LuniiShell(', 'function ProductShell(') + `
+          export function LuniiShell(props) { globalThis.__simAudioTest.shell = props; return ProductShell(props); }
         `;
         if (id.endsWith('/EmulatorTab/FlatImage.jsx')) return 'export function FlatImage() { return null; }';
       },
@@ -57,6 +58,7 @@ test('FlatSimulator monté : attachement tardif, fins mémorisées, navigation e
   let root;
   let visited;
   const shell = () => globalThis.__simAudioTest.shell;
+  const simulator = () => host.querySelector('.lunii-sim');
   const tick = (ms) => act(async () => {
     // Avancer par pas : les setTimeout récursifs doivent réellement sonder
     // 160 fois pendant les 16 s, et pas une fois à la toute fin de l'attente.
@@ -70,7 +72,7 @@ test('FlatSimulator monté : attachement tardif, fins mémorisées, navigation e
     visited = [];
     const stage = (id, auto = false) => ({
       id, name: id, audio: { kind: 'local', path: `${id}.mp3` },
-      controlSettings: { autoplay: auto, ok, home: true, pause: true },
+      controlSettings: { autoplay: auto, ok, home: true, pause: true, wheel: true },
       okTransition: { actionNode: 'choices', optionIndex: 0 },
       homeTransition: { actionNode: 'manual', optionIndex: 0 },
     });
@@ -94,13 +96,29 @@ test('FlatSimulator monté : attachement tardif, fins mémorisées, navigation e
   try {
     // Le lecteur apparaît après l'ancienne limite de 15 secondes.
     await mount({ ok: false });
+    assert.equal(shell().autoAdvance, 'audio');
+    assert.equal(shell().stageKey, 'a||');
+    assert.equal(simulator().getAttribute('data-stage-key'), 'a||');
+    assert.equal(simulator().getAttribute('data-auto-advance'), 'audio');
+    assert.equal(simulator().getAttribute('data-audio-duration-ms'), null);
+    assert.equal(simulator().getAttribute('data-audio-position-ms'), null);
     await tick(16_000);
     const late = await supply();
+    late.duration = 1.7004;
+    late.currentTime = 0.1236;
+    await tick(200);
+    assert.equal(shell().audioDurationMs, 1700);
+    assert.equal(shell().audioPositionMs, 124);
+    assert.equal(simulator().getAttribute('data-audio-duration-ms'), '1700');
+    assert.equal(simulator().getAttribute('data-audio-position-ms'), '124');
     await tick(100);
     assert.ok(late.listeners.has('ended'));
     const oldEnd = late.listeners.get('ended');
     await act(async () => { late.emit('ended'); late.emit('error'); });
     assert.deepEqual(visited, ['a', 'b']);
+    assert.equal(shell().stageKey, 'b|choices|0');
+    assert.equal(shell().autoAdvance, 'none');
+    assert.equal(simulator().getAttribute('data-stage-key'), 'b|choices|0');
     assert.equal(shell().sub, '1 / 6');
     assert.equal(late.listeners.size, 0, 'nettoyage sur le lecteur réellement abonné');
     const next = await supply();
@@ -120,9 +138,56 @@ test('FlatSimulator monté : attachement tardif, fins mémorisées, navigation e
     assert.deepEqual(visited, ['a', 'c']);
     assert.equal(previous.listeners.size, 0);
 
+    // Rafale de gestes avant la livraison des médias : seul le dernier nœud joue.
+    await mount({ autoplay: false });
+    const beforeBurst = await supply();
+    await act(async () => shell().onOk());
+    await act(async () => shell().onRight());
+    await act(async () => shell().onRight());
+    assert.equal(beforeBurst.destroyed, true);
+    const burstAudio = [];
+    while (pending.length) burstAudio.push(await supply());
+    assert.deepEqual(burstAudio.map(audio => audio.plays), [0, 0, 1]);
+    assert.deepEqual(visited, ['a', 'b', 'c', 'b']);
+
+    // Le natif signale une erreur d'ouverture avant le sondage autoplay.
+    await mount();
+    const refused = new AudioFixture();
+    refused.play = async () => {
+      const event = new Event('error');
+      event.error = { code: 'AUDIO_OUTPUT_SOURCE_UNREADABLE', params: { path: '/absent.mp3' } };
+      refused.dispatchEvent(event);
+    };
+    await supply(refused);
+    assert.equal(shell().autoAdvance, 'silent');
+    assert.equal(simulator().getAttribute('data-auto-advance'), 'silent');
+    assert.equal(typeof shell().audioError, 'string');
+    assert.doesNotMatch(shell().audioError, /\[object Object\]/);
+    assert.equal(refused.destroyed, true);
+    await tick(200); // Laisser le sondage de la timeline constater la libération.
+    assert.deepEqual(visited, ['a'], 'pas d’avance avant 300 ms');
+    assert.equal(shell().playbackControls.visible, false, 'un son refusé ne laisse pas de barre');
+    assert.equal(simulator().getAttribute('data-audio-duration-ms'), null);
+    assert.equal(simulator().getAttribute('data-audio-position-ms'), null);
+    await tick(99);
+    assert.deepEqual(visited, ['a'], 'le repli silencieux attend 300 ms');
+    await tick(1);
+    assert.deepEqual(visited, ['a', 'b'], 'avance à 300 ms après le refus');
+    await tick(300);
+    assert.deepEqual(visited, ['a', 'b'], 'an early native error cannot stall autoplay');
+
+    // N5 : un son qui ne se charge pas affiche la même erreur qu'un refus du lecteur natif.
+    await mount({ autoplay: false });
+    assert.equal(shell().audioError, null);
+    await act(async () => pending.shift().reject({ code: 'AUDIO_OUTPUT_SOURCE_UNREADABLE', params: { path: '/absent.mp3' } }));
+    await tick(100);
+    assert.equal(typeof shell().audioError, 'string');
+    assert.doesNotMatch(shell().audioError, /\[object Object\]/);
+
     // Le son court a déjà fini avant le premier sondage ; Auto est réactivable.
     await mount();
     await act(async () => shell().chromeControls.toggleAutoPlayback());
+    assert.equal(shell().autoAdvance, 'none');
     const short = new AudioFixture();
     short.ended = true;
     await supply(short);

@@ -35,6 +35,8 @@ const { ProjectMenuPopover } = await import('../src/components/layout/ProjectMen
 const { ValidationPill } = await import('../src/components/layout/ValidationPill.jsx');
 const { AdvancedIssuesPanel } = await import('../src/components/AdvancedWorkspace/DiagnosticsPanel.jsx');
 const { StructureActionsBar } = await import('../src/components/structure/StructureActionsBar.jsx');
+const { IconActionBar } = await import('../src/components/common/IconActionBar.jsx');
+const { MediaExplorerActions } = await import('../src/components/MediaExplorer/MediaExplorerActions.jsx');
 const graphSearchModule = await import('../src/components/AdvancedGraphCanvas/GraphSearchPanel.jsx');
 const { GraphNodeListActions } = graphSearchModule;
 const { GraphSurfaceControls } = await import('../src/components/AdvancedGraphCanvas/GraphSurfaceControls.jsx');
@@ -284,6 +286,37 @@ function issuesContext(blockingIssues, extra = {}) {
     working: false,
     ...extra,
   };
+}
+
+for (const [editor, workspaceMode] of EDITORS) {
+  test(`${editor} : N problèmes, zéro, vérification puis zéro ne câblent aucun avis de succès`, () => {
+    const ready = (blockingIssues) => issuesContext(blockingIssues, { readiness: { status: 'ready' } });
+    const pathAuditPending = workspaceMode === WORKSPACE_MODE_HIERARCHICAL;
+    const steps = [
+      { validationIssues: [BLOCKING_ISSUE], advancedIssues: ready([ADVANCED_DIAGNOSTIC]), state: 'issues' },
+      { validationIssues: [], advancedIssues: ready([]), state: 'ok' },
+      { validationIssues: [BLOCKING_ISSUE], advancedIssues: ready([ADVANCED_DIAGNOSTIC]), state: 'issues' },
+      // Recalcul du graphe : le contexte disparaît, puis revient encore pending.
+      { validationIssues: [], advancedIssues: null, pathAuditPending, state: 'verifying' },
+      { validationIssues: [], advancedIssues: issuesContext([]), pathAuditPending, state: 'verifying' },
+      { validationIssues: [], advancedIssues: ready([]), state: 'ok' },
+    ];
+
+    // Le SSR ne joue pas les effets : on vérifie aussi que la pastille ne
+    // reçoit plus le gestionnaire qui déclenchait l'avis entre deux rendus.
+    for (const { state, ...toolbar } of steps) {
+      const { props } = shellProps(workspaceMode, { toolbar });
+      const { html, elements } = mountSurface(createElement(AppShell, props));
+      const pill = elements.find((element) => element.type === ValidationPill);
+      assert.ok(pill);
+      assert.equal(pill.props.onCountZeroTransition, undefined);
+      const control = commandControl(elements, 'toggleValidation');
+      assert.ok(control.props.className.split(/\s+/).includes(`is-${state}`), `pastille ${state} absente`);
+      assert.ok(commandControl(elements, 'generate'));
+      assert.equal(elementByClass(elements, 'validation-success-toast'), null);
+      assert.doesNotMatch(html, /Aucun élément à corriger/);
+    }
+  });
 }
 
 test('un problème global et un problème d’Écran au même nodePath ne fusionnent pas', () => {
@@ -724,7 +757,6 @@ const MEDIA_TOOL_HANDLER_OF = {
   [MEDIA_TOOL_ACTIONS.IMPORT_STORY]: 'onAddStory',
   [MEDIA_TOOL_ACTIONS.ADD_FOLDER]: 'onAddFolder',
   [MEDIA_TOOL_ACTIONS.IMPORT_FOLDER]: 'onImportFolder',
-  [MEDIA_TOOL_ACTIONS.IMPORT_MEDIA]: 'onImportMedia',
   [MEDIA_TOOL_ACTIONS.IMPORT_PODCAST]: 'onImportPodcast',
   [MEDIA_TOOL_ACTIONS.IMPORT_YOUTUBE]: 'onImportYoutube',
   [MEDIA_TOOL_ACTIONS.RECORD]: 'onRecord',
@@ -750,9 +782,10 @@ function mountMediaToolBar(workspaceMode) {
     availableInlineSize: BAR_WIDTH,
     ...handlers,
   }));
-  const painted = elementsByAttribute(mounted.elements, 'data-media-tool')
+  const buttons = mounted.elements.filter((element) => element.type === 'button');
+  const painted = elementsByAttribute(buttons, 'data-media-tool')
     .map((element) => element.props['data-media-tool']);
-  return { ...mounted, handlers, painted };
+  return { ...mounted, buttons, handlers, painted };
 }
 
 for (const [editor, workspaceMode] of EDITORS) {
@@ -763,10 +796,10 @@ for (const [editor, workspaceMode] of EDITORS) {
   });
 
   test(`${editor} : chaque action de la barre média atteint son gestionnaire`, () => {
-    const { elements, handlers } = mountMediaToolBar(workspaceMode);
+    const { buttons, handlers } = mountMediaToolBar(workspaceMode);
 
     for (const id of mediaToolActionIds(workspaceMode)) {
-      const control = elementByAttribute(elements, 'data-media-tool', id);
+      const control = elementByAttribute(buttons, 'data-media-tool', id);
       assert.ok(control, `${id} n'est pas peint`);
       control.props.onClick();
 
@@ -801,8 +834,8 @@ test('l’écoute porte le même bouton et le même libellé des deux côtés', 
   const graph = mountMediaToolBar(WORKSPACE_MODE_ADVANCED);
   const tree = mountMediaToolBar(WORKSPACE_MODE_HIERARCHICAL);
 
-  for (const { elements } of [graph, tree]) {
-    const control = elementByAttribute(elements, 'data-media-tool', MEDIA_TOOL_ACTIONS.SIMULATOR);
+  for (const { buttons } of [graph, tree]) {
+    const control = elementByAttribute(buttons, 'data-media-tool', MEDIA_TOOL_ACTIONS.SIMULATOR);
     assert.ok(control, 'l’écoute n’est pas peinte');
     assert.equal(control.props['aria-label'], 'Lancer le simulateur');
   }
@@ -816,6 +849,41 @@ test('côté Libre, la barre garde ses huit actions et ses libellés', () => {
   assert.match(html, /Créer un dossier/);
   assert.match(html, /Importer un dossier/);
   assert.match(html, /Lancer le simulateur/);
+});
+
+test('l’import de médias est réservé à Médias et passe par la barre d’icônes commune', () => {
+  const onImportMedia = witness();
+  const onImportMediaFolder = witness();
+  for (const [, workspaceMode] of EDITORS) {
+    const structure = mountSurface(createElement(StructureActionsBar, {
+      workspaceMode,
+      ...witnesses(MEDIA_TOOL_HANDLERS),
+      onImportMedia,
+      availableInlineSize: BAR_WIDTH,
+    }));
+    assert.ok(structure.elements.some((element) => element.type === IconActionBar));
+    assert.equal(elementByAttribute(structure.elements, 'data-media-tool', MEDIA_TOOL_ACTIONS.IMPORT_MEDIA), null);
+    assert.doesNotMatch(structure.html, /\stitle=/);
+  }
+
+  const media = mountSurface(createElement(MediaExplorerActions, {
+    view: 'list',
+    visibleCols: new Set(),
+    onImportMedia,
+    onImportMediaFolder,
+  }));
+  assert.ok(media.elements.some((element) => element.type === IconActionBar));
+  const mediaButtons = media.elements.filter((element) => element.type === 'button');
+  const importButton = elementByAttribute(mediaButtons, 'data-media-tool', MEDIA_TOOL_ACTIONS.IMPORT_MEDIA);
+  assert.equal(importButton.props['aria-label'], 'Importer audio, images, ZIP ou 7z');
+  assert.doesNotMatch(media.html, /\stitle=/);
+  importButton.props.onClick();
+  assert.equal(onImportMedia.called.length, 1);
+  assert.equal(onImportMediaFolder.called.length, 0);
+
+  const folderButton = elementByAttribute(mediaButtons, 'aria-label', 'Importer un dossier (récursif)');
+  folderButton.props.onClick();
+  assert.equal(onImportMediaFolder.called.length, 1);
 });
 
 function mountGraphSurfaceTools(surfaceTools) {
@@ -846,7 +914,7 @@ test('le L du graphe monte les outils média sur le canvas', () => {
   const bar = elements.find((element) => element.props?.variant === 'canvas');
   assert.ok(bar, 'la barre média n’est pas montée sur le graphe');
   assert.equal(bar.props.workspaceMode, WORKSPACE_MODE_ADVANCED);
-  assert.equal(bar.props.onImportMedia, mediaTools.onImportMedia);
+  assert.equal(bar.props.onImportMedia, undefined, 'l’import de médias est réservé au panneau Médias');
   assert.equal(bar.props.onImportPodcast, mediaTools.onImportPodcast);
   assert.equal(bar.props.onImportYoutube, mediaTools.onImportYoutube);
   assert.equal(bar.props.onRecord, mediaTools.onRecord);
@@ -926,7 +994,7 @@ test('la liste du graphe ouverte porte les outils média et le simulateur', () =
   const bar = elements.find((element) => element.props?.variant === 'panel');
   assert.ok(bar, 'la barre de la liste n’est pas montée');
   assert.equal(bar.props.onRecord, tools.onRecord);
-  assert.equal(bar.props.onImportMedia, tools.onImportMedia);
+  assert.equal(bar.props.onImportMedia, undefined, 'l’import de médias est réservé au panneau Médias');
   assert.equal(bar.props.onLaunchSimulator, tools.onSimulate);
 });
 
@@ -952,7 +1020,8 @@ test('l’espace graphe prend ses outils au contexte, il ne les recopie pas', ()
     'utf8',
   );
   assert.match(source, /useProjectActions\(\)/);
-  assert.match(source, /onImportMediaLibrary/);
+  assert.doesNotMatch(source, /onImportMediaLibrary/);
+  assert.match(source, /onImportPodcast:\s*projectActions\.onImportPodcast/);
   // Aucun outil refabriqué ici : les modales et les funnels restent ouverts par
   // l'hôte, comme côté Libre.
   assert.doesNotMatch(source, /modals\.open/);
@@ -1037,3 +1106,15 @@ for (const [workspaceMode, editor] of [['hierarchical', 'menus'], ['advanced', '
     assert.equal(elementByClass(elements, 'chrome-titlebar-project').props.children, 'Nom du projet');
   });
 }
+
+test('AppShell expose l’échec dans la barre de titre, même pendant le flash enregistré', () => {
+  const { elements } = mountShell(WORKSPACE_MODE_HIERARCHICAL, { titleBar: {
+    isDirty: true, hasSavePath: true, saveState: 'ok',
+    saveFailure: { reason: new Error('écriture impossible') },
+  } });
+  const indicator = elementByClass(elements, 'is-failed');
+  assert.ok(indicator);
+  assert.equal(indicator.props.role, 'img');
+  assert.equal(indicator.props['aria-label'], 'Échec de l’enregistrement');
+  assert.equal(elementByClass(elements, 'is-saved'), null);
+});

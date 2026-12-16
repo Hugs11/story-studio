@@ -7,31 +7,30 @@ import { allowedReleaseUrl, checkReleaseOnce, claimReleaseNotice, shouldAskRelea
 import { ContentDialog } from './common/ContentDialog.jsx';
 import { Button } from './common/Button';
 import { NotificationToast } from './common/NotificationToast.jsx';
+import { hasCoveringModal, subscribeModalPresence } from './common/modalPresence.js';
+import { presentStoredError } from '../i18n/userMessage.js';
 
 // Wait for the startup surfaces to settle. Observe all app dialogs, including
 // portalled dialogs and native HTML <dialog>, rather than just one editor host.
 export function waitForDialogSpace(onReady) {
   let timer = null;
-  const hasDialog = () => Boolean(document.querySelector('[aria-modal="true"], dialog[open], .modal-overlay, .dialog-overlay'));
-  const schedule = () => {
-    if (hasDialog()) {
+  const options = { excludeWorkshop: false };
+  const unsubscribe = subscribeModalPresence((hasDialog) => {
+    if (hasDialog) {
       clearTimeout(timer);
       timer = null;
     } else if (timer === null) {
-      // Unrelated progress updates must not postpone the question indefinitely.
+      // Les mises à jour sans rapport ne repoussent pas la question.
       timer = setTimeout(() => {
         timer = null;
-        if (!hasDialog()) {
-          observer.disconnect();
+        if (!hasCoveringModal(document, options)) {
+          unsubscribe();
           onReady();
         }
       }, 1000);
     }
-  };
-  const observer = new MutationObserver(schedule);
-  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'aria-modal'] });
-  schedule();
-  return () => { observer.disconnect(); clearTimeout(timer); };
+  }, options);
+  return () => { unsubscribe(); clearTimeout(timer); };
 }
 
 export function ReleaseNotice() {
@@ -39,6 +38,8 @@ export function ReleaseNotice() {
   const consent = useReleaseConsent();
   const [asking, setAsking] = useState(false);
   const [notice, setNotice] = useState(null);
+  // Lien de la nouvelle version qui n'a pas pu s'ouvrir : la carte reste, avec la cause.
+  const [openFailure, setOpenFailure] = useState(null);
   useEffect(() => {
     if (!shouldAskReleaseConsent(consent, false)) return;
     return waitForDialogSpace(() => setAsking(true));
@@ -66,12 +67,13 @@ export function ReleaseNotice() {
         <Button variant="primary" onClick={() => answer(true)}>{t('settings:releaseCheck.accept')}</Button>
       </div>
     </ContentDialog>}
-    <NotificationToast visible={Boolean(notice) && consent === true}
+    <NotificationToast severity={openFailure ? 'warning' : 'info'} autoCloseMs={null} visible={Boolean(notice) && consent === true}
       title={t('settings:releaseCheck.notice', { version: notice?.version })}
+      detail={openFailure ? presentStoredError(openFailure) : undefined}
       actionLabel={t('settings:releaseCheck.open')}
-      onClose={() => setNotice(null)} onAction={() => {
-        if (allowedReleaseUrl(notice?.url)) openUrl(notice.url).catch(() => {});
-        setNotice(null);
+      onClose={() => { setNotice(null); setOpenFailure(null); }} onAction={() => {
+        if (!allowedReleaseUrl(notice?.url)) { setNotice(null); return; }
+        openUrl(notice.url).then(() => { setNotice(null); setOpenFailure(null); }, setOpenFailure);
       }} />
   </>;
 }

@@ -372,3 +372,66 @@ test('fiche graphe : la proposition reste dans le brouillon jusqu’à Appliquer
   await control(state.hook.render(), 'Appliquer').props.onClick();
   assert.equal(state.saved[0].title, 'La forêt');
 });
+
+// fiche-premier-envoi : au premier envoi depuis un éditeur, la même fiche se termine par « Envoyer sur la Lunii ».
+for (const graph of [false, true]) {
+  test(`${graph ? 'graphe' : 'menus'} : fiche en mode envoi — nommage du fichier masqué, titre par défaut vidé et obligatoire, refus tenu affiché`, async (t) => {
+    const state = setup({ graph });
+    const sent = [];
+    let decision;
+    state.props.sendTitle = 'Histoire sans titre';
+    state.props.onSaveAndSend = async (payload) => { sent.push(payload); return decision; };
+    t.after(() => state.hook.unmount());
+    state.hook.render(); state.hook.flush();
+    let node = state.hook.render();
+    const titleInput = () => elements(state.hook.render()).find(entry => entry.type === 'input' && entry.props.placeholder === i18next.t('home:packName.title.placeholder'));
+    const send = () => control(state.hook.render(), 'Envoyer sur la Lunii');
+    assert.equal(titleInput().props.value, '', 'un nom par défaut n’est pas proposé');
+    assert.equal(send().props.disabled, true);
+    const tooltip = elements(node).find(entry => entry.props.text === i18next.t('home:packName.send.missingTitle'));
+    assert.ok(tooltip, 'l’infobulle dit pourquoi');
+    // Rien n'est exporté : ni mode de nommage, ni champs de la convention, ni aperçu du fichier, ni « Appliquer ».
+    for (const className of ['pack-meta-naming-modes', 'pack-meta-preview', 'pack-meta-filename']) {
+      assert.equal(elements(node).some(entry => entry.props.className === className), false, className);
+    }
+    assert.equal(elements(node).some(entry => entry.type === 'input' && entry.props.placeholder === i18next.t('home:packName.author.placeholder')), false);
+    assert.equal(control(node, 'Appliquer'), undefined);
+    assert.equal(control(node, 'Appliquer & générer'), undefined);
+    assert.ok(audio(node), 'les réglages du son restent');
+    titleInput().props.onChange({ target: { value: '   ' } });
+    assert.equal(send().props.disabled, true, 'des espaces ne nomment rien');
+    titleInput().props.onChange({ target: { value: '  Le loup ' } });
+    assert.equal(send().props.disabled, false);
+    await send().props.onClick();
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].title, 'Le loup', 'le nom envoyé est le titre nettoyé');
+    assert.equal(sent[0].harmonizeLoudness, true);
+    if (graph) assert.ok(sent[0].naming, 'le graphe garde son nommage tel quel');
+    // Côté graphe, une demande tenue laisse la fiche ouverte avec sa raison.
+    decision = { result: 'kept', noticeRef: { key: 'tree:metadata.save.held' } };
+    await send().props.onClick();
+    node = state.hook.render();
+    assert.ok(elements(node).some(entry => entry.props.className === 'pack-meta-notice'));
+    control(node, 'Annuler').props.onClick();
+    assert.equal(state.closed.length, 1);
+  });
+}
+
+test('fiche en mode envoi : un vrai nom est proposé tel quel ; sans mode envoi, la fiche reste celle de « Générer le pack »', async (t) => {
+  const state = setup();
+  state.props.sendTitle = 'Le loup';
+  state.props.onSaveAndSend = async () => {};
+  t.after(() => state.hook.unmount());
+  state.hook.render(); state.hook.flush();
+  const title = elements(state.hook.render()).find(entry => entry.type === 'input' && entry.props.placeholder === i18next.t('home:packName.title.placeholder'));
+  assert.equal(title.props.value, 'Le loup');
+  assert.equal(control(state.hook.render(), 'Envoyer sur la Lunii').props.disabled, false);
+  const generation = setup();
+  t.after(() => generation.hook.unmount());
+  generation.hook.render(); generation.hook.flush();
+  const node = generation.hook.render();
+  assert.equal(control(node, 'Envoyer sur la Lunii'), undefined);
+  assert.ok(control(node, 'Appliquer & générer'));
+  assert.ok(control(node, 'Appliquer'));
+  assert.ok(elements(node).some(entry => entry.props.className === 'pack-meta-preview'));
+});

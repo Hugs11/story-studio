@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::domain::project::SilenceMode;
-use crate::native_pack::assets::advanced::plan::{plan_audio, ConversionPlan};
+use crate::native_pack::assets::advanced::plan::{plan_snapshot, ConversionPlan};
 use crate::native_pack::assets::audio::audio_filter_chain_for;
 use crate::support::audio_norm::{
     build_edge_silence_filters_with_targets, measure_edge_silence, EdgeMeasure, LoudnessAction,
@@ -43,13 +43,14 @@ fn compare(ffmpeg: &Path, source: &Path) -> (String, String, (f64, f64)) {
             EDGE_SILENCE_SEC,
             EDGE_SILENCE_SEC,
         )),
+        crate::support::audio_norm::analysis::DownmixLaw::Ordinary,
     );
     let options = AdvancedAudioOptions {
         silence_mode: SilenceMode::Normalize,
         harmonize_loudness: false,
         ..AdvancedAudioOptions::default()
     };
-    let plan = plan_audio(ffmpeg, source, None, &options, DEADLINE).expect("plan avancé");
+    let plan = plan_snapshot(ffmpeg, source, None, &options, DEADLINE).expect("plan avancé");
     let ConversionPlan::AudioEncode { filters, .. } = plan else {
         panic!("un FLAC est encodé");
     };
@@ -128,7 +129,7 @@ fn long_audio_loudness_summary_survives_eight_megabytes_of_diagnostics() {
         "ninety-minutes.flac",
         &["-i", "sine=frequency=440:duration=5400"],
     );
-    let filters = vec!["aformat=channel_layouts=mono".to_string()];
+    let filters = vec!["aresample=ochl=mono:rematrix_maxval=1.0".to_string()];
     let expected = measure_loudness_ebur128(&ffmpeg, &source, &filters).unwrap();
     let run = run_measurement(&ffmpeg, &ebur128_args(&source, &filters), DEADLINE);
     assert_eq!(run.outcome, InvocationOutcome::Succeeded);

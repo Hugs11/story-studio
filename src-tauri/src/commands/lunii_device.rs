@@ -2,7 +2,7 @@
 use crate::{
     services::{
         catalogue::{self, store::Store},
-        storyteller::send::{self, AudioEdgeSilenceDefaults, Selection},
+        storyteller::send::{self, AudioEdgeSilenceDefaults, Chosen},
         storyteller_device::{
             self as driver,
             cards::Resolution,
@@ -167,7 +167,11 @@ pub async fn lunii_device_list(app: tauri::AppHandle) -> Result<Vec<Value>> {
     .await
 }
 #[tauri::command]
-pub async fn lunii_device_open(app: tauri::AppHandle, device_id: String) -> Result<Value> {
+pub async fn lunii_device_open(
+    app: tauri::AppHandle,
+    device_id: String,
+    read_only: Option<bool>,
+) -> Result<Value> {
     run(app, move |app, store| {
         let volume = {
             let registry = app.state::<Registry>();
@@ -197,7 +201,7 @@ pub async fn lunii_device_open(app: tauri::AppHandle, device_id: String) -> Resu
             e.ejected = false;
         }
         drop(_reservation);
-        inspect(app, &store, &device_id)
+        inspect_mode(app, &store, &device_id, read_only)
     })
     .await
     .map_err(|error| driver::classify_error(error, "device"))
@@ -236,25 +240,44 @@ pub(crate) fn is_duplicate_of_listed(
     known.is_some_and(|uuid| in_list.contains(&uuid))
 }
 fn inspect(app: &tauri::AppHandle, shared: &Arc<Store>, id: &str) -> Result<Value> {
-    inspect_mode(app, shared, id, false)
+    inspect_mode(app, shared, id, Some(false))
+}
+/// Mount and inspect share this card-publication boundary. Omitted readOnly
+/// preserves synchronization; passive callers never publish to the device.
+fn inspect_cards<C: driver::cards::CardCatalogue>(
+    device: &Device,
+    ids: &[Uuid],
+    store: &C,
+    read_only: Option<bool>,
+) -> Result<(Vec<Resolution>, usize)> {
+    if read_only.unwrap_or(false) {
+        Ok((device.read_cards(ids, store), 0))
+    } else {
+        let sync = device.sync_cards(ids, store).map_err(UserMessage::from)?;
+        Ok((sync.resolutions, sync.failures.len()))
+    }
 }
 fn inspect_mode(
     app: &tauri::AppHandle,
     shared: &Arc<Store>,
     id: &str,
-    read_only: bool,
+    read_only: Option<bool>,
 ) -> Result<Value> {
     let store: &Store = shared;
     let device = device(app, id)?;
     let inventory =
         driver::inspect(&device.root, &NativeVolumes, Some(store)).map_err(UserMessage::from)?;
     let ids: Vec<_> = inventory.stories.iter().filter_map(|s| s.uuid).collect();
-    let (resolutions, sync_failures) = if read_only {
-        (device.read_cards(&ids, store), 0)
-    } else {
-        let sync = device.sync_cards(&ids, store).map_err(UserMessage::from)?;
-        (sync.resolutions, sync.failures.len())
-    };
+    let (resolutions, sync_failures) = inspect_cards(
+        &device,
+        &ids,
+        store,
+        if inventory.replacement_pending {
+            Some(true)
+        } else {
+            read_only
+        },
+    )?;
     let backup_lists = device.backup_lists();
     let mut lost_list = Vec::new();
     let mut missing_covers = Vec::new();
@@ -373,8 +396,8 @@ fn inspect_mode(
         .is_some_and(|ids| device.list_lost(&backup_lists, &ids, &listed));
     let writable = NativeVolumes.writable(&device.root).unwrap_or(false);
     let read_only = inventory.read_only_cause(writable);
-    let mut state = if inventory.metadata.version == 1 {
-        "unsupported"
+    let mut state = if inventory.replacement_pending {
+        "replacementPending"
     } else if inventory.playlist_state == driver::PlaylistState::Damaged {
         "damaged"
     } else if read_only.is_some() {
@@ -427,6 +450,8 @@ fn inspect_mode(
         "metadataVersion": inventory.metadata.version, "firmware": inventory.metadata.firmware, "state": state, "banner": banners, "readOnlyReason": read_only,
         "freeBytes": inventory.free_bytes, "totalBytes": inventory.total_bytes,
         "stories": stories, "orphans": orphans, "listLost": list_lost, "busy": entry(app, id)?.busy,
+        "replacementPending": inventory.replacement_pending,
+        "quarantines": inventory.quarantines,
         "repairPreview": repair_preview, "repairPreviewError": repair_preview_error,
         "recognitionDegraded": inventory.recognition_degraded, "cardSyncFailures": sync_failures
     }))
@@ -452,7 +477,7 @@ pub async fn lunii_device_inspect(
     read_only: Option<bool>,
 ) -> Result<Value> {
     run(app, move |app, store| {
-        inspect_mode(app, &store, &device_id, read_only.unwrap_or(false))
+        inspect_mode(app, &store, &device_id, read_only)
     })
     .await
 }
@@ -468,7 +493,7 @@ fn classify_send_setup_error(error: UserMessage) -> UserMessage {
 pub async fn lunii_device_send(
     app: tauri::AppHandle,
     device_id: String,
-    selection: Vec<Selection>,
+    selection: Vec<Chosen>,
     position: Option<usize>,
     request_id: String,
     audio_edge_silence: Option<AudioEdgeSilenceDefaults>,
@@ -623,6 +648,25 @@ pub async fn lunii_device_repair(app: tauri::AppHandle, device_id: String) -> Re
 #[tauri::command]
 pub async fn lunii_device_restore(app: tauri::AppHandle, device_id: String) -> Result<Value> {
     async { apply(app, device_id, vec![Action::RestorePlaylist]).await }
+        .await
+        .map_err(|error| driver::classify_error(error, "device"))
+}
+#[tauri::command]
+pub async fn lunii_device_release_quarantines(
+    app: tauri::AppHandle,
+    device_id: String,
+) -> Result<Value> {
+    apply(app, device_id, vec![Action::ReleaseQuarantines])
+        .await
+        .map_err(|error| driver::classify_error(error, "device"))
+}
+
+#[tauri::command]
+pub async fn lunii_device_resume_replacement(
+    app: tauri::AppHandle,
+    device_id: String,
+) -> Result<Value> {
+    apply(app, device_id, vec![Action::ResumeReplacement])
         .await
         .map_err(|error| driver::classify_error(error, "device"))
 }
@@ -861,6 +905,99 @@ fn official_cover(store: &Store, id: Uuid) -> Result<Vec<u8>> {
 mod tests {
     use super::*;
     #[test]
+    fn open_read_only_option_preserves_device_files_and_default_publishes_cards() {
+        use driver::cards::{Card, CardCatalogue, CatalogueCard};
+        struct Catalogue;
+        impl crate::services::official_packs::OfficialCatalogue for Catalogue {
+            type Error = ();
+            fn contains_official(&self, _: &str) -> std::result::Result<bool, ()> {
+                Ok(false)
+            }
+        }
+        impl CardCatalogue for Catalogue {
+            fn official_title(&self, _: Uuid) -> driver::Result<Option<String>> {
+                Ok(None)
+            }
+            fn card(&self, _: Uuid) -> driver::Result<Option<CatalogueCard>> {
+                Ok(Some(CatalogueCard {
+                    card: Card {
+                        title: "Story".into(),
+                        description: String::new(),
+                        age_min: None,
+                        age_max: None,
+                        cover_png: None,
+                    },
+                    cover_pending: false,
+                }))
+            }
+            fn save_name(&self, _: Uuid, _: &str) -> driver::Result<()> {
+                panic!("no pending name in this fixture")
+            }
+        }
+        fn files(root: &std::path::Path) -> Vec<(std::path::PathBuf, Vec<u8>)> {
+            fn collect(
+                root: &std::path::Path,
+                at: &std::path::Path,
+                out: &mut Vec<(std::path::PathBuf, Vec<u8>)>,
+            ) {
+                for entry in std::fs::read_dir(at).unwrap() {
+                    let path = entry.unwrap().path();
+                    if path.is_dir() {
+                        collect(root, &path, out);
+                    } else {
+                        out.push((
+                            path.strip_prefix(root).unwrap().to_owned(),
+                            std::fs::read(path).unwrap(),
+                        ));
+                    }
+                }
+            }
+            let mut out = Vec::new();
+            collect(root, root, &mut out);
+            out.sort();
+            out
+        }
+        let base = std::env::current_dir()
+            .unwrap()
+            .join("target")
+            .join(format!("open-read-only-{}", Uuid::new_v4()));
+        let root = base.join("device");
+        let data = base.join("app-data");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(&data).unwrap();
+        let mut metadata = vec![0; 112];
+        metadata[..2].copy_from_slice(&6u16.to_le_bytes());
+        metadata[2..9].copy_from_slice(b"12.34.5");
+        metadata[26..40].copy_from_slice(b"00000000000042");
+        std::fs::create_dir(root.join(".content")).unwrap();
+        std::fs::write(root.join(".pi"), b"").unwrap();
+        std::fs::write(root.join(".md"), &metadata).unwrap();
+        let device = Device::open(&root, &data).unwrap();
+        let id = Uuid::from_u128(0x00000000000040008000000000000002);
+        let before = files(&root);
+        // Same Option forwarded by lunii_device_open, without an AppHandle or OS mount.
+        let (cards, failures) = inspect_cards(&device, &[id], &Catalogue, Some(true)).unwrap();
+        assert!(matches!(cards[0], Resolution::Known(_)));
+        assert_eq!(failures, 0);
+        assert_eq!(files(&root), before);
+        assert!(!root.join(".storystudio").exists());
+        let (_, failures) = inspect_cards(&device, &[id], &Catalogue, None).unwrap();
+        assert_eq!(failures, 0);
+        assert!(root.join(".storystudio").is_dir());
+        assert_ne!(files(&root), before);
+        // Explicit false has the same synchronization semantics as omission.
+        assert_eq!(
+            inspect_cards(&device, &[id], &Catalogue, Some(false))
+                .unwrap()
+                .1,
+            0
+        );
+        assert_eq!(std::fs::read(root.join(".pi")).unwrap(), b"");
+        assert_eq!(std::fs::read(root.join(".md")).unwrap(), metadata);
+        std::fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
     fn lunii_send_setup_io_failure_is_a_device_fault() {
         let error = classify_send_setup_error(driver::Error::Io.into());
         assert_eq!(error.code, codes::STORYTELLER_WRITE_FAILED);
@@ -987,4 +1124,41 @@ mod tests {
         assert!(error.params.is_empty());
         assert!(!error.to_string().contains("/arbitrary/path"));
     }
+}
+
+/// Always read-only. Uses an already mounted device; no card synchronization.
+/// E contract: {stories:[{uuid,state}]}; a project adds/replaces its UUID query.
+#[tauri::command]
+pub async fn lunii_device_mirror(
+    app: tauri::AppHandle,
+    device_id: String,
+    keys: Vec<String>,
+    project_access: Option<send::version::ProjectAccess>,
+    audio_edge_silence: Option<AudioEdgeSilenceDefaults>,
+) -> Result<Value> {
+    run(app, move |app, store| {
+        let mut queries = keys
+            .iter()
+            .map(|key| uuid(key).map(|id| (id, None)))
+            .collect::<Result<Vec<_>>>()?;
+        if let Some((id, input)) = project_access.and_then(|access| {
+            match send::version::project_input(&store, &access, audio_edge_silence.unwrap_or_default()) {
+                Ok(value) => Some(value),
+                Err(error) => {
+                    log::warn!(target: "storyteller", "Mirror input fingerprint unavailable: {}", error.code);
+                    None
+                }
+            }
+        }) {
+            queries.retain(|(key, _)| *key != id);
+            queries.push((id, Some(input)));
+        }
+        let _reservation = reserve(app, &device_id)?;
+        let stories = device(app, &device_id)?
+            .mirror(&queries)
+            .map_err(UserMessage::from)?;
+        Ok(json!({"stories":stories}))
+    })
+    .await
+    .map_err(send::safe_reason)
 }

@@ -7,10 +7,11 @@
 // il lit `.lunii-sim` et pilote ses boutons, ce qui rend la trace comparable
 // entre le projet et l'archive qu'il produit.
 //
-// Aucune sonde applicative : titre, sous-titre, présence d'image et barre de
+// Titre, sous-titre, présence d'image et barre de
 // lecture (durée) viennent du DOM ; le journal IPC (`events.ipc()`) est lu à
-// côté par les parcours pour corroborer (get_pack_asset vs plugin:fs|read_file),
-// jamais comme seule source.
+// côté par les parcours pour corroborer (audio_output_open_entry / open_file),
+// jamais comme seule source. L'attente avant geste lit le contrat data-*
+// produit par autoAdvance.js sur la racine (voir ci-dessous).
 
 const SIM = '.lunii-sim';
 
@@ -68,9 +69,9 @@ async function stableImagePresence(page, { timeout = 3_000 } = {}) {
 //  - la barre de lecture apparaît dès que le lecteur existe
 //    (`useAudioTimeline`), la durée seulement une fois les métadonnées
 //    chargées — un relevé pris trop tôt capte une durée encore à 0 ;
-//  - la source archive (`get_pack_asset`, IPC + lecture du zip) est
-//    structurellement plus lente à attacher son lecteur que la source projet
-//    (`plugin:fs|read_file` sur un fichier local) : juste après une
+//  - l'ouverture native de l'archive (`audio_output_open_entry`) et celle du
+//    fichier projet (`audio_output_open_file`) préparent leur décodeur de façon
+//    asynchrone ; la durée native peut d'abord être provisoire. Juste après une
 //    transition, `playbackVisible` peut valoir `false` un instant côté
 //    archive alors que l'Écran a bel et bien un audio qui va démarrer — pris
 //    à cet instant précis, on le confondrait avec un Écran muet.
@@ -109,8 +110,8 @@ async function waitAudioSettled(page, { timeout = 20_000 } = {}) {
  * (`formatPlaybackTime`), arrondi à la seconde par le composant lui-même.
  *
  * `settleAudio` : voir `waitAudioSettled` — à réserver au relevé final d'une
- * étape de script (coûteux), pas au relevé « before » qui ne sert qu'à lire
- * l'état des boutons.
+ * étape de script (coûteux) et au premier « before » (état initial comparé).
+ * Les autres « before » fixent aussi l'écran sur lequel porte le geste.
  */
 export async function readStageState(page, { settleAudio = false } = {}) {
   if (settleAudio) await waitAudioSettled(page);
@@ -132,6 +133,54 @@ export async function readStageState(page, { settleAudio = false } = {}) {
     duration = times[1] ?? null;
   }
   return { title, sub, hasImage, okDisabled, homeDisabled, playbackVisible, duration, currentTime };
+}
+
+// Le contrat produit vient de src/tabs/EmulatorTab/autoAdvance.js.
+// Seuls les data-* de la racine sont lus, toutes les 50 ms.
+// Au-delà d'autoWaitMs, runTrace garde sa règle histoire longue / Maison.
+// Limite : revenir sur le même écran avec le même contexte conserve la clé ;
+// cela produit un AUTOPLAY_TIMEOUT bruyant, jamais un faux vert.
+async function waitForAutoplay(page, autoWaitMs) {
+  await page.locator(SIM).first().evaluate(async (element, autoWaitMs) => {
+    const read = () => ({
+      key: element.getAttribute('data-stage-key'),
+      mode: element.getAttribute('data-auto-advance'),
+      duration: Number(element.getAttribute('data-audio-duration-ms')),
+      position: Number(element.getAttribute('data-audio-position-ms')),
+    });
+    const initial = read();
+    if (initial.mode === 'none') return;
+    const started = Date.now();
+    const openingDeadline = started + 5000;
+    let deadline = null;
+    let lastDuration = null;
+    let lastMode = null;
+    while (true) {
+      const now = read();
+      if (now.key !== initial.key || now.mode === 'none') return;
+      if (now.mode === 'silent') {
+        if (lastMode !== 'silent') deadline = Date.now() + 300 + 1000;
+      } else if (now.mode === 'audio' && now.duration > 0) {
+        if (now.duration > autoWaitMs) return;
+        if (lastMode !== 'audio' || now.duration !== lastDuration) {
+          deadline = Math.min(started + autoWaitMs + 2000,
+            Date.now() + Math.max(0, now.duration - now.position) + 1000);
+        }
+        lastDuration = now.duration;
+      } else {
+        if (Date.now() >= openingDeadline) {
+          throw new Error('AUTOPLAY_STATE_UNAVAILABLE: durée indisponible après 5 s');
+        }
+        deadline = null;
+      }
+      lastMode = now.mode;
+      if (deadline !== null && Date.now() >= deadline) {
+        throw new Error('AUTOPLAY_TIMEOUT: transition absente après durée + 1 s');
+      }
+      const bound = deadline ?? openingDeadline;
+      await new Promise(resolve => setTimeout(resolve, Math.min(50, bound - Date.now())));
+    }
+  }, autoWaitMs);
 }
 
 function stateKey(state) {
@@ -166,6 +215,10 @@ export const DEFAULT_SCRIPT = [
  * deviné : `cs.ok` peut être faux tant que `autoplay` fait seul avancer
  * l'Écran, cf. invariant « ok_transition existe seulement si ok || autoplay »)
  * et l'état affiché après.
+ * Dès le pas 1, un son avec avance automatique de durée <= autoWaitMs doit
+ * finir réellement avant le prochain geste, puis sa transition doit être
+ * rendue. Temps restant + 1 s borne
+ * cette attente ; AUTOPLAY_TIMEOUT l'interrompt sans geste de secours.
  *
  * Choix documenté (histoires longues) : une histoire réelle peut durer
  * plusieurs minutes ; ni le banc e2e ni cette trace ne peuvent se permettre
@@ -184,7 +237,8 @@ export async function runTrace(page, script = DEFAULT_SCRIPT, { autoWaitMs = 7_0
   let stuckAt = null;
   for (let i = 0; i < script.length; i += 1) {
     const requested = script[i];
-    const before = await readStageState(page);
+    if (i >= 1) await waitForAutoplay(page, autoWaitMs);
+    const before = await readStageState(page, { settleAudio: i === 0 });
     let executed = requested;
     if (requested === 'ok' && before.okDisabled) {
       // Écran autoplay (ou fin d'Action sans suite) : on attend l'avance
@@ -222,7 +276,8 @@ export async function runTrace(page, script = DEFAULT_SCRIPT, { autoWaitMs = 7_0
   return { steps, stuckAt };
 }
 
-// Compare deux traces étape par étape sur ce qu'un auteur peut constater :
+// Compare l'état initial (index -1), puis les états avant et après chaque geste,
+// sur ce qu'un auteur peut constater :
 // titre, sous-titre, présence d'image, boutons actifs, présence audio. C'est
 // l'oracle principal (l'enchaînement d'écrans et la présence audio/image) :
 // `identical`/`firstDivergence` ne portent que sur ces champs.
@@ -242,12 +297,21 @@ export function compareTraces(traceA, traceB, { durationToleranceSec = 1 } = {})
   const b = traceB.steps;
   const len = Math.max(a.length, b.length);
   const durationGaps = [];
-  for (let i = 0; i < len; i += 1) {
+  for (let i = a.length && b.length ? -1 : 0; i < len; i += 1) {
     if (i >= a.length || i >= b.length) {
       return { identical: false, firstDivergence: { index: i, field: 'longueur', a: a[i]?.after ?? null, b: b[i]?.after ?? null }, durationGaps };
     }
-    const sa = a[i].after;
-    const sb = b[i].after;
+    if (i >= 1) {
+      for (const field of ['title', 'sub', 'hasImage', 'okDisabled', 'homeDisabled', 'playbackVisible']) {
+        if (a[i].before[field] !== b[i].before[field]) {
+          return { identical: false, firstDivergence: {
+            index: i, phase: 'before', field, a: a[i].before[field], b: b[i].before[field],
+          }, durationGaps };
+        }
+      }
+    }
+    const sa = i === -1 ? a[0].before : a[i].after;
+    const sb = i === -1 ? b[0].before : b[i].after;
     const fields = ['title', 'sub', 'hasImage', 'okDisabled', 'homeDisabled', 'playbackVisible'];
     for (const field of fields) {
       if (sa[field] !== sb[field]) {
@@ -276,16 +340,47 @@ function parsePlaybackSeconds(text) {
 // `data-media-tool="simulator"`) — le même bouton dans l'arbre, le diagramme
 // et le canvas graphe. Ouvre l'overflow (« Plus d'actions ») s'il est là.
 export async function launchSimulatorFromToolbar(page, { timeout = 15_000 } = {}) {
-  let btn = page.locator('[data-media-tool="simulator"]').first();
-  if (await btn.count() === 0) {
-    const overflow = page.locator('.structure-actions-overflow-trigger').first();
-    if (await overflow.count()) {
-      await overflow.click();
-      btn = page.locator('[data-media-tool="simulator"]').first();
+  const deadline = Date.now() + timeout;
+  const selector = `[data-media-tool="simulator"]:visible`;
+  while (Date.now() < deadline) {
+    const direct = page.locator(`.structure-actions-bar ${selector}`).first();
+    // eslint-disable-next-line no-await-in-loop
+    if (await direct.count()) {
+      // eslint-disable-next-line no-await-in-loop
+      await direct.click({ timeout: Math.max(1, deadline - Date.now()) });
+      return;
     }
+    const overflow = page.locator('.structure-actions-overflow-trigger:visible').first();
+    // eslint-disable-next-line no-await-in-loop
+    if (await overflow.count()) {
+      // eslint-disable-next-line no-await-in-loop
+      await overflow.click({ timeout: Math.max(1, deadline - Date.now()) });
+      // eslint-disable-next-line no-await-in-loop
+      await page.locator(`.structure-actions-overflow-menu ${selector}`).first().click({ timeout: Math.max(1, deadline - Date.now()) });
+      return;
+    }
+    // eslint-disable-next-line no-await-in-loop
+    await page.waitForTimeout(Math.max(1, Math.min(250, deadline - Date.now())));
   }
-  await btn.waitFor({ timeout });
-  await btn.click();
+  throw new Error(`Outil média simulator introuvable après ${timeout} ms (barre ou débordement visible).`);
+}
+
+// AdvancedJobReport vit maintenant dans la carte de production de la file commune.
+// On vise le dossier de CET export : une ancienne carte ne doit pas fournir la trace B.
+export async function generatedArchiveReviewButton(page, outDir, { timeout = 15_000 } = {}) {
+  const panel = page.locator('.bottom-workspace-panel');
+  if (!await panel.count()) {
+    await page.locator('.rq-bottombar-btn').filter({ hasText: 'File de génération' }).click();
+  }
+  await panel.locator('.bottom-workspace-tab--queue').click();
+  const job = page.locator('.rq-job').filter({
+    has: page.locator(`.rq-job-folder[title=${JSON.stringify(outDir)}]`),
+  });
+  await job.waitFor({ timeout });
+  if (!await job.locator('.rq-job-detail').count()) await job.locator('.rq-job-header').click();
+  const button = job.getByRole('button', { name: 'Simuler le pack généré', exact: true });
+  await button.waitFor({ timeout });
+  return button;
 }
 
 // Le menu contextuel partagé (arbre, diagramme, graphe : `ContextMenu.jsx`,

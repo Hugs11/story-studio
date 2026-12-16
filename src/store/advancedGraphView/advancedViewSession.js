@@ -29,6 +29,13 @@ function cacheAnchor(project) {
   return JSON.stringify([project?.packIdentity ?? null,
     pathKey(project?.savePath) || pathKey(project?.sessionDir)]);
 }
+// Sans chemin de sauvegarde ni dossier de session (graphe neuf, pack importé
+// pas encore enregistré), la vue n'a nulle part où se ranger : ni lecture ni
+// écriture du cache, donc ni avis de lecture ni avis d'écriture. Rust refuserait
+// d'ailleurs ce descripteur.
+function hasCacheAnchor(project) {
+  return Boolean(pathKey(project?.savePath) || pathKey(project?.sessionDir));
+}
 function serializeCacheWrite(key, write) {
   const previous = cacheWrites.get(key) ?? Promise.resolve();
   const pending = previous.catch(() => {}).then(write);
@@ -188,15 +195,18 @@ export function createAdvancedViewSession({
       // lecture et **avant** que le cache soit lu ou écrit, pour que les deux
       // portent la même clé.
       descriptor = anchorDescriptor();
-      writer = bindWriter(descriptor);
+      const anchored = hasCacheAnchor(descriptor);
+      writer = anchored ? bindWriter(descriptor) : null;
       const viewRevision = ticket.viewRevision;
       const current = () => loaded.current() && binding === bindingSequence;
       let cached = null;
-      try {
-        cached = await readViewCache({ project: descriptor, fingerprint });
-      } catch (error) {
-        if (!current()) return { installed: false };
-        notices = [...notices, { kind: 'cache-unreadable', message: error }];
+      if (anchored) {
+        try {
+          cached = await readViewCache({ project: descriptor, fingerprint });
+        } catch (error) {
+          if (!current()) return { installed: false };
+          notices = [...notices, { kind: 'cache-unreadable', message: error }];
+        }
       }
       if (!current()) return { installed: false };
       // Une interaction pendant l'ouverture prime sur le cache relu.
@@ -236,8 +246,8 @@ export function createAdvancedViewSession({
       if (!loaded.installed || !loaded.current()) return { installed: false };
       // Une révision peut avoir périmé l'ouverture avant son premier DTO.
       // Ne pas laisser la session sans écrivain, ni envoyer une empreinte nulle.
-      if (!writer) writer = bindWriter(descriptor);
-      if (pendingRebind) { writer.noteChange(); pendingRebind = false; }
+      if (!writer && hasCacheAnchor(descriptor)) writer = bindWriter(descriptor);
+      if (pendingRebind && writer) { writer.noteChange(); pendingRebind = false; }
       resolveAnchors();
       // La caméra et les ancrages stockés sont ceux du moment de l'installation.
       emit();
@@ -253,8 +263,8 @@ export function createAdvancedViewSession({
       ++bindingSequence;
       boundProject = { ...project };
       descriptor = anchorDescriptor();
-      pendingRebind = true;
-      if (index) {
+      pendingRebind = hasCacheAnchor(descriptor);
+      if (index && pendingRebind) {
         writer = bindWriter(descriptor);
         writer.noteChange();
         pendingRebind = false;

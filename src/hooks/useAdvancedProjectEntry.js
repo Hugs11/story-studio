@@ -65,6 +65,7 @@ export function useAdvancedProjectEntry({
     // Les étiquettes de médias sont hors du projet : `loadProject` ne les
     // touche pas, et celles de l'ancien projet ne concernent pas celui-ci.
     store.setMediaTags({});
+    store.setAudioRecipes({});
     setMediaLibraryPaths([]);
   }
 

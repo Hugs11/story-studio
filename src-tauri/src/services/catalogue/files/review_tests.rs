@@ -119,7 +119,7 @@ fn lunii_not_yet_downloaded_cover_keeps_the_pack_image_unread() {
         "officialPending"
     );
     assert_eq!(
-        f.store.get_thumbnail(None, Some(id), None).unwrap().state,
+        f.store.fiche_thumbnail(id).unwrap().state,
         "officialPending"
     );
 }
@@ -156,7 +156,7 @@ fn lunii_pending_cover_keeps_the_pack_unread_and_the_thumbnail_neutral() {
         .unwrap();
     // Release the worker even when checking the pending state finds a regression.
     let status = f.store.lunii_thumbnail(id).unwrap().map(|t| t.state);
-    let displayed = f.store.get_thumbnail(None, Some(id), None).unwrap().state;
+    let displayed = f.store.fiche_thumbnail(id).unwrap().state;
     release.send(()).unwrap();
     retained
         .recv_timeout(crate::test_support::timeout())

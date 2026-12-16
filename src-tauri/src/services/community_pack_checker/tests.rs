@@ -159,7 +159,9 @@ fn format_only_fix_plan_does_not_rebuild_measured_edges() {
 
 fn test_audio_item(file_path: &str) -> models::AudioValidationItem {
     models::AudioValidationItem {
+        downmix: Default::default(),
         edges_after_gain: None,
+        measured_duration_secs: None,
         file_path: file_path.to_string(),
         label: "Audio".to_string(),
         item_type: "story".to_string(),
@@ -711,6 +713,7 @@ fn metadata_fix_uses_convention_name_for_output_zip() {
             uuid: Some("11111111-2222-4333-8444-555555555555".to_string()),
             naming_mode: Some("convention".to_string()),
             export_name: None,
+            fallback_name: None,
         }),
     )
     .expect("create fixed pack");
@@ -1428,6 +1431,49 @@ fn community_pack_checker_digital_silence_has_no_contradictory_near_mute_issue()
         .iter()
         .any(|issue| issue.code.as_deref() == Some(codes::CHECKER_AUDIO_SILENT)));
     assert!(!issues
+        .iter()
+        .any(|issue| issue.code.as_deref() == Some(codes::CHECKER_AUDIO_NEAR_MUTE)));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+/// Un son de menu de 0,3 s est mesuré sur sa propre durée (−9,03 LUFS pour un
+/// sinus d'amplitude 0,5, calcul à la main) : plus de diagnostic « presque
+/// muet » à −70 LUFS. Un son de 2 s à −80 dBFS garde son diagnostic.
+#[test]
+fn community_pack_checker_short_menu_sound_is_not_near_mute() {
+    let ffmpeg = get_ffmpeg_path().expect("FFmpeg required");
+    let dir = temp_dir("short_sound_level");
+    fs::create_dir_all(&dir).unwrap();
+    let make = |name: &str, graph: &str| {
+        let path = dir.join(name);
+        let mut command = Command::new(&ffmpeg);
+        command
+            .args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i"])
+            .arg(graph)
+            .arg("-y")
+            .arg(&path);
+        apply_no_window(&mut command);
+        assert!(command.status().unwrap().success());
+        path
+    };
+    let short = make(
+        "short.wav",
+        "aevalsrc=0.5*sin(2*PI*997*t):s=44100:d=0.3:c=mono",
+    );
+    let (item, issues) = audio::analyze_audio_file(&ffmpeg, &short, "short.wav", "Menu", "menu");
+    let lufs = item.integrated_lufs.expect("niveau mesuré");
+    assert!((lufs - (-9.03)).abs() <= 0.3, "{lufs}");
+    assert!(!issues
+        .iter()
+        .any(|issue| issue.code.as_deref() == Some(codes::CHECKER_AUDIO_NEAR_MUTE)));
+
+    let floor = make(
+        "floor.wav",
+        "aevalsrc=0.0001*sin(2*PI*997*t):s=44100:d=2:c=mono",
+    );
+    let (item, issues) = audio::analyze_audio_file(&ffmpeg, &floor, "floor.wav", "Menu", "menu");
+    assert_eq!(item.integrated_lufs, Some(-70.0));
+    assert!(issues
         .iter()
         .any(|issue| issue.code.as_deref() == Some(codes::CHECKER_AUDIO_NEAR_MUTE)));
     fs::remove_dir_all(dir).unwrap();

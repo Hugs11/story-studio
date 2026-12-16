@@ -6,7 +6,9 @@ import { luniiActivity } from '../store/luniiCloseGuard.js';
 // The queue and its inventory watcher belong to the API session. Leaving the
 // catalogue must neither lose the runner nor unregister pending work.
 const sessions = new WeakMap();
-export function useLuniiDevices(api = luniiDeviceApi) {
+/** The session store, if a screen already started it (null otherwise: nothing is started here). */
+export function luniiSessionStore(api = luniiDeviceApi) { return sessions.get(api)?.store ?? null; }
+export function useLuniiDevices(api = luniiDeviceApi, { catalogue = true } = {}) {
   const [session] = useState(() => {
     if (!sessions.has(api)) sessions.set(api, { store: createLuniiDevices(api), started: false });
     return sessions.get(api);
@@ -19,5 +21,10 @@ export function useLuniiDevices(api = luniiDeviceApi) {
     store.start();
     luniiActivity.register(store);
   }, [session, store]);
+  useEffect(() => {
+    if (!catalogue) return;
+    store.setCatalogueActive(true);
+    return () => store.setCatalogueActive(false);
+  }, [catalogue, store]);
   return { store, ...state };
 }

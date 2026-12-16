@@ -26,6 +26,7 @@ use rayon::prelude::*;
 
 use crate::native_pack::{pack_identity_from_story, pack_identity_refusal};
 use crate::services::pack_reader;
+use crate::support::audio_norm::analysis::AnalysisContext;
 use crate::support::ffmpeg::{get_ffmpeg_path, now_millis};
 use crate::support::paths::path_for_frontend;
 
@@ -50,10 +51,21 @@ pub fn analyze_pack_with_log(zip_path: &Path, emit: &dyn Fn(&str)) -> ReportMode
     analyze_pack_with_source_log(zip_path, zip_path, emit)
 }
 
+#[cfg(test)]
 pub fn analyze_pack_with_source_log(
     zip_path: &Path,
     source_path: &Path,
     emit: &dyn Fn(&str),
+) -> ReportModel {
+    analyze_pack_with_context(zip_path, source_path, emit, &AnalysisContext::for_tests())
+}
+
+/// `ctx` : le contexte d'analyse de la session (cache, compteur de lancements).
+pub(crate) fn analyze_pack_with_context(
+    zip_path: &Path,
+    source_path: &Path,
+    emit: &dyn Fn(&str),
+    ctx: &AnalysisContext,
 ) -> ReportModel {
     let pack_name = pack_name_from_path(source_path);
     let zip_path_string = path_for_frontend(zip_path);
@@ -106,7 +118,7 @@ pub fn analyze_pack_with_source_log(
         return finalize_report_with_log(report, true, emit);
     }
 
-    let result = analyze_pack_inner(zip_path, source_path, &temp_dir, report, emit);
+    let result = analyze_pack_inner(zip_path, source_path, &temp_dir, report, emit, ctx);
     let _ = fs::remove_dir_all(&temp_dir);
     result
 }
@@ -164,6 +176,8 @@ fn correction_identity<
     )
 }
 
+/// Avec un contexte d'analyse neuf (cache vide : un processus neuf).
+#[cfg(test)]
 pub(crate) fn create_fixed_pack_with_source_log(
     zip_path: &Path,
     source_path: &Path,
@@ -173,8 +187,33 @@ pub(crate) fn create_fixed_pack_with_source_log(
     emit: &dyn Fn(&str),
     catalogue: Option<&crate::services::catalogue::CatalogueState>,
 ) -> Result<FixedPackResultModel, String> {
+    create_fixed_pack_with_context(
+        zip_path,
+        source_path,
+        output_dir,
+        metadata_patch,
+        correction_selection,
+        emit,
+        catalogue,
+        &AnalysisContext::for_tests(),
+    )
+}
+
+/// `ctx` : le contexte d'analyse de la session. La réanalyse du pack et la mesure de gain
+/// de chaque correction en sortent leurs mesures du cache de la session.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn create_fixed_pack_with_context(
+    zip_path: &Path,
+    source_path: &Path,
+    output_dir: Option<&Path>,
+    metadata_patch: Option<PackMetadataPatchModel>,
+    correction_selection: Option<PackCorrectionSelectionModel>,
+    emit: &dyn Fn(&str),
+    catalogue: Option<&crate::services::catalogue::CatalogueState>,
+    ctx: &AnalysisContext,
+) -> Result<FixedPackResultModel, String> {
     emit(codes::CHECKER_SOURCE_ANALYSIS_START_TRANSPORT);
-    let report = analyze_pack_with_source_log(zip_path, source_path, emit);
+    let report = analyze_pack_with_context(zip_path, source_path, emit, ctx);
     let correction_selection = correction_selection.unwrap_or_default();
     let optional_audio_silences_fixed = correction_selection
         .optional_audio_silences
@@ -278,6 +317,7 @@ pub(crate) fn create_fixed_pack_with_source_log(
             &audio_items,
             &image_items,
             ffmpeg.as_deref(),
+            ctx,
             emit,
         )?;
 
@@ -356,6 +396,12 @@ pub(crate) fn create_fixed_pack_with_source_log(
 
     let _ = fs::remove_dir_all(&temp_dir);
     fixed_result
+}
+
+/// Empreinte des octets d'un membre déjà lu : la clé de contenu de l'analyse d'un son.
+fn sha256_of_bytes(bytes: &[u8]) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(bytes).into()
 }
 
 fn unique_pack_workspace(kind: &str) -> PathBuf {
@@ -477,6 +523,7 @@ fn prepare_fixed_assets_parallel(
     audio_items: &[PlannedAudioFix],
     image_items: &[ImageValidationItem],
     ffmpeg: Option<&Path>,
+    ctx: &AnalysisContext,
     emit: &dyn Fn(&str),
 ) -> Result<Vec<PreparedFixedAsset>, String> {
     let audio_workers = audio_items.len();
@@ -507,7 +554,7 @@ fn prepare_fixed_assets_parallel(
             run_in_correction_pool(|| {
                 let audio_results = audio_items.par_iter().enumerate().map(|(index, planned)| {
                     let tx = worker_tx.clone();
-                    prepare_one_fixed_audio(zip_path, temp_dir, ffmpeg, index, planned, &tx)
+                    prepare_one_fixed_audio(zip_path, temp_dir, ffmpeg, ctx, index, planned, &tx)
                 });
                 let image_results = image_items.par_iter().map(|item| {
                     let tx = worker_tx.clone();
@@ -534,6 +581,7 @@ fn prepare_one_fixed_audio(
     zip_path: &Path,
     temp_dir: &Path,
     ffmpeg: Option<&Path>,
+    ctx: &AnalysisContext,
     index: usize,
     planned: &PlannedAudioFix,
     progress_tx: &mpsc::Sender<String>,
@@ -568,14 +616,16 @@ fn prepare_one_fixed_audio(
             .into_transport()
     });
     let bytes = read_zip_entry_bytes(zip_path, &item.file_path)?;
+    // Les octets relus : même empreinte que l'analyse du pack, donc la mesure de gain
+    // sort du cache de la session.
+    let sha = sha256_of_bytes(&bytes);
     let input_path = temp_dir.join(safe_temp_name(
         short_name,
         &format!("input_audio_{}", index),
     ));
-    let output_path = temp_dir.join(safe_temp_name(
-        short_name,
-        &format!("fixed_audio_{}.mp3", index),
-    ));
+    // L'extension finale décide du conteneur choisi par FFmpeg : la sortie doit finir en `.mp3`
+    // (un `safe_temp_name` y collait l'extension du son d'origine).
+    let output_path = temp_dir.join(format!("fixed_audio_{}.mp3", index));
     fs::write(&input_path, &bytes).map_err(|e| {
         let _msg_item_file_path = (item.file_path).to_string();
         let _msg_error = (e).to_string();
@@ -592,13 +642,15 @@ fn prepare_one_fixed_audio(
             ))
             .into_transport()
     })?;
-    audio::fix_audio_file(
+    audio::fix_audio_with(
+        ctx,
         ffmpeg.ok_or_else(|| {
             user_message::UserMessage::new(codes::CHECKER_AUDIO_FFMPEG_REQUIRED)
                 .with_detail("FFmpeg requis pour les corrections audio.".to_string())
                 .into_transport()
         })?,
         &input_path,
+        sha,
         &output_path,
         item,
         planned.plan,
@@ -696,6 +748,7 @@ fn analyze_pack_inner(
     temp_dir: &Path,
     mut report: ReportModel,
     emit: &dyn Fn(&str),
+    ctx: &AnalysisContext,
 ) -> ReportModel {
     emit(codes::CHECKER_ZIP_STORY_READ_START_TRANSPORT);
     let doc = match read_pack_doc(zip_path) {
@@ -760,7 +813,7 @@ fn analyze_pack_inner(
     validate_title(&doc, source_path, &mut report);
     emit(codes::CHECKER_STRUCTURE_CHECK_START_TRANSPORT);
     validate_structure(&doc, zip_path, temp_dir, &mut report);
-    analyze_audio(&doc, zip_path, temp_dir, &mut report, emit);
+    analyze_audio(&doc, zip_path, temp_dir, &mut report, emit, ctx);
     analyze_images(&doc, zip_path, &mut report, emit);
     finalize_report_with_log(report, false, emit)
 }
@@ -1179,7 +1232,6 @@ fn validate_story_studio_editability(zip_path: &Path, _temp_dir: &Path, report: 
             report.structure_summary.story_studio_editable = true;
             report.technical_log.push({
                 let projected_entry_count = (editability.projected_entry_count).to_string();
-                let has_native_graph = (editability.has_native_graph).to_string();
                 user_message::UserMessage::new(
                     codes::CHECKER_AUTHORING_EDITABLE_LOG,
                 )
@@ -1187,13 +1239,8 @@ fn validate_story_studio_editability(zip_path: &Path, _temp_dir: &Path, report: 
                         "projectedEntryCount",
                         user_message::transport_param(projected_entry_count.clone()),
                     )
-                    .param(
-                        "hasNativeGraph",
-                        user_message::transport_param(has_native_graph.clone()),
-                    )
                     .with_detail(format!(
-                        "[OK] Structure éditable dans Story Studio : {projected_entry_count} entrée(s), nativeGraph={has_native_graph}",
-                        has_native_graph = user_message::transport_detail(&has_native_graph),
+                        "[OK] Structure éditable dans Story Studio : {projected_entry_count} entrée(s)",
                         projected_entry_count = user_message::transport_detail(&projected_entry_count),
                     ))
                     .into_transport()
@@ -1212,9 +1259,6 @@ fn validate_story_studio_editability(zip_path: &Path, _temp_dir: &Path, report: 
             report.technical_log.push({
                 let _msg_editability_reason = (editability.reason).to_string();
                 let projected_entry_count = (editability.projected_entry_count).to_string();
-                let _msg_editability_round_trip_faithful = (editability.round_trip_faithful).to_string();
-                let uses_graph_projection = (editability.uses_graph_projection).to_string();
-                let has_native_graph = (editability.has_native_graph).to_string();
                 let fidelity_gap_count = (editability
                     .fidelity
                     .as_ref()
@@ -1227,26 +1271,11 @@ fn validate_story_studio_editability(zip_path: &Path, _temp_dir: &Path, report: 
         "projectedEntryCount",
         user_message::transport_param(projected_entry_count.clone()),
     )
-    .param(
-        "roundTripFaithful",
-        user_message::transport_param(_msg_editability_round_trip_faithful.clone()),
-    )
-    .param(
-        "usesGraphProjection",
-        user_message::transport_param(uses_graph_projection.clone()),
-    )
-    .param(
-        "hasNativeGraph",
-        user_message::transport_param(has_native_graph.clone()),
-    )
     .param("differenceCount", user_message::transport_param(fidelity_gap_count.clone()))
     .with_detail(format!(
-        "[WARN] Édition Story Studio refusée : {_msg_editability_reason} ({projected_entry_count} entrée(s), roundTripFaithful={_msg_editability_round_trip_faithful}, usesGraphProjection={uses_graph_projection}, nativeGraph={has_native_graph}, écarts={fidelity_gap_count})",
-        has_native_graph = user_message::transport_detail(&has_native_graph),
+        "[WARN] Édition Story Studio refusée : {_msg_editability_reason} ({projected_entry_count} entrée(s) ; écarts de fidélité : {fidelity_gap_count})",
         projected_entry_count = user_message::transport_detail(&projected_entry_count),
         _msg_editability_reason = user_message::transport_detail(&_msg_editability_reason),
-        _msg_editability_round_trip_faithful = user_message::transport_detail(&_msg_editability_round_trip_faithful),
-        uses_graph_projection = user_message::transport_detail(&uses_graph_projection),
         fidelity_gap_count = user_message::transport_detail(&fidelity_gap_count),
     ))
     .into_transport()
@@ -1282,6 +1311,7 @@ fn analyze_audio(
     temp_dir: &Path,
     report: &mut ReportModel,
     emit: &dyn Fn(&str),
+    ctx: &AnalysisContext,
 ) {
     let unique_refs = first_refs_by_asset(&doc.audio_refs);
     report.audio_summary.total = unique_refs.len();
@@ -1335,7 +1365,7 @@ fn analyze_audio(
                 .par_iter()
                 .enumerate()
                 .map(|(index, asset_ref)| {
-                    analyze_one_audio(doc, zip_path, temp_dir, ffmpeg_ref, index, asset_ref)
+                    analyze_one_audio(doc, zip_path, temp_dir, ffmpeg_ref, ctx, index, asset_ref)
                 })
                 .collect()
         });
@@ -1379,6 +1409,7 @@ fn analyze_one_audio(
     zip_path: &Path,
     temp_dir: &Path,
     ffmpeg: &Path,
+    ctx: &AnalysisContext,
     index: usize,
     asset_ref: &zip_doc::StageAssetRef,
 ) -> (Option<AudioValidationItem>, Vec<PackValidationIssue>) {
@@ -1392,6 +1423,8 @@ fn analyze_one_audio(
                 &asset_ref.asset_name,
                 &format!("probe{}", index),
             ));
+            // Les octets déjà lus du membre : un instantané immuable, haché sans relecture.
+            let sha = sha256_of_bytes(&bytes);
             if let Err(err) = fs::write(&input_path, bytes) {
                 return (
                     None,
@@ -1414,9 +1447,11 @@ fn analyze_one_audio(
                     )],
                 );
             }
-            let (item, issues) = audio::analyze_audio_file(
+            let (item, issues) = audio::analyze_audio_with(
+                ctx,
                 ffmpeg,
                 &input_path,
+                sha,
                 &asset_ref.asset_name,
                 &asset_ref.stage_name,
                 &asset_ref.item_type,
@@ -2249,6 +2284,7 @@ fn unique_fixed_zip_path(
         .unwrap_or_else(|| source.parent().unwrap_or_else(|| Path::new(".")));
     let stem = metadata_patch
         .and_then(convention_zip_stem)
+        .filter(|stem| !stem.trim_matches(['_', '.', ' ']).is_empty())
         .or_else(|| {
             // Un dossier garde son nom entier : « Histoire v1.2 » n'a pas d'extension.
             (if source.is_dir() {
@@ -2257,10 +2293,16 @@ fn unique_fixed_zip_path(
                 source.file_stem()
             })
             .and_then(|value| value.to_str())
-            .filter(|value| !value.trim().is_empty())
+            .filter(|value| !value.trim_matches(['_', '.', ' ']).is_empty())
             .map(|value| format!("{} - corrigé", value))
         })
-        .unwrap_or_else(|| "pack - corrigé".to_string());
+        .or_else(|| {
+            metadata_patch
+                .and_then(|patch| patch.fallback_name.as_deref())
+                .map(filename_token)
+                .filter(|value| !value.trim_matches(['_', '.', ' ']).is_empty())
+        })
+        .unwrap_or_else(|| "Story_Studio".to_string());
     let first = parent.join(format!("{}.zip", stem));
     if !first.exists() {
         return first;

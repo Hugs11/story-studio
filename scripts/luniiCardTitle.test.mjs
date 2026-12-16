@@ -41,19 +41,25 @@ test('send: the running line, the bilan and every outcome carry the card title, 
   assert.equal(sendReport(refused, null).refused[0].title, 'Le Petit Nuage');
 });
 
-test('stories and orphans linked to a card are named by the card; unlinked, unknown and unmatched ones keep their own name', () => {
-  const stories = [linked('A'), linked('O', { kind: 'official' }), { key: 'B', title: 'Hors catalogue' }, linked('C', { catalogueFicheId: 'inconnue', title: 'Gardé' }), linked('U', { kind: 'unknown', title: null }), linked('N', { catalogueFicheId: 'f3' })];
-  const orphans = [linked('X', { orphan: true, complete: true, kind: 'creation' }), linked('Y', { catalogueFicheId: 'f2' })];
+test('a linked story without a device name is named by the card; unlinked, unknown and unmatched ones keep their own name', () => {
+  const stories = [linked('A', { title: null }), linked('O', { kind: 'official' }), { key: 'B', title: 'Hors catalogue' }, linked('C', { catalogueFicheId: 'inconnue', title: 'Gardé' }), linked('U', { kind: 'unknown', title: null }), linked('N', { catalogueFicheId: 'f3' })];
+  const orphans = [linked('X', { orphan: true, complete: true, kind: 'creation', title: null }), linked('Y', { catalogueFicheId: 'f2', title: null })];
   const [named] = withCardTitles([{ ...base, stories, orphans }], [card, other, untitled]);
   assert.deepEqual(named.stories.map(s => s.title), ['Le Petit Nuage', 'Le Petit Nuage', 'Hors catalogue', 'Gardé', null, FILE_NAME]);
   assert.deepEqual(named.orphans.map(s => s.title), ['Le Petit Nuage', 'Aladin']);
   assert.equal(named.stories[2], stories[2]);
 });
 
+test('the title the device carries is never masked by the local card (another profile renamed it)', () => {
+  const [named] = withCardTitles([{ ...base, stories: [linked('A', { title: 'E' })], orphans: [linked('X', { title: 'D', orphan: true })] }], [card]);
+  assert.equal(named.stories[0].title, 'E');
+  assert.equal(named.orphans[0].title, 'D');
+});
+
 const decorated = (stories, orphans = []) => withCardTitles([{ ...base, stories, orphans }], [card, other])[0];
 
 test('gestures hand the displayed names to the queue: remove, hide, reorder, orphans, repatriate', async () => {
-  const device = decorated([linked('A'), linked('B', { catalogueFicheId: 'f2' }), { key: 'C', title: 'Hors catalogue', kind: 'creation' }], [linked('X', { orphan: true, complete: true, knownUuid: 'u' })]);
+  const device = decorated([linked('A', { title: null }), linked('B', { catalogueFicheId: 'f2', title: null }), { key: 'C', title: 'Hors catalogue', kind: 'creation' }], [linked('X', { title: null, orphan: true, complete: true, knownUuid: 'u' })]);
   const writes = [];
   const gestures = createLuniiGestures({ store: { mutate: async (...args) => { writes.push(args); return {}; } } }, t, async () => true, () => {});
   await gestures.remove(device, [device.stories[0], device.orphans[0]], true);
@@ -81,8 +87,8 @@ async function store(stories, orphans = []) {
 const titlesOf = lunii => lunii.getSnapshot().luniiQueue.d.map(entry => entry.title);
 
 test('the queue entries carry the displayed name through the real gestures, never the file name', async () => {
-  const raw = [linked('A'), linked('B', { catalogueFicheId: 'f2' }), { key: 'C', title: 'Hors catalogue', kind: 'creation' }];
-  const rawOrphans = [linked('X', { complete: true, knownUuid: 'u' })];
+  const raw = [linked('A', { title: null }), linked('B', { catalogueFicheId: 'f2', title: null }), { key: 'C', title: 'Hors catalogue', kind: 'creation' }];
+  const rawOrphans = [linked('X', { title: null, complete: true, knownUuid: 'u' })];
   const lunii = await store(raw, rawOrphans);
   const device = decorated(raw, rawOrphans);
   const gestures = createLuniiGestures({ store: lunii }, t, async () => true, () => {});

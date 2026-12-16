@@ -60,6 +60,21 @@ export function issueDisplaySeverity(issue) {
   return issue?.autoFixAvailable && issue.fixDisposition !== 'optional' ? 'warning' : issue?.severity;
 }
 
+// Une correction que l'application fait seule garde la teinte de l'avertissement
+// mais s'affiche « Correction automatique » : ce n'est pas un défaut à traiter.
+// `translate` est le `t` de l'appelant (écran ou export, langue du moment).
+export function issueSeverityLabel(issue, translate) {
+  if (!isGraphEditorInformation(issue) && issue?.autoFixAvailable && issue.fixDisposition !== 'optional') {
+    return translate('checker:severity.automatic.label');
+  }
+  switch (issueDisplaySeverity(issue)) {
+    case 'error': return translate('checker:severity.error.label');
+    case 'warning': return translate('checker:severity.warning.label');
+    case 'ok': return translate('checker:severity.ok.label');
+    default: return translate('checker:severity.info.label');
+  }
+}
+
 // Un seul calcul pour le bandeau, le verdict et les exports. Le nom du pack
 // demande une saisie : son compte reste distinct des corrections automatiques.
 export function reportPresentationCounts(report) {
@@ -70,7 +85,7 @@ export function reportPresentationCounts(report) {
   return {
     automatic: issues.filter((issue) => issue.category !== 'title' && issue.fixDisposition === 'automatic').length,
     optional: optionalSilenceIssues(report).length,
-    assisted: countFiles((issue) => issue.category === 'title'),
+    assisted: issues.some((issue) => issue.category === 'title') ? 1 : 0,
     listen: countFiles((issue) => issue.category === 'audio' && !issue.autoFixAvailable),
     review: countFiles((issue) => issue.category !== 'audio' && issue.category !== 'title' && !issue.autoFixAvailable),
   };

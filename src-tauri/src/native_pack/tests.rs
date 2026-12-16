@@ -100,6 +100,7 @@ fn report_for(
         notes: Vec::new(),
         warnings: Vec::new(),
         for_simulation: false,
+        executor_outputs: crate::native_pack::ExecutorOutputs::none(),
     }
 }
 
@@ -174,6 +175,7 @@ fn resolve_night_return_stage<'a>(
 mod after_playback_next_story;
 mod aggregated_choices;
 mod aggregated_groups;
+mod aggregated_included_notice;
 mod auto_next_reopen;
 mod combined_story;
 mod compat;

@@ -1,0 +1,45 @@
+{
+    "ipc":  [
+                {
+                    "at":  1796553142183,
+                    "step":  "monter",
+                    "cmd":  "audio_workshop_inspect_source",
+                    "body":  {
+                                 "id":  "source-1",
+                                 "path":  "C:\\Users\\Moi\\AppData\\Local\\Temp\\ss-e2e\\b1\\menus\\workspace\\fichiers-importes\\Histoire d\u0027Émile\\A.wav",
+                                 "stream":  0,
+                                 "requestId":  "767e355b-c54a-4b25-a70b-847afcea9536"
+                             }
+                },
+                {
+                    "at":  1796553142184,
+                    "step":  "monter",
+                    "cmd":  "audio_source_cancel",
+                    "body":  {
+                                 "requestId":  "767e355b-c54a-4b25-a70b-847afcea9536"
+                             }
+                },
+                {
+                    "at":  1796553142186,
+                    "step":  "monter",
+                    "cmd":  "audio_workshop_inspect_source",
+                    "body":  {
+                                 "id":  "source-1",
+                                 "path":  "C:\\Users\\Moi\\AppData\\Local\\Temp\\ss-e2e\\b1\\menus\\workspace\\fichiers-importes\\Histoire d\u0027Émile\\A.wav",
+                                 "stream":  0,
+                                 "requestId":  "fc184b29-dba7-404c-b241-79f79d678907"
+                             }
+                }
+            ],
+    "events":  [
+                   {
+                       "at":  "2026-12-06T10:32:22.203Z",
+                       "step":  "monter",
+                       "kind":  "ipc.error",
+                       "cmd":  "audio_workshop_inspect_source",
+                       "status":  200,
+                       "text":  "{\"code\":\"FILES_TASK_ABANDONED\",\"params\":{}}",
+                       "requestId":  "767e355b-c54a-4b25-a70b-847afcea9536"
+                   }
+               ]
+}

@@ -82,10 +82,11 @@ impl Device {
         if index < 0 {
             return Err(Error::IncompleteStory);
         }
-        let cipher = crate::services::storyteller::cipher::DeviceCipher::for_story(
-            &self.root,
-            &bounded(&story.join("bt"), 32)?,
-        )?;
+        // A Lunii V2 reads with the common key: its bt is never read.
+        let cipher =
+            crate::services::storyteller::cipher::StoryReader::for_story(&self.root, || {
+                bounded(&story.join("bt"), 32)
+            })?;
         let ri = cipher
             .decrypt(&bounded(&story.join("ri"), 12 * 100_000 + 16)?, None)
             .map_err(|_| Error::UnreadableStory)?;
@@ -97,7 +98,7 @@ impl Device {
             return Err(Error::UnreadableStory);
         }
         let name = std::str::from_utf8(&record[4..]).map_err(|_| Error::UnreadableStory)?;
-        if !valid_folder(name) {
+        if !valid_media_name(name) {
             return Err(Error::UnreadableStory);
         }
         safe(&story.join("rf"), true)?;

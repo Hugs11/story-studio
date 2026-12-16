@@ -23,7 +23,7 @@ import {
   keepSessionMediaIfPrompted,
 } from '../lib/c2-helpers.mjs';
 import { ipcErrors, tauriLogErrors } from '../lib/c4-helpers.mjs';
-import { smallestArchive } from '../lib/corpus.mjs';
+import { archivesForRole } from '../lib/corpus.mjs';
 
 const VARIANTS = [
   { id: 'a-media-seul', label: 'dépôt de média seul' },
@@ -50,7 +50,7 @@ async function runAttempt(ctx, variant, attemptNumber) {
     events.setStep(`${variant.id}-${attemptNumber}`);
     let archive = null;
     if (variant.id === 'e-issu-import') {
-      archive = smallestArchive('01 - Editable');
+      archive = archivesForRole('editable')[0];
       await importPack(page, archive, { editor: 'graphe' });
     } else {
       await newProject(page, 'advanced');

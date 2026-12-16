@@ -99,5 +99,8 @@
   "work.request.payload": "Questo progetto non è stato creato nell’editor a grafo: non c’è nulla da esportare.",
   "work.request.folder": "Nessuna cartella di destinazione selezionata.",
   "refusal.verification.title": "Verifica impossibile",
-  "refusal.verification.message": "Non è stato possibile verificare la presenza di alcuni file multimediali. Non è stato generato nulla. Riprova."
+  "refusal.verification.message": "Non è stato possibile verificare la presenza di alcuni file multimediali. Non è stato generato nulla. Riprova.",
+  "save.error.noProject": "Salvataggio rifiutato: nessun progetto valido è aperto. Il file esistente è stato conservato.",
+  "queue.folder.missing": "La cartella non esiste più: {{folder}}",
+  "queue.folder.failed": "Impossibile aprire la cartella: {{folder}}. Riprova o aprila dal gestore dei file."
 }

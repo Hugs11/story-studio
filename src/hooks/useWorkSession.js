@@ -4,6 +4,7 @@ import { useCommonTranslation } from '../i18n/commonPresentation.js';
 import { useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { exists, remove } from '@tauri-apps/plugin-fs';
+import { hasOpaqueAudioRecipes } from '../store/audioRecipes.js';
 import {
   autoSaveEphemeralProject,
   collectLiveSessionDependencies,
@@ -28,6 +29,18 @@ import { logger } from '../utils/logger';
 import { isProjectMediaOutputBusy } from '../store/projectMediaOutput';
 
 const SESSION_RECOVERY_FILE = '.session-recovery.mbah';
+// Un projet enregistré dépend de fichiers que l'inventaire ne sait pas lire :
+// le dossier de session reste, protégé de la purge des 24 h. Le repère est posé
+// côté Rust (la portée fs ne couvre pas les fichiers cachés sous Unix), qui
+// vérifie aussi que le dossier est bien une session.
+async function retainSessionFolder(dir) {
+  if (!dir) return;
+  try {
+    await invoke('retain_session_workspace', { path: dir });
+  } catch (error) {
+    logger.error('session:retain-error', error);
+  }
+}
 
 function joinLocalPath(dir, fileName) {
   if (!dir) return '';
@@ -60,7 +73,9 @@ export function useWorkSession({
   mediaLibraryCountRef,
   mediaLibraryPaths,
   mediaTags,
+  audioRecipes,
   currentWorkSnapshot,
+  saveWriteReporterRef,
   importedPackPendingMetaRef,
 }) {
   const { t } = useCommonTranslation();
@@ -85,6 +100,7 @@ export function useWorkSession({
     project: store.project,
     mediaLibraryPaths,
     mediaTags,
+    audioRecipes,
     savedSnapshot: savedSnapshotRef.current,
     pristine: store.isPristine(),
   });
@@ -97,8 +113,11 @@ export function useWorkSession({
 
   // Toute transition de session passe par ici : le jeton et l'état du filet
   // anti-crash sont périmés ensemble, jamais l'un sans l'autre.
-  function beginSessionTransition(seed = undefined) {
-    void releaseActiveProjectAccess().catch(() => {});
+  // La promotion d'une session après son premier enregistrement garde le bail
+  // que cet enregistrement vient d'installer : c'est le même projet, désormais
+  // sur disque (sans lui, l'éditeur n'en tient plus aucun jusqu'à réouverture).
+  function beginSessionTransition(seed = undefined, { keepProjectAccess = false } = {}) {
+    if (!keepProjectAccess) void releaseActiveProjectAccess().catch(() => {});
     sessionTicketRef.current = {};
     if (seed) resetEphemeralSnapshotSeedState(ephemeralSnapshotSeedStateRef.current, seed);
     else resetEphemeralSnapshotSeedState(ephemeralSnapshotSeedStateRef.current);
@@ -180,6 +199,7 @@ export function useWorkSession({
     const snapshotPath = joinLocalPath(sessionWorkspaceDir, SESSION_RECOVERY_FILE);
     if (!snapshotPath) return;
     const sessionToken = ephemeralSnapshotSeedStateRef.current.sessionToken;
+    const workEpoch = store.workEpochRef.current;
     if (!recoveryNeeded) {
       // Une annulation ou une sauvegarde peut rendre le travail intact après
       // une écriture : supprimer la reprise dans la même file que les snapshots.
@@ -201,16 +221,19 @@ export function useWorkSession({
     }
     // Même critère que saveProject(autosave) : n'écrire que si le projet a un
     // contenu réel (sinon saveProject jette « projet vide »).
-    if (!isProjectWorthAutosaving(store.project, mediaLibraryPaths, mediaLibraryCountRef.current)
+    const capturedRecipes = store.readAudioRecipes();
+    if (!isProjectWorthAutosaving(store.project, mediaLibraryPaths, mediaLibraryCountRef.current, capturedRecipes)
       && Object.keys(mediaTags ?? {}).length === 0) return;
     const capturedProject = store.project;
     const capturedPaths = mediaLibraryPaths;
     const capturedTags = mediaTags;
     enqueueEphemeralSnapshotWrite(ephemeralSnapshotSeedStateRef.current, async () => {
       const state = ephemeralSnapshotSeedStateRef.current;
-      if (state.sessionToken !== sessionToken
-        || sessionModeRef.current !== 'ephemeral'
-        || ephemeralSnapshotPathRef.current !== snapshotPath) return;
+      const stillCurrent = () => state.sessionToken === sessionToken
+        && store.workEpochRef.current === workEpoch
+        && sessionModeRef.current === 'ephemeral'
+        && ephemeralSnapshotPathRef.current === snapshotPath;
+      if (!stillCurrent()) return;
       const write = beginEphemeralSnapshotSeed(state, {
         sessionMode: 'ephemeral',
         path: snapshotPath,
@@ -218,22 +241,26 @@ export function useWorkSession({
       });
       if (!write) return;
       try {
-        await autoSaveEphemeralProject(capturedProject, sessionWorkspaceDir, write.path, {
+        const result = await autoSaveEphemeralProject(capturedProject, sessionWorkspaceDir, write.path, {
           mediaTags: capturedTags,
+          audioRecipes: capturedRecipes,
           mediaLibraryPaths: capturedPaths,
           totalMediaCount: mediaLibraryCountRef.current,
         });
+        if (!result?.path || !stillCurrent()) return;
         acceptEphemeralSnapshotSeed(state, write, {
           sessionMode: sessionModeRef.current,
           path: ephemeralSnapshotPathRef.current,
         });
+        saveWriteReporterRef?.current?.reportSaved(workEpoch, { recovery: true, flash: false });
       } catch (error) {
         logger.error('session:seed-snapshot-error', error);
+        if (stillCurrent()) saveWriteReporterRef?.current?.reportFailure(workEpoch, 'auto', error, write.path, { recovery: true });
       } finally {
         finishEphemeralSnapshotSeed(state, write);
       }
     });
-  }, [currentWorkSnapshot, mediaLibraryPaths, mediaTags, recoveryNeeded, sessionMode, sessionWorkspaceDir, store.project]);
+  }, [currentWorkSnapshot, mediaLibraryPaths, mediaTags, recoveryNeeded, sessionMode, sessionWorkspaceDir, store.project, store.readAudioRecipes, store.workEpochRef, saveWriteReporterRef]);
 
   // Prépare une session de travail (éphémère par défaut, ou workspace réel si
   // l'option correspondante est active), fixe le type de projet et renvoie le dossier cible
@@ -287,6 +314,12 @@ export function useWorkSession({
     await discardProjectAutosave(autoSavePath, openedPath).catch(error => logger.warn('autosave:cleanup-error', error));
     if (autoSavePathRef.current === autoSavePath) autoSavePathRef.current = null;
     if (sessionModeRef.current !== 'ephemeral' || !sessionWorkspaceDirRef.current) return;
+    // Une recette que ce build ne sait pas lire peut dépendre de fichiers de la
+    // session : le dossier est conservé, seul son nettoyage est sauté.
+    if (hasOpaqueAudioRecipes(store.readAudioRecipes())) {
+      await retainSessionFolder(sessionWorkspaceDirRef.current);
+      return;
+    }
     if (isProjectMediaOutputBusy((store.readProject?.() ?? store.project).storage?.workId)) return;
     await invoke('cleanup_session_workspace', { path: sessionWorkspaceDirRef.current }).catch((error) => {
       logger.warn('session:cleanup-error', error);
@@ -349,6 +382,7 @@ export function useWorkSession({
     session = null,
     isPublicationCurrent = null,
     project = null,
+    audioRecipes: savedAudioRecipes = {},
     workspaceDir = null,
     cleanupSession = true,
   } = {}) {
@@ -371,13 +405,14 @@ export function useWorkSession({
       // Une écriture déjà engagée doit finir avant la suppression de son dossier.
       // Une mutation pendant cette attente périme également la promotion.
       await ephemeralSnapshotSeedStateRef.current.writeChain.catch(() => {});
-      const pending = await collectLiveSessionDependencies(project, sessionDir);
-      if (pending.length > 0 || isProjectMediaOutputBusy(project?.storage?.workId) || !canPromote()) {
+      const pending = await collectLiveSessionDependencies(project, sessionDir, savedAudioRecipes);
+      if (hasOpaqueAudioRecipes(savedAudioRecipes) || pending.length > 0 || isProjectMediaOutputBusy(project?.storage?.workId) || !canPromote()) {
         logger.warn(`session:cleanup-skipped dependencies=${pending.length} dir='${sessionDir}'`);
+        if (hasOpaqueAudioRecipes(savedAudioRecipes)) await retainSessionFolder(sessionDir);
         return;
       }
     }
-    beginSessionTransition();
+    beginSessionTransition(undefined, { keepProjectAccess: true });
     // Aucun await entre le dernier contrôle et la bascule : passé cette ligne,
     // les snapshots encore en file sont invalidés par le jeton de transition.
     // Une étape d'historique qui désigne encore un fichier de session (un média
@@ -438,7 +473,9 @@ export function useWorkSession({
       });
       claimed = result.accessToken;
       store.loadProject(result.data);
+      result.activateOpaqueRecipeCache?.();
       store.setMediaTags(result.mediaTags ?? {});
+      store.setAudioRecipes(result.audioRecipes);
       store.setSavePath(null);
       setMediaLibraryPaths(result.mediaLibraryPaths ?? []);
       savedSnapshotRef.current = null;
@@ -458,6 +495,7 @@ export function useWorkSession({
           result.data,
           result.mediaLibraryPaths ?? [],
           result.mediaTags ?? {},
+          result.audioRecipes,
         ),
       });
       sdStore.clearDone();

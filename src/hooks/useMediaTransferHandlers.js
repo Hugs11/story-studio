@@ -4,6 +4,7 @@ import { useCallback } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { ask } from '@tauri-apps/plugin-dialog';
 import {
+  auditTransferLibraryPaths,
   collectTransferableProjectFiles,
   copyMediaToWorkspace,
   getWorkspaceDir,
@@ -11,16 +12,20 @@ import {
   transferProjectFilesToProject,
 } from '../store/projectIO';
 import { clearMediaField, findEntryById } from '../store/projectModel';
-import { pathKey } from '../utils/fileUtils';
+import { audioRecipePaths, audioRecipeProductPaths, recipeProtectedSources } from '../store/audioRecipes.js';
+import { collectSessionOnlyMedia } from '../store/sessionMediaTriage.js';
+import { isPathInside, pathKey } from '../utils/fileUtils';
 import { FICHIERS_IMPORTES } from '../store/workspaceDirs';
 import { keepFolderPackInProject } from '../utils/packFolder';
 import { buildTransferPromptSignature } from '../store/projectHelpers';
 
 import { translateMedia } from '../i18n/mediaPresentation.js';
 import { logger } from '../utils/logger';
+import { HISTORY_TYPE, historyAction } from '../store/historyActions.js';
 
 export function useMediaTransferHandlers({
   store,
+  mediaLibraryPathsRef = null,
   mediaStorageRef = null,
   sessionModeRef = null,
   copyImportedFilesEnabled,
@@ -31,7 +36,8 @@ export function useMediaTransferHandlers({
   savePathRef,
   pathAudit,
   dismissedTransferPromptRef,
-  setSaveToast,
+  onCopyFailed = null,
+  onTransferFailed = null,
   persistProjectSnapshotRef,
   showErrorDialog,
   addPathsToMediaLibrary,
@@ -56,11 +62,11 @@ export function useMediaTransferHandlers({
       );
     } catch (e) {
       logger.error('media-transfer:copy-to-project-error', e);
-      setSaveToast?.('error');
-      setTimeout(() => setSaveToast?.(null), 3000);
+      // Le média reste référencé à son emplacement d'origine : la carte commune le nomme.
+      onCopyFailed?.(filePath, e, captured.projectEpoch);
       return filePath;
     }
-  }, [mediaStorageRef, sessionModeRef, copyImportedFilesEnabled, savePathRef, setSaveToast, setWorkspaceDirState, store, workspaceDir, workspaceDirRef]);
+  }, [mediaStorageRef, sessionModeRef, copyImportedFilesEnabled, savePathRef, onCopyFailed, setWorkspaceDirState, store, workspaceDir, workspaceDirRef]);
 
   const copyGeneratedMediaToProject = useCallback(async (filePath, { mediaStorage = null, mediaOutput = null } = {}) => {
     const captured = mediaStorage ?? { ...(mediaStorageRef?.current ?? {}), root: workspaceDirRef.current, storage: (store.readProject?.() ?? store.project).storage, ephemeral: sessionModeRef?.current === 'ephemeral' };
@@ -72,11 +78,10 @@ export function useMediaTransferHandlers({
       return await copyMediaToWorkspace(filePath, targetWorkspace, FICHIERS_IMPORTES, { ...captured, root: targetWorkspace }, { mediaOutput });
     } catch (e) {
       logger.error('media-transfer:copy-generated-to-project-error', e);
-      setSaveToast?.('error');
-      setTimeout(() => setSaveToast?.(null), 3000);
+      // L'échec remonte au canal de l'appelant (bilan d'import, échec du geste).
       throw e;
     }
-  }, [mediaStorageRef, sessionModeRef, savePathRef, setSaveToast, setWorkspaceDirState, store, workspaceDir, workspaceDirRef]);
+  }, [mediaStorageRef, sessionModeRef, savePathRef, setWorkspaceDirState, store, workspaceDir, workspaceDirRef]);
 
   const keepFolderPack = useCallback(async (folderPath, { destination, isCurrent, apply }) => {
     const epoch = store.workEpochRef.current;
@@ -117,7 +122,7 @@ export function useMediaTransferHandlers({
     else {
       const project = store.readProject?.() ?? store.project;
       const next = clearMediaField(project, source, path);
-      if (next !== project) store.setProject(next);
+      if (next !== project) store.setProject(next, { action: historyAction(HISTORY_TYPE.MEDIA_MOVE) });
     }
   }, [store]);
 
@@ -202,6 +207,9 @@ export function useMediaTransferHandlers({
       targetWorkspaceDir = null,
       sourceSessionDir = null,
       mediaStorage = null,
+      audioRecipes,
+      mediaLibraryPaths = mediaLibraryPathsRef?.current ?? [],
+      copyPortableRecipes = false,
       // Enregistrement automatique : aucune question ne s'ouvre. Un transfert
       // qui aurait été proposé est seulement signalé (`deferred`) — copier
       // sans l'accord de l'auteur n'est pas permis, et l'appelant doit alors
@@ -210,7 +218,24 @@ export function useMediaTransferHandlers({
     } = options;
     if (!copyEnabled || !savePath) return { project, changed: false, copies: [] };
 
-    const candidates = collectTransferableProjectFiles(project, savePath, pathAudit);
+    // Les produits orphelins de la session passent au tri. Un produit qui
+    // sert aussi de source reste une dépendance à transférer.
+    let excludedRecipeKeys;
+    if (copyPortableRecipes) {
+      // Enregistrer sous copie ces fichiers à côté du nouveau projet.
+      excludedRecipeKeys = new Set(audioRecipePaths(audioRecipes).map(pathKey));
+    } else if (sourceSessionDir) {
+      const sources = new Set([...recipeProtectedSources(audioRecipes, audioRecipeProductPaths(audioRecipes))].map(pathKey));
+      const orphans = collectSessionOnlyMedia({ project, audioRecipes, sessionDir: sourceSessionDir });
+      excludedRecipeKeys = new Set(orphans.map(({ path }) => pathKey(path)).filter((key) => !sources.has(key)));
+    }
+    // Les médias seulement en bibliothèque dans la session restent proposés au
+    // tri ; les dépendances de l'arbre et des recettes passent au transfert.
+    const directLibraryPaths = sourceSessionDir
+      ? mediaLibraryPaths.filter(path => !isPathInside(path, sourceSessionDir))
+      : mediaLibraryPaths;
+    const transferAudit = await auditTransferLibraryPaths(directLibraryPaths, savePath, pathAudit);
+    const candidates = collectTransferableProjectFiles(project, savePath, transferAudit, audioRecipes, excludedRecipeKeys, directLibraryPaths);
     if (candidates.length === 0) {
       dismissedTransferPromptRef.current = null;
       return { project, changed: false, copies: [] };
@@ -262,7 +287,10 @@ export function useMediaTransferHandlers({
           { artifactCopies, knownCopies },
         );
       },
-      pathAudit,
+      transferAudit,
+      audioRecipes,
+      excludedRecipeKeys,
+      directLibraryPaths,
     );
 
     dismissedTransferPromptRef.current = null;
@@ -288,6 +316,7 @@ export function useMediaTransferHandlers({
     };
   }, [
     copyImportedFilesEnabled,
+    mediaLibraryPathsRef,
     dismissedTransferPromptRef,
     pathAudit,
     setWorkspaceDirState,
@@ -299,24 +328,26 @@ export function useMediaTransferHandlers({
     setCopyImportedFilesEnabled(enabled);
     if (!enabled || !store.savePath) return;
 
+    const projectEpoch = store.workEpochRef?.current;
     try {
-      const transferResult = await maybeOfferTransferIntoProject(store.project, store.savePath, {
+      const originProject = store.readProject?.() ?? store.project;
+      const transferResult = await maybeOfferTransferIntoProject(originProject, store.savePath, {
         forcePrompt: true,
         copyEnabled: enabled,
+        audioRecipes: store.readAudioRecipes(),
       });
       if (transferResult.changed) {
-        await persistProjectSnapshotRef.current?.(transferResult.project, store.savePath);
+        await persistProjectSnapshotRef.current?.(transferResult.project, store.savePath, transferResult.copies, { project: originProject });
       }
     } catch (e) {
       logger.error('media-transfer:copy-imported-files-error', e);
-      setSaveToast('error');
-      setTimeout(() => setSaveToast(null), 3000);
+      onTransferFailed?.(e, projectEpoch);
     }
   }, [
     maybeOfferTransferIntoProject,
     persistProjectSnapshotRef,
     setCopyImportedFilesEnabled,
-    setSaveToast,
+    onTransferFailed,
     store,
   ]);
 

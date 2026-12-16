@@ -37,19 +37,24 @@ test('catalogue Ctrl+Z preserves text undo and is suspended in menus/dialogues; 
   } finally { ui.unmount(); globalThis.window = previous; globalThis.document = previousDocument; }
 });
 
-test('undo notice lasts ten seconds for a new outcome, not for restored history', () => {
-  const previousTimer = globalThis.setTimeout; const previousClear = globalThis.clearTimeout;
-  let expire; let noticeToken = null; let undone = 0;
-  globalThis.setTimeout = (fn, delay) => { assert.equal(delay, 10000); expire = fn; return 1; };
-  globalThis.clearTimeout = () => {};
-  const ui = runner(() => UndoNotice({ state: { status: 'ready', token: 'latest' }, noticeToken, busy: false, onUndo: () => undone++ }));
+test('only the current undo outcome gets a ten-second success notice', () => {
+  let notice = null; let undone = 0; let busy = false;
+  const ui = runner(() => UndoNotice({ state: { status: 'ready', token: 'latest' }, notice, busy, onUndo: () => undone++, onClose: () => { notice = null; } }));
   try {
     assert.equal(ui.render(), null); ui.flush();
-    noticeToken = 'latest'; ui.render(); ui.flush();
-    const toast = ui.render(); assert.equal(toast.props.role, 'status');
-    toast.props.children[2].props.onClick(); assert.equal(undone, 1);
-    expire(); assert.equal(ui.render(), null);
-  } finally { ui.unmount(); globalThis.setTimeout = previousTimer; globalThis.clearTimeout = previousClear; }
+    notice = { token: 'older', count: 2 }; assert.equal(ui.render(), null);
+    notice = { token: 'latest', count: 3 };
+    const toast = ui.render();
+    assert.equal(toast.props.severity, 'success');
+    assert.equal(toast.props.autoCloseMs, 10000);
+    assert.equal(toast.props.resetKey, 'latest');
+    assert.match(toast.props.title, /3 fiches/);
+    toast.props.onClose(); assert.equal(ui.render(), null); assert.equal(undone, 0);
+    notice = { token: 'latest' };
+    assert.equal(ui.render().props.title, 'Modification multiple appliquée');
+    ui.render().props.onAction(); assert.equal(undone, 1);
+    busy = true; assert.equal(ui.render().props.actionDisabled, true);
+  } finally { ui.unmount(); }
 });
 
 test('rich content dialog opens modally, closes on Escape and restores its trigger', () => {

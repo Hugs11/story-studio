@@ -14,6 +14,7 @@ use super::{
     walk, Result,
 };
 use rusqlite::OptionalExtension;
+#[cfg(test)]
 use serde::Serialize;
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
@@ -77,8 +78,10 @@ pub struct Activity {
     pub related_uuid_queries: AtomicU64,
 }
 
+/// Sonde de test du veilleur actif.
 #[derive(Clone, Copy, Debug, Default, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
+#[cfg(test)]
 pub struct ActivitySnapshot {
     pub analyses: u64,
     pub full_scans: u64,
@@ -91,6 +94,8 @@ pub struct ActivitySnapshot {
 }
 
 impl Activity {
+    /// Sonde de test du veilleur actif.
+    #[cfg(test)]
     pub fn snapshot(&self) -> ActivitySnapshot {
         let get = |counter: &AtomicU64| counter.load(Ordering::Relaxed);
         ActivitySnapshot {

@@ -8,6 +8,8 @@ import { TitleBar } from './layout/TitleBar';
 import { Toolbar } from './layout/Toolbar';
 import { AppModals } from './AppModals';
 import { renderDeferred } from './renderDeferred';
+import { queueBadge } from '../store/production/queueBadge.js';
+import { QueueErrorMark } from './BottomWorkspacePanel/QueueErrorMark.jsx';
 
 const WorkspaceView = lazy(() => import('../workspace/WorkspaceView').then((module) => ({ default: module.WorkspaceView })));
 const BottomWorkspacePanel = lazy(() => import('./BottomWorkspacePanel/BottomWorkspacePanel')
@@ -57,6 +59,9 @@ export function AppShell({
         isDirty={titleBar.isDirty}
         hasSavePath={titleBar.hasSavePath}
         saveState={titleBar.saveState}
+        saveFailure={titleBar.saveFailure}
+        lastSavedAt={titleBar.lastSavedAt}
+        saveShortcut={toolbar.shortcutLabels?.saveProject}
         showProjectMeta={titleBar.showProjectMeta}
         onOpenPackMetadata={titleBar.onOpenPackMetadata}
         onOpenCredits={titleBar.onOpenCredits}
@@ -85,6 +90,9 @@ export function AppShell({
           onToggleNodeList={toolbar.onToggleNodeList}
           onToggleInspector={toolbar.onToggleInspector}
           onGenerate={toolbar.onGenerate}
+          onOpenLuniiCatalogue={workspace.onOpenCatalogue}
+          packMetadata={appModalsProps.packMetadata}
+          project={{ globalOptions: workspace.project?.globalOptions, dirty: titleBar.isDirty, hasSavePath: titleBar.hasSavePath, savePath: titleBar.projectFilePath, lastSavedAt: titleBar.lastSavedAt, pack: titleBar.pack, title: titleBar.projectName }}
           issueKind={toolbar.issueKind}
           validationIssues={toolbar.validationIssues}
           advancedIssues={toolbar.advancedIssues}
@@ -138,6 +146,7 @@ export function AppShell({
               onActiveTabChange={bottomPanel.onActiveTabChange}
               onClose={bottomPanel.onClose}
               project={bottomPanel.project}
+              projectEpoch={workspace.projectEpoch}
               pathAudit={bottomPanel.pathAudit}
               sdJobs={bottomPanel.sdJobs}
               xttsJobs={bottomPanel.xttsJobs}
@@ -159,9 +168,9 @@ export function AppShell({
               onAddMediaTag={bottomPanel.onAddMediaTag}
               onRemoveMediaTag={bottomPanel.onRemoveMediaTag}
               onDeleteMedia={bottomPanel.onDeleteMedia}
+              onRenameMedia={bottomPanel.onRenameMedia}
               onMediaCatalogChanged={bottomPanel.onMediaCatalogChanged}
               workspaceDir={bottomPanel.workspaceDir}
-              savePath={bottomPanel.savePath}
               projectName={bottomPanel.projectName}
               onMediaCreated={bottomPanel.onMediaCreated}
               advancedMediaUsages={bottomPanel.advancedMediaUsages}
@@ -169,7 +178,6 @@ export function AppShell({
               onAcknowledgeMediaToolRequest={bottomPanel.onAcknowledgeMediaToolRequest}
               onInvalidateMediaToolRequest={bottomPanel.onInvalidateMediaToolRequest}
               onValidateMediaToolRequest={bottomPanel.onValidateMediaToolRequest}
-              onApplyMediaToolProjectAction={bottomPanel.onApplyMediaToolProjectAction}
               pendingMediaReveal={bottomPanel.pendingMediaReveal}
               onMediaRevealConsumed={bottomPanel.onMediaRevealConsumed}
             />
@@ -195,7 +203,8 @@ export function AppShell({
             onClick={bottomBar.onOpenRenderQueue}
           >
             {bottomBar.renderQueueActiveCount > 0 && <span className="rq-spinner" />}{t('common:workspace.renderQueue.tab')}{bottomBar.renderQueueActiveCount > 0 && <span className="bottom-status-pill">{bottomBar.renderQueueActiveCount}</span>}
-            {bottomBar.renderQueueActiveCount === 0 && bottomBar.renderQueueHasResults && <span className="bottom-status-pill is-done">✓</span>}
+            {queueBadge({ activeCount: bottomBar.renderQueueActiveCount, hasErrors: bottomBar.renderQueueHasErrors, hasResults: bottomBar.renderQueueHasResults }) === 'error' && <QueueErrorMark />}
+            {queueBadge({ activeCount: bottomBar.renderQueueActiveCount, hasErrors: bottomBar.renderQueueHasErrors, hasResults: bottomBar.renderQueueHasResults }) === 'done' && <span className="bottom-status-pill is-done">✓</span>}
           </button>
         )}
         {bottomBar.projectOpen && !bottomBar.open && (
@@ -204,7 +213,8 @@ export function AppShell({
             onClick={bottomBar.onOpenAiQueue}
           >
             {bottomBar.aiQueueActiveCount > 0 && <span className="rq-spinner" />}{t('common:workspace.aiQueue.tab')}{bottomBar.aiQueueActiveCount > 0 && <span className="bottom-status-pill">{bottomBar.aiQueueActiveCount}</span>}
-            {bottomBar.aiQueueActiveCount === 0 && bottomBar.aiQueueHasResults && <span className="bottom-status-pill is-done">✓</span>}
+            {queueBadge({ activeCount: bottomBar.aiQueueActiveCount, hasErrors: bottomBar.aiQueueHasErrors, hasResults: bottomBar.aiQueueHasResults }) === 'error' && <QueueErrorMark />}
+            {queueBadge({ activeCount: bottomBar.aiQueueActiveCount, hasErrors: bottomBar.aiQueueHasErrors, hasResults: bottomBar.aiQueueHasResults }) === 'done' && <span className="bottom-status-pill is-done">✓</span>}
           </button>
         )}
         {bottomBar.appVersion && <span className="bottombar-version">v{bottomBar.appVersion}</span>}

@@ -28,6 +28,8 @@ export function AdvancedDialog({
   confirmLabel = null,
   cancelLabel = null,
   confirmDisabled = false,
+  // Motif du bouton de confirmation désactivé, lu avec lui (`aria-describedby`).
+  confirmDescribedBy = null,
   confirmKind = 'primary',
   busy = false,
   footer = null,
@@ -92,7 +94,7 @@ export function AdvancedDialog({
           <span className="advanced-dialog__spacer" />
           <Button ref={cancelRef} onClick={onCancel} disabled={busy}>{cancelLabel ?? t("common:dialog.cancel.label")}</Button>
           {onConfirm && (
-            <Button variant={confirmKind} onClick={onConfirm} disabled={confirmDisabled || busy}>
+            <Button variant={confirmKind} onClick={onConfirm} disabled={confirmDisabled || busy} aria-describedby={confirmDescribedBy || undefined}>
               {confirmLabel ?? t("graph:dialog.appliquer.label")}
             </Button>
           )}

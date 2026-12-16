@@ -3,8 +3,7 @@ import { lazy } from 'react';
 import { renderDeferred } from './renderDeferred';
 import { SaveProgressModal } from './common/SaveProgressModal';
 import { GenerateProgressModal } from './GenerateModal/GenerateProgressModal';
-import { NotificationToast } from './common/NotificationToast';
-import { presentStoredError } from '../i18n/userMessage.js';
+import { AppImportNotice } from './common/AppImportNotice.jsx';
 import { CreditsModal } from './common/CreditsModal';
 import { SessionMediaTriageModal } from './SessionMediaTriage/SessionMediaTriageModal';
 import { isAdvancedProject } from '../store/projectModel/envelope';
@@ -231,7 +230,8 @@ export function AppModals({
           fallbackImage={advancedMetadataForm
             ? advancedMetadataForm.fallbackImage
             : (project.rootImage ?? null)}
-          exportFolder={modalExportFolder}
+          // Premier envoi depuis un éditeur : rien n'est exporté, aucun dossier.
+          exportFolder={packMetadata.send ? null : modalExportFolder}
           generateDisabled={graphProject ? false : !canGenerate}
           promptRegenerateUuid={importedPackPendingMetaRef.current}
           onSave={graphProject
@@ -240,7 +240,15 @@ export function AppModals({
           onSaveAndGenerate={graphProject
             ? (draft) => onSaveAdvancedPackMetadata(draft, { generate: true })
             : (draft) => onSavePackMetadata(draft, { generate: true })}
-          onClose={packMetadata.close}
+          // En mode envoi, la fiche s'écrit comme « Appliquer » (une étape annulable), puis l'envoi reprend ;
+          // la fermer sans l'appliquer annule l'envoi.
+          {...(packMetadata.send ? {
+            sendTitle: packMetadata.send.title,
+            onSaveAndSend: (draft) => packMetadata.completeSend(draft, graphProject
+              ? onSaveAdvancedPackMetadata
+              : (sheet) => onSavePackMetadata(sheet, { generate: false })),
+          } : {})}
+          onClose={packMetadata.send ? packMetadata.cancelSend : packMetadata.close}
         />,
       )}
 
@@ -287,8 +295,7 @@ export function AppModals({
         </GenerateProgressModal>
       )}
 
-      <NotificationToast visible={Boolean(importNotice)} longDetail title={t('common:appModals.importNotice.title')}
-        detail={importNotice ? presentStoredError(importNotice) : null} onClose={() => setImportNotice(null)} />
+      <AppImportNotice notice={importNotice} onClose={() => setImportNotice(null)} />
 
       {/* Credits modal */}
       {modals.isOpen('credits') && (

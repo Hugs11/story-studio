@@ -70,7 +70,12 @@ function warningMessage(warning) {
 }
 
 function warningDetails(warning) {
-  if (warning?.code === 'AUDIO_SILENT_KEPT') return '';
+  if (
+    ['AUDIO_MONO_FOLDED', 'AUDIO_MONO_VANISHES', 'AUDIO_MONO_DROPOUTS', 'AUDIO_MONO_CANCELLATION'].includes(warning?.code)
+    || warning?.code === 'AUDIO_SILENT_KEPT'
+    || warning?.code === 'AUDIO_LEVEL_UNMEASURED_KEPT'
+    || warning?.code === 'AUDIO_INCLUDED_PACK_CONVERTED'
+  ) return '';
   const measurements = [
     Number.isFinite(warning?.initialIntegratedLufs)
       ? translateProduction('production:report.measurement.initial', { value: warning.initialIntegratedLufs.toFixed(1) })
@@ -96,7 +101,7 @@ function ProductionWarnings({ warnings }) {
       <p className="production-report__warnings-title">
         {t('production:report.warnings.count', { count: warnings.length })}
       </p>
-      {warnings.map((warning, index) => (
+      {[...warnings].sort((a, b) => Number(b?.code?.startsWith('AUDIO_MONO_')) - Number(a?.code?.startsWith('AUDIO_MONO_'))).map((warning, index) => (
         <p className="production-report__warning" key={`${warning?.code ?? 'warning'}-${warning?.role ?? index}`}>
           <span>{warningMessage(warning)}</span>
           {warningDetails(warning) ? <small>{warningDetails(warning)}</small> : null}

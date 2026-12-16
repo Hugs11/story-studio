@@ -19,15 +19,84 @@ struct Access {
     expires: u64,
     modified: bool,
 }
+/// A saved project an editor designated for a Lunii send: the file and the
+/// content token of the save it was designated at. Never shown to the interface.
+#[derive(Clone)]
+struct SendChoice {
+    path: PathBuf,
+    token: String,
+    created: u64,
+}
 /// Live project leases belong to their catalogue instance.
 /// Keeping them process-global makes unrelated catalogues serialize their IO
 /// and retains leases after the owning catalogue has closed.
+/// The second map holds the « projet ouvert » send selections delivered by a
+/// lease: they outlive the lease (an editor may close while the send waits).
 #[derive(Default)]
-pub(crate) struct ProjectAccesses(Mutex<HashMap<String, Access>>);
+pub(crate) struct ProjectAccesses(
+    Mutex<HashMap<String, Access>>,
+    Mutex<HashMap<String, SendChoice>>,
+);
 fn stamp() -> u64 {
     super::plan::stamp()
 }
+/// A selection never used within a day is dropped (its send was never queued).
+const SEND_CHOICE_LIFETIME_SECONDS: u64 = 24 * 60 * 60;
 impl Store {
+    /// Validate the live editor designation while reading only the saved project.
+    /// The caller must do media IO after this callback has released the mutex.
+    pub(crate) fn with_editor_project<T>(
+        &self,
+        token: &str,
+        editor_path: &str,
+        read: impl FnOnce(&Path) -> Result<T>,
+    ) -> Result<T> {
+        let access = self.accesses().lock().map_err(error)?;
+        let a = access
+            .get(token)
+            .filter(|a| a.expires > stamp())
+            .ok_or_else(|| fail(codes::STORYTELLER_PROJECT_SAVE_REQUIRED))?;
+        if a.modified
+            || writes::comparison_key(Path::new(editor_path)) != writes::comparison_key(&a.path)
+        {
+            return Err(fail(codes::STORYTELLER_PROJECT_SAVE_REQUIRED));
+        }
+        self.require_no_recovery(&a.path)?;
+        read(&a.path)
+    }
+    /// Delivers an opaque send selection for the saved project of a live,
+    /// unmodified editor lease, bound to the path and the content token of
+    /// that save. The send revalidates both under the lease before any work.
+    fn send_selection(&self, token: Option<&str>, editor_path: Option<&str>) -> Result<Value> {
+        let path =
+            self.with_editor_project(token.unwrap_or(""), editor_path.unwrap_or(""), |path| {
+                Ok(path.to_owned())
+            })?;
+        let token = crate::services::catalogue::open::target::current_token(
+            &path,
+            std::time::Duration::from_secs(5),
+        )
+        .ok_or_else(|| fail(codes::STORYTELLER_PROJECT_SAVE_REQUIRED))?;
+        let id = uuid::Uuid::new_v4().to_string();
+        let mut choices = self.project_accesses.1.lock().map_err(error)?;
+        let now = stamp();
+        choices.retain(|_, c| now.saturating_sub(c.created) < SEND_CHOICE_LIFETIME_SECONDS);
+        choices.insert(
+            id.clone(),
+            SendChoice {
+                path,
+                token,
+                created: now,
+            },
+        );
+        Ok(json!({ "selection": id }))
+    }
+    /// The project file and save token designated by a send selection, which is
+    /// consumed: one selection serves one send.
+    pub(crate) fn take_send_selection(&self, id: &str) -> Result<Option<(PathBuf, String)>> {
+        let mut choices = self.project_accesses.1.lock().map_err(error)?;
+        Ok(choices.remove(id).map(|c| (c.path, c.token)))
+    }
     /// Serialize send preparation with editor admission and normal saves.
     pub(crate) fn with_project_send<T>(
         &self,
@@ -95,6 +164,9 @@ impl Store {
         if action == "status" {
             let path = path.ok_or_else(|| fail(codes::CATALOG_MUTATION_INVALID))?;
             return Ok(json!({"inUse": self.project_in_use(Path::new(&path))?}));
+        }
+        if action == "sendSelection" {
+            return self.send_selection(token.as_deref(), path.as_deref());
         }
         // Durable guards must be checked before reading a project or waiting
         // for a recovery which may itself be blocked in native filesystem IO.

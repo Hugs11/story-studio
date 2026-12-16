@@ -20,13 +20,15 @@ import { join } from 'node:path';
 import { launchApp } from '../lib/launch.mjs';
 import { createRun } from '../lib/run-context.mjs';
 import {
-  newProject, importPack, projectMenuButton, generatePack, MODALS, clickButton,
+  newProject, importPack, projectMenuButton, generatePack, MODALS, clickButton, openPackMetadata,
 } from '../lib/actions.mjs';
 import { answerNext } from '../lib/dialogs.mjs';
 import { synthTone } from '../lib/fixtures.mjs';
 import { openProjectDialog, setPackTitle } from '../lib/c2-helpers.mjs';
 import { readbackPack } from '../lib/oracles.mjs';
-import { smallestArchive } from '../lib/corpus.mjs';
+import { archivesForRole } from '../lib/corpus.mjs';
+import { exportWindowEvidence } from '../lib/c4-export-window.mjs';
+import { waitGraphImportSettled } from '../lib/graph-import.mjs';
 import {
   readGraphView, sameDocument, viewSummary, diffViewSummaries,
   selectGraphNode, selectGraphNodeByPath, createGraphStage, createGraphAction, repairGraphEndings,
@@ -133,17 +135,21 @@ async function runSuite(ctx, variantId, opener, { archiveName = null } = {}) {
   try {
     events.setStep(`${variantId}-ouverture`);
     await opener(page);
+    if (variantId === 'pack-importe') await waitGraphImportSettled(page, events);
     await ctx.shot(page, `${variantId}-a-ouvert`);
 
     // Enregistrement initial explicite (Ctrl+Maj+S), pour porter un savePath
     // stable avant toute édition — indépendant de ce que c4-isoler-c204 trouve
     // sur le 1er Ctrl+S après [média + bascule de préférence], puisqu'aucun des
     // deux n'est fait ici avant ce premier enregistrement.
+    const initialSaveStart = events.all().length;
     await answerNext(page, 'save', projectPath);
     await page.keyboard.press('Control+Shift+s');
     await page.waitForTimeout(2500);
     check('enregistrement initial (Ctrl+Maj+S) écrit le .mbah', existsSync(projectPath));
     if (!existsSync(projectPath)) throw new Error('Enregistrement initial impossible : suite abandonnée pour cette variante.');
+    const unpublished = events.all().slice(initialSaveStart).filter(event => event.text?.includes('save-as:not-published'));
+    check('enregistrement initial publié', unpublished.length === 0, { unpublished });
 
     const v0 = await snapshot(ctx, page, projectPath, 'V0 initial');
     check('V0 : lecture IPC du document initial réussie (documentFingerprint présent)', !!v0.view?.documentFingerprint, { error: v0.view?.error });
@@ -301,8 +307,8 @@ async function runSuite(ctx, variantId, opener, { archiveName = null } = {}) {
     // abandonner le brouillon ; Appliquer enregistre la nouvelle valeur.
     const beforeToggleProject = (await readGraphView(page, projectPath)).project;
     const beforeHarmonize = beforeToggleProject?.globalOptions?.harmonizeLoudness !== false;
-    await page.locator('.chrome-titlebar-pack-recap').click();
-    const metadataVisible = await page.locator('.pack-meta-modal').first().isVisible().catch(() => false);
+    const metadata = await openPackMetadata(page);
+    const metadataVisible = await metadata.isVisible();
     const toggleBtn = page.locator('.pack-meta-audio').getByRole('button', {
       name: 'Harmoniser le volume des audios vers -14 LUFS à la génération.',
     });
@@ -310,7 +316,8 @@ async function runSuite(ctx, variantId, opener, { archiveName = null } = {}) {
     if (audioVisible) {
       await toggleBtn.click();
       await page.getByRole('button', { name: 'Annuler', exact: true }).click();
-      await page.locator('.chrome-titlebar-pack-recap').click();
+      await metadata.waitFor({ state: 'hidden' });
+      await openPackMetadata(page);
       const canceledState = await page.locator('.pack-meta-audio').getByRole('button', {
         name: 'Harmoniser le volume des audios vers -14 LUFS à la génération.',
       }).getAttribute('aria-pressed');
@@ -319,7 +326,10 @@ async function runSuite(ctx, variantId, opener, { archiveName = null } = {}) {
       });
       await toggleBtn.click();
       await page.getByRole('button', { name: 'Appliquer', exact: true }).click();
+    } else {
+      await page.getByRole('button', { name: 'Annuler', exact: true }).click();
     }
+    await metadata.waitFor({ state: 'hidden' });
     await page.waitForTimeout(300);
     await page.keyboard.press('Control+s');
     await page.waitForTimeout(1200);
@@ -362,16 +372,29 @@ async function runSuite(ctx, variantId, opener, { archiveName = null } = {}) {
       events.setStep(`${variantId}-edition-pendant-export`);
       const outDir2 = ctx.dir(variantId, 'sortie-2');
       const before2 = new Set(existsSync(outDir2) ? (await import('node:fs')).readdirSync(outDir2) : []);
+      const ipcOffset = events.ipc().length;
       await answerNext(page, 'open', outDir2);
       await page.keyboard.press('Control+g');
       await clickButton(page, /Appliquer\s*&\s*générer/, { timeout: 15_000 });
       const revision = page.locator(MODALS).filter({ hasText: 'Nouvelle révision' });
-      await revision.waitFor({ timeout: 5_000 }).catch(() => {});
-      if (await revision.count()) await clickButton(revision, /Garder l.UUID d.origine/);
-      // Pendant que l’export tourne (quelques secondes sur un pack réel),
-      // tenter un geste d’écriture : ne doit rien changer et ne pas planter.
-      await page.waitForTimeout(300);
+      const exportDeadline = Date.now() + 15_000;
+      // Course entre l'IPC de départ et le dialogue facultatif : aucune
+      // attente du dialogue une fois l'export parti (il peut durer 0,6 s).
+      while (!events.ipc().slice(ipcOffset).some(entry => entry.cmd === 'export_advanced_pack')) {
+        if (Date.now() >= exportDeadline) throw new Error('Départ IPC de l’export non observé');
+        // eslint-disable-next-line no-await-in-loop
+        if (await revision.isVisible()) {
+          // eslint-disable-next-line no-await-in-loop
+          await clickButton(revision, /Garder l.UUID d.origine/);
+        }
+        // eslint-disable-next-line no-await-in-loop
+        await page.waitForTimeout(10);
+      }
+      const keyStartedAt = Date.now();
       await page.keyboard.press('e'); // graphCreateStage
+      const markerOffset = events.ipc().length;
+      await readGraphView(page, projectPath); // borne IPC après E, sans modifier le document
+      const markerIndex = events.ipc().slice(markerOffset).findIndex(entry => entry.cmd === 'read_advanced_graph_view');
       await page.waitForTimeout(400);
       const navigable = await page.locator('.advanced-panel--graph').first().isVisible().catch(() => false);
       check('pendant l’export : la vue reste navigable (panneau Graphe visible)', navigable);
@@ -390,7 +413,11 @@ async function runSuite(ctx, variantId, opener, { archiveName = null } = {}) {
       await page.waitForTimeout(2000);
       const vAfterExport = await snapshot(ctx, page, projectPath, 'après tentative d’édition pendant export');
       const rejectedCleanly = sameDocument(v1.view, vAfterExport.view);
-      check('pendant l’export : le geste d’écriture (E) est refusé proprement (document inchangé)', rejectedCleanly, {
+      const timing = exportWindowEvidence(events.ipc().slice(ipcOffset), {
+        keyStartedAt, markerIndex: markerIndex < 0 ? -1 : markerOffset + markerIndex - ipcOffset,
+      });
+      check('pendant l’export : le geste d’écriture (E) est refusé proprement (document inchangé)', timing.observed ? rejectedCleanly : null, {
+        timing,
         fingerprintBefore: v1.view?.documentFingerprint, fingerprintAfter: vAfterExport.view?.documentFingerprint,
       });
     }
@@ -444,7 +471,7 @@ export async function run() {
     await newProject(page, 'advanced');
   });
 
-  const archive = smallestArchive('01 - Editable');
+  const archive = archivesForRole('editable')[0];
   await runSuite(ctx, 'pack-importe', async (page) => {
     await importPack(page, archive, { editor: 'graphe' });
   }, { archiveName: archive.split(/[\\/]/).pop() });

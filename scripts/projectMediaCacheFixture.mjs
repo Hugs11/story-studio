@@ -99,9 +99,10 @@ export async function createCacheFixture(root, kind) {
       disk.injectFailure({ cmd: 'copy_project_media', message: 'ENOSPC: disque plein' });
       const result = await imports.handleImportMediaEpisodes(
         [{ id: 'one', title: 'Episode', audioUrl: 'https://fixture.invalid/episode.mp3' }],
-        {}, { source: 'podcast', suppressDialog: true });
+        {}, { source: 'podcast' });
       assert.equal(result.imported, 0, 'la copie refusée ne compte pas comme un import réussi');
-      assert.equal(result.failures, 1);
+      assert.equal(result.failed, 1);
+      assert.equal(result.notAttempted, 0);
       assert.match(String(result.firstError), /ENOSPC/);
       app.render();
       assert.equal(store.project.rootEntries.length, 1, 'aucune histoire ajoutée après la copie refusée');

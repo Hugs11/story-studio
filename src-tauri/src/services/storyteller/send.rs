@@ -14,12 +14,72 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use tauri::Manager;
+#[cfg(test)]
+mod open_project_tests;
 mod project;
+#[cfg(test)]
+mod trust_fixtures;
+#[cfg(test)]
+mod trust_tests;
+pub(crate) mod version;
 #[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Selection {
     pub exemplar_id: String,
     pub expected_revision: i64,
+    pub replace: Option<Replacement>,
+}
+/// « Projet ouvert » : the saved project an editor designated, by the opaque id
+/// its lease delivered (`project_access` "sendSelection"). Never a path.
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct OpenProject {
+    pub open_project: String,
+    pub replace: Option<Replacement>,
+}
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct Replacement {
+    /// Lightweight index/length signature returned by the mirror, not its full
+    /// payload digest. It is rechecked under the device's mutation lock.
+    pub expected_payload: String,
+}
+/// One element of a send: a catalogue exemplar, or a project opened in an
+/// editor. Both follow the same `run`, queue, receipt and bilan.
+#[derive(Clone, Deserialize)]
+#[serde(untagged)]
+pub(crate) enum Chosen {
+    Exemplar(Selection),
+    OpenProject(OpenProject),
+}
+/// The identifier of an element in the progress, the bilan and the log.
+pub(crate) trait Keyed {
+    fn key(&self) -> &str;
+    fn replacement(&self) -> Option<&Replacement> {
+        None
+    }
+}
+impl Keyed for Selection {
+    fn replacement(&self) -> Option<&Replacement> {
+        self.replace.as_ref()
+    }
+    fn key(&self) -> &str {
+        &self.exemplar_id
+    }
+}
+impl Keyed for Chosen {
+    fn replacement(&self) -> Option<&Replacement> {
+        match self {
+            Self::Exemplar(s) => s.replace.as_ref(),
+            Self::OpenProject(p) => p.replace.as_ref(),
+        }
+    }
+    fn key(&self) -> &str {
+        match self {
+            Chosen::Exemplar(selection) => selection.key(),
+            Chosen::OpenProject(project) => &project.open_project,
+        }
+    }
 }
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -29,6 +89,7 @@ struct Item {
     progress: u8,
     device_fault: bool,
     reason: Option<UserMessage>,
+    notices: Vec<UserMessage>,
     /// Real step at the failure, as logged; never sent to the interface.
     #[serde(skip)]
     failed_at: Option<String>,
@@ -39,11 +100,21 @@ fn publish(op: &Operation, sink: &Sink, items: &[Item], terminal: bool) {
         p.candidates.processed = items
             .iter()
             .filter(|i| {
-                ["done", "refused", "failed", "interrupted", "notStarted"]
-                    .contains(&i.step.as_str())
+                [
+                    "done",
+                    "updated",
+                    "refused",
+                    "failed",
+                    "interrupted",
+                    "notStarted",
+                ]
+                .contains(&i.step.as_str())
             })
             .count() as u64;
-        p.outcomes.updated = items.iter().filter(|i| i.step == "done").count() as u64;
+        p.outcomes.updated = items
+            .iter()
+            .filter(|i| matches!(i.step.as_str(), "done" | "updated"))
+            .count() as u64;
         p.outcomes.refused = items.iter().filter(|i| i.step == "refused").count() as u64;
         p.outcomes.error = items
             .iter()
@@ -303,7 +374,7 @@ pub(crate) fn run(
     app: tauri::AppHandle,
     store: Arc<Store>,
     device: Device,
-    selection: Vec<Selection>,
+    selection: Vec<Chosen>,
     mut position: Option<usize>,
     audio_edge_silence: AudioEdgeSilenceDefaults,
     op: Arc<Operation>,
@@ -311,19 +382,29 @@ pub(crate) fn run(
 ) {
     // Capture every target before copying any story. Unrelated catalogue changes
     // during the batch must not invalidate the user's initial selection.
-    let targets = resolve_selection(&store, &selection);
+    let targets = resolve_chosen(&store, &selection);
     let _access = device::platform::access_guard();
     let _operation = device.backup_scope();
     let mut targets = targets.into_iter();
-    let items = run_batch_tracked(
+    let mut notices_by_item = std::collections::HashMap::new();
+    let mut items = run_batch_tracked(
         &selection,
         &op.cancel,
         |items| publish(&op, &sink, items, false),
         |selected, stage, enter| {
             let target = targets.next().unwrap();
+            let open_project = matches!(selected, Chosen::OpenProject(_));
             let result = (|| {
                 let mut target = target?;
-                require_selected_target(&store, selected, &target)?;
+                match selected {
+                    Chosen::Exemplar(selection) => {
+                        require_selected_target(&store, selection, &target)?
+                    }
+                    // The save designated in the editor must still be the file's content.
+                    Chosen::OpenProject(_) => {
+                        target.require_unchanged(std::time::Duration::from_secs(5))?;
+                    }
+                }
                 let uuid = target
                     .observation
                     .as_ref()
@@ -337,9 +418,17 @@ pub(crate) fn run(
                 }
                 let estimated_bytes = estimate_target(&target)?;
                 enter("device");
-                device
-                    .preflight(uuid, estimated_bytes, &NativeVolumes)
-                    .map_err(UserMessage::from)?;
+                if let Some(replace) = selected.replacement() {
+                    device.preflight_replace(
+                        uuid,
+                        &replace.expected_payload,
+                        estimated_bytes,
+                        &NativeVolumes,
+                    )
+                } else {
+                    device.preflight(uuid, estimated_bytes, &NativeVolumes)
+                }
+                .map_err(UserMessage::from)?;
                 enter("preparing");
                 let cache = crate::support::temp::app_cache_subdir(&app, "lunii-send")
                     .map_err(UserMessage::from)?;
@@ -357,27 +446,16 @@ pub(crate) fn run(
                 let base: u8 = if is_project { 20 } else { 5 };
                 let plain = if is_project {
                     stage("generating", 20);
-                    let zip = generate_project(
+                    project_plain_story(
                         &app,
                         &store,
                         &mut target,
                         &scratch.0,
-                        &op.cancel,
-                        audio_edge_silence,
-                    )?;
-                    // The archive exists: what follows reads it back like any pack.
-                    stage("preparing", 20);
-                    // Feed the generated archive through the same pack chain and D26.
-                    let authorized =
-                        output_identity::authorize_storyteller_path(&zip, Some(&*store))?;
-                    let bindings = extract_bindings(&zip, &authorized, &scratch.0, &op.cancel)?;
-                    write_plain_story_observed(
-                        &authorized,
-                        &bindings,
                         &plain_dir,
                         &cache,
                         &op.cancel,
-                        &mut |step| stage(prep_stage(step), base),
+                        audio_edge_silence,
+                        &mut |step| stage(step, base),
                     )?
                 } else {
                     write_catalogue_pack(
@@ -391,7 +469,7 @@ pub(crate) fn run(
                 };
                 target.require_unchanged(std::time::Duration::from_secs(5))?;
                 enter("device");
-                let cipher = cipher::DeviceCipher::from_metadata(&device.root)?;
+                let cipher = cipher::DeviceCipher::for_writing(&device.root)?;
                 // Shown only when encryption outlasts the delay: a fast one
                 // keeps the previous label instead of flashing a new one.
                 // The failure log names the real step, shown or not.
@@ -403,48 +481,108 @@ pub(crate) fn run(
                 )?;
                 stage("copying", 70);
                 let id = encrypted.uuid;
+                let installed_version = Arc::clone(&encrypted.installed_version);
                 let finalizing = Arc::new(std::sync::atomic::AtomicBool::new(false));
-                let applied = device.apply_with_catalogue(
+                let replacement_card = if selected.replacement().is_some() {
+                    store
+                        .card(id)
+                        .map_err(UserMessage::from)?
+                        .map(|c| device.replacement_catalogue_card(id, c))
+                        .or(if open_project {
+                            project_card(&store, &target)?
+                        } else {
+                            None
+                        })
+                } else {
+                    None
+                };
+                let progress = Some(copy_progress(
+                    Arc::clone(&op),
+                    Arc::clone(&sink),
+                    selected.key().to_owned(),
+                    Arc::clone(&finalizing),
+                ));
+                let action = if let Some(replace) = selected.replacement() {
+                    Action::Replace {
+                        story: encrypted,
+                        expected_payload: replace.expected_payload.clone(),
+                        card: replacement_card,
+                        cancel: Arc::clone(&op.cancel),
+                        progress,
+                    }
+                } else {
                     Action::Install {
                         story: encrypted,
                         position,
                         cancel: Arc::clone(&op.cancel),
-                        progress: Some(copy_progress(
-                            Arc::clone(&op),
-                            Arc::clone(&sink),
-                            selected.exemplar_id.clone(),
-                            Arc::clone(&finalizing),
-                        )),
-                    },
-                    &NativeVolumes,
-                    Some(&*store),
-                );
+                        progress,
+                    }
+                };
+                let applied = device.apply_with_catalogue(action, &NativeVolumes, Some(&*store));
                 if finalizing.load(Ordering::SeqCst) {
                     enter("finalizing");
                 }
-                let outcome =
-                    applied.map_err(|error| device::classify_device_error(error, "finalizing"))?;
+                let outcome = applied.map_err(|error| {
+                    if selected.replacement().is_some()
+                        && matches!(
+                            error,
+                            device::Error::InvalidCard | device::Error::FutureCard
+                        )
+                    {
+                        UserMessage::new(codes::STORYTELLER_REPLACEMENT_CARD_REFUSED)
+                    } else {
+                        device::classify_device_error(error, "finalizing")
+                    }
+                })?;
                 // Payload is committed: a sidecar error must not invite a duplicate retry.
                 let card_result = (|| -> device::Result<()> {
+                    if selected.replacement().is_some() {
+                        return Ok(());
+                    }
                     if let Some(card) = store.card(id)? {
                         device.write_card(id, Some(&*store), card.card)?;
+                    } else if let Some(card) = if open_project {
+                        project_card(&store, &target).map_err(|_| device::Error::InvalidCard)?
+                    } else {
+                        None
+                    } {
+                        // No catalogue card: the project's own title, description, age and cover.
+                        device.write_card(id, Some(&*store), card)?;
                     }
-                    device.mark_sent(id)
+                    let version = installed_version
+                        .lock()
+                        .map_err(|_| device::Error::Io)?
+                        .take();
+                    device.mark_sent_version(id, version)
                 })();
-                if let Some(p) = &mut position {
+                if let Some(p) = position
+                    .as_mut()
+                    .filter(|_| selected.replacement().is_none())
+                {
                     *p += 1;
                 }
+                notices_by_item.insert(
+                    selected.key().to_owned(),
+                    plain.notices.into_iter().map(safe_reason).collect(),
+                );
                 Ok(completion_warning(outcome, card_result))
             })();
             result.map_err(|e| {
                 if !device.root.join(".md").is_file() {
                     device::Error::Disconnected.into()
                 } else {
-                    safe_reason(e)
+                    selected_project_error(e, open_project)
                 }
             })
         },
     );
+    for item in &mut items {
+        if matches!(item.step.as_str(), "done" | "updated") {
+            item.notices = notices_by_item
+                .remove(&item.exemplar_id)
+                .unwrap_or_default();
+        }
+    }
     publish(&op, &sink, &items, true);
 }
 
@@ -453,6 +591,112 @@ pub(crate) fn resolve_selection(store: &Store, selection: &[Selection]) -> Vec<R
         .iter()
         .map(|selected| store.resolve_target(&selected.exemplar_id, selected.expected_revision))
         .collect()
+}
+
+/// Catalogue exemplars as `resolve_selection`; an open project from its lease
+/// selection, observed like a catalogue project (same analysis).
+pub(crate) fn resolve_chosen(store: &Store, selection: &[Chosen]) -> Vec<Result<Target>> {
+    selection
+        .iter()
+        .map(|chosen| match chosen {
+            Chosen::Exemplar(selected) => {
+                store.resolve_target(&selected.exemplar_id, selected.expected_revision)
+            }
+            Chosen::OpenProject(project) => open_project_target(store, &project.open_project),
+        })
+        .collect()
+}
+
+pub(crate) fn open_project_target(store: &Store, id: &str) -> Result<Target> {
+    let (path, token) = store
+        .take_send_selection(id)?
+        .ok_or_else(|| UserMessage::new(codes::STORYTELLER_PROJECT_CHANGED))?;
+    let observation =
+        catalogue::analyze::project(&path).map_err(|e| project_incomplete(UserMessage::from(e)))?;
+    let raw = serde_json::to_value(&observation).map_err(failure)?;
+    Ok(Target {
+        path,
+        observation: Some(catalogue::open::target::Observed {
+            format: observation.format,
+            state: observation.state,
+            token,
+            raw,
+        }),
+    })
+}
+
+/// The designated save is no longer the project file's content (saved again,
+/// moved or deleted since the click): the send of an open project is refused.
+fn project_changed(code: &str) -> bool {
+    matches!(
+        code,
+        codes::CATALOG_TARGET_REVISION_CHANGED
+            | codes::STORYTELLER_PROJECT_SAVE_REQUIRED
+            | codes::CATALOG_TARGET_REVISION_STALE
+            | codes::CATALOG_FILE_DISAPPEARED
+    )
+}
+
+fn selected_project_error(error: UserMessage, open_project: bool) -> UserMessage {
+    if open_project && project_changed(&error.code) {
+        UserMessage::new(codes::STORYTELLER_PROJECT_CHANGED)
+    } else {
+        safe_reason(error)
+    }
+}
+
+/// A project without a declared cover has no cover, like a Catalogue card.
+/// A declared cover must be readable and reduced before the card is written.
+pub(super) fn project_card(store: &Store, target: &Target) -> Result<Option<device::cards::Card>> {
+    use serde_json::Value;
+    use std::io::Read;
+    let Some(observation) = &target.observation else {
+        return Ok(None);
+    };
+    let observed = &observation.raw;
+    let Some(title) = observed["title"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    else {
+        return Ok(None);
+    };
+    let title = title.to_owned();
+    let raw = &observed["raw"];
+    let description = ["/packMetadata/description", "/packDescription"]
+        .iter()
+        .find_map(|p| raw.pointer(p).and_then(Value::as_str))
+        .or_else(|| {
+            observed["fields"]["/authoring/payload#/document/description"]["rawValue"].as_str()
+        })
+        .map(str::trim)
+        .unwrap_or_default()
+        .to_owned();
+    let age_min = observed["ageMin"]
+        .as_u64()
+        .and_then(|n| u32::try_from(n).ok());
+    let cover_png = if let Some(path) = observed["cover"]["path"].as_str() {
+        let roots =
+            materialize::MediaRoots::for_project(&target.path, &store.workspace_roots()?, raw);
+        let invalid = || UserMessage::new(codes::CATALOG_COVER_INVALID).param("path", "");
+        let path = roots.admit(Path::new(path)).ok_or_else(invalid)?;
+        let file = fs::File::open(path).map_err(|_| invalid())?;
+        let mut bytes = Vec::new();
+        file.take(32 * 1024 * 1024 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|_| invalid())?;
+        let (normalized, _, _) = catalogue::data::images::normalized_project_cover(&bytes)?;
+        Some(device::cards::reduced_cover(&normalized).map_err(UserMessage::from)?)
+    } else {
+        None
+    };
+    Ok(Some(device::cards::Card {
+        title,
+        description,
+        age_min,
+        age_max: None,
+        cover_png,
+    }))
 }
 
 pub(crate) fn require_selected_target(
@@ -538,12 +782,12 @@ fn run_batch(
 /// `process` also receives `enter(step)`: it records the real current step for
 /// the failure log without changing what is displayed (a step that is shown
 /// late or never, like a fast encryption, is still the one that failed).
-fn run_batch_tracked(
-    selection: &[Selection],
+fn run_batch_tracked<S: Keyed>(
+    selection: &[S],
     cancel: &AtomicBool,
     mut notify: impl FnMut(&[Item]),
     mut process: impl FnMut(
-        &Selection,
+        &S,
         &mut dyn FnMut(&str, u8),
         &mut dyn FnMut(&str),
     ) -> Result<Option<UserMessage>>,
@@ -551,11 +795,12 @@ fn run_batch_tracked(
     let mut items: Vec<_> = selection
         .iter()
         .map(|s| Item {
-            exemplar_id: s.exemplar_id.clone(),
+            exemplar_id: s.key().to_owned(),
             step: "pending".into(),
             progress: 0,
             device_fault: false,
             reason: None,
+            notices: Vec::new(),
             failed_at: None,
         })
         .collect();
@@ -590,7 +835,12 @@ fn run_batch_tracked(
         );
         match result {
             Ok(warning) => {
-                items[index].step = "done".into();
+                items[index].step = if selected.replacement().is_some() {
+                    "updated"
+                } else {
+                    "done"
+                }
+                .into();
                 items[index].progress = 100;
                 items[index].reason = warning.map(|mut reason| {
                     reason.device_fault = None;
@@ -608,6 +858,20 @@ fn run_batch_tracked(
                 items[index].step = if error.code == codes::STORYTELLER_SEND_DISCONNECTED {
                     "interrupted"
                 } else if [
+                    codes::STORYTELLER_DEVICE_CHANGED,
+                    codes::STORYTELLER_STORY_MISSING,
+                ]
+                .contains(&error.code.as_str())
+                {
+                    if selected.replacement().is_some() {
+                        "refused"
+                    } else {
+                        "failed"
+                    }
+                } else if [
+                    codes::STORYTELLER_REPLACEMENT_PENDING,
+                    codes::STORYTELLER_REPLACEMENT_CARD_REFUSED,
+                    codes::STORYTELLER_BARRIER_UNAVAILABLE,
                     codes::STORYTELLER_OFFICIAL_REFUSED,
                     codes::STORYTELLER_NAVIGATION_REFUSED,
                     codes::STORYTELLER_STORY_DUPLICATE,
@@ -620,6 +884,7 @@ fn run_batch_tracked(
                     codes::GENERATION_CANCELLED,
                     codes::STORYTELLER_SEND_CANCELLED,
                     codes::CATALOG_TARGET_REVISION_STALE,
+                    codes::STORYTELLER_PROJECT_CHANGED,
                 ]
                 .contains(&error.code.as_str())
                 {
@@ -845,18 +1110,88 @@ fn stored_edge_silence(value: &serde_json::Value) -> Option<f64> {
     (seconds.is_finite() && seconds >= 0.0).then(|| bounded_edge_silence(seconds))
 }
 
-fn generate_project(
-    app: &tauri::AppHandle,
+/// What a project generation hands the send: the archive, and the sounds its executor wrote.
+pub(super) struct GeneratedProject {
+    pub(super) input: Option<String>,
+    pub(super) zip: PathBuf,
+    pub(super) outputs: ExecutorOutputs,
+    pub(super) notices: Vec<UserMessage>,
+}
+
+/// The project branch of a send, from the saved project to the plain story: generate the
+/// archive, then read it back through the pack chain and D26. The sounds the executor just
+/// wrote (known by the SHA-256 of their bytes) skip the control decode; every other sound,
+/// included-pack members first, takes the ordinary path. `on_stage` receives the step names
+/// the send shows.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn project_plain_story<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
     store: &Store,
     target: &mut Target,
     scratch: &Path,
+    plain_dir: &Path,
+    cache: &Path,
     cancel: &AtomicBool,
     audio_edge_silence: AudioEdgeSilenceDefaults,
-) -> Result<PathBuf> {
+    on_stage: &mut dyn FnMut(&str),
+) -> Result<PlainStory> {
+    let GeneratedProject {
+        input,
+        zip,
+        outputs,
+        notices,
+    } = generate_project(app, store, target, scratch, cancel, audio_edge_silence)?;
+    let mut plain = read_back_project(
+        app, store, &zip, &outputs, scratch, plain_dir, cache, cancel, on_stage,
+    )?;
+    plain.input = input;
+    plain.notices.splice(0..0, notices);
+    Ok(plain)
+}
+
+/// The second half of `project_plain_story`: the archive exists, what follows reads it back
+/// like any pack. `outputs` is what its executor wrote (`ExecutorOutputs::none()` for none).
+#[allow(clippy::too_many_arguments)]
+pub(super) fn read_back_project<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    store: &Store,
+    zip: &Path,
+    outputs: &ExecutorOutputs,
+    scratch: &Path,
+    plain_dir: &Path,
+    cache: &Path,
+    cancel: &AtomicBool,
+    on_stage: &mut dyn FnMut(&str),
+) -> Result<PlainStory> {
+    on_stage("preparing");
+    // Feed the generated archive through the same pack chain and D26.
+    let authorized = output_identity::authorize_storyteller_path(zip, Some(store))?;
+    let bindings = extract_bindings(zip, &authorized, scratch, cancel)?;
+    write_plain_story_from_generation(
+        &authorized,
+        &bindings,
+        &app.state::<crate::support::audio_norm::analysis::SoundAnalysisState>()
+            .context_or_unavailable(),
+        outputs,
+        plain_dir,
+        cache,
+        cancel,
+        &mut |step| on_stage(prep_stage(step)),
+    )
+}
+
+pub(super) fn prepare_input(
+    mut raw: serde_json::Value,
+    path: &Path,
+    store: &Store,
+    audio_edge_silence: AudioEdgeSilenceDefaults,
+) -> Result<(
+    serde_json::Value,
+    crate::native_pack::advanced_export::AdvancedAudioOptions,
+)> {
     let incomplete = || project_incomplete(UserMessage::new(codes::STORYTELLER_PROJECT_INVALID));
-    let mut raw = project::prepare(store, target)?;
-    let roots = materialize::MediaRoots::for_project(&target.path, &store.workspace_roots()?, &raw);
-    let folder = target.path.parent().ok_or_else(incomplete)?;
+    let roots = materialize::MediaRoots::for_project(path, &store.workspace_roots()?, &raw);
+    let folder = path.parent().ok_or_else(incomplete)?;
     // Resolve the saved bindings with the same confinement used by consultation.
     fn paths(value: &mut serde_json::Value, folder: &Path, roots: &materialize::MediaRoots) {
         match value {
@@ -905,6 +1240,29 @@ fn generate_project(
     }
     paths(&mut raw, folder, &roots);
     let audio_options = prepare_project_audio(&mut raw, audio_edge_silence);
+    if raw["authoringMode"] != "advanced" {
+        raw["name"] = raw["projectName"].clone();
+        raw["packUuid"] = project::saved_uuid(&raw).unwrap_or_default().into();
+        raw["packVersion"] = raw["packMetadata"]["version"].clone();
+        raw["packDescription"] = raw["packMetadata"]["description"].clone();
+    }
+    Ok((raw, audio_options))
+}
+
+pub(super) fn generate_project<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    store: &Store,
+    target: &mut Target,
+    scratch: &Path,
+    cancel: &AtomicBool,
+    audio_edge_silence: AudioEdgeSilenceDefaults,
+) -> Result<GeneratedProject> {
+    let incomplete = || project_incomplete(UserMessage::new(codes::STORYTELLER_PROJECT_INVALID));
+    let raw = project::prepare(store, target)?;
+    let (raw, audio_options) = prepare_input(raw, &target.path, store, audio_edge_silence)?;
+    let input = version::input(&raw, &audio_options, &target.path, store).map_err(|error| {
+        log::warn!(target: "storyteller", "Project fingerprint unavailable; sending without input: {}", error.code);
+    }).ok();
     let should_cancel = || cancel.load(Ordering::SeqCst);
     if raw["authoringMode"] == "advanced" {
         let payload = raw
@@ -916,6 +1274,9 @@ fn generate_project(
         let bindings: Vec<AdvancedMediaBinding> =
             serde_json::from_value(raw["authoring"]["mediaBindings"].clone())
                 .map_err(|e| project_incomplete(UserMessage::from(e.to_string())))?;
+        let analysis = app
+            .state::<crate::support::audio_norm::analysis::SoundAnalysisState>()
+            .context_or_unavailable();
         let result = crate::native_pack::advanced_export::export_advanced_pack_with_catalogue(
             &app.state::<catalogue::CatalogueState>(),
             payload,
@@ -928,6 +1289,7 @@ fn generate_project(
             None,
             &|_| {},
             &should_cancel,
+            &analysis,
         )
         .map_err(|error| {
             if matches!(
@@ -936,16 +1298,21 @@ fn generate_project(
             ) {
                 return UserMessage::new(codes::STORYTELLER_SEND_CANCELLED);
             }
+            if let Some(refusal) = super::media::preparation_refusal(authorized.document(), &error)
+            {
+                return refusal;
+            }
             let cause =
                 serde_json::to_value(UserMessage::new(codes::STORYTELLER_PROJECT_INVALID)).unwrap();
             UserMessage::new(codes::STORYTELLER_PROJECT_INCOMPLETE).param("cause", cause)
         })?;
-        Ok(PathBuf::from(result.zip_path))
+        Ok(GeneratedProject {
+            input,
+            zip: PathBuf::from(result.zip_path),
+            notices: project_mono_notices(result.audio_warnings),
+            outputs: result.outputs,
+        })
     } else {
-        raw["name"] = raw["projectName"].clone();
-        raw["packUuid"] = project::saved_uuid(&raw).unwrap_or_default().into();
-        raw["packVersion"] = raw["packMetadata"]["version"].clone();
-        raw["packDescription"] = raw["packMetadata"]["description"].clone();
         let project = crate::commands::generation::parse_project_json(&raw.to_string())
             .map_err(|e| project_incomplete(UserMessage::from(e)))?;
         crate::domain::validation::validate_project_for_generation(&project)
@@ -964,16 +1331,47 @@ fn generate_project(
             project.contains_official_content,
             Some(store),
         )?;
+        let analysis = app
+            .state::<crate::support::audio_norm::analysis::SoundAnalysisState>()
+            .context_or_unavailable();
         let result = crate::native_pack::generate_with_identity(
             &project,
             &scratch.to_string_lossy(),
             &|_| {},
             &should_cancel,
             &identity,
+            &analysis,
         )
-        .map_err(UserMessage::from)?;
-        Ok(PathBuf::from(result.zip_path))
+        .map_err(|error| {
+            let message = UserMessage::from(error);
+            match message.code.as_str() {
+                codes::GENERATION_AUDIO_CONTENT_REFUSED => {
+                    match message.params.get("label").and_then(|label| label.as_str()) {
+                        Some(label) => UserMessage::new(codes::STORYTELLER_SOUND_UNREADABLE)
+                            .param("screen", label),
+                        None => UserMessage::new(codes::STORYTELLER_SOUND_UNREADABLE_UNNAMED),
+                    }
+                }
+                _ => message,
+            }
+        })?;
+        Ok(GeneratedProject {
+            input,
+            zip: PathBuf::from(result.zip_path),
+            notices: project_mono_notices(result.warnings),
+            outputs: result.outputs,
+        })
     }
+}
+
+fn project_mono_notices(
+    warnings: Vec<crate::native_pack::NativeGenerationWarning>,
+) -> Vec<UserMessage> {
+    warnings
+        .into_iter()
+        .map(|warning| UserMessage::from(warning.message))
+        .filter(|message| message.code.starts_with("AUDIO_MONO_"))
+        .collect()
 }
 
 fn copy_progress(
@@ -1123,6 +1521,123 @@ fn project_incomplete(mut cause: UserMessage) -> UserMessage {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn replacement_identity_refusals_keep_simple_send_failure_classification() {
+        use super::*;
+        for replacement in [false, true] {
+            for code in [
+                codes::STORYTELLER_DEVICE_CHANGED,
+                codes::STORYTELLER_STORY_MISSING,
+            ] {
+                let selected: Selection = serde_json::from_value(serde_json::json!({
+                    "exemplarId":"entry", "expectedRevision":1,
+                    "replace": if replacement { serde_json::json!({"expectedPayload":"signature"}) } else { serde_json::Value::Null }
+                })).unwrap();
+                let items = run_batch(
+                    &[selected],
+                    &AtomicBool::new(false),
+                    |_| {},
+                    |_, _| Err(UserMessage::new(code)),
+                );
+                assert_eq!(
+                    items[0].step,
+                    if replacement { "refused" } else { "failed" },
+                    "{code}"
+                );
+            }
+        }
+    }
+    #[test]
+    fn replacement_selection_is_strict_and_reports_updated_in_the_same_batch() {
+        use super::*;
+        let selected: Selection = serde_json::from_value(serde_json::json!({
+            "exemplarId":"entry", "expectedRevision":1, "replace":{"expectedPayload":"signature"}
+        }))
+        .unwrap();
+        let items = run_batch(
+            &[selected],
+            &AtomicBool::new(false),
+            |_| {},
+            |_, _| Ok(None),
+        );
+        assert_eq!(items[0].step, "updated");
+        assert_eq!(items[0].progress, 100);
+        let warning: Selection = serde_json::from_value(serde_json::json!({
+            "exemplarId":"entry", "expectedRevision":1, "replace":{"expectedPayload":"signature"}
+        }))
+        .unwrap();
+        let items = run_batch(
+            std::slice::from_ref(&warning),
+            &AtomicBool::new(false),
+            |_| {},
+            |_, _| Ok(completion_warning(device::Outcome::StateWarning, Ok(()))),
+        );
+        assert_eq!(items[0].step, "updated");
+        assert!(items[0].reason.is_some());
+        for (code, expected) in [
+            (codes::STORYTELLER_REPLACEMENT_RESTORED, "failed"),
+            (codes::STORYTELLER_REPLACEMENT_CARD_REFUSED, "refused"),
+        ] {
+            let items = run_batch(
+                std::slice::from_ref(&warning),
+                &AtomicBool::new(false),
+                |_| {},
+                |_, _| Err(UserMessage::new(code)),
+            );
+            assert_eq!(items[0].step, expected);
+        }
+        for value in [
+            serde_json::json!({"exemplarId":"entry","expectedRevision":1,"replace":{"expectedPayload":"s","unknown":true}}),
+            serde_json::json!({"exemplarId":"entry","expectedRevision":1,"unknown":true}),
+        ] {
+            assert!(serde_json::from_value::<Chosen>(value).is_err());
+        }
+        let selected: Chosen = serde_json::from_value(
+            serde_json::json!({"openProject":"opaque","replace":{"expectedPayload":"s"}}),
+        )
+        .unwrap();
+        assert!(selected.replacement().is_some());
+    }
+    #[test]
+    fn project_send_keeps_only_mono_generation_notices() {
+        use crate::native_pack::NativeGenerationWarning;
+        let codes = [
+            "AUDIO_STRONG_LIMITING",
+            "AUDIO_MONO_VANISHES",
+            "AUDIO_NEAR_MUTE_BOOST",
+            "AUDIO_SILENT_KEPT",
+            "AUDIO_LEVEL_UNMEASURED_KEPT",
+            "AUDIO_INCLUDED_PACK_CONVERTED",
+            "AUDIO_MONO_CANCELLATION",
+            "AUDIO_MONO_DROPOUTS",
+        ];
+        let warnings = codes
+            .into_iter()
+            .map(|code| NativeGenerationWarning {
+                code: code.into(),
+                role: "storyAudio".into(),
+                label: "Titre".into(),
+                message: UserMessage::new(code)
+                    .param("label", "Titre")
+                    .param("count", 1)
+                    .into_transport(),
+                initial_integrated_lufs: None,
+                final_integrated_lufs: None,
+                gain_db: 0.0,
+                expected_limiting_db: 0.0,
+            })
+            .collect();
+        let notices = super::project_mono_notices(warnings);
+        assert_eq!(
+            notices.iter().map(|n| n.code.as_str()).collect::<Vec<_>>(),
+            [
+                "AUDIO_MONO_VANISHES",
+                "AUDIO_MONO_CANCELLATION",
+                "AUDIO_MONO_DROPOUTS"
+            ]
+        );
+        assert!(notices.iter().all(|n| n.params["label"] == "Titre"));
+    }
     use super::*;
 
     // Audio oracle captured by executing the editor sources from git show
@@ -1240,6 +1755,7 @@ mod tests {
             .map(|id| Selection {
                 exemplar_id: (*id).into(),
                 expected_revision: 1,
+                replace: None,
             })
             .collect()
     }

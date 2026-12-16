@@ -5,7 +5,7 @@ import { classifyOsDroppedFiles } from '../store/projectHelpers';
 import { logger } from '../utils/logger';
 import { releaseTauriListener } from '../utils/tauriListener';
 import { isTauriRuntime } from '../utils/tauriRuntime';
-import { importFilesToMediaLibrary } from './mediaLibraryImport';
+import { importDropIntoMediaLibrary } from './mediaLibraryImport';
 import { readPathKinds } from '../utils/packFolder';
 
 export function useOsFileDrop({
@@ -18,7 +18,7 @@ export function useOsFileDrop({
   setImporting,
   setActiveDropZone,
   getImportDisplayName,
-  showErrorDialog = null,
+  setImportNotice = null,
 }) {
   const osDropScaleFactorRef = useRef(typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1);
   const osFileDropHandlerRef = useRef(null);
@@ -70,32 +70,18 @@ export function useOsFileDrop({
           setImporting(null);
         }
       } else if (zone === 'mediaexplorer') {
-        if (folders.length > 0) {
-          showErrorDialog?.({
-            get title() { return t('import:folder.import.title'); },
-            get message() { return t('import:folder.drop.mediaLibrary'); },
-            variant: 'info',
-          });
-        }
-        const relevant = [...audio, ...images, ...archives];
-        if (relevant.length === 0) return;
-        const request = captureImport?.();
-        const total = relevant.length;
-        setImporting({ name: getImportDisplayName(relevant[0]), index: 0, total, get phase() { return t('import:media.preparation.progress'); } });
-        try {
-          const nextPaths = await importFilesToMediaLibrary({
-            files: relevant,
-            maybeCopyToProject: (path) => maybeCopyToProject(path, request?.copies),
-            copyGeneratedMediaToProject: copyGeneratedMediaToProject ? (path) => copyGeneratedMediaToProject(path, request?.copies) : null,
-            extractAudioEmbeddedImage: (path) => extractAudioEmbeddedImage(path, request?.copies),
-            setImporting,
-            getImportDisplayName,
-          });
-          if (!request || request.isCurrent()) addPathsToMediaLibrary(nextPaths);
-        } finally {
-          request?.release();
-          setImporting(null);
-        }
+        await importDropIntoMediaLibrary({
+          audio, images, archives, folders,
+          captureImport,
+          maybeCopyToProject,
+          copyGeneratedMediaToProject,
+          extractAudioEmbeddedImage,
+          addPathsToMediaLibrary,
+          setImporting,
+          getImportDisplayName,
+          setImportNotice,
+          onFailure: (error) => logger.error('media-library:drop-import-error', error),
+        });
       }
     }
   };

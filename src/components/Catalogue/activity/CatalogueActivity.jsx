@@ -12,10 +12,13 @@ import { ScanTracker } from '../operations/ScanTracker.jsx';
 import { latestRecovery, recoveryMessage } from '../open/ResumeBanner.jsx';
 import { luniiSendEntries } from './LuniiSendItems.jsx';
 import { luniiQueueEntries } from './LuniiQueueReport.jsx';
-import { heldByEngine } from '../../../store/catalogue/luniiQueueView.js';
+import { heldByEngine, queueCoversRepatriation } from '../../../store/catalogue/luniiQueueView.js';
 import { queueCoversSend, sendOpenKeys } from '../../../store/catalogue/luniiSend.js';
+import { luniiTransferCompletions } from '../../../store/catalogue/luniiTransferOutcome.js';
+import { clearLuniiReport, subscribeLuniiReport, pendingLuniiReport } from '../../../store/catalogue/luniiReportRequest.js';
 
 const GROUP_LABELS = { issue: 'catalogue:activity.group.issue', progress: 'catalogue:activity.group.progress', info: 'catalogue:activity.group.info' };
+const EMPTY_QUEUES = {};
 
 export function sendKeepsActivityOpen(sendSignature, input, endedIds) {
   return sendSignature.some(key => key.startsWith('attention:')) || endedIds.some(id => queueCoversSend(input.sends?.contextFor(id), input.luniiQueue?.entries));
@@ -35,6 +38,7 @@ export function activityItems(t, line, input) {
     const held = heldByEngine(entry.error);
     items.push({
       key: `error:${message.message}`, kind: 'error', tone: 'issue', label: entry.orphanConflict ? t('catalogue:lunii.conflict') : held ? t('catalogue:lunii.unresponsiveHeld') : message.message,
+      luniiAttentionKey: entry.error?.code?.startsWith('STORYTELLER_') ? `error:${entry.error.code}` : null,
       signature: entry.onDismiss ? null : `error:${message.message}`,
       onSelect: entry.onSelect ?? null, onDismiss: entry.onDismiss ?? (entry.onSelect ? null : undefined),
       detail: entry.orphanConflict ? <Button size="sm" onClick={entry.onSelect}>{t('catalogue:lunii.seeOrphan')}</Button> : message.technicalDetail ? <p className="validation-pill-details-text">{message.technicalDetail}</p> : null,
@@ -51,14 +55,20 @@ export function activityItems(t, line, input) {
     label: line(operationView(snapshot).title),
     detail: <ScanTracker embedded snapshot={snapshot} onCancel={input.onCancel} />,
   });
-  for (const snapshot of input.summaries ?? []) if (snapshot.operationKind !== 'luniiSend') items.push({
-    key: `summary:${snapshot.operationId}`, kind: 'summary', tone: operationView(snapshot).hasIssues ? 'issue' : 'success', signature: null,
-    label: line(operationView(snapshot).title), onDismiss: () => input.onDismissSummary?.(snapshot.operationId),
-    detail: <ScanSummary embedded snapshot={snapshot} api={input.api} onClose={input.onDismissSummary} onShowAdditions={input.onShowAdditions} />,
-  });
+  for (const snapshot of input.summaries ?? []) if (snapshot.operationKind !== 'luniiSend') {
+    if (snapshot.operationKind === 'luniiRepatriate' && queueCoversRepatriation(snapshot.operationId, input.luniiQueue?.entries)) continue;
+    const view = operationView(snapshot);
+    const key = `summary:${snapshot.operationId}`;
+    items.push({
+      key, kind: 'summary', tone: view.hasIssues ? 'issue' : 'success', signature: null,
+      luniiAttentionKey: snapshot.operationKind === 'luniiRepatriate' && (view.hasIssues || snapshot.status !== 'success') ? key : null,
+      label: line(view.title), onDismiss: () => input.onDismissSummary?.(snapshot.operationId),
+      detail: <ScanSummary embedded snapshot={snapshot} api={input.api} onClose={input.onDismissSummary} onShowAdditions={input.onShowAdditions} />,
+    });
+  }
   items.push(...luniiSendEntries(t, line, input));
   items.push(...luniiQueueEntries(t, input));
-  if (input.sourceNotice) items.push({
+  if (input.sourceNotice && input.sourceNotice.key !== 'catalogue:sources.added.message') items.push({
     key: 'sources', kind: 'sources', tone: 'info', signature: `sources:${JSON.stringify(input.sourceNotice)}`,
     label: line(input.sourceNotice), onSelect: input.onPreferences,
   });
@@ -83,13 +93,32 @@ export function CatalogueActivity({ fallbackFocusId = null, ...input }) {
   const { t, line } = useCatalogueTranslation();
   const dismissed = useSyncExternalStore(activityDismissals.subscribe, activityDismissals.snapshot, activityDismissals.snapshot);
   const [open, setOpen] = useState(false);
+  const requestedReport = useSyncExternalStore(subscribeLuniiReport, pendingLuniiReport, pendingLuniiReport);
   const wrapRef = useRef(null);
   const autoOpened = useRef(new Set());
-  const transfers = [...(input.running ?? []), ...(input.summaries ?? [])].filter(s => s.operationKind === 'luniiRepatriate');
-  // A transfer opens the pill at its start and again if something did not leave; it never takes the focus.
+  const items = visibleActivity(activityItems(t, line, input), dismissed);
+  const reportKey = requestedReport ? `queue-report:${requestedReport}` : null;
+  const reportVisible = items.some(item => item.key === reportKey);
+  const reportRef = useRef(null);
+  useEffect(() => {
+    if (!reportVisible) return;
+    setOpen(true);
+    if (open && reportRef.current) {
+      reportRef.current.scrollIntoView?.({ block: 'nearest' });
+      clearLuniiReport(requestedReport);
+    }
+  }, [reportVisible, requestedReport, open]);
+  const attentionKeys = items.map(item => item.luniiAttentionKey).filter(Boolean);
+  const hasLuniiAttention = attentionKeys.length > 0;
+  const queues = input.luniiQueue?.entries ?? EMPTY_QUEUES;
+  const previousQueues = useRef(queues);
+  const runningTransfers = Object.values(queues).flat().filter(entry => entry.state === 'running' && (entry.kind === 'send' || entry.kind === 'repatriate'));
+  const repatriations = (input.running ?? []).filter(s => s.operationKind === 'luniiRepatriate');
+  // A transfer opens the pill at its start and when an issue is visible, without taking focus.
   const sendSignature = sendOpenKeys([...(input.running ?? []), ...(input.summaries ?? [])].filter(snapshot => !queueCoversSend(input.sends?.contextFor(snapshot.operationId), input.luniiQueue?.entries)), id => input.sends?.contextFor(id) ?? null, input.sends?.contexts ?? []);
-  const autoSignature = [...transfers.map(s => s.operationId), ...sendSignature, ...(input.errors ?? []).filter(e => !e.queueEntryId && e.error?.code?.startsWith('STORYTELLER_')).map(e => `error:${e.error.code}`), ...(input.browserNotice?.key === 'catalogue:lunii.repairResult' ? [JSON.stringify(input.browserNotice)] : []), ...(input.luniiQueue?.reports ?? []).map(report => `queue-report:${report.run}`)].join('|');
+  const autoSignature = [...runningTransfers.map(entry => `queue-transfer:${entry.id}`), ...repatriations.map(s => s.operationId), ...sendSignature, ...attentionKeys].join('|');
   const runningSends = (input.running ?? []).filter(s => s.operationKind === 'luniiSend').map(s => s.operationId).join('|');
+  const queueTransferring = runningTransfers.length > 0;
   const previousSends = useRef('');
   useEffect(() => {
     const current = new Set(autoSignature.split('|').filter(Boolean));
@@ -97,16 +126,23 @@ export function CatalogueActivity({ fallbackFocusId = null, ...input }) {
     autoOpened.current = current;
     if (fresh) setOpen(true);
   }, [autoSignature]);
-  // The end of a smooth transfer closes the pill; the entries stay as its bilan.
+  // The queue closes the pill only after the last operation has been verified.
   useEffect(() => {
-    const endedIds = previousSends.current.split('|').filter(Boolean).filter(id => !runningSends.split('|').includes(id));
+    const completed = luniiTransferCompletions(previousQueues.current, queues);
+    previousQueues.current = queues;
+    if (completed.some(outcome => !outcome.success)) setOpen(true);
+    else if (completed.length && !queueTransferring && !hasLuniiAttention) setOpen(false);
+  }, [queues, queueTransferring, hasLuniiAttention]);
+
+  // Also cover operations tracked directly, without a queue entry.
+  useEffect(() => {
+    const endedIds = previousSends.current.split('|').filter(Boolean).filter(id => !runningSends.split('|').includes(id) && !input.sends?.contextFor(id)?.queueOwned);
     previousSends.current = runningSends;
-    if (endedIds.length && !sendKeepsActivityOpen(sendSignature, input, endedIds)) setOpen(false);
+    if (endedIds.length && !hasLuniiAttention && !sendKeepsActivityOpen(sendSignature, input, endedIds)) setOpen(false);
   // reason: only the set of running sends decides.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runningSends]);
   const focusInside = useRef(false);
-  const items = visibleActivity(activityItems(t, line, input), dismissed);
   const pill = activityPill(items);
 
   // La pastille disparaît quand il n'y a plus rien : le focus qu'elle tenait
@@ -160,7 +196,7 @@ export function CatalogueActivity({ fallbackFocusId = null, ...input }) {
         wrapRef={wrapRef}
         dropdownClassName="catalogue-activity"
         restoreFocusOnEscape
-        keepOpen={runningSends !== ''}
+        keepOpen={queueTransferring || runningSends !== ''}
         headerAction={clearable.length >= 2 ? (
           <Tooltip text={t('catalogue:activity.dismissAll')} asChild>
             <button type="button" className="validation-pill-item-dismiss" onClick={clearAll} aria-label={t('catalogue:activity.dismissAll')}>
@@ -184,6 +220,7 @@ export function CatalogueActivity({ fallbackFocusId = null, ...input }) {
                 return (
                   <StatusPillEntry
                     key={item.key}
+                    entryRef={item.key === reportKey ? reportRef : null}
                     tone={item.tone}
                     label={item.label}
                     onSelect={item.onSelect ? select(item.onSelect) : null}

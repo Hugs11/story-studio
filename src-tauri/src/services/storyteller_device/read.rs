@@ -31,6 +31,9 @@ fn metadata_file(file: &mut fs::File) -> Result<Metadata> {
     }
     file.read_exact(&mut prefix[..2])?;
     m.version = u16::from_le_bytes(prefix[..2].try_into().unwrap());
+    if V2_METADATA_VERSIONS.contains(&m.version) {
+        return v2_metadata(file, size, m);
+    }
     if !matches!(m.version, 6 | 7) {
         m.read_only = Some(Error::UnknownFormat);
         return Ok(m);
@@ -57,6 +60,51 @@ fn metadata_file(file: &mut fs::File) -> Result<Metadata> {
     m.serial = Some(String::from_utf8(prefix[26..40].to_vec()).unwrap());
     m.read_only = None;
     Ok(m)
+}
+/// Lunii V1/V2 share the 512-byte `.md` layout for versions 1 through 5,
+/// including V1 USB IDs 0x0c45:0x6820 and 0x0c45:0x6840 (Lunii.QT).
+const V2_METADATA_VERSIONS: std::ops::RangeInclusive<u16> = 1..=5;
+const V2_METADATA_SIZE: u64 = 512;
+/// Public V2 fields only: firmware major/minor as u16 LE at 6 and 8, serial as
+/// 8 BCD bytes at 10. Read as hex they give the printed number once leading
+/// zeros are trimmed (checked on a real device; reading them as a big-endian
+/// integer does not). The device key block at 0x100 is never read here: only
+/// writing reads it (`read_v2_material`).
+fn v2_metadata(file: &mut fs::File, size: u64, mut m: Metadata) -> Result<Metadata> {
+    if size != V2_METADATA_SIZE {
+        m.read_only = Some(Error::MetadataSize);
+        return Ok(m);
+    }
+    // Offsets 2..18 of the file.
+    let mut fields = [0; 16];
+    file.read_exact(&mut fields)?;
+    let major = u16::from_le_bytes([fields[4], fields[5]]);
+    let minor = u16::from_le_bytes([fields[6], fields[7]]);
+    let serial = &fields[8..16];
+    if major > 99
+        || minor > 999
+        || serial.iter().any(|b| b >> 4 > 9 || b & 0x0F > 9)
+        || serial.iter().all(|b| *b == 0)
+    {
+        return Ok(m);
+    }
+    let digits: String = serial.iter().map(|b| format!("{b:02x}")).collect();
+    m.firmware = Some(format!("{major}.{minor}"));
+    m.serial = Some(format!("{:0>14}", digits.trim_start_matches('0')));
+    m.read_only = None;
+    Ok(m)
+}
+impl Metadata {
+    /// Public fields only, never the key block. Unreadable metadata is not V2.
+    pub(crate) fn read_public(root: &Path) -> Result<Self> {
+        metadata(root)
+    }
+    /// A recognized Lunii V1/V2 (valid `.md` v1..v5): its stories are read with the
+    /// public common key (no device key, no `bt`) and written with the XXTEA
+    /// transport (`DeviceCipher::for_writing`).
+    pub(crate) fn is_v2(&self) -> bool {
+        V2_METADATA_VERSIONS.contains(&self.version) && self.read_only.is_none()
+    }
 }
 pub(super) fn playlist(root: &Path) -> Result<Vec<Uuid>> {
     playlist_file(&root.join(".pi"))
@@ -134,18 +182,67 @@ pub(super) fn has_missing_folders(root: &Path, list: &[Uuid]) -> Result<bool> {
     Ok(false)
 }
 pub(super) fn complete(path: &Path, version: u16) -> bool {
-    check_complete(path, version).unwrap_or(false)
+    check_complete(path, version, false).unwrap_or(false)
 }
-fn check_complete(path: &Path, version: u16) -> Result<bool> {
+/// Mirror only: its recursive scan just validated every entry under the mutation lock.
+pub(super) fn complete_scanned(path: &Path, version: u16) -> bool {
+    check_complete(path, version, true).unwrap_or(false)
+}
+#[cfg(test)]
+thread_local! {
+    /// Test injection: the next completeness read of this folder fails (IO).
+    pub(super) static FAIL_COMPLETE_READ: std::cell::RefCell<Option<PathBuf>> =
+        const { std::cell::RefCell::new(None) };
+}
+pub(super) fn check_complete(path: &Path, version: u16, scanned: bool) -> Result<bool> {
+    check_complete_with(path, version, scanned, false)
+}
+/// Three outcomes for an irreversible decision: `Ok(true)` complete,
+/// `Ok(false)` structurally incomplete (missing entry, invalid layout) and
+/// `Err` a read error (locked file, unplug) that must stay retryable.
+pub(super) fn complete_or_read_error(path: &Path, version: u16) -> Result<bool> {
+    match check_complete_with(path, version, false, true) {
+        Ok(complete) => Ok(complete),
+        Err(Error::UnsafePath | Error::IncompleteStory | Error::Verification) => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+fn check_complete_with(path: &Path, version: u16, scanned: bool, strict: bool) -> Result<bool> {
+    #[cfg(test)]
+    if FAIL_COMPLETE_READ.with(|p| p.borrow().as_deref() == Some(path)) {
+        FAIL_COMPLETE_READ.with(|p| p.borrow_mut().take());
+        return Err(Error::Io);
+    }
+    // Strict: a missing entry is structural incompleteness, not a read error.
+    let io = move |error: std::io::Error| {
+        if strict && error.kind() == std::io::ErrorKind::NotFound {
+            Error::IncompleteStory
+        } else {
+            Error::Io
+        }
+    };
+    let present = move |path: &Path| -> Result<()> {
+        if strict {
+            fs::symlink_metadata(path).map_err(io)?;
+        }
+        Ok(())
+    };
     for name in ["ni", "li", "ri", "si", "bt"] {
-        safe(&path.join(name), false)?;
+        if scanned {
+            if !fs::metadata(path.join(name)).map_err(io)?.is_file() {
+                return Ok(false);
+            }
+        } else {
+            present(&path.join(name))?;
+            safe(&path.join(name), false)?;
+        }
     }
     let ni_path = path.join("ni");
-    let len = fs::metadata(&ni_path)?.len();
+    let len = fs::metadata(&ni_path).map_err(io)?.len();
     if !(512..=512 + 44 * 100_000).contains(&len) {
         return Ok(false);
     }
-    let ni = fs::read(ni_path)?;
+    let ni = fs::read(ni_path).map_err(io)?;
     let u32_at = |offset| u32::from_le_bytes(ni[offset..offset + 4].try_into().unwrap());
     let nodes = u32_at(12) as usize;
     if ni[0..2] != [1, 0]
@@ -184,16 +281,25 @@ fn check_complete(path: &Path, version: u16) -> Result<bool> {
             return Ok(false);
         }
         let directory = path.join(media).join("000");
-        if required == 0 && !directory.try_exists()? {
+        if required == 0 && !directory.try_exists().map_err(io)? {
             continue;
         }
-        safe(&directory, true)?;
+        present(&directory)?;
+        if !scanned {
+            safe(&directory, true)?;
+        }
         let mut names = std::collections::HashSet::new();
-        for entry in fs::read_dir(&directory)? {
-            let entry = entry?;
+        for entry in fs::read_dir(&directory).map_err(io)? {
+            let entry = entry.map_err(io)?;
             let name = entry.file_name().to_string_lossy().into_owned();
-            if valid_folder(&name) {
-                safe(&entry.path(), false)?;
+            if valid_media_name(&name) {
+                if scanned {
+                    if !entry.file_type().map_err(io)?.is_file() {
+                        return Ok(false);
+                    }
+                } else {
+                    safe(&entry.path(), false)?;
+                }
                 names.insert(name);
             }
         }
@@ -204,10 +310,10 @@ fn check_complete(path: &Path, version: u16) -> Result<bool> {
         // indexes ni provides counts/references, never encrypted media names;
         // completeness then means structural completeness, not crypto validity.
         let index_path = path.join(if media == "rf" { "ri" } else { "si" });
-        if fs::metadata(&index_path)?.len() > 12 * 100_000 + 16 {
+        if fs::metadata(&index_path).map_err(io)?.len() > 12 * 100_000 + 16 {
             return Ok(false);
         }
-        let bytes = fs::read(index_path)?;
+        let bytes = fs::read(index_path).map_err(io)?;
         let expected = required as usize * 12;
         if expected > 0 && bytes.starts_with(b"000\\") {
             if bytes.len() < expected {
@@ -218,13 +324,21 @@ fn check_complete(path: &Path, version: u16) -> Result<bool> {
                     return Ok(false);
                 }
                 let name = std::str::from_utf8(&record[4..]).map_err(|_| Error::IncompleteStory)?;
-                if !valid_folder(name) || !names.contains(name) {
+                if !valid_media_name(name) || !names.contains(name) {
                     return Ok(false);
                 }
             }
         }
     }
-    Ok(!matches!(version, 6 | 7) || fs::metadata(path.join("bt"))?.len() == 32)
+    let bt_len = fs::metadata(path.join("bt")).map_err(io)?.len();
+    Ok(match version {
+        v if V2_METADATA_VERSIONS.contains(&v) => {
+            let expected = fs::metadata(path.join("ri")).map_err(io)?.len().min(64);
+            expected >= 8 && bt_len == expected
+        }
+        6 | 7 => bt_len == 32,
+        _ => true,
+    })
 }
 
 pub(super) fn hidden(root: &Path) -> Result<Vec<Uuid>> {
@@ -271,6 +385,8 @@ pub(super) fn recovery(root: &Path) -> Result<Option<RecoveryState>> {
 
 /// Ephemeral transport tuple: deliberately no Debug or serialization wrapper.
 type CipherMaterial = (Metadata, [u8; 16], [u8; 16], [u8; 32], [u8; 32]);
+/// Lunii V2 counterpart: device key words and key block fingerprint.
+type V2Material = (Metadata, [u32; 4], [u8; 32]);
 
 /// Explicit opt-in to transport material; ordinary inspection never reads it.
 impl Metadata {
@@ -284,6 +400,10 @@ impl Metadata {
         let metadata = metadata_file(&mut file)?;
         if let Some(error) = metadata.read_only {
             return Err(error);
+        }
+        // A V2 has no AES material: its transport is `read_v2_material`.
+        if metadata.is_v2() {
+            return Err(Error::UnsupportedModel);
         }
         let expected = if metadata.version == 6 { 112 } else { 128 };
         if file.metadata()?.len() != expected {
@@ -312,6 +432,36 @@ impl Metadata {
         use sha2::{Digest, Sha256};
         let fingerprint = Sha256::digest(block).into();
         Ok((metadata, key, iv, bt, fingerprint))
+    }
+    /// Writing to a Lunii V1/V2: its device key is the `.md` block at 0x100
+    /// deciphered with the common key, halves swapped, read as little-endian
+    /// words. The key block fingerprint lets a staged story check it still
+    /// targets this device.
+    pub(crate) fn read_v2_material(root: &Path) -> Result<V2Material> {
+        let _guard = platform::access_guard();
+        use std::io::{Seek, SeekFrom};
+        let path = root.join(".md");
+        safe(&path, false)?;
+        let mut file = fs::File::open(path)?;
+        let metadata = metadata_file(&mut file)?;
+        if !metadata.is_v2() {
+            return Err(metadata.read_only.unwrap_or(Error::UnknownFormat));
+        }
+        file.seek(SeekFrom::Start(0x100))?;
+        let mut block = [0; 0x100];
+        file.read_exact(&mut block)?;
+        let plain =
+            crate::support::xxtea::decipher_prefix(&block, &crate::support::xxtea::common_key());
+        let mut key = [0; 16];
+        key[..8].copy_from_slice(&plain[8..16]);
+        key[8..].copy_from_slice(&plain[..8]);
+        use sha2::{Digest, Sha256};
+        let fingerprint = Sha256::digest(block).into();
+        Ok((
+            metadata,
+            crate::support::xxtea::key_from_le(&key),
+            fingerprint,
+        ))
     }
     /// Raw v6 ingredients; the transport performs the common word reversal.
     pub(crate) fn legacy_material(serial: &[u8]) -> ([u8; 16], [u8; 16]) {

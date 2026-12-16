@@ -349,7 +349,7 @@ export function SDGenerateModal({
             </div>
           )}
 
-          {error && <div className="sd-error">{presentStoredError(error)}{presentUserMessage(error?.userMessage ?? error).technicalDetail && <details><summary>{t("common:error.technicalDetails.summary")}</summary><pre>{presentUserMessage(error?.userMessage ?? error).technicalDetail}</pre></details>}</div>}
+          {error && <div className="sd-error" role="alert">{presentStoredError(error)}{presentUserMessage(error?.userMessage ?? error).technicalDetail && <details><summary>{t("common:error.technicalDetails.summary")}</summary><pre>{presentUserMessage(error?.userMessage ?? error).technicalDetail}</pre></details>}</div>}
         </div>
 
         <div className="modal-footer">

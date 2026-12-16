@@ -158,6 +158,7 @@ fn a_graph_editor_document_built_by_its_gestures_exports_a_valid_pack() {
         None,
         &|_| {},
         &|| false,
+        &crate::support::audio_norm::analysis::AnalysisContext::for_tests(),
     )
     .unwrap_or_else(|error| panic!("export refusé : {error:?}"));
 

@@ -18,7 +18,7 @@ import { translateGraph as t } from '../../i18n/graphPresentation.js';
 // sur les autres.
 
 import { advancedGestures, graphNode, presence } from '../projectModel/advancedGestures.js';
-import { ACTION_KIND, STAGE_KIND } from '../advancedGraphView/graphViewModel.js';
+import { ACTION_KIND, STAGE_KIND, isEntryStage } from '../advancedGraphView/graphViewModel.js';
 
 export const RESOLUTION_GESTURE = 'gesture';
 export const RESOLUTION_FORM = 'form';
@@ -317,7 +317,8 @@ export function resolutionsForDiagnostic({ diagnostic, view, index }) {
       const entry = diagnostic.nodePath ? index?.byPath.get(diagnostic.nodePath) : null;
       if (entry?.kind !== STAGE_KIND) continue;
       // La fin validée sur la Lunii : Accueil sans destination ramène au
-      // début. Aucune destination OK n'est jamais créée ici.
+      // début. Sur l'entrée, seul cet Accueil implicite est désactivé pour
+      // éviter de boucler sur elle-même. Aucune destination OK n'est créée.
       offered.push(resolution === 'make-ending'
         ? {
           id: resolution,
@@ -326,7 +327,7 @@ export function resolutionsForDiagnostic({ diagnostic, view, index }) {
           gesture: advancedGestures.setStageControls(entry.node.uuid, {
             ok: presence.value(false),
             autoplay: presence.value(false),
-            home: presence.value(true),
+            home: presence.value(!(isEntryStage(entry) && entry.node.homeTransition?.presence !== 'value')),
           }),
         }
         : {

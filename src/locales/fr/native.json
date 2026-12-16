@@ -28,7 +28,6 @@
   "checker.pack.title": "Pack à vérifier",
   "checker.output.title": "Dossier du pack corrigé",
   "checker.report.html.filterLabel": "Rapport HTML",
-  "checker.report.markdown.filterLabel": "Rapport Markdown",
   "checker.report.log.filterLabel": "Journal texte",
   "checker.report.json.filterLabel": "Diagnostic JSON",
   "export.output.title": "Dossier de sortie du pack",

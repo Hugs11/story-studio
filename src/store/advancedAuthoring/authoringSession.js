@@ -133,12 +133,16 @@ export function createAdvancedAuthoringSession({
     refusal = null;
     emit();
     let outcome;
+    let gesture = null;
     try {
       // Une opération composée prépare ses étapes hors store. Elle partage
       // exactement le ticket, le verrou et le commit unique des autres gestes.
-      outcome = typeof intent?.execute === 'function'
-        ? await intent.execute(project, { applyGesture, isCurrent: current })
-        : await applyGesture(project, resolveGesture(intent, project));
+      if (typeof intent?.execute === 'function') {
+        outcome = await intent.execute(project, { applyGesture, isCurrent: current });
+      } else {
+        gesture = resolveGesture(intent, project);
+        outcome = await applyGesture(project, gesture);
+      }
     } catch (error) {
       if (!current()) return { status: GESTURE_STALE };
       refusal = { intent, error };
@@ -152,7 +156,7 @@ export function createAdvancedAuthoringSession({
     // du store, pas par ici, et l'interface doit pouvoir taire un rapport que
     // le document courant ne reflète plus.
     lastReport = { intent, report: outcome.report, project: outcome.project };
-    commit({ project: outcome.project, report: outcome.report, intent });
+    commit({ project: outcome.project, report: outcome.report, intent, gesture });
     return { status: GESTURE_APPLIED, report: outcome.report, project: outcome.project };
   }
 

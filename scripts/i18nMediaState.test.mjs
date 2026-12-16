@@ -21,11 +21,29 @@ const { useMediaToolBridge } = await import('../src/hooks/useMediaToolBridge.js'
 const { useMediaImageEdit } = await import('../src/components/MediaExplorer/useMediaImageEdit.js');
 const { presentMedia } = await import('../src/i18n/mediaPresentation.js');
 
+test('edited image is published and revealed without a redundant success timer', async () => {
+  const published = [], revealed = [];
+  const hook = runner(() => useMediaImageEdit({
+    workspaceDir: '/w', mediaTags: {},
+    onMediaCreated: path => published.push(path), onCreated: path => revealed.push(path),
+  }));
+  try {
+    hook.render(); hook.flush();
+    await hook.render().openImageEditor({ kind: 'image', exists: true, path: '/w/original.png' });
+    hook.render().handleImageEditorConfirm('/w/edited.png');
+    const result = hook.render(); hook.flush();
+    assert.deepEqual(published, ['/w/edited.png']);
+    assert.deepEqual(revealed, ['/w/edited.png']);
+    assert.equal(result.editSession, null);
+    assert.equal(Object.hasOwn(result, 'notice'), false);
+  } finally { hook.unmount(); }
+});
+
 const project = { projectType: 'pack', rootEntries: [
   { id: 'm1', type: 'menu', name: '_AUTHOR_MENU_', children: [{ id: 's1', type: 'story', name: '_AUTHOR_S1_', audio: '/a.wav' }] },
 ], globalOptions: {} };
 
-test('outil audio refusé : dialogue ouvert relu FR → EN → IT, code et projet intacts', async () => {
+test('outil audio refusé : avertissement relu FR → EN → IT, code et projet intacts', async () => {
   i18next.init(createTestI18n().options);
   const dialogs = [];
   const before = JSON.stringify(project);
@@ -33,14 +51,16 @@ test('outil audio refusé : dialogue ouvert relu FR → EN → IT, code et proje
   const bridge = hook.render();
   const built = bridge.openMediaAudioTool({ entryIds: ['m1'], origin: 'tree', tool: 'split' });
   assert.equal(built.valid, false); assert.equal(built.code, 'mixed-selection'); assert.notEqual(built.code, 'split-count');
-  assert.equal(dialogs.length, 1);
+  assert.equal(dialogs.length, 0);
+  const refusal = hook.render().refusal;
+  assert.ok(refusal);
   const seen = {};
   for (const lng of ['fr', 'en', 'it']) {
     await i18next.changeLanguage(lng);
-    // Même objet de dialogue : seuls ses accesseurs relisent la langue.
-    seen[lng] = [dialogs[0].title, dialogs[0].message];
-    assert.equal(dialogs[0].title, i18next.t('media:tool.unavailable.title'));
-    assert.equal(dialogs[0].message, i18next.t('media:tool.refusal.mixedSelection'));
+    // Même objet de notification : seuls ses accesseurs relisent la langue.
+    seen[lng] = [refusal.title, refusal.message];
+    assert.equal(refusal.title, i18next.t('media:tool.unavailable.title'));
+    assert.equal(refusal.message, i18next.t('media:tool.refusal.mixedSelection'));
   }
   assert.equal(seen.fr[0], 'Outil audio indisponible');
   assert.notEqual(seen.en[0], seen.fr[0]); assert.notEqual(seen.it[1], seen.fr[1]);
@@ -57,13 +77,15 @@ test('édition d’image : avertissement et toast retenus en descripteurs', asyn
   const hook = runner(() => useMediaImageEdit({ workspaceDir: '', mediaTags: {}, onAddMediaTag: () => {}, onMediaCreated: null, onCreated: () => {}, showErrorDialog: (dialog) => dialogs.push(dialog) }));
   const edit = hook.render();
   await edit.openImageEditor({ kind: 'image', exists: true, path: '/_AUTHOR_.png' });
-  assert.equal(dialogs.length, 1); assert.equal(edit.editSession, null);
+  assert.equal(dialogs.length, 0); assert.equal(edit.editSession, null);
+  const refusal = hook.render().refusal;
+  assert.ok(refusal);
   for (const lng of ['fr', 'en', 'it']) {
     await i18next.changeLanguage(lng);
-    assert.equal(dialogs[0].title, i18next.t('media:imageEdit.unavailable.title'));
-    assert.equal(dialogs[0].message, i18next.t('media:imageEdit.unavailable.message'));
-    assert.equal(presentMedia({ key: 'media:imageEdit.created.notice' }), i18next.t('media:imageEdit.created.notice'));
+    assert.equal(presentMedia(refusal.title), i18next.t('media:imageEdit.unavailable.title'));
+    assert.equal(presentMedia(refusal.message), i18next.t('media:imageEdit.unavailable.message'));
   }
-  assert.equal(dialogs[0].variant, 'warning');
+  hook.render().closeRefusal();
+  assert.equal(hook.render().refusal, null);
   await i18next.changeLanguage('fr');
 });

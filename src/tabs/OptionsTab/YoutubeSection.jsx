@@ -60,7 +60,7 @@ export function YoutubeSection({ className, sectionRef }) {
         </Button>
       </div>
       {ytDlpUpdate.state !== 'idle' && (
-        <div className={`info-box ${ytDlpUpdate.state === 'error' ? 'warn' : ''}`}>
+        <div className={`info-box ${ytDlpUpdate.state === 'error' ? 'warn' : ''}`} role={ytDlpUpdate.state === 'error' ? 'alert' : 'status'}>
           {presentStoredError(ytDlpUpdate.message)}
               {ytDlpUpdate.state === 'error' && <TechnicalDetail value={presentUserMessage(ytDlpUpdate.message?.params?.message?.userMessage ?? ytDlpUpdate.message?.userMessage).technicalDetail} />}
         </div>

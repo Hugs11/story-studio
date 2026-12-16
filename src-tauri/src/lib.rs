@@ -5,6 +5,8 @@ mod services;
 mod support;
 
 #[cfg(test)]
+mod sound_oracle;
+#[cfg(test)]
 mod test_support;
 
 fn cleanup_old_files_in_dir(dir: &std::path::Path, max_age: std::time::Duration) {
@@ -49,6 +51,29 @@ fn cleanup_application_cache(dir: &std::path::Path) {
     ] {
         cleanup_old_files_in_dir(&dir.join(cache_dir), max_age);
     }
+}
+
+/// Lancement : les enregistrements interrompus des sessions sont finalisés AVANT la purge
+/// des sessions de plus de 24 h (qui supprimerait leur dossier, donc la prise). Sans
+/// dossier de données, la purge seule tourne : elle épargne déjà les sessions qui
+/// gardent un journal.
+fn recover_recordings_then_clean_cache(
+    recovery: &services::microphone::recovery::RecoveryState,
+    cache_dir: &std::path::Path,
+    data_dir: Option<&std::path::Path>,
+    clean_cache: impl FnOnce(),
+) {
+    let Some(data_dir) = data_dir else {
+        recovery.finish_sessions();
+        clean_cache();
+        return;
+    };
+    services::microphone::recovery::recover_sessions(
+        recovery,
+        &cache_dir.join(support::temp::SESSION_WORKSPACES_DIR),
+        &data_dir.join(services::microphone::recovery::RECOVERED_DIR),
+    );
+    clean_cache();
 }
 
 fn cleanup_temp_images() {
@@ -119,7 +144,19 @@ impl StartupWriterWork for NativeStartupWriter<'_> {
     fn cleanup_cache(&self) {
         use tauri::Manager;
         if let Ok(dir) = self.0.path().app_cache_dir() {
-            std::thread::spawn(move || cleanup_application_cache(&dir));
+            let recovery = self
+                .0
+                .state::<services::microphone::recovery::RecoveryState>()
+                .inner()
+                .clone();
+            let data_dir = self.0.path().app_data_dir().ok();
+            // Le compte rendu attend la fin de la récupération des sessions.
+            recovery.expect_sessions();
+            std::thread::spawn(move || {
+                recover_recordings_then_clean_cache(&recovery, &dir, data_dir.as_deref(), || {
+                    cleanup_application_cache(&dir)
+                })
+            });
         }
     }
     fn start_watching(&self) {
@@ -164,6 +201,7 @@ fn startup_builder<R: tauri::Runtime>(
     let builder = builder
         .plugin(single_instance)
         .manage(services::catalogue::CatalogueState::default())
+        .manage(services::microphone::recovery::RecoveryState::default())
         .manage(std::sync::Arc::new(
             commands::generation::GenerationCancelState::default(),
         ))
@@ -211,6 +249,121 @@ pub(crate) fn admit_startup_with_resources<R: tauri::Runtime>(
     Ok(true)
 }
 
+fn invoke_with_audio_bench<T>(
+    bench_only: bool,
+    audio_bench: bool,
+    invoke: T,
+    ordinary: impl FnOnce(T) -> bool,
+    bench: impl FnOnce(T) -> bool,
+) -> bool {
+    if bench_only {
+        audio_bench && bench(invoke)
+    } else {
+        ordinary(invoke)
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn production_audio_commands_are_ordinary_and_bench_commands_are_not() {
+    use commands::audio_output::is_bench_only_command;
+    use commands::audio_output::PRODUCTION_COMMANDS;
+    // Liste fermée : toute commande `audio_output_*` hors de cette liste est de banc.
+    assert_eq!(
+        PRODUCTION_COMMANDS,
+        [
+            "audio_output_claim",
+            "audio_output_open_file",
+            "audio_output_open_entry",
+            "audio_output_play",
+            "audio_output_pause",
+            "audio_output_seek",
+            "audio_output_stop",
+            "audio_output_unload",
+            "audio_output_state",
+            "audio_output_warm",
+            "audio_output_notify",
+            "audio_output_open_recipe",
+            "audio_output_update_recipe",
+            "audio_output_shuttle",
+            "audio_output_play_range",
+        ]
+    );
+    assert!(is_bench_only_command("audio_output_added_later_by_mistake"));
+    assert!(is_bench_only_command("audio_probe_added_later_by_mistake"));
+    for name in PRODUCTION_COMMANDS {
+        assert!(!is_bench_only_command(name), "{name}");
+        // Réservée à rien : le routeur ordinaire la sert, banc ou non.
+        for audio_bench in [false, true] {
+            assert!(invoke_with_audio_bench(
+                is_bench_only_command(name),
+                audio_bench,
+                (),
+                |_| true,
+                |_| panic!("bench")
+            ));
+        }
+    }
+    for name in [
+        "audio_output_load_files",
+        "audio_output_load_recipe",
+        "audio_output_witness_summary",
+        "audio_probe_clock",
+        "audio_probe_begin",
+        "audio_probe_next",
+    ] {
+        assert!(is_bench_only_command(name), "{name}");
+        // Production : refusée sans atteindre aucun des deux routeurs.
+        assert!(!invoke_with_audio_bench(
+            is_bench_only_command(name),
+            false,
+            (),
+            |_| panic!("ordinary"),
+            |_| panic!("bench")
+        ));
+        // Binaire E2E : servie par le routeur de banc seulement.
+        assert!(invoke_with_audio_bench(
+            is_bench_only_command(name),
+            true,
+            (),
+            |_| panic!("ordinary"),
+            |_| true
+        ));
+    }
+    assert!(invoke_with_audio_bench(
+        is_bench_only_command("microphone_start"),
+        false,
+        (),
+        |_| true,
+        |_| panic!("bench")
+    ));
+}
+
+fn with_audio_bench(
+    audio_bench: bool,
+    ordinary: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool,
+) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool {
+    #[cfg(feature = "audio-probe")]
+    let bench: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
+        commands::audio_output::audio_output_load_files,
+        commands::audio_output::audio_output_load_recipe,
+        commands::audio_output::audio_output_witness_summary,
+        commands::audio_probe::audio_probe_clock,
+        commands::audio_probe::audio_probe_begin,
+        commands::audio_probe::audio_probe_next,
+    ];
+    #[cfg(not(feature = "audio-probe"))]
+    let bench: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
+        commands::audio_output::audio_output_load_files,
+        commands::audio_output::audio_output_load_recipe,
+        commands::audio_output::audio_output_witness_summary,
+    ];
+    move |invoke| {
+        let bench_only = commands::audio_output::is_bench_only_command(invoke.message.command());
+        invoke_with_audio_bench(bench_only, audio_bench, invoke, ordinary, bench)
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Warn stays the threshold if the frontend never loads or set_log_level fails.
@@ -218,96 +371,147 @@ pub fn run() {
     log::set_logger(&support::startup_log::LOGGER).expect("startup logger");
     log::set_max_level(log::LevelFilter::Warn);
 
-    startup_builder(tauri::Builder::default(), tauri_plugin_single_instance::init(|app, _, _| {
+    let context = tauri::generate_context!();
+    let audio_bench = services::audio_output::is_bench_profile(&context.config().identifier);
+
+    startup_builder(
+        tauri::Builder::default(),
+        tauri_plugin_single_instance::init(|app, _, _| {
             use tauri::Manager;
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();
                 let _ = window.unminimize();
                 let _ = window.set_focus();
             }
-        }))
-        .manage(commands::lunii_device::Registry::default())
-        .register_asynchronous_uri_scheme_protocol("lunii-cover", |context, request, responder| {
-            let app = context.app_handle().clone();
-            tauri::async_runtime::spawn_blocking(move || {
-                let bytes = commands::lunii_device::cover(&app, request.uri().path());
-                let response = tauri::http::Response::builder()
-                    .status(if bytes.is_ok() { 200 } else { 404 })
-                    .header("Content-Type", "image/png")
-                    .header("Cache-Control", "no-store")
-                    .header("Access-Control-Allow-Origin", "*")
-                    .body(bytes.unwrap_or_default())
-                    .unwrap_or_default();
-                responder.respond(response);
-            });
-        })
-        .setup(|app| {
-            #[cfg(target_os = "linux")]
+        }),
+    )
+    .manage(commands::lunii_device::Registry::default())
+    .manage(commands::audio_workshop::AudioWorkshopState::default())
+    .manage(support::audio_norm::analysis::SoundAnalysisState::default())
+    .on_page_load(|webview, payload| {
+        // Une page qui se (re)charge n'a plus de lecteur : le moteur coupe sa prise lui-même.
+        if payload.event() == tauri::webview::PageLoadEvent::Started {
             use tauri::Manager;
-            if !setup_startup(app.handle(), &support::startup_log::LOGGER,
-                tauri_plugin_log::TargetKind::LogDir { file_name: Some("story-studio".into()) },
-                &NativeStartupWriter(app.handle()))? {
-                return Ok(());
-            }
-            commands::lunii_device::watch(app.handle().clone());
-            #[cfg(target_os = "linux")]
+            if let Some(service) =
+                webview.try_state::<std::sync::Arc<commands::audio_output::OutputService>>()
             {
-                let default_icon = app.default_window_icon().cloned();
-                if let Some(window) = app.get_webview_window("main") {
-                    if let Some(icon) = default_icon {
-                        if let Err(error) = window.set_icon(icon) {
-                            log::warn!(
-                                target: "boot",
-                                "Linux window icon could not be applied: {error}"
-                            );
-                        }
-                    }
-                    let pinch_window = window.clone();
-                    if let Err(error) = window.with_webview(move |platform_webview| {
-                        if let Err(error) = support::linux_webview_gestures::install_pinch_bridge(
-                            pinch_window,
-                            platform_webview,
-                        ) {
-                            log::warn!(
-                                target: "viewport",
-                                "Linux pinch bridge could not be installed: {error}"
-                            );
-                        }
-                    }) {
+                service.release_owner(webview.label());
+            }
+        }
+    })
+    .register_asynchronous_uri_scheme_protocol("lunii-cover", |context, request, responder| {
+        let app = context.app_handle().clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let bytes = commands::lunii_device::cover(&app, request.uri().path());
+            let response = tauri::http::Response::builder()
+                .status(if bytes.is_ok() { 200 } else { 404 })
+                .header("Content-Type", "image/png")
+                .header("Cache-Control", "no-store")
+                .header("Access-Control-Allow-Origin", "*")
+                .body(bytes.unwrap_or_default())
+                .unwrap_or_default();
+            responder.respond(response);
+        });
+    })
+    .setup(move |app| {
+        use tauri::Manager;
+        if !setup_startup(
+            app.handle(),
+            &support::startup_log::LOGGER,
+            tauri_plugin_log::TargetKind::LogDir {
+                file_name: Some("story-studio".into()),
+            },
+            &NativeStartupWriter(app.handle()),
+        )? {
+            return Ok(());
+        }
+        services::storyteller_device::platform::initialize_discovery(
+            &app.config().identifier,
+            std::env::var("SS_E2E_LUNII").ok().as_deref(),
+        );
+        commands::lunii_device::watch(app.handle().clone());
+        // Cache disque des analyses de sons, à côté de celui des pics.
+        if let Ok(root) = app.path().app_cache_dir() {
+            native_pack::initialize_mp3_cache(root.join(native_pack::MP3_CACHE_DIR));
+            app.state::<support::audio_norm::analysis::SoundAnalysisState>()
+                .use_disk_cache(root.join(support::audio_norm::analysis::DISK_CACHE_DIR));
+        }
+        app.manage(std::sync::Arc::new(
+            services::microphone::MicrophoneRecorder::new(
+                services::microphone::source::select_source(
+                    &app.config().identifier,
+                    std::env::var("SS_E2E_MICROPHONE").ok().as_deref(),
+                ),
+            ),
+        ));
+        #[cfg(feature = "audio-probe")]
+        if audio_bench {
+            app.manage(commands::audio_probe::ProbeState::default());
+        }
+        // Le service est léger : le moteur (pilote, fils) ne naît qu'au premier `claim`.
+        app.manage(std::sync::Arc::new(
+            commands::audio_output::OutputService::new(
+                app.handle().clone(),
+                &app.config().identifier,
+            ),
+        ));
+        #[cfg(target_os = "linux")]
+        {
+            let default_icon = app.default_window_icon().cloned();
+            if let Some(window) = app.get_webview_window("main") {
+                if let Some(icon) = default_icon {
+                    if let Err(error) = window.set_icon(icon) {
                         log::warn!(
-                            target: "viewport",
-                            "Linux WebView is unavailable for pinch handling: {error}"
+                            target: "boot",
+                            "Linux window icon could not be applied: {error}"
                         );
                     }
-                    match window.url() {
-                        Ok(trusted_url) => {
-                            if let Err(error) = window.with_webview(move |platform_webview| {
-                                support::linux_microphone_permission::install(
-                                    platform_webview,
-                                    trusted_url,
-                                );
-                            }) {
-                                log::warn!(
-                                    target: "recording",
-                                    "Linux microphone permission handler could not be installed: {error}"
-                                );
-                            }
-                        }
-                        Err(error) => log::warn!(
-                            target: "recording",
-                            "Linux application URL is unavailable for microphone permission: {error}"
-                        ),
+                }
+                let pinch_window = window.clone();
+                if let Err(error) = window.with_webview(move |platform_webview| {
+                    if let Err(error) = support::linux_webview_gestures::install_pinch_bridge(
+                        pinch_window,
+                        platform_webview,
+                    ) {
+                        log::warn!(
+                            target: "viewport",
+                            "Linux pinch bridge could not be installed: {error}"
+                        );
                     }
+                }) {
+                    log::warn!(
+                        target: "viewport",
+                        "Linux WebView is unavailable for pinch handling: {error}"
+                    );
                 }
             }
-            log::warn!(target: "boot",
-                "Story Studio {} started (os = {})",
-                env!("CARGO_PKG_VERSION"),
-                std::env::consts::OS,
-            );
-            Ok(())
-        })
-        .invoke_handler(tauri::generate_handler![
+        }
+        log::warn!(target: "boot",
+            "Story Studio {} started (os = {})",
+            env!("CARGO_PKG_VERSION"),
+            std::env::consts::OS,
+        );
+        Ok(())
+    })
+    .invoke_handler(with_audio_bench(
+        audio_bench,
+        tauri::generate_handler![
+            commands::audio_output::audio_output_claim,
+            commands::audio_output::audio_output_open_file,
+            commands::audio_output_entry::audio_output_open_entry,
+            commands::audio_output::audio_output_play,
+            commands::audio_output::audio_output_pause,
+            commands::audio_output::audio_output_seek,
+            commands::audio_output::audio_output_stop,
+            commands::audio_output::audio_output_unload,
+            commands::audio_output::audio_output_state,
+            commands::audio_output::audio_output_warm,
+            commands::audio_output::audio_output_notify,
+            // Écoute de la recette de l'atelier : ouverture, mise à jour, navette, plage.
+            commands::audio_output::audio_output_open_recipe,
+            commands::audio_output::audio_output_update_recipe,
+            commands::audio_output::audio_output_shuttle,
+            commands::audio_output::audio_output_play_range,
             commands::release_check::check_stable_release,
             commands::catalogue::catalogue_start_scan,
             commands::catalogue::catalogue_cancel_operation,
@@ -315,7 +519,6 @@ pub fn run() {
             commands::catalogue::catalogue_list_operations,
             commands::catalogue::catalogue_reveal_exemplar,
             commands::catalogue::catalogue_reveal_path,
-            commands::catalogue::catalogue_get_thumbnail,
             commands::catalogue_open::catalogue_open_consultation,
             commands::catalogue_open::catalogue_prepare_editor_entry,
             commands::catalogue_backup::catalogue_plan_export,
@@ -360,10 +563,10 @@ pub fn run() {
             commands::catalogue_data::catalogue_stage_cover,
             commands::catalogue_data::catalogue_discard_covers,
             commands::catalogue::catalogue_list_entries,
-            commands::catalogue::catalogue_resolve_identity_convergence,
             commands::lunii_device::lunii_device_list,
             commands::lunii_device::lunii_device_open,
             commands::lunii_device::lunii_device_inspect,
+            commands::lunii_device::lunii_device_mirror,
             commands::lunii_device::lunii_device_send,
             commands::lunii_device::lunii_device_cancel,
             commands::lunii_device::lunii_device_remove,
@@ -371,6 +574,8 @@ pub fn run() {
             commands::lunii_device::lunii_device_hide,
             commands::lunii_device::lunii_device_repair,
             commands::lunii_device::lunii_device_restore,
+            commands::lunii_device::lunii_device_resume_replacement,
+            commands::lunii_device::lunii_device_release_quarantines,
             commands::lunii_device::lunii_device_orphan,
             commands::lunii_device::lunii_device_orphans_restore,
             commands::lunii_device::lunii_device_name_story,
@@ -384,29 +589,29 @@ pub fn run() {
             commands::catalogue::catalogue_get_source_exclusions,
             commands::catalogue::catalogue_begin_write,
             commands::catalogue::catalogue_finish_write,
-            commands::catalogue::catalogue_get_watch_status,
             commands::generation::generate_pack,
             commands::generation::cancel_generate_pack,
             commands::generation::project_pack_for_simulation,
             commands::generation::copy_project_to_graph,
             commands::generation::verify_project_graph_copy,
-            commands::files::save_recording,
             commands::files::path_kinds,
             commands::files::resolve_project_folder,
             commands::files::rename_project_folder,
+            commands::files::rename_media_file,
+            commands::files::validate_media_rename_name,
             commands::files::copy_project_media,
-            commands::files::delete_file,
+            commands::files::audio_workshop_check_source,
+            commands::files::audio_workshop_inspect_source,
+            commands::files::audio_workshop_source_quick_key,
+            commands::files::audio_workshop_relink_fingerprints,
+            commands::audio_workshop::audio_workshop_apply_gesture,
+            commands::audio_workshop::audio_workshop_publish,
+            commands::audio_workshop::audio_workshop_confirm_assigned,
+            commands::audio_workshop::audio_workshop_roll_back,
+            commands::audio_workshop::audio_workshop_recover,
             commands::files::delete_workspace_media_file,
-            commands::files::concat_audio_files,
-            commands::files::split_audio_segments,
             commands::files::extract_audio_embedded_image,
-            commands::files::trim_audio,
-            commands::files::cut_audio,
-            commands::files::audio_edit_info,
-            commands::files::preview_audio_edit,
-            commands::files::apply_audio_edit,
-            commands::files::commit_audio_preview,
-            commands::files::discard_audio_preview,
+            commands::files::audio_original_available,
             commands::files::restore_audio_original,
             commands::files::validate_lunii_zip_cmd,
             commands::pack::acquire_advanced_pack_document,
@@ -419,8 +624,6 @@ pub fn run() {
             commands::project_codec::assess_advanced_payload_readiness,
             commands::project_codec::ipc::apply_advanced_gesture,
             commands::advanced_export::export_advanced_pack,
-            commands::files::scan_unused_project_files,
-            commands::files::delete_unused_project_files,
             commands::files::scan_import_folder,
             commands::files::list_folder_media_files,
             commands::pack::load_pack_zip,
@@ -430,7 +633,6 @@ pub fn run() {
             commands::pack::convert_folder_pack_to_named_zip,
             commands::pack::inspect_pack_archive,
             commands::pack::extract_pack_bundle_child,
-            commands::pack::check_pack_editability,
             commands::pack::classify_pack_editability,
             commands::pack::check_pack_identity,
             commands::pack::read_pack_identity_lock,
@@ -450,7 +652,11 @@ pub fn run() {
             commands::comfyui::comfyui_poll_job,
             commands::comfyui::comfyui_download_output,
             commands::media_probe::probe_media_files,
+            commands::media_probe::media_file_stamps,
             commands::audio_level::measure_audio_level,
+            commands::audio_peaks::audio_waveform_peaks,
+            commands::source_requests::audio_source_request,
+            commands::source_requests::audio_source_cancel,
             commands::podcast::fetch_podcast_feed,
             commands::podcast::download_podcast_media,
             commands::youtube::fetch_youtube_list,
@@ -459,12 +665,20 @@ pub fn run() {
             commands::youtube::update_ytdlp,
             commands::session::create_session_workspace,
             commands::session::cleanup_session_workspace,
+            commands::session::retain_session_workspace,
             commands::session::list_session_recoveries,
+            commands::microphone::microphone_start,
+            commands::microphone::microphone_stop,
+            commands::microphone::microphone_cancel,
+            commands::microphone::microphone_commit,
+            commands::microphone::microphone_prepare,
+            commands::microphone::microphone_recovery_notice,
             commands::diagnostics::startup_blocked,
             commands::diagnostics::exit_secondary_instance,
             commands::diagnostics::set_log_level,
             commands::diagnostics::get_current_log_file
-        ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        ],
+    ))
+    .run(context)
+    .expect("error while running tauri application");
 }

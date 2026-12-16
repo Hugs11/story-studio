@@ -29,6 +29,7 @@
 // Il n'écrit rien, ne marque rien, ne réémet rien vers le document.
 
 import { mediaBindingsByAssetRef } from '../../store/projectModel/mediaBindings.js';
+import { advancedStoryTitle } from '../../store/advancedExport/archiveName.js';
 import {
   OPTION_SELECTION,
   optionSelectionToDialectIndex,
@@ -297,7 +298,11 @@ export function documentFlatGraph(view, project, requestFor = null) {
     stages,
     actions,
     entryId,
-    title: presenceValue(view.metadata?.title) ?? '',
+    title: advancedStoryTitle({
+      packMetadata: project?.packMetadata,
+      title: presenceValue(view.metadata?.title),
+      version: presenceValue(view.metadata?.version),
+    }) || presenceValue(view.metadata?.title) || '',
     readiness: documentReadiness(view, unresolvedMedia),
   };
 }
@@ -371,8 +376,9 @@ export function projectedFlatGraph(projection) {
  * projet graphe arrive dans la forme de la vue du document — lue par
  * `documentFlatGraph`. Seul le transport change : chaque média est un
  * identifiant opaque de la consultation.
+ * `project` conserve les champs de nommage du projet lu avant la consultation.
  */
-export function consultationFlatGraph(handle) {
+export function consultationFlatGraph(handle, project = null) {
   if (!handle?.graph) return null;
   const consultationId = handle.consultationId;
   const request = (mediaId) => (typeof mediaId === 'string' && mediaId
@@ -380,7 +386,7 @@ export function consultationFlatGraph(handle) {
     : null);
   if (handle.kind === 'document') {
     const media = handle.graph.media ?? {};
-    return documentFlatGraph(handle.graph.view, null, (assetRef) => request(Object.hasOwn(media, assetRef) ? media[assetRef] : null));
+    return documentFlatGraph(handle.graph.view, project, (assetRef) => request(Object.hasOwn(media, assetRef) ? media[assetRef] : null));
   }
   return packFlatGraph(handle.graph, null, request);
 }

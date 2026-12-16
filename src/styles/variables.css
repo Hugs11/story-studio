@@ -26,6 +26,31 @@
    New semantic roles live beside legacy aliases so older screens keep working
    while the redesign migrates screen by screen. */
 :root {
+  /* Audio workshop canvas */
+  --aw-cv-bg: #FFFFFF;
+  --aw-cv-lane: #FFFFFF;
+  --aw-cv-lane-alt: #F7F8FB;
+  --aw-cv-ruler-bg: #F4F6FA;
+  --aw-cv-border: #D5D9E3;
+  --aw-cv-tick: #A3ABBA;
+  --aw-cv-ruler-text: #525C70;
+  --aw-cv-wave-rest: #7A8396;
+  --aw-cv-needle: #14161F;
+  --aw-cv-needle-idle: #8A94A3;
+  --aw-cv-fade: #2A2F3D;
+  --aw-cv-accent: #5B3FB0;
+  --aw-cv-select: #14161F;
+  --aw-cv-warn: #8A6D00;
+  --aw-cv-snap: #9A7400;
+  --aw-cv-danger: #D33F3E;
+  --aw-cv-text: #14161F;
+  --aw-cv-flag-text: #FFFFFF;
+  --aw-cv-dim: #14161F;
+  --aw-track-1: #5B3FB0;
+  --aw-track-2: #9A4A10;
+  --aw-track-3: #1565A0;
+  --aw-track-4: #0F766E;
+
   color-scheme: light;
 
   /* Layout */
@@ -140,6 +165,7 @@
   /* Green: ready, complete and available */
   --success: #2FA05C;
   --success-text: #1E7A43;
+  --lunii-ready-text: #176335;
   --success-bg: color-mix(in srgb, #2FA05C 14%, var(--bg1));
   --success-bg-hover: color-mix(in srgb, #2FA05C 22%, var(--bg1));
   --success-border: color-mix(in srgb, #2FA05C 48%, var(--borderLt));
@@ -261,6 +287,31 @@
 }
 
 :root[data-theme="dark"] {
+  /* Audio workshop canvas */
+  --aw-cv-bg: #1E1E27;
+  --aw-cv-lane: #1A1A22;
+  --aw-cv-lane-alt: #1D1D26;
+  --aw-cv-ruler-bg: #18181F;
+  --aw-cv-border: #2A2A36;
+  --aw-cv-tick: #4A4A60;
+  --aw-cv-ruler-text: #9593B0;
+  --aw-cv-wave-rest: #B9B7CC;
+  --aw-cv-needle: #F2EFFF;
+  --aw-cv-needle-idle: #8A88A0;
+  --aw-cv-fade: #DDD9F2;
+  --aw-cv-accent: #B3A8EE;
+  --aw-cv-select: #F2EFFF;
+  --aw-cv-warn: #E6C84A;
+  --aw-cv-snap: #F2C94C;
+  --aw-cv-danger: #E35A58;
+  --aw-cv-text: #DDD9F2;
+  --aw-cv-flag-text: #17111F;
+  --aw-cv-dim: #0A0A0E;
+  --aw-track-1: #A79BEA;
+  --aw-track-2: #E3AE7E;
+  --aw-track-3: #8CC3FF;
+  --aw-track-4: #5CC8BE;
+
   color-scheme: dark;
 
   --bg0: #0a0a0e;
@@ -301,6 +352,7 @@
 
   --success: #4FD17B;
   --success-text: #86E2A3;
+  --lunii-ready-text: var(--success-text);
   --success-bg: color-mix(in srgb, #4FD17B 14%, var(--bg2));
   --success-bg-hover: color-mix(in srgb, #4FD17B 24%, var(--bg2));
   --success-border: color-mix(in srgb, #4FD17B 48%, var(--borderLt));

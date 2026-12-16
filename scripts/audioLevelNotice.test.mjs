@@ -79,6 +79,75 @@ test('observateur : ancien verdict retiré, demande précédente annulée, erreu
   assert.equal(verdicts.at(-1), null);
 });
 
+const flushMeasurement = () => new Promise(resolve => setImmediate(resolve));
+
+test('mesure révoquée : relance après une seconde puis affiche le verdict, sans erreur', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let calls = 0;
+  const verdicts = [];
+  const watcher = createAudioLevelWatcher({
+    measure: async () => {
+      if (++calls === 1) throw JSON.stringify({ code: 'FILES_TASK_ABANDONED' });
+      return { notice: 'AUDIO_STRONG_LIMITING' };
+    },
+    onVerdict: value => verdicts.push(value),
+  });
+  t.after(() => watcher.stop());
+  watcher.start('/a.wav'); await flushMeasurement();
+  assert.deepEqual(verdicts, [null]);
+  t.mock.timers.tick(999); await flushMeasurement();
+  assert.equal(calls, 1);
+  t.mock.timers.tick(1); await flushMeasurement();
+  assert.equal(calls, 2);
+  assert.deepEqual(verdicts, [null, 'AUDIO_STRONG_LIMITING']);
+});
+
+test('mesure révoquée : stop ou remplacement pendant l attente annule la relance', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  for (const replace of [false, true]) {
+    const calls = []; const verdicts = [];
+    const watcher = createAudioLevelWatcher({
+      measure: async path => {
+        calls.push(path);
+        if (path === '/a.wav') throw { code: 'FILES_TASK_ABANDONED' };
+        return { silent: true };
+      },
+      onVerdict: value => verdicts.push(value),
+    });
+    watcher.start('/a.wav'); await flushMeasurement();
+    if (replace) watcher.start('/b.wav');
+    else watcher.stop();
+    await flushMeasurement();
+    t.mock.timers.tick(2000); await flushMeasurement();
+    assert.deepEqual(calls, replace ? ['/a.wav', '/b.wav'] : ['/a.wav']);
+    assert.deepEqual(verdicts, replace ? [null, null, 'silent'] : [null]);
+    watcher.stop();
+  }
+});
+
+test('mesure révoquée : au plus trois relances ; AbortError et autres erreurs restent sans relance', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  for (const error of [
+    { code: 'FILES_TASK_ABANDONED' },
+    new DOMException('aborted', 'AbortError'),
+    Object.assign(new Error('aborted'), { name: 'AbortError', code: 'FILES_TASK_ABANDONED' }),
+    new Error('boom'),
+  ]) {
+    let calls = 0; const verdicts = [];
+    const watcher = createAudioLevelWatcher({
+      measure: async () => { calls += 1; throw error; },
+      onVerdict: value => verdicts.push(value),
+    });
+    watcher.start('/a.wav'); await flushMeasurement();
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      t.mock.timers.tick(1000); await flushMeasurement();
+      assert.equal(calls, error.name !== 'AbortError' && error.code === 'FILES_TASK_ABANDONED' ? Math.min(attempt + 2, 4) : 1);
+    }
+    assert.deepEqual(verdicts, [null]);
+    watcher.stop();
+  }
+});
+
 test('hook monté : inerte sans fichier, mesure, changement de fichier, retouche, préférence', async () => {
   const dom = installMountedDom();
   const listeners = new Map();
@@ -200,5 +269,40 @@ test('B2 : le libellé du repère est celui que le rapport de génération donne
     }
     const engine = initializeI18n('fr');
     assert.equal(generationLevelLabel(null, engine.t.bind(engine), 'repli'), 'repli');
+  } finally { await server.close(); }
+});
+
+test('volume non mesurable : avis avec l\'harmonisation seulement, texte exact dans les trois langues, code porté par le repère', async () => {
+  const { NOTICE_UNMEASURED } = await import('../src/store/audioLevelNotice.js');
+  assert.equal(NOTICE_UNMEASURED, 'AUDIO_LEVEL_UNMEASURED_KEPT');
+  let verdict;
+  const watcher = createAudioLevelWatcher({
+    measure: async () => ({ silent: false, notice: 'AUDIO_LEVEL_UNMEASURED_KEPT', integratedLufs: null, truePeakDb: null }),
+    onVerdict: (value) => { verdict = value; },
+  });
+  watcher.start('/sound.wav'); await tick();
+  assert.equal(verdict, 'AUDIO_LEVEL_UNMEASURED_KEPT');
+  watcher.stop();
+  assert.deepEqual(audioLevelMark(verdict, true), { code: 'AUDIO_LEVEL_UNMEASURED_KEPT', harmonizeOff: false });
+  assert.equal(audioLevelMark(verdict, false), null, 'sans harmonisation : rien à montrer');
+
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { I18nextProvider } = await import('react-i18next');
+  const server = await createServer({ configFile: false, plugins: [react()], optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
+  try {
+    const { initializeI18n } = await server.ssrLoadModule('/src/i18n/index.js');
+    const { AudioLevelMark } = await server.ssrLoadModule('/src/components/editors/AudioLevelMark.jsx');
+    const expected = {
+      fr: "Le volume de l'audio « Titre » n'a pas pu être mesuré : à la génération, il sera gardé tel quel, sans harmonisation.",
+      en: 'The volume of the audio “Titre” could not be measured: when generating the pack, it will be kept as is, without harmonization.',
+      it: 'Non è stato possibile misurare il volume dell’audio «Titre»: durante la generazione del pack verrà mantenuto così com’è, senza armonizzazione.',
+    };
+    for (const language of ['fr', 'en', 'it']) {
+      const engine = initializeI18n(language);
+      assert.equal(audioLevelMessage(audioLevelMark(verdict, true), 'Titre', engine.t.bind(engine)), expected[language]);
+      const html = renderToStaticMarkup(React.createElement(I18nextProvider, { i18n: engine }, React.createElement(AudioLevelMark, { mark: audioLevelMark(verdict, true), label: 'Titre' }))).replaceAll('&#x27;', "'");
+      assert.ok(html.includes('data-level-notice="AUDIO_LEVEL_UNMEASURED_KEPT"'), html);
+      assert.ok(html.includes(expected[language]), html);
+    }
   } finally { await server.close(); }
 });

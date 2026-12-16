@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { runner } from './reactHookDriver.mjs';
+import { validAudioRecipe } from './fixtures/validAudioRecipe.mjs';
 
 register('./nodeSourceResolver.mjs', import.meta.url);
 const { useMissingMediaRelink } = await import('../src/hooks/useMissingMediaRelink.js');
@@ -12,7 +13,7 @@ const { shouldProposeMissingMediaRelink } = await import('../src/store/missingMe
 const { mediaTagsFor } = await import('../src/store/mediaTags.js');
 const { pathKey } = await import('../src/utils/fileUtils.js');
 
-function harness(t, acceptedSteps, { sharedPath = false, free = false, windowsAliases = false } = {}) {
+function harness(t, acceptedSteps, { sharedPath = false, free = false, windowsAliases = false, audioRecipes = {} } = {}) {
   const oldA = windowsAliases ? 'C:\\ANCIEN\\A.WAV' : '/ancien/a.wav';
   const oldB = sharedPath ? (windowsAliases ? 'c:/ancien/a.wav' : oldA) : '/ancien/b.wav';
   const newA = windowsAliases ? 'C:/Nouveau/a.wav' : '/nouveau/a.wav';
@@ -34,6 +35,7 @@ function harness(t, acceptedSteps, { sharedPath = false, free = false, windowsAl
     : sharedPath ? { [oldA]: ['commun'] } : { [oldA]: ['A'], [oldB]: ['B'] };
   const originalLibrary = sharedPath ? [oldA] : [oldA, oldB];
   store.setMediaTags(originalTags);
+  store.setAudioRecipes(audioRecipes);
   store = app.render();
   const library = { current: [...originalLibrary] };
   const saves = [];
@@ -68,8 +70,8 @@ function harness(t, acceptedSteps, { sharedPath = false, free = false, windowsAl
       pathAudit = { ...pathAudit, ...status };
       return hook.render();
     },
-    async apply(onlyA = false) {
-      const replacements = onlyA ? { [oldA]: newA } : sharedPath ? new Map([[oldA, newA]]) : { [oldA]: newA, [oldB]: newB };
+    async apply(onlyA = false, customReplacements = null) {
+      const replacements = customReplacements ?? (onlyA ? { [oldA]: newA } : sharedPath ? new Map([[oldA, newA]]) : { [oldA]: newA, [oldB]: newB });
       await hook.render().handleApplyMissingMediaRelinks(replacements, { saveAfter: true });
       store = app.render();
       return { store, api: hook.render(), gestureCalls };
@@ -80,6 +82,27 @@ function harness(t, acceptedSteps, { sharedPath = false, free = false, windowsAl
       });
     },
   };
+}
+
+for (const free of [true, false]) {
+  test(`relie un produit et une source propre à sa recette en mode ${free ? 'Libre' : 'avancé'}`, async (t) => {
+    const oldSource = '/ancien/source.flac';
+    const newSource = '/nouveau/source.flac';
+    const f = harness(t, 1, { free, audioRecipes: { '/ancien/a.wav': validAudioRecipe([oldSource]) } });
+    // La source d'une recette est reliée seulement si l'empreinte du fichier choisi est celle de la recette.
+    const previousWindow = globalThis.window;
+    globalThis.window = { __TAURI_INTERNALS__: { invoke: async (command, { paths }) => {
+      assert.equal(command, 'audio_workshop_relink_fingerprints');
+      return Object.fromEntries(paths.map((path) => [path, validAudioRecipe([path]).sources[0].identity.sha256]));
+    } } };
+    t.after(() => { globalThis.window = previousWindow; });
+    const api = f.audit({ [oldSource]: false, [newSource]: true });
+    assert.ok(api.missingMedia.some(({ path }) => path === oldSource));
+    const { store, gestureCalls } = await f.apply(false, { [f.oldA]: f.newA, [oldSource]: newSource });
+    assert.deepEqual(store.audioRecipes, { [f.newA]: validAudioRecipe([newSource]) });
+    assert.equal(gestureCalls, free ? 0 : 1);
+    assert.equal(f.saves.length, 1);
+  });
 }
 
 for (const acceptedSteps of [1, 0, 2]) {

@@ -3,21 +3,16 @@
 // (liste, retour, choix, Continuer jusqu'à l'éditeur), archive
 // d'erreur non-enveloppe (refus lisible), et annulation à mi-chemin.
 //
-// Archives choisies dynamiquement (les plus petites) sous des sous-dossiers
-// de classement du corpus : aucun nom de pack réel n'est versionné ici.
+// Archives choisies par rôle, format et taille dans le manifeste du corpus réduit.
 import { copyFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { extname, join } from 'node:path';
 import { launchApp } from '../lib/launch.mjs';
 import { createRun } from '../lib/run-context.mjs';
 import { closeFunnel, goHome, importPack, modalWithText, returnHome, openPackMetadata } from '../lib/actions.mjs';
 import { reopenRecipePack } from '../lib/recipe-helpers.mjs';
-import { smallestArchive, smallestArchives, smallestByExt } from '../lib/corpus.mjs';
+import { archivesForRole } from '../lib/corpus.mjs';
 import { convertToFsFolder } from '../studio/studio.mjs';
 import { inventory, inventoryDiff } from '../lib/oracles.mjs';
-
-const EDITABLE_DIR = '01 - Editable';
-const ENVELOPE_DIR = join('04 - Erreur import', 'Triage', '01 - Bundle multi-pack supportable');
-const NON_ENVELOPE_ERROR_DIR = join('04 - Erreur import', 'Triage', '02 - Compression ZIP a adapter');
 
 async function checkImportedTitle(page, ctx, editor) {
   const recap = (await page.locator('.chrome-titlebar-pack-title').innerText()).trim();
@@ -41,9 +36,9 @@ export async function run() {
       await reopenRecipePack(page, ctx, events, projectType);
     }
     // Deux petites archives éditables distinctes (menus, puis graphe).
-    const [editableA, editableB] = smallestArchives(EDITABLE_DIR, 2);
-    const zipMenus = join(ctx.dir('entrées'), 'ordinaire-menus.zip');
-    const zipGraphe = join(ctx.dir('entrées'), 'ordinaire-graphe.zip');
+    const [editableA, editableB] = archivesForRole('editable', { count: 2, ext: 'zip' });
+    const zipMenus = join(ctx.dir('entrées'), `ordinaire-menus${extname(editableA)}`);
+    const zipGraphe = join(ctx.dir('entrées'), `ordinaire-graphe${extname(editableB)}`);
     copyFileSync(editableA, zipMenus);
     copyFileSync(editableB, zipGraphe);
 
@@ -64,8 +59,8 @@ export async function run() {
 
     // --- .7z ---
     events.setStep('sept-zip');
-    const sevenZipSource = smallestByExt(EDITABLE_DIR, '7z');
-    const sevenZip = join(ctx.dir('entrées'), 'ordinaire.7z');
+    const sevenZipSource = archivesForRole('editable', { ext: '7z' })[0];
+    const sevenZip = join(ctx.dir('entrées'), `ordinaire${extname(sevenZipSource)}`);
     copyFileSync(sevenZipSource, sevenZip);
     await importPack(page, sevenZip, { editor: 'menus' });
     await ctx.shot(page, 'sept-zip');
@@ -107,17 +102,17 @@ export async function run() {
 
     // --- Archive d'erreur non-enveloppe : refus lisible, pas de plantage ---
     events.setStep('erreur-non-enveloppe');
-    const errorSource = smallestArchive(NON_ENVELOPE_ERROR_DIR);
-    const errorZip = join(ctx.dir('entrées'), 'erreur-non-enveloppe.zip');
+    const errorSource = archivesForRole('unreadable')[0];
+    const errorZip = join(ctx.dir('entrées'), `erreur-non-enveloppe${extname(errorSource)}`);
     copyFileSync(errorSource, errorZip);
     const beforeRefus = inventory(workspaceDir);
     await page.getByText('Modifier un pack existant', { exact: true }).click();
     const { dropFiles } = await import('../lib/drop.mjs');
     await dropFiles(page, '[data-funnel-drop]', [errorZip]);
-    const refusalVisible = await page.locator('.funnel-error, [role="alert"]').first()
+    const refusalVisible = await page.locator('.funnel-error, .funnel-modal [role="alert"]').first()
       .waitFor({ timeout: 120_000 }).then(() => true, () => false);
     await ctx.shot(page, 'refus-non-enveloppe');
-    const refusalText = refusalVisible ? (await page.locator('.funnel-error, [role="alert"]').first().innerText()).trim() : null;
+    const refusalText = refusalVisible ? (await page.locator('.funnel-error, .funnel-modal [role="alert"]').first().innerText()).trim() : null;
     ctx.check('archive d’erreur (non-enveloppe) : refus lisible affiché', refusalVisible, { refusalText });
     ctx.check('archive d’erreur (non-enveloppe) : aucun plantage', events.faults().length === 0, { faults: events.faults() });
     // Annulation depuis l'écran de refus : ne laisse rien derrière.
@@ -132,8 +127,8 @@ export async function run() {
     // --- Enveloppe : liste, « Continuer » sans sélection, « Choisir une autre
     // archive », puis choix + Continuer jusqu'à l'éditeur. ---
     events.setStep('enveloppe');
-    const envelopeSource = smallestArchive(ENVELOPE_DIR);
-    const envelope = join(ctx.dir('entrées'), 'enveloppe.zip');
+    const envelopeSource = archivesForRole('envelope')[0];
+    const envelope = join(ctx.dir('entrées'), `enveloppe${extname(envelopeSource)}`);
     copyFileSync(envelopeSource, envelope);
     const continuer = page.getByRole('button', { name: /Continuer/ }).first();
     const firstChild = page.locator('[role="radio"]').first();
@@ -168,7 +163,7 @@ export async function run() {
         await continuer.click();
         const chooser = modalWithText(page, 'Choisir l’éditeur');
         const generate = page.getByRole('button', { name: /Générer le pack/ }).first();
-        const errorAfterContinue = page.locator('.funnel-error, [role="alert"]').first();
+        const errorAfterContinue = page.locator('.funnel-error, .funnel-modal [role="alert"]').first();
         let outcome = 'timeout';
         const deadline = Date.now() + 180_000;
         while (Date.now() < deadline) {

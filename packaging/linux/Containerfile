@@ -15,6 +15,7 @@ RUN apt-get update \
       file \
       git \
       gstreamer1.0-libav \
+      libasound2-dev \
       libayatana-appindicator3-dev \
       libfuse2 \
       librsvg2-dev \

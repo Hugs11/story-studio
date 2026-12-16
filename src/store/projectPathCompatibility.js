@@ -1,4 +1,4 @@
-import { joinPath, pathKey } from '../utils/fileUtils.js';
+import { basename, dirname, joinPath, pathKey } from '../utils/fileUtils.js';
 import { MANAGED_PROJECT_DIRS } from './workspaceDirs.js';
 
 function hasPath(value) {
@@ -32,4 +32,18 @@ export function chooseCompatibleProjectPath(relativePath, projectPath, workspace
   const workspacePath = workspaceFallbackForProjectRelativePath(relativePath, workspaceDir);
   if (!workspacePath || pathKey(workspacePath) === pathKey(projectPath)) return projectPath;
   return projectExists === false && workspaceExists === true ? workspacePath : projectPath;
+}
+
+// Catalogue (`mediaLibraryPaths`) d'un projet dont les médias ont été rangés dans son dossier après coup : une entrée
+// restée `<workspace>/<catégorie>/<nom>` désigne un fichier devenu `<workspace>/<catégorie>/<dossier du projet>/<nom>`.
+// Seul ce déplacement est reconnu (catégorie gérée, à la racine du workspace, même nom) ; l'appelant ne retient le
+// candidat que si l'ancien chemin est absent ET le nouveau présent. Les références du projet et les sources de recettes
+// n'y passent jamais (elles restent à relier, confirmées par l'auteur ou par empreinte).
+export function storedFolderCandidateForLegacyPath(path, workspaceDir, folder) {
+  if (!hasPath(path) || !hasPath(workspaceDir) || !hasPath(folder)) return null;
+  const categoryDir = dirname(path);
+  if (!managedDirMatches(basename(categoryDir)) || pathKey(dirname(categoryDir)) !== pathKey(workspaceDir)) return null;
+  // Même séparateur que l'entrée d'origine (celui qui précède le nom) : pas de chemin mêlé écrit dans le .mbah.
+  const separator = path.charAt(categoryDir.length) === '\\' ? '\\' : '/';
+  return [categoryDir, folder, basename(path)].join(separator);
 }

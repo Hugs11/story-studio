@@ -310,8 +310,8 @@ test('menus : nom libre sauvegardé puis rouvert, générer n’impose plus les 
     await api.handleGenerate();
     generation.render();
     assert.equal(api.packMetadata.open, false);
-    assert.equal(dialogs.length, 1, 'la garde de vérification est atteinte');
-    assert.deepEqual(dialogs[0].title, { key: 'production:generation.checking.title' });
+    assert.equal(dialogs.length, 0, 'le refus ne demande plus un acquittement modal');
+    assert.deepEqual(api.generationNotice.refusal.title, { key: 'production:generation.checking.title' });
     assert.equal(project.packMetadata.namingMode, 'legacy');
     assert.equal(project.packMetadata.legacyExportName, 'Mon export');
     assert.equal(project.packMetadata.minAge, '');

@@ -140,8 +140,10 @@ export async function prepareExampleInsertion(project, example, {
   const construction = result.report?.construction;
   if (construction?.stages?.length !== example.stages.length
     || construction?.actions?.length !== example.actions.length) {
-    // eslint-disable-next-line i18next/no-literal-string -- Invariant du contrat natif ; présenté comme erreur inattendue.
-    throw new Error('Le collage n’a pas rendu les identifiants des nœuds créés.');
+    // eslint-disable-next-line i18next/no-literal-string -- Identifiant technique ; seul presentationRef est affiché.
+    throw Object.assign(new Error('EXAMPLE_PASTE_IDENTIFIERS_MISSING'), {
+      presentationRef: { key: 'examples:error.paste.identifiers' },
+    });
   }
   const entryUuid = construction.stages[example.entryRank];
   if (rootUuid) {

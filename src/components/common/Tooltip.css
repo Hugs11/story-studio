@@ -44,6 +44,7 @@
 
 .tooltip-bubble.is-wrap {
   max-width: 420px;
+  white-space: pre-line;
 }
 
 .tooltip-bubble.is-above::before {

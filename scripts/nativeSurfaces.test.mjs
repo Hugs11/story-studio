@@ -64,7 +64,8 @@ test('mutation : un titre français figé est détecté en anglais', async () =>
   source = source.replace("t('native:file.image.title')", "'Choisir une image'")
     .replace('@tauri-apps/plugin-dialog', import.meta.resolve('@tauri-apps/plugin-dialog'))
     .replace('../i18n/importPresentation.js', new URL('../src/i18n/importPresentation.js', import.meta.url).href)
-    .replace('../store/persistentSettings', new URL('../src/store/persistentSettings.js', import.meta.url).href);
+    .replace('../store/persistentSettings', new URL('../src/store/persistentSettings.js', import.meta.url).href)
+    .replace('../utils/mediaFormats', new URL('../src/utils/mediaFormats.js', import.meta.url).href);
   const mutant = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
   await assert.rejects(checkPickers(mutant), /en pickImage title/);
 });

@@ -73,7 +73,7 @@ export function PiperVoiceSettings({
       </div>
 
       {piperProvision.state !== 'idle' && (
-        <div className={`info-box ${piperProvision.state === 'error' ? 'warn' : ''}`}>
+        <div className={`info-box ${piperProvision.state === 'error' ? 'warn' : ''}`} role={piperProvision.state === 'error' ? 'alert' : 'status'}>
           {piperProvision.message}<TechnicalDetail value={piperProvision.technicalDetail} />
         </div>
       )}

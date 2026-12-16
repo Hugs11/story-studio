@@ -1,4 +1,28 @@
 {
+  "explorer.newMontage.label": {
+    "context": "Mediatheque > barre des actions audio > nom accessible du bouton ouvrant un atelier sans source.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "e7804af227be",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e7804af227be",
+      "status": "ai-reviewed"
+    }
+  },
+  "explorer.newMontage.tooltip": {
+    "context": "Mediatheque > barre des actions audio > infobulle du bouton Nouveau montage.",
+    "maxLength": 70,
+    "en": {
+      "sourceHash": "b4683a57b789",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b4683a57b789",
+      "status": "ai-reviewed"
+    }
+  },
   "explorer.kind.image": {
     "context": "Panneau Médias (médiathèque du projet) > type d’un fichier image, préfixe de la ligne d’usage (« Image · Accueil »).",
     "maxLength": 12,
@@ -236,46 +260,6 @@
       "status": "ai-reviewed"
     }
   },
-  "toolResult.created.single": {
-    "context": "Panneau Médias (médiathèque du projet) > bannière de résultat d’un outil audio (assemblage/découpe) quand un seul fichier a été créé.",
-    "en": {
-      "sourceHash": "40850c3ec7ae",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "40850c3ec7ae",
-      "status": "ai-reviewed"
-    }
-  },
-  "toolResult.created.count_one": {
-    "context": "Panneau Médias (médiathèque du projet) > bannière de résultat d’un outil audio : nombre de fichiers créés et sélectionnés (le cas d’un fichier unique a sa propre phrase). Forme plurielle « one » (count transmis).",
-    "en": {
-      "sourceHash": "8c9404744d34",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "8c9404744d34",
-      "status": "ai-reviewed"
-    }
-  },
-  "toolResult.created.count_many": {
-    "context": "Panneau Médias (médiathèque du projet) > bannière de résultat d’un outil audio : nombre de fichiers créés et sélectionnés (le cas d’un fichier unique a sa propre phrase). Forme plurielle « many » (FR/IT : grands nombres, 1 000 000).",
-    "it": {
-      "sourceHash": "0b7b0e9c03bc",
-      "status": "ai-reviewed"
-    }
-  },
-  "toolResult.created.count_other": {
-    "context": "Panneau Médias (médiathèque du projet) > bannière de résultat d’un outil audio : nombre de fichiers créés et sélectionnés (le cas d’un fichier unique a sa propre phrase). Forme plurielle « other » (count transmis).",
-    "en": {
-      "sourceHash": "0b7b0e9c03bc",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "0b7b0e9c03bc",
-      "status": "ai-reviewed"
-    }
-  },
   "toolResult.close.ariaLabel": {
     "context": "Panneau Médias (médiathèque du projet) > bannière de résultat d’un outil audio > bouton × ; libellé accessible.",
     "en": {
@@ -284,63 +268,6 @@
     },
     "it": {
       "sourceHash": "3ed122ecf93d",
-      "status": "ai-reviewed"
-    }
-  },
-  "toolResult.project.applied": {
-    "context": "Panneau Médias (médiathèque du projet) > bannière de résultat > titre quand les histoires du projet ont été remplacées par le fichier créé.",
-    "maxLength": 32,
-    "en": {
-      "sourceHash": "f83d0ae4548b",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "f83d0ae4548b",
-      "status": "ai-reviewed"
-    }
-  },
-  "toolResult.files.created": {
-    "context": "Panneau Médias (médiathèque du projet) > bannière de résultat > titre quand des fichiers ont été créés sans modifier le projet.",
-    "maxLength": 32,
-    "en": {
-      "sourceHash": "f67a2149e4d2",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "f67a2149e4d2",
-      "status": "ai-reviewed"
-    }
-  },
-  "toolResult.files.stillAvailable": {
-    "context": "Panneau Médias (médiathèque du projet) > bannière de résultat > phrase ajoutée après la raison d’un remplacement refusé (le projet n’a pas été modifié).",
-    "en": {
-      "sourceHash": "26cbd44f3b25",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "26cbd44f3b25",
-      "status": "ai-reviewed"
-    }
-  },
-  "toolResult.assembled.created": {
-    "context": "Panneau Médias (médiathèque du projet) > bannière de résultat après l’assemblage de plusieurs audios ; {{name}} = nom du fichier créé.",
-    "en": {
-      "sourceHash": "c79820889b2f",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "c79820889b2f",
-      "status": "ai-reviewed"
-    }
-  },
-  "toolResult.assembled.replaced": {
-    "context": "Panneau Médias (médiathèque du projet) > bannière de résultat quand l’assemblage a remplacé les histoires sélectionnées dans le projet.",
-    "en": {
-      "sourceHash": "3a6bd324e8fa",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "3a6bd324e8fa",
       "status": "ai-reviewed"
     }
   },
@@ -355,65 +282,14 @@
       "status": "ai-reviewed"
     }
   },
-  "toolResult.split.single": {
-    "context": "Panneau Médias (médiathèque du projet) > bannière de résultat après une découpe produisant un seul extrait ; {{name}} = nom du fichier créé.",
+  "toolResult.workshopCreated.single": {
+    "context": "Panneau Médias (médiathèque du projet) > notification après Valider dans l’atelier audio, dans tous les cas : extrait, assemblage, nouveau montage ou son ouvert depuis la médiathèque. {{name}} = nom du fichier créé.",
     "en": {
-      "sourceHash": "dd1bc11214fe",
+      "sourceHash": "11a88a04927f",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "dd1bc11214fe",
-      "status": "ai-reviewed"
-    }
-  },
-  "toolResult.split.count_one": {
-    "context": "Panneau Médias (médiathèque du projet) > bannière de résultat après une découpe : nombre d’extraits créés (le cas d’un seul extrait a sa propre phrase avec le nom). Forme plurielle « one » (count transmis).",
-    "en": {
-      "sourceHash": "c7e23522e06a",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "c7e23522e06a",
-      "status": "ai-reviewed"
-    }
-  },
-  "toolResult.split.count_many": {
-    "context": "Panneau Médias (médiathèque du projet) > bannière de résultat après une découpe : nombre d’extraits créés (le cas d’un seul extrait a sa propre phrase avec le nom). Forme plurielle « many » (FR/IT : grands nombres, 1 000 000).",
-    "it": {
-      "sourceHash": "8d64ee4ab5d8",
-      "status": "ai-reviewed"
-    }
-  },
-  "toolResult.split.count_other": {
-    "context": "Panneau Médias (médiathèque du projet) > bannière de résultat après une découpe : nombre d’extraits créés (le cas d’un seul extrait a sa propre phrase avec le nom). Forme plurielle « other » (count transmis).",
-    "en": {
-      "sourceHash": "8d64ee4ab5d8",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "8d64ee4ab5d8",
-      "status": "ai-reviewed"
-    }
-  },
-  "toolResult.context.unavailable": {
-    "context": "Panneau Médias (médiathèque du projet) > assemblage ouvert depuis l’arbre > raison affichée quand le projet a changé et qu’on ne peut plus remplacer automatiquement les histoires.",
-    "en": {
-      "sourceHash": "6f099d572705",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "6f099d572705",
-      "status": "ai-reviewed"
-    }
-  },
-  "toolResult.replacement.unsafe": {
-    "context": "Panneau Médias (médiathèque du projet) > assemblage ouvert depuis l’arbre > raison générique pour laquelle le remplacement automatique n’est pas proposé.",
-    "en": {
-      "sourceHash": "facb10ff0461",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "facb10ff0461",
+      "sourceHash": "11a88a04927f",
       "status": "ai-reviewed"
     }
   },
@@ -633,6 +509,64 @@
       "status": "ai-reviewed"
     }
   },
+  "delete.disk.recipeProtected_one": {
+    "context": "Mediatheque > suppression > refus disque avant confirmation, sources et noms des montages dependants.",
+    "en": {
+      "sourceHash": "b2295784d54d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b2295784d54d",
+      "status": "ai-reviewed"
+    }
+  },
+  "delete.disk.recipeProtected_other": {
+    "context": "Mediatheque > suppression > refus disque avant confirmation, sources et noms des montages dependants.",
+    "en": {
+      "sourceHash": "6b3cf205190f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6b3cf205190f",
+      "status": "ai-reviewed"
+    }
+  },
+  "delete.disk.recipeProtected_many": {
+    "context": "Mediatheque > suppression > refus disque avant confirmation, sources et noms des montages dependants.",
+    "it": {
+      "sourceHash": "6b3cf205190f",
+      "status": "ai-reviewed"
+    }
+  },
+  "delete.disk.recipeSource_one": {
+    "context": "Mediatheque > suppression > refus disque avant confirmation, sources et noms des montages dependants.",
+    "en": {
+      "sourceHash": "b62998e51f2a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b62998e51f2a",
+      "status": "ai-reviewed"
+    }
+  },
+  "delete.disk.recipeSource_other": {
+    "context": "Mediatheque > suppression > refus disque avant confirmation, sources et noms des montages dependants.",
+    "en": {
+      "sourceHash": "a5db50187c82",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a5db50187c82",
+      "status": "ai-reviewed"
+    }
+  },
+  "delete.disk.recipeSource_many": {
+    "context": "Mediatheque > suppression > refus disque avant confirmation, sources et noms des montages dependants.",
+    "it": {
+      "sourceHash": "a5db50187c82",
+      "status": "ai-reviewed"
+    }
+  },
   "explorer.empty.title": {
     "context": "Panneau Médias (médiathèque du projet) > état vide quand le projet n’a encore aucun média.",
     "en": {
@@ -834,17 +768,6 @@
       "status": "ai-reviewed"
     }
   },
-  "popover.wave.seek": {
-    "context": "Panneau Médias (médiathèque du projet) > fiche d’un audio > forme d’onde ; info-bulle : cliquer déplace la lecture à cet endroit.",
-    "en": {
-      "sourceHash": "273469ec1833",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "273469ec1833",
-      "status": "ai-reviewed"
-    }
-  },
   "popover.audio.play": {
     "context": "Panneau Médias (médiathèque du projet) > fiche d’un audio > info-bulle du bouton lecture.",
     "maxLength": 14,
@@ -866,6 +789,29 @@
     },
     "it": {
       "sourceHash": "858e4ba7a29f",
+      "status": "ai-reviewed"
+    }
+  },
+  "popover.audio.seek": {
+    "context": "Panneau Médias > écoute rapide d’un son (Espace sur un son sélectionné) > barre de lecture ; infobulle et nom accessible : cliquer ou glisser déplace la lecture.",
+    "en": {
+      "sourceHash": "c8a53ee9ba13",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c8a53ee9ba13",
+      "status": "ai-reviewed"
+    }
+  },
+  "popover.audio.keys": {
+    "context": "Panneau Médias > écoute rapide d’un son > rappel discret des touches : Espace ferme l’aperçu, les flèches passent au son précédent ou suivant.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "58a06da7cb10",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "58a06da7cb10",
       "status": "ai-reviewed"
     }
   },
@@ -912,18 +858,6 @@
     },
     "it": {
       "sourceHash": "048314af7b1a",
-      "status": "ai-reviewed"
-    }
-  },
-  "popover.audio.split": {
-    "context": "Panneau Médias (médiathèque du projet) > fiche et menu contextuel d’un audio > ouvre l’outil qui découpe l’audio en extraits.",
-    "maxLength": 24,
-    "en": {
-      "sourceHash": "fa2b0da3f6f9",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "fa2b0da3f6f9",
       "status": "ai-reviewed"
     }
   },
@@ -1024,28 +958,6 @@
     },
     "it": {
       "sourceHash": "71fde44f6683",
-      "status": "ai-reviewed"
-    }
-  },
-  "tile.usage.unknown": {
-    "context": "Panneau Médias (médiathèque du projet) > ligne d’usage d’un média > suffixe quand les usages ne sont pas encore connus ; garder l’espace et le point médian initiaux.",
-    "en": {
-      "sourceHash": "4772769a0330",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "4772769a0330",
-      "status": "ai-reviewed"
-    }
-  },
-  "tile.usage.line": {
-    "context": "Panneau Médias (médiathèque du projet) > ligne d’usage d’un média : type, premier usage, puis suffixe (compte ou « usages non calculés ») ; gabarit sans texte propre.",
-    "en": {
-      "sourceHash": "8580b91dcd15",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "8580b91dcd15",
       "status": "ai-reviewed"
     }
   },
@@ -1252,108 +1164,6 @@
       "status": "ai-reviewed"
     }
   },
-  "explorer.split.fallbackName": {
-    "context": "Panneau Médias (médiathèque du projet) > dialogue d’échec de découpe > nom affiché d’un extrait sans nom de fichier.",
-    "en": {
-      "sourceHash": "7224fc1ace77",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "7224fc1ace77",
-      "status": "ai-reviewed"
-    }
-  },
-  "explorer.split.unknownError": {
-    "context": "Panneau Médias (médiathèque du projet) > dialogue d’échec de découpe > repli quand la cause d’un échec n’est pas fournie.",
-    "en": {
-      "sourceHash": "8f5d4150fc16",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "8f5d4150fc16",
-      "status": "ai-reviewed"
-    }
-  },
-  "explorer.split.failedTitle": {
-    "context": "Panneau Médias (médiathèque du projet) > titre du dialogue d’avertissement après une découpe partiellement échouée.",
-    "en": {
-      "sourceHash": "86fc7a9ec680",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "86fc7a9ec680",
-      "status": "ai-reviewed"
-    }
-  },
-  "explorer.split.created_one": {
-    "context": "Panneau Médias (médiathèque du projet) > dialogue d’échec de découpe > première moitié de la phrase : extraits réussis. Assemblée par explorer.split.failedSummary. Forme plurielle « one » (count transmis).",
-    "en": {
-      "sourceHash": "973b626a8cf5",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "973b626a8cf5",
-      "status": "ai-reviewed"
-    }
-  },
-  "explorer.split.created_many": {
-    "context": "Panneau Médias (médiathèque du projet) > dialogue d’échec de découpe > première moitié de la phrase : extraits réussis. Assemblée par explorer.split.failedSummary. Forme plurielle « many » (FR/IT : grands nombres, 1 000 000).",
-    "it": {
-      "sourceHash": "60e5d750d808",
-      "status": "ai-reviewed"
-    }
-  },
-  "explorer.split.created_other": {
-    "context": "Panneau Médias (médiathèque du projet) > dialogue d’échec de découpe > première moitié de la phrase : extraits réussis. Assemblée par explorer.split.failedSummary. Forme plurielle « other » (count transmis).",
-    "en": {
-      "sourceHash": "60e5d750d808",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "60e5d750d808",
-      "status": "ai-reviewed"
-    }
-  },
-  "explorer.split.failed_one": {
-    "context": "Panneau Médias (médiathèque du projet) > dialogue d’échec de découpe > seconde moitié de la phrase : découpes en échec. Assemblée par explorer.split.failedSummary. Forme plurielle « one » (count transmis).",
-    "en": {
-      "sourceHash": "376c0e3714cd",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "376c0e3714cd",
-      "status": "ai-reviewed"
-    }
-  },
-  "explorer.split.failed_many": {
-    "context": "Panneau Médias (médiathèque du projet) > dialogue d’échec de découpe > seconde moitié de la phrase : découpes en échec. Assemblée par explorer.split.failedSummary. Forme plurielle « many » (FR/IT : grands nombres, 1 000 000).",
-    "it": {
-      "sourceHash": "c0be67cb3b20",
-      "status": "ai-reviewed"
-    }
-  },
-  "explorer.split.failed_other": {
-    "context": "Panneau Médias (médiathèque du projet) > dialogue d’échec de découpe > seconde moitié de la phrase : découpes en échec. Assemblée par explorer.split.failedSummary. Forme plurielle « other » (count transmis).",
-    "en": {
-      "sourceHash": "c0be67cb3b20",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "c0be67cb3b20",
-      "status": "ai-reviewed"
-    }
-  },
-  "explorer.split.failedSummary": {
-    "context": "Panneau Médias (médiathèque du projet) > dialogue d’échec de découpe > phrase complète : {{created}} = extraits réussis, {{failed}} = découpes en échec, {{details}} = liste technique des échecs.",
-    "en": {
-      "sourceHash": "ca368c606100",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "ca368c606100",
-      "status": "ai-reviewed"
-    }
-  },
   "explorer.view.grid": {
     "context": "Panneau Médias (médiathèque du projet) > info-bulle du bouton qui affiche les médias en grille.",
     "en": {
@@ -1406,6 +1216,39 @@
     },
     "it": {
       "sourceHash": "2937493d1e73",
+      "status": "ai-reviewed"
+    }
+  },
+  "explorer.record.tooltip": {
+    "context": "Panneau Médias > barre d’outils > bouton d’enregistrement micro dans la médiathèque.",
+    "en": {
+      "sourceHash": "d5df727d5939",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d5df727d5939",
+      "status": "ai-reviewed"
+    }
+  },
+  "explorer.voice.tooltip": {
+    "context": "Panneau Médias > barre d’outils > bouton de génération de voix dans la médiathèque.",
+    "en": {
+      "sourceHash": "4cbed9f96ff1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4cbed9f96ff1",
+      "status": "ai-reviewed"
+    }
+  },
+  "explorer.createAudio.destination": {
+    "context": "Panneau Médias > barre d’outils > seconde ligne des infobulles micro et voix de synthèse.",
+    "en": {
+      "sourceHash": "786db9938c51",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "786db9938c51",
       "status": "ai-reviewed"
     }
   },
@@ -2009,393 +1852,6 @@
       "status": "ai-reviewed"
     }
   },
-  "tool.refusal.actionNotAllowed": {
-    "context": "Outils audio contextuels (assembler/découper des histoires depuis l’arbre ou le diagramme) > raison du refus du remplacement.",
-    "en": {
-      "sourceHash": "f71a2e32bb56",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "f71a2e32bb56",
-      "status": "ai-reviewed"
-    }
-  },
-  "tool.refusal.unknownAction": {
-    "context": "Outils audio contextuels (assembler/découper des histoires depuis l’arbre ou le diagramme) > raison : action interne inconnue (cas défensif).",
-    "en": {
-      "sourceHash": "427bb34dab13",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "427bb34dab13",
-      "status": "ai-reviewed"
-    }
-  },
-  "tool.refusal.mutationRefused": {
-    "context": "Outils audio contextuels (assembler/découper des histoires depuis l’arbre ou le diagramme) > raison générique quand le projet refuse le remplacement.",
-    "en": {
-      "sourceHash": "44fbf647fae9",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "44fbf647fae9",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.fallback.stem": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > radical de nom de fichier utilisé si le champ « Nom du fichier final » est vide ; écrit dans le nom du fichier créé (minuscule, sans espace).",
-    "maxLength": 16,
-    "en": {
-      "sourceHash": "c0d142a8f47e",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "c0d142a8f47e",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.error.generic": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > message d’erreur quand aucune cause n’est fournie.",
-    "en": {
-      "sourceHash": "badf84c67fb1",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "badf84c67fb1",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.error.ffmpeg": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > message d’erreur d’un échec FFmpeg ; {{detail}} = première ligne du message d’erreur.",
-    "en": {
-      "sourceHash": "c2c8c229efa3",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "c2c8c229efa3",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.workspace.missing": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > erreur quand le réglage « Emplacement de travail » (Workspace folder) n’est pas défini.",
-    "en": {
-      "sourceHash": "71780be5e24c",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "71780be5e24c",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.items.tooFew": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > erreur quand l’utilisateur a retiré trop d’audios de la liste.",
-    "en": {
-      "sourceHash": "abbaaef1ead2",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "abbaaef1ead2",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.silence.invalid": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > erreur de saisie de la durée de silence.",
-    "en": {
-      "sourceHash": "e74d23a297bb",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "e74d23a297bb",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.replace.title": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > titre quand le résultat remplacera les histoires sélectionnées dans l’arbre.",
-    "maxLength": 48,
-    "en": {
-      "sourceHash": "59f26b1d14a8",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "59f26b1d14a8",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.title": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > titre du dialogue.",
-    "maxLength": 48,
-    "en": {
-      "sourceHash": "e7d8a2b4e917",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "e7d8a2b4e917",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.context.stories_one": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > rappel, en gras, des histoires de l’arbre à l’origine de l’assemblage. Forme plurielle « one » (count transmis).",
-    "en": {
-      "sourceHash": "c4e71f87984f",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "c4e71f87984f",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.context.stories_many": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > rappel, en gras, des histoires de l’arbre à l’origine de l’assemblage. Forme plurielle « many » (FR/IT : grands nombres, 1 000 000).",
-    "it": {
-      "sourceHash": "594448d4b8e4",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.context.stories_other": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > rappel, en gras, des histoires de l’arbre à l’origine de l’assemblage. Forme plurielle « other » (count transmis).",
-    "en": {
-      "sourceHash": "594448d4b8e4",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "594448d4b8e4",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.intro.description": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > phrase d’introduction.",
-    "en": {
-      "sourceHash": "2e824b9ae1cd",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "2e824b9ae1cd",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.intro.originals": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > phrase d’introduction.",
-    "en": {
-      "sourceHash": "ad168825facc",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "ad168825facc",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.intro.replace": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > phrase quand le remplacement automatique est prévu.",
-    "en": {
-      "sourceHash": "2222891d3f5d",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "2222891d3f5d",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.project.unchanged": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > phrase quand l’assemblage ne remplacera pas les histoires.",
-    "en": {
-      "sourceHash": "039400988595",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "039400988595",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.project.unchangedReason": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > même phrase avec la raison du non-remplacement ; {{reason}} = phrase complète déjà traduite.",
-    "en": {
-      "sourceHash": "508b262e054c",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "508b262e054c",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.ignored.notice_one": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > note quand la sélection contenait des images ou archives. Forme plurielle « one » (count transmis).",
-    "en": {
-      "sourceHash": "e405b6aaed40",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "e405b6aaed40",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.ignored.notice_many": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > note quand la sélection contenait des images ou archives. Forme plurielle « many » (FR/IT : grands nombres, 1 000 000).",
-    "it": {
-      "sourceHash": "5ceb0db20980",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.ignored.notice_other": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > note quand la sélection contenait des images ou archives. Forme plurielle « other » (count transmis).",
-    "en": {
-      "sourceHash": "5ceb0db20980",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "5ceb0db20980",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.list.title": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > titre de la liste réordonnable.",
-    "en": {
-      "sourceHash": "f1ef2d358045",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "f1ef2d358045",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.item.up": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > info-bulle de la flèche ↑ d’une ligne.",
-    "maxLength": 16,
-    "en": {
-      "sourceHash": "37b60293a81c",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "37b60293a81c",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.item.down": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > info-bulle de la flèche ↓ d’une ligne.",
-    "maxLength": 16,
-    "en": {
-      "sourceHash": "21cbc06983ec",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "21cbc06983ec",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.options.title": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > titre de la section des options.",
-    "maxLength": 20,
-    "en": {
-      "sourceHash": "d0db8b5e364b",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "d0db8b5e364b",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.silence.label": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > case à cocher.",
-    "en": {
-      "sourceHash": "aee343d00cda",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "aee343d00cda",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.silence.unit": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > unité après le champ de durée du silence (minuscule).",
-    "maxLength": 12,
-    "en": {
-      "sourceHash": "05f7175245e0",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "05f7175245e0",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.sources.note": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > note sous les options.",
-    "en": {
-      "sourceHash": "2368661d3c45",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "2368661d3c45",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.output.label": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > libellé du champ du nom du fichier créé.",
-    "en": {
-      "sourceHash": "0cd3307b2f62",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "0cd3307b2f62",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.output.placeholder": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > exemple de nom de fichier dans le champ vide ; garder l’extension .flac et le style sans espace.",
-    "en": {
-      "sourceHash": "424c44940450",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "424c44940450",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.output.created": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > libellé devant le chemin du fichier qui sera créé.",
-    "en": {
-      "sourceHash": "075e81b98ac2",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "075e81b98ac2",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.submit.progress": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > bouton principal pendant le traitement.",
-    "maxLength": 24,
-    "en": {
-      "sourceHash": "983982146334",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "983982146334",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.submit.replace": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > bouton principal quand le résultat remplacera les histoires.",
-    "maxLength": 24,
-    "en": {
-      "sourceHash": "66a0e985b180",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "66a0e985b180",
-      "status": "ai-reviewed"
-    }
-  },
-  "assembly.submit.action": {
-    "context": "Dialogue « Assembler des audios » (médiathèque) > bouton principal.",
-    "maxLength": 24,
-    "en": {
-      "sourceHash": "8ae5ed28f5a2",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "8ae5ed28f5a2",
-      "status": "ai-reviewed"
-    }
-  },
   "imageEditor.default.title": {
     "context": "Éditeur d’image (recadrage et filtres d’une image 320×240) > titre par défaut quand l’appelant n’en fournit pas.",
     "maxLength": 40,
@@ -2840,17 +2296,6 @@
       "status": "ai-reviewed"
     }
   },
-  "imageEdit.created.notice": {
-    "context": "Panneau Médias > modification d’une image enregistrée comme nouveau média > toast de confirmation (quelques secondes).",
-    "en": {
-      "sourceHash": "9c981ec2fbb4",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "9c981ec2fbb4",
-      "status": "ai-reviewed"
-    }
-  },
   "imageEdit.unavailable.title": {
     "context": "Panneau Médias > modification d’une image enregistrée comme nouveau média > titre de l’avertissement quand aucun dossier de projet n’est disponible.",
     "en": {
@@ -2870,713 +2315,6 @@
     },
     "it": {
       "sourceHash": "dc4c0effe2df",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.fade.in": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > titre du réglage du fondu de début.",
-    "maxLength": 24,
-    "en": {
-      "sourceHash": "1c8177906e45",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "1c8177906e45",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.fade.out": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > titre du réglage du fondu de fin.",
-    "maxLength": 24,
-    "en": {
-      "sourceHash": "0243eb585ef6",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "0243eb585ef6",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.fade.cut": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > titre du réglage du fondu appliqué au point de coupe.",
-    "maxLength": 24,
-    "en": {
-      "sourceHash": "1e655902b4e1",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "1e655902b4e1",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.fade.inValue": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > info-bulle du bouton de fondu de début ; {{time}} = durée formatée m:ss.",
-    "en": {
-      "sourceHash": "77916cf6b035",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "77916cf6b035",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.fade.outValue": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > info-bulle du bouton de fondu de fin ; {{time}} = durée formatée m:ss.",
-    "en": {
-      "sourceHash": "61195c300728",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "61195c300728",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.fade.edit": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > menu contextuel de la forme d’onde sur un fondu existant.",
-    "maxLength": 32,
-    "en": {
-      "sourceHash": "9b1aebbf2d39",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "9b1aebbf2d39",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.fade.addIn": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > menu contextuel et info-bulle du bouton de fondu de début.",
-    "maxLength": 40,
-    "en": {
-      "sourceHash": "c0672ed98fc3",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "c0672ed98fc3",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.fade.addOut": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > menu contextuel et info-bulle du bouton de fondu de fin.",
-    "maxLength": 40,
-    "en": {
-      "sourceHash": "f95a8847edba",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "f95a8847edba",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.fade.add": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > menu contextuel de la forme d’onde au point de coupe.",
-    "maxLength": 32,
-    "en": {
-      "sourceHash": "d9c4408cbfc2",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "d9c4408cbfc2",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.mark.start": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > info-bulle du bouton « { » ; (i) = raccourci clavier, à garder.",
-    "en": {
-      "sourceHash": "a1caca4c6674",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "a1caca4c6674",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.mark.end": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > info-bulle du bouton « } » ; (o) = raccourci clavier, à garder.",
-    "en": {
-      "sourceHash": "6dafa038e75d",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "6dafa038e75d",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.transport.pause": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > info-bulle du bouton lecture pendant la lecture ; Espace = touche du clavier.",
-    "en": {
-      "sourceHash": "56efc53b2a7a",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "56efc53b2a7a",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.transport.playPause": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > info-bulle du bouton lecture à l’arrêt ; Espace = touche du clavier.",
-    "en": {
-      "sourceHash": "e888e086f8e0",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "e888e086f8e0",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.transport.stop": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > info-bulle du bouton d’arrêt de la lecture.",
-    "en": {
-      "sourceHash": "cae7d57bc067",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "cae7d57bc067",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.transport.back": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > info-bulle du bouton de recul.",
-    "en": {
-      "sourceHash": "0a7260cce09c",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "0a7260cce09c",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.transport.forward": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > info-bulle du bouton d’avance.",
-    "en": {
-      "sourceHash": "1f2c713d43af",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "1f2c713d43af",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.goTo.start": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > info-bulle ; raccourci clavier à garder.",
-    "en": {
-      "sourceHash": "16f830b34d9f",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "16f830b34d9f",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.goTo.end": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > info-bulle ; raccourci clavier à garder.",
-    "en": {
-      "sourceHash": "df10bde97de6",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "df10bde97de6",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.selection.keep": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > info-bulle du bouton qui ne conserve que la sélection ; raccourci à garder.",
-    "en": {
-      "sourceHash": "0a1bd15476e2",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "0a1bd15476e2",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.selection.cut": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > info-bulle du bouton qui retire la sélection de l’audio ; raccourci à garder.",
-    "en": {
-      "sourceHash": "dfa2f1302c3d",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "dfa2f1302c3d",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.title": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > titre ; {{name}} = nom du fichier.",
-    "maxLength": 60,
-    "en": {
-      "sourceHash": "cdfc78b3cd8c",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "cdfc78b3cd8c",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.waveform.analyzing": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > état de chargement de la forme d’onde.",
-    "en": {
-      "sourceHash": "5c2ce5b665ed",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "5c2ce5b665ed",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.file.loading": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > état de chargement du fichier.",
-    "en": {
-      "sourceHash": "bd6896d14f31",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "bd6896d14f31",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.zoom.label": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > libellé du curseur de zoom de la forme d’onde.",
-    "maxLength": 12,
-    "en": {
-      "sourceHash": "509c517ede79",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "509c517ede79",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.zoom.hint": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > rappel des raccourcis : Ctrl + molette de la souris ou +/- pour zoomer, flèches pour déplacer de 50 ms, touches Début/Fin du clavier.",
-    "en": {
-      "sourceHash": "37f24411e24f",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "37f24411e24f",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.selection.in": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > libellé du point d’entrée de la sélection, suivi du temps en gras.",
-    "maxLength": 12,
-    "en": {
-      "sourceHash": "d9c7efe13095",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "d9c7efe13095",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.selection.out": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > libellé du point de sortie de la sélection, suivi du temps en gras.",
-    "maxLength": 12,
-    "en": {
-      "sourceHash": "987ce358afb7",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "987ce358afb7",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.selection.preview": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > bouton qui joue seulement la sélection.",
-    "maxLength": 28,
-    "en": {
-      "sourceHash": "119af0bcd182",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "119af0bcd182",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.restore.tooltip": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > info-bulle du bouton de restauration.",
-    "en": {
-      "sourceHash": "24f9ac564638",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "24f9ac564638",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.restore.action": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > bouton qui revient au fichier sauvegardé avant toute édition.",
-    "maxLength": 28,
-    "en": {
-      "sourceHash": "98fd8f780756",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "98fd8f780756",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.preview.audioProgress": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > état pendant le calcul de l’aperçu.",
-    "en": {
-      "sourceHash": "6888408a00e2",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "6888408a00e2",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.preview.pending": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > info-bulle du bouton de validation pendant le calcul d’un aperçu.",
-    "en": {
-      "sourceHash": "f644118d3012",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "f644118d3012",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.apply.action": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > bouton principal (et son info-bulle) qui écrit les modifications dans le fichier.",
-    "maxLength": 28,
-    "en": {
-      "sourceHash": "f9b7efc71316",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "f9b7efc71316",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.apply.nothingTooltip": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > info-bulle du bouton principal désactivé.",
-    "en": {
-      "sourceHash": "1c10c2bc4246",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "1c10c2bc4246",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.preview.progress": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > bouton principal pendant le calcul d’un aperçu.",
-    "maxLength": 28,
-    "en": {
-      "sourceHash": "a2b1fde78f25",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "a2b1fde78f25",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.apply.progress": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > bouton principal pendant l’écriture des modifications.",
-    "maxLength": 28,
-    "en": {
-      "sourceHash": "f680d4a70e42",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "f680d4a70e42",
-      "status": "ai-reviewed"
-    }
-  },
-  "audioEditor.apply.nothing": {
-    "context": "Éditeur audio (garder/supprimer une sélection, fondus) ouvert depuis un champ audio > bouton principal désactivé quand rien n’a changé.",
-    "maxLength": 28,
-    "en": {
-      "sourceHash": "72b7c3f5caff",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "72b7c3f5caff",
-      "status": "ai-reviewed"
-    }
-  },
-  "splitter.segment.defaultName": {
-    "context": "Dialogue « Découper un audio » (crée des extraits sans modifier l’original) > nom de fichier proposé pour un nouvel extrait ; {{stem}} = nom du fichier source, {{index}} = numéro sur deux chiffres. Écrit dans la langue active à l’ajout ; garder underscores et .flac.",
-    "en": {
-      "sourceHash": "196e1627d48b",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "196e1627d48b",
-      "status": "ai-reviewed"
-    }
-  },
-  "splitter.segment.fallbackStem": {
-    "context": "Dialogue « Découper un audio » (crée des extraits sans modifier l’original) > nom de fichier de repli si le champ d’un extrait est vide (minuscule, sans espace).",
-    "maxLength": 16,
-    "en": {
-      "sourceHash": "bf61553a9979",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "bf61553a9979",
-      "status": "ai-reviewed"
-    }
-  },
-  "splitter.error.generic": {
-    "context": "Dialogue « Découper un audio » (crée des extraits sans modifier l’original) > erreur quand aucune cause n’est fournie.",
-    "en": {
-      "sourceHash": "6001d49bf1ed",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "6001d49bf1ed",
-      "status": "ai-reviewed"
-    }
-  },
-  "splitter.error.ffmpeg": {
-    "context": "Dialogue « Découper un audio » (crée des extraits sans modifier l’original) > erreur d’un échec FFmpeg ; {{detail}} = première ligne du message d’erreur.",
-    "en": {
-      "sourceHash": "30866cd95190",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "30866cd95190",
-      "status": "ai-reviewed"
-    }
-  },
-  "splitter.load.failed": {
-    "context": "Dialogue « Découper un audio » (crée des extraits sans modifier l’original) > erreur de chargement de la forme d’onde.",
-    "en": {
-      "sourceHash": "9e470f5dcec1",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "9e470f5dcec1",
-      "status": "ai-reviewed"
-    }
-  },
-  "splitter.selection.invalid": {
-    "context": "Dialogue « Découper un audio » (crée des extraits sans modifier l’original) > erreur quand la plage sélectionnée est vide ou inversée.",
-    "en": {
-      "sourceHash": "b072839e9c0e",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "b072839e9c0e",
-      "status": "ai-reviewed"
-    }
-  },
-  "splitter.workspace.missing": {
-    "context": "Dialogue « Découper un audio » (crée des extraits sans modifier l’original) > erreur quand le réglage « Emplacement de travail » (Workspace folder) n’est pas défini.",
-    "en": {
-      "sourceHash": "9d6384cda08a",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "9d6384cda08a",
-      "status": "ai-reviewed"
-    }
-  },
-  "splitter.segments.empty": {
-    "context": "Dialogue « Découper un audio » (crée des extraits sans modifier l’original) > erreur quand on lance la génération sans extrait.",
-    "en": {
-      "sourceHash": "cbe53ca13d4f",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "cbe53ca13d4f",
-      "status": "ai-reviewed"
-    }
-  },
-  "splitter.segments.noneCreated": {
-    "context": "Dialogue « Découper un audio » (crée des extraits sans modifier l’original) > erreur quand tous les extraits ont échoué sans cause fournie.",
-    "en": {
-      "sourceHash": "cb748fb70b1b",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "cb748fb70b1b",
-      "status": "ai-reviewed"
-    }
-  },
-  "splitter.source.label": {
-    "context": "Dialogue « Découper un audio » (crée des extraits sans modifier l’original) > libellé devant le nom du fichier découpé.",
-    "maxLength": 16,
-    "en": {
-      "sourceHash": "0e570ca6fabe",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "0e570ca6fabe",
-      "status": "ai-reviewed"
-    }
-  },
-  "splitter.context.story": {
-    "context": "Dialogue « Découper un audio » (crée des extraits sans modifier l’original) > rappel en gras quand la découpe est lancée depuis une histoire de l’arbre ; {{name}} = nom de l’histoire.",
-    "en": {
-      "sourceHash": "3c9a4ef7a6f8",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "3c9a4ef7a6f8",
-      "status": "ai-reviewed"
-    }
-  },
-  "splitter.context.unchanged": {
-    "context": "Dialogue « Découper un audio » (crée des extraits sans modifier l’original) > précision sous le rappel de l’histoire.",
-    "en": {
-      "sourceHash": "4829eeb80ddb",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "4829eeb80ddb",
-      "status": "ai-reviewed"
-    }
-  },
-  "splitter.help": {
-    "context": "Dialogue « Découper un audio » (crée des extraits sans modifier l’original) > aide en haut du dialogue.",
-    "en": {
-      "sourceHash": "49b0c2ae7d36",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "49b0c2ae7d36",
-      "status": "ai-reviewed"
-    }
-  },
-  "splitter.loading": {
-    "context": "Dialogue « Découper un audio » (crée des extraits sans modifier l’original) > état de chargement de la forme d’onde.",
-    "maxLength": 20,
-    "en": {
-      "sourceHash": "66474911d953",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "66474911d953",
-      "status": "ai-reviewed"
-    }
-  },
-  "splitter.zoom.hint": {
-    "context": "Dialogue « Découper un audio » (crée des extraits sans modifier l’original) > rappel des raccourcis : molette de la souris, flèches, J/K/L pour le défilement, touches Début/Fin.",
-    "en": {
-      "sourceHash": "1551a2695149",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "1551a2695149",
-      "status": "ai-reviewed"
-    }
-  },
-  "splitter.preview.action": {
-    "context": "Dialogue « Découper un audio » (crée des extraits sans modifier l’original) > bouton qui joue la plage sélectionnée.",
-    "maxLength": 16,
-    "en": {
-      "sourceHash": "11529cec5085",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "11529cec5085",
-      "status": "ai-reviewed"
-    }
-  },
-  "splitter.segment.add": {
-    "context": "Dialogue « Découper un audio » (crée des extraits sans modifier l’original) > bouton qui ajoute la plage sélectionnée à la liste des extraits.",
-    "maxLength": 20,
-    "en": {
-      "sourceHash": "318552987a40",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "318552987a40",
-      "status": "ai-reviewed"
-    }
-  },
-  "splitter.segments.title": {
-    "context": "Dialogue « Découper un audio » (crée des extraits sans modifier l’original) > titre de la liste des extraits.",
-    "en": {
-      "sourceHash": "52e3aed7b709",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "52e3aed7b709",
-      "status": "ai-reviewed"
-    }
-  },
-  "splitter.segments.none": {
-    "context": "Dialogue « Découper un audio » (crée des extraits sans modifier l’original) > liste vide.",
-    "en": {
-      "sourceHash": "5862e602a888",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "5862e602a888",
-      "status": "ai-reviewed"
-    }
-  },
-  "splitter.segment.preview": {
-    "context": "Dialogue « Découper un audio » (crée des extraits sans modifier l’original) > info-bulle du bouton lecture d’une ligne.",
-    "en": {
-      "sourceHash": "65f9abd0d29b",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "65f9abd0d29b",
-      "status": "ai-reviewed"
-    }
-  },
-  "splitter.segment.remove": {
-    "context": "Dialogue « Découper un audio » (crée des extraits sans modifier l’original) > info-bulle du bouton corbeille d’une ligne (retire l’extrait de la liste).",
-    "en": {
-      "sourceHash": "7b124d900dd2",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "7b124d900dd2",
-      "status": "ai-reviewed"
-    }
-  },
-  "splitter.destination.label": {
-    "context": "Dialogue « Découper un audio » (crée des extraits sans modifier l’original) > libellé devant le dossier où seront créés les extraits.",
-    "maxLength": 16,
-    "en": {
-      "sourceHash": "293d404a500f",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "293d404a500f",
-      "status": "ai-reviewed"
-    }
-  },
-  "splitter.submit.progress": {
-    "context": "Dialogue « Découper un audio » (crée des extraits sans modifier l’original) > bouton principal pendant la découpe.",
-    "maxLength": 20,
-    "en": {
-      "sourceHash": "1dfc6d677f67",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "1dfc6d677f67",
-      "status": "ai-reviewed"
-    }
-  },
-  "splitter.submit.action": {
-    "context": "Dialogue « Découper un audio » (crée des extraits sans modifier l’original) > bouton principal qui crée les fichiers des extraits.",
-    "maxLength": 20,
-    "en": {
-      "sourceHash": "2605e1691662",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "2605e1691662",
-      "status": "ai-reviewed"
-    }
-  },
-  "record.microphone.failed": {
-    "context": "Dialogue d’enregistrement au micro (record, pas save) > erreur ; {{detail}} = message technique du système, non traduit.",
-    "en": {
-      "sourceHash": "2796ef3c9ea4",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "2796ef3c9ea4",
       "status": "ai-reviewed"
     }
   },
@@ -3772,6 +2510,159 @@
     },
     "it": {
       "sourceHash": "c6e40e003b73",
+      "status": "ai-reviewed"
+    }
+  },
+  "record.silent.hint": {
+    "context": "Dialogue d’enregistrement au micro > avertissement affiché pendant la prise quand le signal reste à zéro (micro coupé ou accès refusé en silence).",
+    "en": {
+      "sourceHash": "2f7181cce8bf",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2f7181cce8bf",
+      "status": "ai-reviewed"
+    }
+  },
+  "record.clipping.hint": {
+    "context": "Dialogue d’enregistrement au micro > avertissement pendant la prise lorsque le niveau d’entrée atteint la pleine échelle de façon répétée.",
+    "en": {
+      "sourceHash": "1067fa19739f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1067fa19739f",
+      "status": "ai-reviewed"
+    }
+  },
+  "record.recovery.title_one": {
+    "context": "Avis au lancement > titre ; un enregistrement interrompu par un plantage a été terminé.",
+    "en": {
+      "sourceHash": "015bd4da6bd0",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "015bd4da6bd0",
+      "status": "ai-reviewed"
+    }
+  },
+  "record.recovery.title_many": {
+    "context": "Avis au lancement > titre ; pluriel du nombre d’enregistrements terminés Forme plurielle « many » (FR/IT : grands nombres, 1 000 000).",
+    "it": {
+      "sourceHash": "2943427c7322",
+      "status": "ai-reviewed"
+    }
+  },
+  "record.recovery.title_other": {
+    "context": "Avis au lancement > titre ; pluriel du nombre d’enregistrements terminés.",
+    "en": {
+      "sourceHash": "2943427c7322",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2943427c7322",
+      "status": "ai-reviewed"
+    }
+  },
+  "record.recovery.item": {
+    "context": "Avis au lancement > une ligne par enregistrement récupéré ; {{name}} = nom du fichier.",
+    "en": {
+      "sourceHash": "1a32a71732c5",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1a32a71732c5",
+      "status": "ai-reviewed"
+    }
+  },
+  "record.recovery.itemInApp": {
+    "context": "Avis au lancement > une ligne par enregistrement récupéré quand aucun emplacement de travail n’est défini ; {{dir}} = dossier du fichier.",
+    "en": {
+      "sourceHash": "157306abadc5",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "157306abadc5",
+      "status": "ai-reviewed"
+    }
+  },
+  "record.recovery.problem.title_other": {
+    "context": "Avis au lancement > titre quand rien n’a pu être récupéré ; pluriel.",
+    "en": {
+      "sourceHash": "2160e8f29ff7",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2160e8f29ff7",
+      "status": "ai-reviewed"
+    }
+  },
+  "record.recovery.problem.title_many": {
+    "context": "Avis au lancement > titre quand rien n’a pu être récupéré ; {{count}} = sauvegardes illisibles + échecs. Forme plurielle « many » (FR/IT : grands nombres, 1 000 000).",
+    "it": {
+      "sourceHash": "2160e8f29ff7",
+      "status": "ai-reviewed"
+    }
+  },
+  "record.recovery.problem.title_one": {
+    "context": "Avis au lancement > titre quand rien n’a pu être récupéré (sauvegarde illisible ou échec) ; singulier.",
+    "en": {
+      "sourceHash": "3eaf1a3468d6",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3eaf1a3468d6",
+      "status": "ai-reviewed"
+    }
+  },
+  "record.recovery.itemInFolder": {
+    "context": "Avis au lancement > une ligne par enregistrement récupéré chez son projet ; {{folder}} = nom du dossier du projet.",
+    "en": {
+      "sourceHash": "b33dcddaa51f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b33dcddaa51f",
+      "status": "ai-reviewed"
+    }
+  },
+  "record.recovery.unreadable_one": {
+    "context": "Avis au lancement > ligne ; une sauvegarde d’enregistrement dont l’en-tête est inconnu est conservée à côté.",
+    "en": {
+      "sourceHash": "5919899caf85",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5919899caf85",
+      "status": "ai-reviewed"
+    }
+  },
+  "record.recovery.unreadable_many": {
+    "context": "Avis au lancement > ligne ; pluriel des sauvegardes illisibles conservées à côté Forme plurielle « many » (FR/IT : grands nombres, 1 000 000).",
+    "it": {
+      "sourceHash": "e74973cecc5d",
+      "status": "ai-reviewed"
+    }
+  },
+  "record.recovery.unreadable_other": {
+    "context": "Avis au lancement > ligne ; pluriel des sauvegardes illisibles conservées à côté.",
+    "en": {
+      "sourceHash": "e74973cecc5d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e74973cecc5d",
+      "status": "ai-reviewed"
+    }
+  },
+  "record.recovery.failedItem": {
+    "context": "Avis au lancement > ligne d’échec ; {{reason}} = message d’erreur du moteur déjà traduit.",
+    "en": {
+      "sourceHash": "06caf77b8ae5",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "06caf77b8ae5",
       "status": "ai-reviewed"
     }
   },
@@ -3982,6 +2873,17 @@
     },
     "it": {
       "sourceHash": "94294b370219",
+      "status": "ai-reviewed"
+    }
+  },
+  "relink.row.notTheSource": {
+    "context": "Dialogue « Médias introuvables » > état d’une ligne dont le fichier choisi à la main n’a pas l’empreinte de la source du montage audio.",
+    "en": {
+      "sourceHash": "e03a1fe1ea3f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e03a1fe1ea3f",
       "status": "ai-reviewed"
     }
   },
@@ -4803,6 +3705,57 @@
       "status": "ai-reviewed"
     }
   },
+  "transfer.copyFailed.title_one": {
+    "context": "Notification d’avertissement : des médias importés n’ont pas pu être copiés dans le dossier du projet et restent référencés à leur emplacement d’origine. Forme plurielle « one » (count transmis).",
+    "en": {
+      "sourceHash": "b551b4eabd9d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b551b4eabd9d",
+      "status": "ai-reviewed"
+    }
+  },
+  "transfer.copyFailed.title_many": {
+    "context": "Notification d’avertissement : des médias importés n’ont pas pu être copiés dans le dossier du projet. Forme plurielle « many » (FR/IT : grands nombres, 1 000 000).",
+    "it": {
+      "sourceHash": "e471757d7af1",
+      "status": "ai-reviewed"
+    }
+  },
+  "transfer.copyFailed.title_other": {
+    "context": "Notification d’avertissement : des médias importés n’ont pas pu être copiés dans le dossier du projet. Forme plurielle « other » (count transmis).",
+    "en": {
+      "sourceHash": "e471757d7af1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e471757d7af1",
+      "status": "ai-reviewed"
+    }
+  },
+  "transfer.copyFailed.item": {
+    "context": "Ligne du détail de la notification « fichiers non copiés », une par fichier. {{name}} : nom du fichier ; {{reason}} : cause de l’échec de copie.",
+    "en": {
+      "sourceHash": "d593d9c00b40",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d593d9c00b40",
+      "status": "ai-reviewed"
+    }
+  },
+  "transfer.projectCopyFailed.title": {
+    "context": "Notification d’erreur après l’activation de « Copier les fichiers importés » dans les réglages : la copie des médias dans le projet a échoué ; la cause suit dans le détail.",
+    "en": {
+      "sourceHash": "9678dca534f6",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9678dca534f6",
+      "status": "ai-reviewed"
+    }
+  },
   "output.workspace.missing": {
     "context": "Erreur affichée par les outils qui créent un média (enregistrement, assemblage, découpe, image) quand l’emplacement de travail (Workspace folder) n’est pas défini.",
     "en": {
@@ -5246,6 +4199,194 @@
     },
     "it": {
       "sourceHash": "607280e93f7d",
+      "status": "ai-reviewed"
+    }
+  },
+  "rename.action": {
+    "context": "Médiathèque : renommage disque hors historique.",
+    "en": {
+      "sourceHash": "7ff71ce939b8",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7ff71ce939b8",
+      "status": "ai-reviewed"
+    }
+  },
+  "rename.name": {
+    "context": "Médiathèque : renommage disque hors historique.",
+    "en": {
+      "sourceHash": "624730949849",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "624730949849",
+      "status": "ai-reviewed"
+    }
+  },
+  "rename.extension": {
+    "context": "Médiathèque : renommage disque hors historique.",
+    "en": {
+      "sourceHash": "2f37cbb71241",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2f37cbb71241",
+      "status": "ai-reviewed"
+    }
+  },
+  "rename.cancel": {
+    "context": "Médiathèque : renommage disque hors historique.",
+    "en": {
+      "sourceHash": "46ad3916f6a0",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "46ad3916f6a0",
+      "status": "ai-reviewed"
+    }
+  },
+  "rename.confirm": {
+    "context": "Médiathèque : renommage disque hors historique.",
+    "en": {
+      "sourceHash": "fe10a42ca032",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fe10a42ca032",
+      "status": "ai-reviewed"
+    }
+  },
+  "rename.unavailable": {
+    "context": "Médiathèque : renommage disque hors historique.",
+    "en": {
+      "sourceHash": "ea5cca6572f8",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ea5cca6572f8",
+      "status": "ai-reviewed"
+    }
+  },
+  "rename.opaqueRecipe": {
+    "context": "Médiathèque : renommage disque hors historique.",
+    "en": {
+      "sourceHash": "4d931f27d493",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4d931f27d493",
+      "status": "ai-reviewed"
+    }
+  },
+  "explorer.usage.associate": {
+    "context": "Médiathèque : cellule Utilisation et résultat de l’association à un champ audio ou image, arbre et graphe.",
+    "en": {
+      "sourceHash": "e7890efbb283",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e7890efbb283",
+      "status": "ai-reviewed"
+    }
+  },
+  "explorer.usage.named": {
+    "context": "Médiathèque : cellule Utilisation et résultat de l’association à un champ audio ou image, arbre et graphe.",
+    "en": {
+      "sourceHash": "01103d952ad6",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "01103d952ad6",
+      "status": "ai-reviewed"
+    }
+  },
+  "explorer.usage.more": {
+    "context": "Médiathèque : cellule Utilisation et résultat de l’association à un champ audio ou image, arbre et graphe.",
+    "en": {
+      "sourceHash": "452db67821aa",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "452db67821aa",
+      "status": "ai-reviewed"
+    }
+  },
+  "explorer.usage.replaced": {
+    "context": "Médiathèque : cellule Utilisation et résultat de l’association à un champ audio ou image, arbre et graphe.",
+    "en": {
+      "sourceHash": "407487844899",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "407487844899",
+      "status": "ai-reviewed"
+    }
+  },
+  "explorer.usage.assigned": {
+    "context": "Médiathèque : cellule Utilisation et résultat de l’association à un champ audio ou image, arbre et graphe.",
+    "en": {
+      "sourceHash": "81f254cafb66",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "81f254cafb66",
+      "status": "ai-reviewed"
+    }
+  },
+  "explorer.usage.failed": {
+    "context": "Médiathèque : cellule Utilisation et résultat de l’association à un champ audio ou image, arbre et graphe.",
+    "en": {
+      "sourceHash": "b56ed5c8516e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b56ed5c8516e",
+      "status": "ai-reviewed"
+    }
+  },
+  "association.namedStep": {
+    "context": "Association médiathèque : nom de l’histoire puis nom personnalisé de son étape de fin ; name et step sont des noms saisis.",
+    "en": {
+      "sourceHash": "3f8222895299",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3f8222895299",
+      "status": "ai-reviewed"
+    }
+  },
+  "association.endStep": {
+    "context": "Association médiathèque : étape de fin sans nom ; name est le nom de l’histoire, suivi du rôle de l’étape.",
+    "en": {
+      "sourceHash": "15b6c2969fae",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "15b6c2969fae",
+      "status": "ai-reviewed"
+    }
+  },
+  "association.prompt": {
+    "context": "Association médiathèque : cible audio de la question après lecture ; name est le nom de l’histoire.",
+    "en": {
+      "sourceHash": "cf42a29b4f34",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "cf42a29b4f34",
+      "status": "ai-reviewed"
+    }
+  },
+  "relink.apply.progress": {
+    "context": "relink.apply.progress : progression de la restauration des liens vers les médias manquants.",
+    "maxLength": 28,
+    "en": {
+      "sourceHash": "f680d4a70e42",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f680d4a70e42",
       "status": "ai-reviewed"
     }
   }

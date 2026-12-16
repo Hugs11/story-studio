@@ -1,3 +1,4 @@
+import { createEntryMediaUpdate } from '../store/mediaFieldUpdates.js';
 // Construit la valeur de ProjectActionsContext : l'objet d'actions projet partagé
 // entre les surfaces d'édition (arbre, réglages, diagramme),
 // consommé via useProjectActions. Déplacement pur du littéral qui vivait dans
@@ -27,11 +28,6 @@ export function useProjectActionsValue({
     onAddStoryToMenu: mediaImport.handleAddStoryToMenu,
     onImportStories: mediaImport.handleAddStory,
     onImportFolder: mediaImport.handleImportFolder,
-    // L'entrée de fichiers dans la bibliothèque de médias. C'est la seule
-    // forme d'import qui ait un objet sur un document de graphe, et c'est la
-    // même fonction que la médiathèque appelle déjà — une seule place par
-    // action, deux portes vers elle.
-    onImportMediaLibrary: mediaImport.handleImportMediaLibrary,
     onImportPodcast: () => modals.open('podcastImport'),
     onImportYoutube: () => setYoutubeFunnelMode('editor'),
     onRecord: toolbar.handleToolbarRecord,
@@ -56,12 +52,15 @@ export function useProjectActionsValue({
     onCutPasteEntries: store.cutPasteEntriesToMenu,
     onAddEndNode: preferences.handleAddEndNode,
     onRemoveEndNode: preferences.handleRemoveEndNode,
-    onUpdateNightModeAudio: (value) => store.updateGlobalEndMessage({ nightModeAudio: value }),
+    onUpdateNightModeAudio: (value) => store.updateGlobalEndMessage(createEntryMediaUpdate('nightModeAudio', value)),
     onUpdateNightMode: (value) => store.updateGlobalOption('nightMode', value),
     onUpdateNightModeReturn: (value) => store.updateGlobalEndMessage({ nightModeReturn: value }),
     onUpdateNightModeHomeReturn: (value) => store.updateGlobalEndMessage({ nightModeHomeReturn: value }),
     onUpdateEndMessageAutoplay: store.updateGlobalEndPlayback,
     onAttachStoryEndToGlobal: store.attachStoryEndToGlobal,
+    onReplaceStoriesWithAssembly: mutations.handleReplaceStoriesWithAssembledStory,
+    readWorkEpoch: () => store.workEpochRef.current,
+    readLiveProject: store.readProject,
     onOpenMediaAudioTool,
   };
 }

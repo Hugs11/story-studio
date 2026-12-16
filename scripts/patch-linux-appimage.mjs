@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import {
   chmod,
   copyFile,
@@ -18,6 +18,9 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { PIPER_TARGETS } from './piper-runtime-manifest.mjs';
+import { sha256 } from './piper-runtime.mjs';
+import { PLATFORM_MANIFEST } from './prepare-platform-tools.mjs';
 import { verifiedDownload } from './verified-download.mjs';
 
 const MAX_TOOL_BYTES = 24 * 1024 * 1024;
@@ -34,13 +37,15 @@ export async function installDirIcon(appDir) {
   await copyFile(source, destination);
   return png;
 }
-const DOWNLOAD_CACHE = resolve(
+const TOOLS_ROOT = resolve(
   dirname(fileURLToPath(import.meta.url)),
   '..',
   'src-tauri',
   'tools',
-  '.download-cache',
 );
+const DOWNLOAD_CACHE = join(TOOLS_ROOT, '.download-cache');
+const APP_LIB_PATH = join('usr', 'lib');
+const APP_RESOURCES_PATH = join(APP_LIB_PATH, 'Story Studio');
 const APPIMAGE_RUNTIME_LICENSE = resolve(
   dirname(fileURLToPath(import.meta.url)),
   'assets',
@@ -70,6 +75,10 @@ const GSTREAMER_COPYRIGHT_FILES = [
   ['gstreamer1.0-plugins-good', '/usr/share/doc/gstreamer1.0-plugins-good/copyright'],
   ['gstreamer1.0-libav', '/usr/share/doc/gstreamer1.0-libav/copyright'],
 ];
+const LINUX_TOOLS = PLATFORM_MANIFEST['linux-x64'];
+const PLATFORM_TOOLS_DIR = join(TOOLS_ROOT, LINUX_TOOLS.platformName);
+const LINUX_PIPER = PIPER_TARGETS['linux-x64'];
+const PIPER_MANIFEST_PATH = 'piper/piper-runtime.json';
 
 export const APPIMAGE_TOOL = {
   version: '1.9.1',
@@ -165,6 +174,67 @@ async function installXdgOpenWrapper(appDir) {
   await writeFile(wrapper, XDG_OPEN_WRAPPER, { mode: 0o755 });
 }
 
+export function bundledToolDigests(piperManifest) {
+  const piperFiles = LINUX_PIPER.runtimeFiles.map(({ output }) => {
+    const path = `piper/${output}`;
+    const digest = piperManifest.runtimeFiles?.[output]?.sha256;
+    if (!/^[a-f0-9]{64}$/.test(digest ?? '')) {
+      throw new Error(`Missing or invalid SHA-256 for ${path} in the prepared Piper manifest.`);
+    }
+    return [path, digest];
+  });
+  return [
+    ['ffmpeg', LINUX_TOOLS.ffmpeg.binarySha256],
+    ['7zz', LINUX_TOOLS.sevenZip.binarySha256],
+    ...piperFiles,
+  ];
+}
+
+export function deployedPiperLibraryDigests(toolDigests, deployedFiles) {
+  const names = new Set(deployedFiles);
+  return toolDigests
+    .filter(([path]) => dirname(path) === 'piper' && basename(path) !== LINUX_PIPER.executable)
+    .map(([path, digest]) => [basename(path), digest])
+    .filter(([name]) => names.has(name));
+}
+
+export function assertToolDigest(bytes, expected, path) {
+  const actual = sha256(bytes);
+  if (actual !== expected) {
+    throw new Error(`${path} SHA-256 mismatch: expected ${expected}, found ${actual}.`);
+  }
+}
+
+async function regularFileMetadata(path) {
+  const metadata = await lstat(path);
+  if (!metadata.isFile()) throw new Error(`Not a regular file: ${path}`);
+  return metadata;
+}
+
+export async function restoreBundledTools(sourceDir, appToolsDir, digests) {
+  // Tauri puts these ELF resources in the AppDir before linuxdeploy rewrites their RUNPATH.
+  for (const [relativePath, digest] of digests) {
+    const source = join(sourceDir, relativePath);
+    const metadata = await regularFileMetadata(source);
+    const bytes = await readFile(source);
+    assertToolDigest(bytes, digest, source);
+
+    const destination = join(appToolsDir, relativePath);
+    await regularFileMetadata(destination);
+    await rm(destination);
+    await writeFile(destination, bytes);
+    await chmod(destination, metadata.mode & 0o777);
+  }
+}
+
+export async function verifyBundledTools(appToolsDir, digests) {
+  for (const [relativePath, digest] of digests) {
+    const path = join(appToolsDir, relativePath);
+    await regularFileMetadata(path);
+    assertToolDigest(await readFile(path), digest, path);
+  }
+}
+
 async function documentBundledGStreamer(appDir) {
   const pluginsDir = join(appDir, 'usr', 'lib', 'gstreamer-1.0');
   const plugins = (await readdir(pluginsDir))
@@ -176,7 +246,7 @@ async function documentBundledGStreamer(appDir) {
     }
   }
 
-  const resources = join(appDir, 'usr', 'lib', 'Story Studio');
+  const resources = join(appDir, APP_RESOURCES_PATH);
   const licenses = join(resources, 'licenses');
   await mkdir(licenses, { recursive: true });
   await writeFile(
@@ -237,6 +307,12 @@ export async function patchLinuxAppImage(input) {
     for (const path of bundledWayland) await rm(path);
     await installXdgOpenWrapper(appDir);
     const gstreamerPlugins = await documentBundledGStreamer(appDir);
+    const piperManifestPath = join(PLATFORM_TOOLS_DIR, PIPER_MANIFEST_PATH);
+    await regularFileMetadata(piperManifestPath);
+    const piperManifest = await readFile(piperManifestPath);
+    const toolDigests = bundledToolDigests(JSON.parse(piperManifest.toString('utf8')));
+    const toolsPath = join(APP_RESOURCES_PATH, 'tools');
+    await restoreBundledTools(PLATFORM_TOOLS_DIR, join(appDir, toolsPath), toolDigests);
 
     const toolBytes = await downloadPinnedFile(
       APPIMAGE_TOOL,
@@ -267,20 +343,31 @@ export async function patchLinuxAppImage(input) {
       throw new Error('Patched AppImage is not an ELF executable.');
     }
     await chmod(patched, 0o755);
-    const verificationDir = join(workDir, 'verify-icon');
+    await rm(appDir, { recursive: true, force: true });
+    const verificationDir = join(workDir, 'verify');
     await mkdir(verificationDir);
-    run(patched, ['--appimage-extract', '.DirIcon'], { cwd: verificationDir, quiet: true });
-    const extractedIcon = join(verificationDir, 'squashfs-root', '.DirIcon');
+    run(patched, ['--appimage-extract'], { cwd: verificationDir, quiet: true });
+    const verifiedAppDir = join(verificationDir, 'squashfs-root');
+    const extractedIcon = join(verifiedAppDir, '.DirIcon');
     if (!(await lstat(extractedIcon)).isFile()
       || !(await readFile(extractedIcon)).equals(dirIcon)) {
       throw new Error('Repacked AppImage does not contain the expected .DirIcon PNG.');
     }
+    await verifyBundledTools(join(verifiedAppDir, toolsPath), [
+      ...toolDigests,
+      [PIPER_MANIFEST_PATH, sha256(piperManifest)],
+    ]);
+    // AppRun can load linuxdeploy's extra copies from usr/lib before Piper's own libraries.
+    const libDir = join(verifiedAppDir, APP_LIB_PATH);
+    const deployedPiperDigests = deployedPiperLibraryDigests(toolDigests, await readdir(libDir));
+    await verifyBundledTools(libDir, deployedPiperDigests);
     await rename(patched, appImage);
-    const digest = createHash('sha256').update(patchedBytes).digest('hex');
+    const digest = sha256(patchedBytes);
     process.stdout.write(
       `Patched ${appImage}: removed ${bundledWayland.length} bundled Wayland libraries; SHA-256 ${digest}\n`,
     );
     process.stdout.write(`Verified and documented ${gstreamerPlugins} GStreamer plugins.\n`);
+    process.stdout.write(`Verified SHA-256 of ${toolDigests.length} bundled tools and the Piper manifest.\n`);
     return {
       appImage,
       digest,

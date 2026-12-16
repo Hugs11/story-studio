@@ -87,7 +87,7 @@ export function XttsVoiceSettings({
       </div>
 
       {xttsProbe.state !== 'idle' && (
-        <div className={`info-box ${xttsProbe.state === 'error' ? 'warn' : ''}`}>
+        <div className={`info-box ${xttsProbe.state === 'error' ? 'warn' : ''}`} role={xttsProbe.state === 'error' ? 'alert' : 'status'}>
           {xttsProbe.message}<TechnicalDetail value={xttsProbe.technicalDetail} />
         </div>
       )}

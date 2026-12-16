@@ -5,6 +5,8 @@
 // `clickButton` retombe donc sur le texte visible.
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { zipEntries } from './oracles.mjs';
 import { dropFiles } from './drop.mjs';
 import { answerNext, dialogLog, discardPendingAnswer } from './dialogs.mjs';
 
@@ -99,7 +101,7 @@ export async function newProject(page, mode, { timeout = 120_000 } = {}) {
     }),
   ]);
   if (mode === 'advanced') {
-    await page.getByRole('button', { name: /Générer le pack/ }).first().waitFor({ timeout });
+    await page.locator('[data-toolbar-id="generate"]').waitFor({ timeout });
     // La barre précède Suspense et la lecture de l'index. Créer ici sans
     // attendre la liste donne un second « Écran 1 » (tour 2 C1).
     // 1f5e559ca : le nom suivant est calculé depuis view.index.
@@ -155,7 +157,7 @@ export async function importPack(page, archivePath, { editor = 'menus', timeout 
   if (await chooser.count()) {
     await chooser.getByRole('button', { name, exact: true }).click();
   }
-  await page.getByRole('button', { name: /Générer le pack/ }).first().waitFor({ timeout });
+  await page.locator('[data-toolbar-id="generate"]').waitFor({ timeout });
   // Sur un pack volumineux (beaucoup de médias), l'éditeur (arbre, barre d'outils)
   // peut déjà s'afficher intégralement pendant que le funnel « Modifier un
   // pack » (`EditPackFunnel`, châssis `role="dialog"` intitulé « Modifier un
@@ -198,13 +200,14 @@ export async function waitValidationSettled(page, { timeout = 300_000 } = {}) {
   let stableSince = null;
   while (Date.now() < deadline) {
     const present = await pill.count();
-    const verifying = present && /is-verifying/.test((await pill.getAttribute('class').catch(() => '')) ?? '');
+    const verifying = present && /\bis-verifying\b/.test((await pill.getAttribute('class').catch(() => '')) ?? '');
     const busy = verifying || (await loading.count()) > 0;
     if (!busy && present) {
       stableSince ??= Date.now();
       if (Date.now() - stableSince >= 2_000) {
         const count = Number((await pill.locator('.validation-pill-count').innerText().catch(() => '0')).trim()) || 0;
-        return { settled: true, count };
+        const valid = /\bis-ok\b/.test((await pill.getAttribute('class')) ?? '');
+        return { settled: true, count, valid };
       }
     } else {
       stableSince = null;
@@ -239,12 +242,17 @@ async function generatePackWithDialog(page, outDir, { uuid, timeout, events }) {
   // Ctrl+G sans effet : on attend sa disparition.
   const importingModal = page.locator(MODALS).filter({ hasText: /Décompression|Modifier un pack/i });
   await importingModal.first().waitFor({ state: 'hidden', timeout: 180_000 }).catch(() => {});
+  const production = page.locator('[data-toolbar-id="generate"]');
+  if (await production.getAttribute('data-destination') === 'lunii') {
+    await page.locator('#lunii-status-pill').click();
+    await page.getByRole('menuitemradio', { name: /^Dossier.*Générer le pack dans un dossier/ }).click();
+  }
   const validation = await waitValidationSettled(page);
   if (!validation.settled) {
     return { zip: null, refusal: 'vérification jamais terminée (« Vérification… » ou « Lecture du graphe… » persistant)', prompts: [], outDirListing: listing() };
   }
   // « Désactivé » n'est un refus que vérification terminée et « à corriger » > 0.
-  const genButton = page.getByRole('button', { name: /Générer le pack/ }).first();
+  const genButton = page.locator('[data-toolbar-id="generate"]');
   if (validation.count > 0 && await genButton.count() && await genButton.isDisabled().catch(() => false)) {
     return { zip: null, refusal: `génération bloquée : ${validation.count} à corriger`, blockingCount: validation.count, prompts: [], outDirListing: listing() };
   }
@@ -281,14 +289,18 @@ async function generatePackWithDialog(page, outDir, { uuid, timeout, events }) {
     const fresh = readdirSync(outDir).filter(name => !before.has(name));
     const zip = fresh.find(name => name.endsWith('.zip'));
     if (zip) {
-      await page.waitForTimeout(1000);
-      return { zip: join(outDir, zip), prompts, outDirListing: readdirSync(outDir) };
+      // L'apparition du fichier peut précéder la fin du writer. Lire le
+      // répertoire central, publié en dernier, au lieu de supposer 1 s suffisante.
+      let complete = false;
+      try { complete = Object.keys(zipEntries(join(outDir, zip))).length > 0; }
+      catch { /* ZIP encore ouvert/incomplet : resonder jusqu'au délai. */ }
+      if (complete) return { zip: join(outDir, zip), prompts, outDirListing: readdirSync(outDir) };
     }
     const refusal = page.locator(MODALS).filter({ hasText: /Impossible|refus|interrompu/i });
     if (await refusal.count()) {
       return { zip: null, refusal: (await refusal.first().innerText()).trim(), prompts, outDirListing: readdirSync(outDir) };
     }
-    await page.waitForTimeout(1000);
+    await delay(1000);
   }
   return { zip: null, timeout: true, prompts, outDirListing: readdirSync(outDir) };
 }

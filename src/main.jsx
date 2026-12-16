@@ -8,6 +8,12 @@ import { runSettingsMigrations } from "./store/persistentSettings";
 
 // Admission precedes language persistence, migrations and editor module effects.
 async function start() {
+// Banc acoustique : `vite serve` avec VITE_AUDIO_PROBE=1 seulement ; constante fausse (branche supprimée) en build.
+if (import.meta.env.DEV && import.meta.env.VITE_AUDIO_PROBE === '1') {
+  const { runAudioProbe } = await import('./bench/audioProbe.js');
+  runAudioProbe();
+  return;
+}
 if (!await admitEditorStartup()) return;
 const { default: App } = await import('./App');
 

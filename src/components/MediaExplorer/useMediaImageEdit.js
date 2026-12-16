@@ -3,10 +3,6 @@ import { readImageEditMetadata } from '../../store/imageEditMetadata';
 import { getEditedImageTags } from '../../store/mediaLibrary';
 import { pathKey } from '../../utils/fileUtils';
 import { logger } from '../../utils/logger';
-import { translateMedia } from '../../i18n/mediaPresentation.js';
-
-// Descripteur retenu dans l'état ; le toast le résout à l'affichage.
-const SUCCESS_MESSAGE = { key: 'media:imageEdit.created.notice' };
 
 export function useMediaImageEdit({
   workspaceDir,
@@ -14,10 +10,9 @@ export function useMediaImageEdit({
   onAddMediaTag,
   onMediaCreated,
   onCreated,
-  showErrorDialog,
 }) {
   const [editSession, setEditSession] = useState(null);
-  const [notice, setNotice] = useState(null);
+  const [refusal, setRefusal] = useState(null);
   const requestIdRef = useRef(0);
   const mountedRef = useRef(true);
   const editSessionRef = useRef(null);
@@ -39,20 +34,11 @@ export function useMediaImageEdit({
     setEditSession(null);
   }, [workspaceDir]);
 
-  useEffect(() => {
-    if (!notice) return undefined;
-    const timer = window.setTimeout(() => setNotice(null), 2600);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
-
   async function openImageEditor(item) {
+    setRefusal(null);
     if (!item || item.kind !== 'image' || !item.exists) return;
     if (!workspaceDir?.trim() || !onMediaCreated) {
-      showErrorDialog?.({
-        get title() { return translateMedia('media:imageEdit.unavailable.title'); },
-        get message() { return translateMedia('media:imageEdit.unavailable.message'); },
-        variant: 'warning',
-      });
+      setRefusal({ title: { key: 'media:imageEdit.unavailable.title' }, message: { key: 'media:imageEdit.unavailable.message' } });
       return;
     }
 
@@ -94,12 +80,12 @@ export function useMediaImageEdit({
       onAddMediaTag?.(path, tag);
     }
     onCreated?.(path);
-    setNotice(SUCCESS_MESSAGE);
   }
 
   return {
     editSession,
-    notice,
+    refusal,
+    closeRefusal: () => setRefusal(null),
     openImageEditor,
     closeImageEditor,
     handleImageEditorConfirm,

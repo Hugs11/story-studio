@@ -29,6 +29,7 @@ import { readbackPack, inventory, inventoryDiff } from '../lib/oracles.mjs';
 import {
   setCopyImportedFilesPreference,
   dropOnMediaExplorer,
+  importFilesViaMediaToolbar,
   hasMissingMediaModal,
   openProjectDialog,
   keepSessionMediaIfPrompted,
@@ -107,8 +108,10 @@ export async function run() {
     await setCopyImportedFilesPreference(page, true);
     await dropOnMediaExplorer(page, mediaHomonymeB);
     await dropOnMediaExplorer(page, coverImage);
-    await dropOnMediaExplorer(page, secondAudio);
-    await ctx.shot(page, 'b02-medias-deposes-mediatheque');
+    await importFilesViaMediaToolbar(page, [secondAudio]);
+    await page.locator('.media-explorer [data-media-id]')
+      .filter({ hasText: 'son-ecran-2' }).first().waitFor({ timeout: 15_000 });
+    await ctx.shot(page, 'b02-medias-entres-mediatheque');
 
     // Son et image sur l'Écran d'entrée, par le geste de dépôt.
     const entryAudio = await assignMediaToGraphStage(page, events, { fileStem: 'meme-nom', stageName: 'Écran 1' });

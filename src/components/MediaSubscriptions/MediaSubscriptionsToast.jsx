@@ -11,7 +11,7 @@ export function notificationLabel(notification) {
 export function MediaSubscriptionsToast({ toast, onOpenNotification, onCloseToast, onOpenPreferences }) {
   useMediaTranslation();
   const reminder = toast?.kind === 'startup-reminder';
-  return <NotificationToast visible={Boolean(toast)} title={reminder ? t('media:subscriptions.reminder.title') : toast?.title}
+  return <NotificationToast severity="info" autoCloseMs={null} visible={Boolean(toast)} title={reminder ? t('media:subscriptions.reminder.title') : toast?.title}
     detail={reminder ? t('media:subscriptions.reminder.count', { count: toast.count }) : toast ? `${toast.projectName} · ${notificationLabel(toast)}` : null}
     actionLabel={reminder ? t('media:subscriptions.reminder.action') : t('media:subscriptions.open.action')} closeLabel={t('media:toolResult.close.ariaLabel')}
     onAction={() => {

@@ -1,10 +1,10 @@
 import { useCallback, useRef, useState } from 'react';
 import {
   buildMediaAudioToolRequest,
-  haveSameMediaPathMultiset,
   validateMediaAudioToolRequest,
 } from '../store/mediaToolContext.js';
-import { mediaRef, mediaRefusal, translateMedia } from '../i18n/mediaPresentation.js';
+import { mediaRefusal, translateMedia } from '../i18n/mediaPresentation.js';
+import { useProjectScopedState } from './useProjectScopedState.js';
 
 let requestSequence = 0;
 
@@ -13,18 +13,14 @@ function nextRequestId() {
   return `media-tool-${Date.now()}-${requestSequence}`;
 }
 
-// Raison gardée en descripteur (reasonRef) ; `reason` se lit dans la langue active.
-function invalidResult(code, reasonRef) {
-  return mediaRefusal({ ok: false, code }, reasonRef.key, reasonRef.params);
-}
-
 export function useMediaToolBridge({
   project,
   statusByPath,
   openMediaTab,
-  mutations,
-  showErrorDialog,
+  workEpochRef,
 }) {
+  // Le refus appartient à la session du projet : il disparaît à sa fermeture ou au projet suivant.
+  const [refusal, setRefusal] = useProjectScopedState(workEpochRef);
   const [activeRequest, setActiveRequest] = useState(null);
   const activeRequestRef = useRef(null);
   const projectRef = useRef(project);
@@ -41,6 +37,7 @@ export function useMediaToolBridge({
   activeRequestRef.current = activeRequest;
 
   const openMediaAudioTool = useCallback((spec) => {
+    setRefusal(null);
     const built = buildMediaAudioToolRequest({
       project: projectRef.current,
       statusByPath: statusByPathRef.current,
@@ -50,7 +47,7 @@ export function useMediaToolBridge({
       requestId: nextRequestId(),
     });
     if (!built.valid) {
-      showErrorDialog?.({
+      setRefusal({
         get title() { return translateMedia('media:tool.unavailable.title'); },
         get message() { return built.reason; },
         variant: 'warning',
@@ -66,7 +63,7 @@ export function useMediaToolBridge({
     setActiveRequest(request);
     openMediaTab?.();
     return { valid: true, request };
-  }, [openMediaTab, showErrorDialog]);
+  }, [openMediaTab, setRefusal]);
 
   const acknowledgeRequest = useCallback((requestId) => {
     setActiveRequest((current) => {
@@ -95,38 +92,13 @@ export function useMediaToolBridge({
     return validateMediaAudioToolRequest(projectRef.current, request, statusByPathRef.current);
   }, []);
 
-  const applyProjectAction = useCallback(({ request, action, result }) => {
-    const validation = validateRequest(request);
-    if (!validation.valid) return invalidResult(validation.code, validation.reasonRef);
-
-    let outcome;
-    if (action === 'replace-stories-with-assembly') {
-      if (
-        request.tool !== 'assemble'
-        || !haveSameMediaPathMultiset(result?.inputPaths, request.sourcePaths)
-      ) {
-        return invalidResult('action-not-allowed', mediaRef('media:tool.refusal.actionNotAllowed'));
-      }
-      outcome = mutations.handleReplaceStoriesWithAssembledStory({
-        request,
-        outputPath: result?.createdPaths?.[0],
-        logicalName: result?.logicalName,
-      });
-    } else {
-      return invalidResult('unknown-action', mediaRef('media:tool.refusal.unknownAction'));
-    }
-
-    if (!outcome?.ok) return invalidResult(outcome?.code ?? 'mutation-refused', outcome?.reasonRef ?? mediaRef('media:tool.refusal.mutationRefused'));
-    invalidateRequest(request.requestId);
-    return outcome;
-  }, [invalidateRequest, mutations, validateRequest]);
-
   return {
     activeRequest,
+    refusal,
+    closeRefusal: () => setRefusal(null),
     openMediaAudioTool,
     acknowledgeRequest,
     invalidateRequest,
     validateRequest,
-    applyProjectAction,
   };
 }

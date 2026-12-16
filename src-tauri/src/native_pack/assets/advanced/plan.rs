@@ -13,21 +13,19 @@
 //! adresse de sortie, y compris quand elles ne diffèrent que par une durée de
 //! bord (T5b) ou par le seul limiteur (T4).
 
-use std::path::Path;
-use std::time::Duration;
-
 use sha2::{Digest, Sha256};
 
 use crate::domain::project::SilenceMode;
+use crate::support::audio_norm::analysis::{Decodability, DownmixLaw, RawIssue};
 use crate::support::audio_norm::{
-    build_edge_silence_filters_with_targets, ebur128_args, edge_envelope_args, edges_from_envelope,
-    harmonization_notice, parse_rms_envelope, parse_summary, plan_loudness_fix, EdgeMeasure,
+    build_edge_silence_filters_with_targets, harmonization_notice, plan_loudness_fix, EdgeMeasure,
     EdgeSilenceFilters, HarmonizationNotice, LoudnessAction, EDGE_SILENCE_SEC,
 };
+use crate::support::tool_run::ToolOutcome;
 
-use super::super::audio::{audio_filter_chain_for, loudness_measure_filters, mp3_without_id3};
-use super::format::MpegFrameHeader;
-use super::probe::{classify, run_measurement, ToolOperation};
+use super::super::audio::{audio_can_copy_verbatim, audio_filter_chain_for};
+use super::super::sound_facts::{AudioFacts, FactsError, LevelFact};
+use super::probe::{classify, InvocationOutcome, ToolOperation};
 use super::MediaCause;
 
 /// Options d'harmonisation et de silences, reçues en **paramètres d'appel**.
@@ -50,13 +48,6 @@ impl Default for AdvancedAudioOptions {
             leading_silence_sec: EDGE_SILENCE_SEC,
             trailing_silence_sec: EDGE_SILENCE_SEC,
         }
-    }
-}
-
-impl AdvancedAudioOptions {
-    /// Aucune option demandée : la condition de la copie verbatim.
-    pub(crate) fn is_neutral(&self) -> bool {
-        matches!(self.silence_mode, SilenceMode::Off) && !self.harmonize_loudness
     }
 }
 
@@ -103,8 +94,12 @@ impl PlanStep {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum ConversionPlan {
     /// Trames audio conservées ; seuls les tags ID3 sont retirés.
-    AudioVerbatim,
+    AudioVerbatim {
+        silent: bool,
+    },
     AudioEncode {
+        mono: crate::support::audio_norm::mono_compat::MonoVerdict,
+        downmix: DownmixLaw,
         silent: bool,
         filters: String,
         applied: Vec<PlanStep>,
@@ -126,23 +121,18 @@ impl ConversionPlan {
     /// Extension du format **réellement établi** dans les octets finaux.
     pub(crate) fn output_extension(&self) -> &'static str {
         match self {
-            ConversionPlan::AudioVerbatim | ConversionPlan::AudioEncode { .. } => "mp3",
+            ConversionPlan::AudioVerbatim { .. } | ConversionPlan::AudioEncode { .. } => "mp3",
             ConversionPlan::ImageVerbatim { extension } => extension,
             ConversionPlan::ImageResizePng => "png",
             ConversionPlan::ImageBmpRle4 => "bmp",
         }
     }
 
-    pub(crate) fn is_verbatim(&self) -> bool {
-        matches!(
-            self,
-            ConversionPlan::AudioVerbatim | ConversionPlan::ImageVerbatim { .. }
-        )
-    }
-
     pub(crate) fn applied(&self) -> Vec<PlanStep> {
         match self {
-            ConversionPlan::AudioVerbatim | ConversionPlan::ImageVerbatim { .. } => Vec::new(),
+            ConversionPlan::AudioVerbatim { .. } | ConversionPlan::ImageVerbatim { .. } => {
+                Vec::new()
+            }
             ConversionPlan::AudioEncode { applied, .. } => applied.clone(),
             ConversionPlan::ImageBmpRle4 => vec![PlanStep::Resize320x240, PlanStep::BmpRle4Encode],
             ConversionPlan::ImageResizePng => {
@@ -157,11 +147,17 @@ impl ConversionPlan {
     /// audio, la chaîne de filtres entière, qui contient chaque durée, chaque
     /// gain et le limiteur s'il s'applique. Deux transformations distinctes ne
     /// peuvent donc pas produire le même encodage.
-    fn encode(&self) -> String {
+    pub(super) fn encode(&self) -> String {
         match self {
-            ConversionPlan::AudioVerbatim => "audio:verbatim-without-id3-v1".to_string(),
-            ConversionPlan::AudioEncode { filters, .. } => {
-                format!("audio:mp3-mono-44100-q5:af={filters}")
+            ConversionPlan::AudioVerbatim { .. } => "audio:verbatim-without-id3-v1".to_string(),
+            ConversionPlan::AudioEncode {
+                filters, downmix, ..
+            } => {
+                let law = match downmix {
+                    DownmixLaw::Ordinary => "",
+                    DownmixLaw::PolarityFold => ":law=polarity-fold",
+                };
+                format!("audio:mp3-mono-44100-q5:af={filters}{law}")
             }
             ConversionPlan::ImageVerbatim { extension } => {
                 format!("image:verbatim:{extension}")
@@ -218,45 +214,133 @@ pub(crate) struct PlanFailure {
     pub(crate) detail: String,
 }
 
-/// Arrête le plan audio d'un instantané **déjà validé**.
+/// Les options d'un plan audio : celles de l'auteur, et la loi de rabattement.
 ///
-/// Les mesures sont des invocations de conversion : l'instantané a
-/// passé la validation, une panne d'outil ici ne peut donc plus conclure
-/// `undecodable`.
-pub(crate) fn plan_audio(
-    ffmpeg: &Path,
-    snapshot: &Path,
-    header: Option<MpegFrameHeader>,
-    options: &AdvancedAudioOptions,
-    deadline: Duration,
-) -> Result<ConversionPlan, PlanFailure> {
-    if options.is_neutral() && header.is_some_and(|header| header.is_studio_conform()) {
-        let bytes = std::fs::read(snapshot).map_err(|error| PlanFailure {
-            cause: MediaCause::ReadDenied,
-            detail: error.to_string(),
-        })?;
-        // Aucune option, format réel conforme : rien à mesurer, rien à faire.
-        // Les bords ne sont même pas regardés — un silence voulu par l'auteur
-        // n'a pas à devenir un refus.
-        if mp3_without_id3(&bytes).is_some() {
-            return Ok(ConversionPlan::AudioVerbatim);
+/// La loi est un champ du plan (jamais une donnée de l'interface) : elle entre
+/// dans la demande d'analyse et dans sa clé. La passe native choisit ensuite le
+/// repli avant les mesures de bords et de niveau ; le plan pur reprend ce choix.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct AudioPlanOptions {
+    pub(crate) audio: AdvancedAudioOptions,
+    pub(crate) downmix: DownmixLaw,
+}
+
+impl AudioPlanOptions {
+    pub(crate) fn ordinary(audio: &AdvancedAudioOptions) -> Self {
+        Self {
+            audio: audio.clone(),
+            downmix: DownmixLaw::Ordinary,
         }
     }
+}
+
+/// Un plan audio et ce qu'il faut dire à l'auteur en plus de lui.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct PlannedAudio {
+    pub(crate) plan: ConversionPlan,
+    /// Volume non mesurable (résumé absent, niveau non fini) : son gardé sans
+    /// gain, et avis jaune au bilan. N'entre pas dans la clé de tâche.
+    pub(crate) level_unmeasured: bool,
+}
+
+/// L'issue permissive d'une validation, lue comme `classify` la lit.
+fn invocation_of(outcome: ToolOutcome) -> InvocationOutcome {
+    match outcome {
+        ToolOutcome::Succeeded => InvocationOutcome::Succeeded,
+        ToolOutcome::NotLaunched => InvocationOutcome::NotLaunched,
+        ToolOutcome::Interrupted => InvocationOutcome::Interrupted,
+        // `Failed`, et les issues que l'analyse range en erreur avant d'arriver ici.
+        _ => InvocationOutcome::Failed,
+    }
+}
+
+/// Le refus d'un son que l'analyse rejette : la cause qu'aurait rendue sa
+/// validation (`classify`), et ce que l'outil a dit comme donnée.
+pub(crate) fn rejection(permissive: &RawIssue) -> PlanFailure {
+    let cause = classify(
+        ToolOperation::Validation,
+        &invocation_of(permissive.outcome),
+        permissive.produced_data,
+    )
+    .unwrap_or(MediaCause::Undecodable);
+    PlanFailure {
+        cause,
+        detail: permissive.detail.clone(),
+    }
+}
+
+/// Le refus quand les faits n'ont pas pu être établis : même cause que les
+/// issues d'outil d'aujourd'hui. `None` : l'export est annulé.
+pub(crate) fn facts_failure(error: FactsError) -> Option<PlanFailure> {
+    let (cause, detail) = match error {
+        FactsError::Cancelled => return None,
+        FactsError::NotLaunched => (MediaCause::ToolUnavailable, "tool not launched"),
+        FactsError::Interrupted => (MediaCause::ToolInterrupted, "tool interrupted or timed out"),
+        FactsError::Internal => (MediaCause::ProcessingFailed, "internal analysis error"),
+    };
+    Some(PlanFailure {
+        cause,
+        detail: detail.to_string(),
+    })
+}
+
+/// Le plan d'un instantané, du début à la fin : faits (analyse du contexte neuf)
+/// puis plan pur. Réservé aux tests, qui comparent des plans.
+#[cfg(test)]
+pub(crate) fn plan_snapshot(
+    ffmpeg: &std::path::Path,
+    snapshot: &std::path::Path,
+    header: Option<super::format::MpegFrameHeader>,
+    options: &AdvancedAudioOptions,
+    deadline: std::time::Duration,
+) -> Result<ConversionPlan, PlanFailure> {
+    use super::super::sound_facts::gather_audio_facts;
+    let ctx = crate::support::audio_norm::analysis::AnalysisContext::new(ffmpeg.to_path_buf());
+    let plan_options = AudioPlanOptions::ordinary(options);
+    let sound = super::sound_settings(&ctx, &plan_options, deadline);
+    let sha = format!(
+        "{:x}",
+        Sha256::digest(std::fs::read(snapshot).unwrap_or_default())
+    );
+    let source = super::super::sound_facts::SoundSource {
+        settings: &sound,
+        snapshot,
+        sha256_hex: &sha,
+    };
+    let facts = gather_audio_facts(&source, header.is_some(), &|| false)
+        .map_err(|error| facts_failure(error).expect("une erreur d'outil a une cause"))?;
+    plan_audio(&facts, &plan_options).map(|planned| planned.plan)
+}
+
+/// Arrête le plan audio d'un instantané **déjà analysé** : fonction pure des
+/// faits, sans processus. Seule la décision de copie relit les trames de
+/// l'instantané (`mpeg_audio_span`).
+///
+/// Un son que l'analyse rejette ne se planifie pas : il rend la cause qu'aurait
+/// rendue sa validation.
+pub(crate) fn plan_audio(
+    facts: &AudioFacts,
+    options: &AudioPlanOptions,
+) -> Result<PlannedAudio, PlanFailure> {
+    if let Decodability::Rejected { permissive } = &facts.decodability {
+        return Err(rejection(permissive));
+    }
+    let downmix = facts.downmix;
+    let options = &options.audio;
 
     // Les bords servent à la sortie en mode `Normalize`, et à la mesure de
     // volume dès que l'harmonisation est demandée, quel que soit le mode : la
     // décision de gain ne doit pas dépendre des silences de bord (même règle
     // que l'éditeur par menus, par la même fonction).
-    let edges =
+    let measured_edges =
         if matches!(options.silence_mode, SilenceMode::Normalize) || options.harmonize_loudness {
-            measure_edges(ffmpeg, snapshot, deadline)?
+            match facts.edges {
+                EdgeMeasure::Measured { leading, trailing } => Some((leading, trailing)),
+                EdgeMeasure::AllSilence | EdgeMeasure::Unreadable => None,
+            }
         } else {
-            EdgeMeasure::Unreadable
+            None
         };
-    let measured_edges = match edges {
-        EdgeMeasure::Measured { leading, trailing } => Some((leading, trailing)),
-        EdgeMeasure::AllSilence | EdgeMeasure::Unreadable => None,
-    };
 
     let output_filters: Option<EdgeSilenceFilters> =
         if matches!(options.silence_mode, SilenceMode::Normalize) {
@@ -271,33 +355,121 @@ pub(crate) fn plan_audio(
             None
         };
 
-    let (action, notice, silent) = if options.harmonize_loudness {
-        let measure_filters = loudness_measure_filters(
+    let level = if options.harmonize_loudness {
+        plan_level(&facts.level)?
+    } else {
+        PlannedLevel::unchanged()
+    };
+
+    if downmix == DownmixLaw::Ordinary
+        && facts.has_mpeg_header
+        && audio_can_copy_verbatim(
+            &facts.snapshot,
+            &level.action,
             measured_edges,
+            options.silence_mode,
             options.leading_silence_sec,
             options.trailing_silence_sec,
-        );
-        measure_loudness(ffmpeg, snapshot, &measure_filters, deadline)?
-    } else {
-        (LoudnessAction::None, None, false)
-    };
+            || matches!(facts.decodability, Decodability::Clean),
+        )
+        .map_err(|error| PlanFailure {
+            cause: MediaCause::ReadDenied,
+            detail: error.to_string(),
+        })?
+    {
+        return Ok(PlannedAudio {
+            plan: ConversionPlan::AudioVerbatim {
+                silent: level.silent,
+            },
+            level_unmeasured: level.unmeasured,
+        });
+    }
 
     let filters = audio_filter_chain_for(
         options.silence_mode,
         options.leading_silence_sec,
         options.trailing_silence_sec,
-        &action,
+        &level.action,
         output_filters.as_ref(),
+        downmix,
     );
     let applied =
-        applied_audio_transformations(options, &action, output_filters.as_ref(), &filters);
+        applied_audio_transformations(options, &level.action, output_filters.as_ref(), &filters);
 
-    Ok(ConversionPlan::AudioEncode {
-        silent,
-        filters,
-        applied,
-        notice,
+    Ok(PlannedAudio {
+        plan: ConversionPlan::AudioEncode {
+            mono: facts.mono,
+            downmix,
+            silent: level.silent,
+            filters,
+            applied,
+            notice: level.notice,
+        },
+        level_unmeasured: level.unmeasured,
     })
+}
+
+/// Ce que le niveau lu décide : l'action, l'avis de gain, le silence, le volume
+/// non mesurable.
+struct PlannedLevel {
+    action: LoudnessAction,
+    notice: Option<HarmonizationNotice>,
+    silent: bool,
+    unmeasured: bool,
+}
+
+impl PlannedLevel {
+    fn unchanged() -> Self {
+        Self {
+            action: LoudnessAction::None,
+            notice: None,
+            silent: false,
+            unmeasured: false,
+        }
+    }
+}
+
+/// Le niveau lu, converti en action. L'outil en échec est un refus ; un résumé
+/// absent après un succès et un niveau non fini gardent le son sans gain : inventer
+/// un gain changerait le son livré sur une mesure qu'on n'a pas.
+fn plan_level(level: &LevelFact) -> Result<PlannedLevel, PlanFailure> {
+    match level {
+        LevelFact::ToolFailed(tail) => Err(PlanFailure {
+            cause: MediaCause::ProcessingFailed,
+            detail: tail.clone(),
+        }),
+        LevelFact::NotRequested => Err(PlanFailure {
+            cause: MediaCause::ProcessingFailed,
+            detail: "level measure missing".to_string(),
+        }),
+        LevelFact::SummaryMissing => Ok(PlannedLevel {
+            unmeasured: true,
+            ..PlannedLevel::unchanged()
+        }),
+        LevelFact::Measured(measure) => {
+            if measure.is_silent() {
+                return Ok(PlannedLevel {
+                    silent: true,
+                    ..PlannedLevel::unchanged()
+                });
+            }
+            let action = plan_loudness_fix(measure.integrated_lufs, measure.true_peak_db);
+            if action.is_correctable() {
+                let notice = harmonization_notice(measure.integrated_lufs, &action);
+                Ok(PlannedLevel {
+                    action,
+                    notice,
+                    silent: false,
+                    unmeasured: false,
+                })
+            } else {
+                Ok(PlannedLevel {
+                    unmeasured: true,
+                    ..PlannedLevel::unchanged()
+                })
+            }
+        }
+    }
 }
 
 /// Arrête le plan image d'un instantané déjà décodé.
@@ -316,51 +488,6 @@ pub(crate) fn plan_image(
             ConversionPlan::ImageVerbatim { extension }
         }
         _ => ConversionPlan::ImageResizePng,
-    }
-}
-
-fn measure_edges(
-    ffmpeg: &Path,
-    snapshot: &Path,
-    deadline: Duration,
-) -> Result<EdgeMeasure, PlanFailure> {
-    let run = run_measurement(ffmpeg, &edge_envelope_args(snapshot), deadline);
-    if let Some(cause) = classify(ToolOperation::Conversion, &run.outcome, run.produced_data()) {
-        return Err(PlanFailure {
-            cause,
-            detail: run.detail(),
-        });
-    }
-    Ok(edges_from_envelope(&parse_rms_envelope(&run.stderr)))
-}
-
-fn measure_loudness(
-    ffmpeg: &Path,
-    snapshot: &Path,
-    pre_filters: &[String],
-    deadline: Duration,
-) -> Result<(LoudnessAction, Option<HarmonizationNotice>, bool), PlanFailure> {
-    let run = run_measurement(ffmpeg, &ebur128_args(snapshot, pre_filters), deadline);
-    if let Some(cause) = classify(ToolOperation::Conversion, &run.outcome, run.produced_data()) {
-        return Err(PlanFailure {
-            cause,
-            detail: run.detail(),
-        });
-    }
-    // Niveau inétablissable — silence intégral, résumé incomplet : on ne corrige
-    // pas. Inventer un gain changerait le son livré sur une mesure qu'on n'a pas.
-    let Some(measure) = parse_summary(&run.stderr, true) else {
-        return Ok((LoudnessAction::None, None, false));
-    };
-    if measure.is_silent() {
-        return Ok((LoudnessAction::None, None, true));
-    }
-    let action = plan_loudness_fix(measure.integrated_lufs, measure.true_peak_db);
-    if action.is_correctable() {
-        let notice = harmonization_notice(measure.integrated_lufs, &action);
-        Ok((action, notice, false))
-    } else {
-        Ok((LoudnessAction::None, None, false))
     }
 }
 

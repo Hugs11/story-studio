@@ -94,6 +94,12 @@ export function createLuniiGestures(lunii, t, confirm, setAnnouncement, choose =
       const keys = stories.filter(s => Boolean(s.hidden) !== hidden).map(s => s.key);
       return lunii.store.mutate(device.id, 'hideMany', [hidden], keys, shown(device, keys, stories));
     },
+    resumeReplacement: device => lunii.store.mutate(device.id, 'resumeReplacement'),
+    async releaseQuarantines(device) {
+      if (luniiWriteRefusal(device, 'releaseQuarantines')) return;
+      if (await confirm(t('catalogue:lunii.quarantine.action'), t('catalogue:lunii.quarantine.confirm', { name: device.name || t('catalogue:lunii.name') }), t('catalogue:lunii.quarantine.action')) !== true) return;
+      return lunii.store.mutate(device.id, 'releaseQuarantines');
+    },
     restore: device => lunii.store.mutate(device.id, 'restore'),
     restoreOrphans(device) {
       const items = restorableOrphans(device).map(s => ({ key: s.key, knownUuid: s.knownUuid }));

@@ -155,6 +155,7 @@ fn fidelity_report_for(
         notes: Vec::new(),
         warnings: Vec::new(),
         for_simulation: false,
+        executor_outputs: crate::native_pack::ExecutorOutputs::none(),
     }
 }
 

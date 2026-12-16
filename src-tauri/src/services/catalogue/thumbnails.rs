@@ -1,5 +1,5 @@
 //! Disposable, content-revision keyed thumbnails. No source is ever written.
-//! One decoder, at most 32 admitted requests and 32 isolated source workers.
+//! One decoder and at most 32 isolated source workers.
 //! Each input is capped at 16 MiB, RGBA at 8 MP and decoder allocations at
 //! 64 MiB. Timed-out OS reads retain their worker until the OS returns; their
 //! aggregate allocations are additional to the active decoding budget.
@@ -16,10 +16,7 @@ use sha2::{Digest, Sha256};
 use std::{
     io::{Cursor, Read},
     path::Path,
-    sync::{
-        atomic::{AtomicUsize, Ordering},
-        Mutex,
-    },
+    sync::Mutex,
 };
 
 const INPUT_BYTES: u64 = 16 * 1024 * 1024;
@@ -30,7 +27,6 @@ pub(super) const LONG_SIDE: u32 = 768;
 pub(super) const TARGET: usize = 1024 * 1024;
 const DISK_BYTES: u64 = 512 * 1024 * 1024;
 static DECODER: Mutex<()> = Mutex::new(());
-static ADMITTED: AtomicUsize = AtomicUsize::new(0);
 
 // The source worker never owns DECODER or a scan read permit. A timed-out OS read
 // cannot be interrupted portably; keep its worker bounded until the OS returns.
@@ -113,23 +109,6 @@ pub(super) fn bounded_source_read<T: Send + 'static>(
         })
 }
 
-/// Held before spawn_blocking, so the runtime's waiting work is also bounded.
-pub struct Admission;
-impl Admission {
-    pub fn acquire() -> Result<Self> {
-        ADMITTED
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
-                (n < 32).then_some(n + 1)
-            })
-            .map_err(error)?;
-        Ok(Self)
-    }
-}
-impl Drop for Admission {
-    fn drop(&mut self) {
-        ADMITTED.fetch_sub(1, Ordering::AcqRel);
-    }
-}
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Thumbnail {
@@ -472,18 +451,6 @@ impl Store {
         })
     }
 
-    pub fn get_thumbnail(
-        &self,
-        exemplar_id: Option<&str>,
-        fiche_id: Option<&str>,
-        expected_revision: Option<i64>,
-    ) -> Result<Thumbnail> {
-        if let (None, Some(card)) = (exemplar_id, fiche_id) {
-            return self.fiche_thumbnail(card, expected_revision);
-        }
-        self.exemplar_thumbnail(exemplar_id, fiche_id, expected_revision)
-    }
-
     /// The signature is read in the snapshot that decides the correction, then
     /// read again after the bytes are produced: official and supplier reads use
     /// later snapshots, so a change in between is never labelled with the
@@ -493,23 +460,12 @@ impl Store {
     /// marker and move on to a sibling: the answer is then recomputed once
     /// from the new state (marked candidate skipped, sibling usually served by
     /// the disk cache); a second change is refused as stale.
-    pub(crate) fn fiche_thumbnail(
-        &self,
-        card: &str,
-        expected_revision: Option<i64>,
-    ) -> Result<Thumbnail> {
-        let mut expected_revision = expected_revision;
+    pub(crate) fn fiche_thumbnail(&self, card: &str) -> Result<Thumbnail> {
         for _ in 0..2 {
-            let (revision, correction, signature) = self.read_snapshot(|c| {
-                let revision=c.query_row("SELECT revision FROM catalogue",[],|r|r.get::<_,i64>(0))?;
+            let (correction, signature) = self.read_snapshot(|c| {
                 let correction=c.query_row("SELECT state,image_sha256 FROM correction WHERE fiche_id=?1 AND field='cover' AND language=''",[card],|r|Ok((r.get::<_,String>(0)?,r.get::<_,Option<String>>(1)?))).optional()?;
-                Ok((revision, correction, fiche_cover_signature(c, card)?))
+                Ok((correction, fiche_cover_signature(c, card)?))
             })?;
-            // Checked against the caller's revision once; the re-run follows
-            // a change made by this request.
-            if expected_revision.take().is_some_and(|v| v != revision) {
-                return Err(UserMessage::new(codes::CATALOG_TARGET_REVISION_STALE));
-            }
             let mut thumbnail = self.fiche_thumbnail_from(card, correction)?;
             if self.read_snapshot(|c| fiche_cover_signature(c, card))? == signature {
                 thumbnail.signature = Some(signature);
@@ -553,7 +509,7 @@ impl Store {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
         let sources = self.read_snapshot(|c| super::data::card::cover_exemplars(c, card))?;
         for source in sources {
-            let thumbnail = self.exemplar_thumbnail(Some(&source), None, None)?;
+            let thumbnail = self.exemplar_thumbnail(&source)?;
             match thumbnail.state {
                 // The source may have disappeared after candidate selection.
                 "absent" => {}
@@ -572,29 +528,11 @@ impl Store {
         Ok(Thumbnail::state("absent"))
     }
 
-    fn exemplar_thumbnail(
-        &self,
-        exemplar_id: Option<&str>,
-        fiche_id: Option<&str>,
-        expected_revision: Option<i64>,
-    ) -> Result<Thumbnail> {
+    pub(super) fn exemplar_thumbnail(&self, exemplar_id: &str) -> Result<Thumbnail> {
         let target = self.read_snapshot(|c| {
-            let revision: i64 = c.query_row("SELECT revision FROM catalogue", [], |r| r.get(0))?;
-            let id = match exemplar_id {
-                Some(id) => Some(id.to_owned()),
-                None => c.query_row("SELECT exemplar_id FROM reference_source WHERE fiche_id=?1", [fiche_id.unwrap_or_default()], |r| r.get::<_, Option<String>>(0)).optional()?.flatten(),
-            };
-            let row = match id {
-                Some(id) => c.query_row("SELECT e.anchor_json,o.content_revision,o.raw_observation_json,o.state='available' AND EXISTS(SELECT 1 FROM cache.coverage v JOIN source s ON s.id=v.source_id LEFT JOIN source_health h ON h.source_id=s.id WHERE v.exemplar_id=e.id AND s.status='active' AND coalesce(h.availability,'available')='available'),(SELECT source_id FROM cache.coverage WHERE exemplar_id=e.id LIMIT 1) FROM exemplar e JOIN cache.observation o ON o.exemplar_id=e.id WHERE e.id=?1 AND e.retired=0", [&id], |r| Ok((id.clone(), r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?, r.get::<_, bool>(3)?, r.get::<_, Option<String>>(4)?))).optional()?,
-                None => None,
-            };
-            Ok((revision, row))
+            c.query_row("SELECT e.anchor_json,o.content_revision,o.raw_observation_json,o.state='available' AND EXISTS(SELECT 1 FROM cache.coverage v JOIN source s ON s.id=v.source_id LEFT JOIN source_health h ON h.source_id=s.id WHERE v.exemplar_id=e.id AND s.status='active' AND coalesce(h.availability,'available')='available'),(SELECT source_id FROM cache.coverage WHERE exemplar_id=e.id LIMIT 1) FROM exemplar e JOIN cache.observation o ON o.exemplar_id=e.id WHERE e.id=?1 AND e.retired=0", [exemplar_id], |r| Ok((exemplar_id.to_owned(), r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?, r.get::<_, bool>(3)?, r.get::<_, Option<String>>(4)?))).optional()
         })?;
-        if expected_revision.is_some_and(|revision| revision != target.0) {
-            return Err(UserMessage::new(codes::CATALOG_TARGET_REVISION_STALE));
-        }
-        let Some((id, anchor, content_revision, observation, source_available, source_id)) =
-            target.1
+        let Some((id, anchor, content_revision, observation, source_available, source_id)) = target
         else {
             return Ok(Thumbnail::state("absent"));
         };
@@ -930,15 +868,5 @@ mod budget_tests {
                 );
             }
         }
-    }
-
-    #[test]
-    fn admission_is_bounded_and_released_on_drop() {
-        let admissions = (0..32)
-            .map(|_| Admission::acquire().unwrap())
-            .collect::<Vec<_>>();
-        assert!(Admission::acquire().is_err());
-        drop(admissions);
-        assert!(Admission::acquire().is_ok());
     }
 }

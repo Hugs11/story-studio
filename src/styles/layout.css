@@ -507,6 +507,11 @@ body.workspace-is-reordering * {
   color: var(--success);
 }
 
+.bottom-status-pill.is-error {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
+
 .status-text {
   font-size: 12px;
   color: var(--text-secondary);

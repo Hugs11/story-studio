@@ -129,13 +129,8 @@ impl Media {
             "webp" => "image/webp",
             "bmp" => "image/bmp",
             "gif" => "image/gif",
-            "mp3" => "audio/mpeg",
-            "ogg" => "audio/ogg",
-            "wav" => "audio/wav",
-            "flac" => "audio/flac",
-            "m4a" => "audio/mp4",
-            "webm" => "audio/webm",
-            _ => "application/octet-stream",
+            other => crate::support::media_formats::audio_mime_for_extension(other)
+                .unwrap_or("application/octet-stream"),
         }
     }
 

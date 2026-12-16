@@ -30,6 +30,10 @@ pub struct NativePackGenerationResult {
     /// refuser**. Une observation ne conditionne rien : le pack est
     /// publié qu'elle signale un motif de refus ou non.
     pub(crate) gate_observations: Vec<GateObservation>,
+    /// Les sons que l'exécuteur de cette génération a écrits : l'envoi d'un projet les recopie
+    /// sans décodage de contrôle. Témoin interne, absent du contrat avec l'interface.
+    #[serde(skip)]
+    pub(crate) outputs: super::ExecutorOutputs,
 }
 
 #[cfg(test)]
@@ -39,8 +43,28 @@ pub(crate) fn generate_native_pack_v1_with_cancel(
     emit: &dyn Fn(&str),
     should_cancel: &(dyn Fn() -> bool + Sync),
 ) -> Result<NativePackGenerationResult, String> {
+    let analysis = crate::support::audio_norm::analysis::AnalysisContext::for_tests();
+    generate_native_pack_v1_with_analysis(project, output_folder, emit, should_cancel, &analysis)
+}
+
+/// Même génération, sur le contexte d'analyse donné (celui d'une séance de test).
+#[cfg(test)]
+pub(crate) fn generate_native_pack_v1_with_analysis(
+    project: &Project,
+    output_folder: &str,
+    emit: &dyn Fn(&str),
+    should_cancel: &(dyn Fn() -> bool + Sync),
+    analysis: &crate::support::audio_norm::analysis::AnalysisContext,
+) -> Result<NativePackGenerationResult, String> {
     let identity = super::output_identity::for_project(project, None)?;
-    generate_with_identity(project, output_folder, emit, should_cancel, &identity)
+    generate_with_identity(
+        project,
+        output_folder,
+        emit,
+        should_cancel,
+        &identity,
+        analysis,
+    )
 }
 
 pub(crate) fn generate_with_identity(
@@ -49,13 +73,15 @@ pub(crate) fn generate_with_identity(
     emit: &dyn Fn(&str),
     should_cancel: &(dyn Fn() -> bool + Sync),
     identity: &super::output_identity::OutputIdentity,
+    analysis: &crate::support::audio_norm::analysis::AnalysisContext,
 ) -> Result<NativePackGenerationResult, String> {
     let output_dir = PathBuf::from(output_folder);
     preflight_output_directory(&output_dir)?;
     // Avant toute conversion : une identité absente ou illisible ne donnera
     // jamais un pack livrable, inutile d'en faire payer la préparation.
     libre_pack_identity(&project.pack_uuid)?;
-    let asset_report = prepare_native_pack_assets_report_with_cancel(project, emit, should_cancel)?;
+    let asset_report =
+        prepare_native_pack_assets_report_with_cancel(project, emit, should_cancel, analysis)?;
 
     // Recette jointe au ZIP (#67). Un refus de l'adaptateur donne un pack sans
     // recette, jamais une erreur de génération.
@@ -102,6 +128,7 @@ pub(crate) fn generate_with_identity(
             zip_path: path_for_frontend(&zip_path),
             warnings: asset_report.warnings.clone(),
             gate_observations: observations,
+            outputs: asset_report.executor_outputs.clone(),
         })
     })();
 

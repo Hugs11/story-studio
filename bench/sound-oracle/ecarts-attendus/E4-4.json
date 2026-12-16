@@ -1,0 +1,20 @@
+{
+  "raison": "l'agrégat gagne ses avis d'agrégation au bilan ; aucun octet du ZIP ne change",
+  "ecarts": [
+    {
+      "input": "c:*",
+      "route": "agregat",
+      "role": "included",
+      "field": "notices",
+      "addedNoticeCode": "AUDIO_INCLUDED_PACK_CONVERTED",
+      "raison": "AUDIO_INCLUDED_PACK_CONVERTED au bilan des sons du corpus inclus ; membres inchangés"
+    },
+    {
+      "input": "t:*",
+      "route": "agregat",
+      "field": "notices",
+      "addedNoticeCode": "AUDIO_INCLUDED_PACK_CONVERTED",
+      "raison": "avis d'agrégation au bilan (les membres restent identiques)"
+    }
+  ]
+}

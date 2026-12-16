@@ -1,22 +1,18 @@
+import { confirmCatalogueReplacements } from '../store/catalogue/luniiReplacement.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { cardTitle } from '../store/catalogue/entryModel.js';
 import { luniiDeviceApi } from '../store/catalogue/luniiDeviceApi.js';
-import { buildSelection, resolveSendChoices, sendEntryItems, dropGauge, dropIndex, dropRefusal, estimateBytes, sendableCards, sendContext, sendPositions, sendRefusal, sendTerminal, virtualRows } from '../store/catalogue/luniiSend.js';
-
-// Like operation trackers, send metadata belongs to the API session, not the screen.
-// Completed contexts are kept only for their bilan, until it is dismissed.
-const sessions = new WeakMap();
-const notifySession = session => { for (const listener of session.listeners) listener(); };
+import { buildSelection, resolveSendChoices, dropGauge, dropIndex, dropRefusal, estimateBytes, sendableCards, sendPositions, sendRefusal, sendTerminal, virtualRows } from '../store/catalogue/luniiSend.js';
+import { launchLuniiSend, luniiSendSession, notifyLuniiSendSession as notifySession } from '../store/catalogue/luniiSendLaunch.js';
 
 /**
  * Sending catalogue cards to a Lunii: the drag, the contexts of the transfers
  * (titles and insertion point, which the engine does not echo) and the settling
- * of each device once its operation is over.
+ * of each device once its operation is over. The launch itself is the one the
+ * editors use (`launchLuniiSend`).
  */
-export function useLuniiSend({ lunii, operations, cards, revision, chooseExemplar = null, api = luniiDeviceApi }) {
+export function useLuniiSend({ lunii, operations, cards, revision, chooseExemplar = null, confirmReplacement = async () => false, api = luniiDeviceApi }) {
   const key = operations.sessionKey ?? api;
-  if (!sessions.has(key)) sessions.set(key, { contexts: [], finished: new Set(), settling: new Map(), listeners: new Set() });
-  const session = sessions.get(key);
+  const session = luniiSendSession(key);
   const [contexts, renderContexts] = useState(() => session.contexts);
   const [finished, renderFinished] = useState(() => session.finished);
   useEffect(() => {
@@ -69,8 +65,10 @@ export function useLuniiSend({ lunii, operations, cards, revision, chooseExempla
       const key = context.requestId ?? context.operationId;
       if (session.finished.has(context.operationId) && operations.state.retained?.[key]) operations.release?.(key);
     }
+    // A send launched from an editor finished before the Catalogue read the registry:
+    // its context waits for that first reading instead of being taken for forgotten.
     const dismissed = contexts.filter(c => !c.local && session.finished.has(c.operationId)
-      && (operations.state.dismissed?.[c.operationId] || !items[c.operationId]));
+      && (operations.state.dismissed?.[c.operationId] || (operations.ready !== false && !items[c.operationId])));
     if (!dismissed.length) return;
     const ids = new Set(dismissed.map(c => c.operationId));
     setContexts(list => list.filter(c => !ids.has(c.operationId)));
@@ -104,38 +102,20 @@ export function useLuniiSend({ lunii, operations, cards, revision, chooseExempla
     const index = typeof indexOf === 'function' ? indexOf(device) : indexOf;
     const refusal = sendRefusal(device);
     if (refusal) { state.store.reportError({ code: refusal, params: {} }); return null; }
-    const { entries, skipped, official, damaged } = buildSelection(picked, expected, state.luniiDevices, chosen);
-    const at = index == null ? device.stories.length : index;
-    const rowKey = index == null ? null : device.stories[at]?.key ?? null;
-    const requestId = crypto.randomUUID();
-    let context;
-    const queued = state.store.enqueueSend(deviceId, { keys: entries.map(e => e.selection.exemplarId), items: sendEntryItems(entries), title: picked.map(c => cardTitle(c) ?? '').join(', '), dropIndex: at, rowKey }, async (currentDevice = device, queueEntryId) => {
-      const startIndex = rowKey == null ? currentDevice.stories.length
-        : currentDevice.stories.some(story => story.key === rowKey) ? dropIndex(currentDevice, rowKey)
-          : Math.min(at, currentDevice.stories.length);
-      try {
-        if (!entries.length) {
-          context = { ...sendContext({ operationId: `local:${requestId}`, device: currentDevice, startIndex, cards: picked, entries, skipped, official, damaged }), local: true, queueOwned: true };
-          setContexts(list => [...list, context]);
-          return { context };
-        }
-        latest.current.operations.retain?.(requestId);
-        const receipt = await api.send({ deviceId, selection: entries.map(e => ({ ...e.selection, expectedRevision: latest.current.revision })), position: index == null ? null : startIndex, requestId });
-        context = { ...sendContext({ operationId: receipt.operationId, device: currentDevice, startIndex, cards: picked, entries, skipped, official, damaged }), requestId, queueOwned: true, queueEntryId };
-        setContexts(list => [...list, context]);
-        try { await latest.current.operations.open(receipt.operationId); }
-        catch (error) { state.store.reportError(error); }
-        return { receipt, context };
-      } catch (error) {
-        latest.current.operations.release?.(requestId);
-        throw error;
-      }
-    }, () => {
-      if (context) finish(context.operationId);
-      latest.current.operations.release?.(requestId);
-    }, operationId => latest.current.operations.state.items[operationId]);
+    let { entries, skipped, official, damaged } = buildSelection(picked, expected, state.luniiDevices, chosen);
+    const refused = [];
+    try { entries = await confirmCatalogueReplacements(entries, device, api, confirmReplacement, refused); }
+    catch (error) { state.store.reportError(error); return null; }
+    if (!refused.length && !entries.length && !skipped.length && !official.length && !damaged.length) return null;
+    const queued = launchLuniiSend({
+      store: state.store, api, session, operations: () => latest.current.operations,
+      deviceId, device, cards: picked, entries, skipped, official, damaged, refused, index,
+      // The catalogue revision current when the entry runs, not when it was queued.
+      selectionAt: entry => ({ ...entry.selection, expectedRevision: latest.current.revision }),
+      addContext: context => setContexts(list => [...list, context]), finish,
+    });
     return queued ? queued.finished : null;
-  }, [api, finish, setContexts]);
+  }, [api, session, setContexts, finish, confirmReplacement]);
 
   /** Clears the bilan entry of a send that never reached the engine. */
   const dismissLocal = useCallback(operationId => {

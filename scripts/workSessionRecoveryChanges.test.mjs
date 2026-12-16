@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { runner } from './reactHookDriver.mjs';
 import { createDiskHarness } from './tauriDiskHarness.mjs';
+import { validAudioRecipe } from './fixtures/validAudioRecipe.mjs';
 
 const { useWorkSession } = await import('../src/hooks/useWorkSession.js');
 const { useProjectStore } = await import('../src/store/projectStore.js');
@@ -15,6 +16,7 @@ const ref = current => ({ current });
 async function withSession(run, { advanced = false } = {}) {
   let harness;
   harness = await createDiskHarness({ commands: {
+    validate_advanced_payload: () => ({ officialProvenance: 'unknown' }),
     create_session_workspace: () => harness.mkdirp('session'),
     list_session_recoveries: async () => {
       const snapshotPath = harness.dir('session/.session-recovery.mbah');
@@ -37,7 +39,8 @@ async function withSession(run, { advanced = false } = {}) {
     workspaceDirRef: ref(harness.workspace), autoSavePathRef: ref(null),
     autoSaveSnapshotRef: ref(null), setAutoSavedPath: noop, setMediaLibraryPaths: noop,
     mediaLibraryCountRef: ref(paths.length), mediaLibraryPaths: paths, mediaTags: tags,
-    currentWorkSnapshot: createWorkSnapshot(store.project, paths, tags),
+    audioRecipes: store.audioRecipes,
+    currentWorkSnapshot: createWorkSnapshot(store.project, paths, tags, store.audioRecipes),
     importedPackPendingMetaRef: ref(false),
   }));
   let session;
@@ -83,6 +86,31 @@ async function withSession(run, { advanced = false } = {}) {
 }
 
 for (const advanced of [false, true]) {
+  test(`session ${advanced ? 'graphe' : 'menus'} : une recette seule déclenche un instantané et survit à la reprise`, async () => {
+    await withSession(async c => {
+      const product = await c.harness.writeFile('session/produit.flac', 'produit');
+      const source = await c.harness.writeFile('session/source.flac', 'source');
+      // Recette v1 complète : une forme incomplète est opaque et garde ses chemins tels quels.
+      const recipes = { [product]: validAudioRecipe([source]) };
+      c.store.setAudioRecipes(recipes);
+      c.render();
+      await c.settle();
+
+      const [recovery] = await c.recoveries();
+      const raw = JSON.parse(await fs.readFile(recovery.snapshotPath, 'utf8'));
+      assert.deepEqual(raw.audioRecipes, {
+        './produit.flac': validAudioRecipe(['./source.flac']),
+      });
+      c.store.setAudioRecipes({});
+      await c.session.handleRecoverSession(recovery);
+      c.render();
+      assert.deepEqual(c.store.audioRecipes, recipes);
+      assert.equal(Object.hasOwn(c.store.project, 'audioRecipes'), false);
+      assert.equal(c.session.ephemeralSnapshotSeedStateRef.current.savedSnapshot,
+        createWorkSnapshot(c.store.project, [], {}, recipes));
+    }, { advanced });
+  });
+
   test(`session ${advanced ? 'graphe' : 'menus'} intacte : aucune reprise, même à la tick périodique`, async () => {
     await withSession(async c => {
       await c.settle();

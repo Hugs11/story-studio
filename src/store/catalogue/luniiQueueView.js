@@ -121,5 +121,20 @@ export function queueReports(queues = {}) {
   return reports;
 }
 
+/**
+ * A failed repatriation of a finished run is told by the queue report, the only one that lists
+ * what was not started and the removals cancelled; the engine summary of the same operation is
+ * then left out, also after the report was closed (it must not come back).
+ */
+export function queueCoversRepatriation(operationId, queues = {}) {
+  if (!operationId) return false;
+  for (const entries of Object.values(queues ?? {})) {
+    const entry = entries.find(item => item.kind === 'repatriate' && item.operationId === operationId);
+    if (entry?.state !== 'failed') continue;
+    return !entries.some(item => item.run === entry.run && ['queued', 'running'].includes(item.state));
+  }
+  return false;
+}
+
 /** A Lunii that stopped and is still held by the engine: ejecting cannot end, the advice is to unplug it. */
 export const heldByEngine = error => error?.held === true && error.code === 'STORYTELLER_DEVICE_UNRESPONSIVE';

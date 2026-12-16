@@ -67,11 +67,46 @@ use crate::support::paths::path_for_frontend;
 pub const TEMP_IMAGES_DIR: &str = "story_studio_images";
 pub const LEGACY_TEMP_IMAGES_DIR: &str = "luniipack_images";
 pub const AUDIO_PREVIEWS_DIR: &str = "audio-previews";
+/// Copies de travail PCM de l'atelier (reconstructibles, sous le cache de l'app).
+pub const AUDIO_WORK_DIR: &str = "audio-work";
 pub const PODCAST_MEDIA_DIR: &str = "podcast-media";
 pub const YOUTUBE_MEDIA_DIR: &str = "youtube-media";
 pub const SESSION_WORKSPACES_DIR: &str = "sessions";
 pub const SESSION_WORKSPACE_PREFIX: &str = "story_studio_session_";
 pub const SESSION_RECOVERY_FILE: &str = ".session-recovery.mbah";
+/// Posé quand un projet enregistré dépend encore de fichiers de la session que
+/// l'interface ne sait pas inventorier (recette de montage d'une version future) :
+/// le dossier n'est jamais purgé au lancement.
+pub const SESSION_RETAINED_FILE: &str = ".session-retained";
+/// Nommage des journaux de prise micro (`services/project_files/recording/journal.rs`) :
+/// une session qui en contient un porte un enregistrement non terminé.
+pub(crate) const RECORDING_JOURNAL_PREFIX: &str = ".prise-";
+pub(crate) const RECORDING_JOURNAL_EXTENSION: &str = "ssrec";
+
+/// Vrai si `enregistrements/` (ou un de ses sous-dossiers directs) de la session
+/// garde un journal de prise à récupérer.
+fn session_holds_recording_journal(session: &Path) -> bool {
+    let base = session.join("enregistrements");
+    let mut dirs = vec![base.clone()];
+    if let Ok(entries) = fs::read_dir(&base) {
+        dirs.extend(
+            entries
+                .flatten()
+                .map(|entry| entry.path())
+                .filter(|path| path.is_dir()),
+        );
+    }
+    dirs.iter().any(|dir| {
+        fs::read_dir(dir).is_ok_and(|entries| {
+            entries.flatten().any(|entry| {
+                let name = entry.file_name();
+                let name = name.to_string_lossy();
+                name.starts_with(RECORDING_JOURNAL_PREFIX)
+                    && name.ends_with(&format!(".{RECORDING_JOURNAL_EXTENSION}"))
+            })
+        })
+    })
+}
 
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -241,6 +276,22 @@ pub fn create_session_workspace(root: &Path) -> Result<String, String> {
     Ok(id)
 }
 
+/// Pose le repère durable qui épargne un dossier de session de la purge des 24 h. Écrit
+/// côté Rust : la portée fs de Tauri ne couvre pas les fichiers cachés sous Unix. Refuse
+/// tout chemin qui n'est pas un dossier de session de Story Studio.
+pub fn retain_session_workspace(root: &Path, path: &str) -> Result<(), String> {
+    let session_dir = PathBuf::from(path);
+    if !is_session_workspace_dir(root, &session_dir)? {
+        return Err(
+            user_message::UserMessage::new(codes::FILES_SESSION_PATH_OUTSIDE)
+                .with_detail("Dossier de session hors du cache de Story Studio.".to_string())
+                .into_transport(),
+        );
+    }
+    fs::write(session_dir.join(SESSION_RETAINED_FILE), b"")
+        .map_err(|error| session_failure(codes::FILES_SESSION_FOLDER_CLEAN_FAILED, error))
+}
+
 pub fn cleanup_session_workspace(root: &Path, path: &str) -> Result<(), String> {
     let mut sessions = LIVE_SESSIONS
         .lock()
@@ -256,6 +307,17 @@ pub fn cleanup_session_workspace(root: &Path, path: &str) -> Result<(), String> 
                 .with_detail("Refus de supprimer un dossier hors session Story Studio.".to_string())
                 .into_transport(),
         );
+    }
+    if session_holds_recording_journal(&session_dir) {
+        // Un abandon de session annule la reprise du projet. La prise, qui a
+        // pu échouer à la finalisation, doit encore être récupérée au lancement.
+        return match fs::remove_file(session_dir.join(SESSION_RECOVERY_FILE)) {
+            Err(error) if error.kind() != ErrorKind::NotFound => Err(session_failure(
+                codes::FILES_SESSION_FOLDER_CLEAN_FAILED,
+                error,
+            )),
+            _ => Ok(()),
+        };
     }
     fs::remove_dir_all(&session_dir).map_err(|e| {
         let _msg_error = (e).to_string();
@@ -290,7 +352,12 @@ pub fn cleanup_orphan_session_workspaces(root: &Path, max_age: std::time::Durati
             continue;
         }
         // Recoverable work stays available until the user resumes or discards it.
-        if path.join(SESSION_RECOVERY_FILE).is_file() {
+        if path.join(SESSION_RECOVERY_FILE).is_file() || path.join(SESSION_RETAINED_FILE).is_file()
+        {
+            continue;
+        }
+        // Un enregistrement interrompu attend sa récupération : jamais purgé.
+        if session_holds_recording_journal(&path) {
             continue;
         }
         let Ok(meta) = entry.metadata() else {
@@ -502,6 +569,50 @@ mod tests {
         );
     }
 
+    #[test]
+    fn startup_purge_keeps_a_saved_opaque_session_after_close() {
+        let root = test_session_root("purge-opaque");
+        let session = root.join(format!("{SESSION_WORKSPACE_PREFIX}4242_6_0"));
+        fs::create_dir_all(&session).unwrap();
+        let source = session.join("hidden-source.wav");
+        fs::write(&source, b"source of a future recipe").unwrap();
+        // Projet enregistré : la reprise est retirée, seul le repère durable reste.
+        fs::write(session.join(SESSION_RETAINED_FILE), b"").unwrap();
+        cleanup_orphan_session_workspaces(&root, std::time::Duration::ZERO);
+        let saved_source = fs::read(&source);
+        fs::remove_dir_all(root).unwrap();
+        assert_eq!(saved_source.unwrap(), b"source of a future recipe");
+    }
+
+    #[test]
+    fn retain_session_workspace_writes_the_marker_that_survives_the_purge() {
+        let root = test_session_root("retain-marker");
+        let session = create_session_workspace(&root).unwrap();
+        let source = Path::new(&session).join("hidden-source.wav");
+        fs::write(&source, b"source").unwrap();
+        retain_session_workspace(&root, &session).unwrap();
+        let marker = Path::new(&session).join(SESSION_RETAINED_FILE).is_file();
+        cleanup_orphan_session_workspaces(&root, std::time::Duration::ZERO);
+        let kept = source.is_file();
+        let _ = fs::remove_dir_all(&root);
+        assert!(marker);
+        assert!(kept, "la purge a supprimé une session retenue");
+    }
+
+    #[test]
+    fn retain_session_workspace_rejects_a_folder_outside_the_sessions() {
+        let root = test_session_root("retain-reject");
+        let dir = root.join("story_studio_not_a_session");
+        fs::create_dir_all(&dir).unwrap();
+        let err = retain_session_workspace(&root, &dir.to_string_lossy()).unwrap_err();
+        let written = dir.join(SESSION_RETAINED_FILE).exists();
+        let missing = retain_session_workspace(&root, &root.join("absent").to_string_lossy());
+        let _ = fs::remove_dir_all(&root);
+        assert!(err.contains_any_code(&[codes::FILES_SESSION_PATH_OUTSIDE]));
+        assert!(!written);
+        assert!(missing.is_err());
+    }
+
     // Témoin : une session orpheline sans reprise est bien purgée.
     #[test]
     fn startup_purge_still_removes_an_orphan_session_without_recovery() {
@@ -513,6 +624,53 @@ mod tests {
         let removed = !session.exists();
         let _ = fs::remove_dir_all(&root);
         assert!(removed);
+    }
+
+    // Un enregistrement interrompu (journal de prise) n'est jamais purgé avec sa session.
+    #[test]
+    fn startup_purge_keeps_a_session_holding_a_recording_journal() {
+        let root = test_session_root("purge-journal");
+        let with_journal = root.join(format!("{SESSION_WORKSPACE_PREFIX}4242_3_0"));
+        let in_project = root.join(format!("{SESSION_WORKSPACE_PREFIX}4242_4_0"));
+        let without = root.join(format!("{SESSION_WORKSPACE_PREFIX}4242_5_0"));
+        fs::create_dir_all(with_journal.join("enregistrements")).unwrap();
+        fs::create_dir_all(in_project.join("enregistrements/Azuro")).unwrap();
+        fs::create_dir_all(without.join("enregistrements")).unwrap();
+        fs::write(with_journal.join("enregistrements/.prise-a.ssrec"), b"x").unwrap();
+        fs::write(
+            in_project.join("enregistrements/Azuro/.prise-b.ssrec"),
+            b"x",
+        )
+        .unwrap();
+        // Un fichier ordinaire ne protège pas la session.
+        fs::write(without.join("enregistrements/prise.flac"), b"x").unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        cleanup_orphan_session_workspaces(&root, std::time::Duration::ZERO);
+        let kept = (with_journal.exists(), in_project.exists(), without.exists());
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(kept, (true, true, false));
+    }
+
+    #[test]
+    fn discarding_a_session_clears_its_snapshot_but_preserves_the_recording_journal() {
+        let root = test_session_root("discard-with-journal");
+        let session = create_session_workspace(&root).unwrap();
+        let dir = Path::new(&session);
+        let recordings = dir.join("enregistrements/Azuro");
+        fs::create_dir_all(&recordings).unwrap();
+        let journal = recordings.join(".prise-a.ssrec");
+        fs::write(&journal, b"journal de prise").unwrap();
+        let snapshot = dir.join(SESSION_RECOVERY_FILE);
+        fs::write(&snapshot, b"{}").unwrap();
+
+        cleanup_session_workspace(&root, &session).unwrap();
+        assert!(!snapshot.exists());
+        assert_eq!(fs::read(&journal).unwrap(), b"journal de prise");
+
+        fs::remove_file(journal).unwrap();
+        cleanup_session_workspace(&root, &session).unwrap();
+        assert!(!dir.exists());
+        fs::remove_dir_all(root).unwrap();
     }
 
     struct CacheFixtureRoot(PathBuf);

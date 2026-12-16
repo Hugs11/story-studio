@@ -138,6 +138,7 @@ export function useProjectLifecycle({
       // Comme l'atterrissage graphe : ni les étiquettes, ni la médiathèque, ni
       // la signature d'enregistrement de l'ancien projet ne passent dans le pack.
       store.setMediaTags({});
+      store.setAudioRecipes({});
       setMediaLibraryPaths([]);
       savedSnapshotRef.current = null;
       // Le pack d'origine reste sur le disque : tant que l'auteur n'y touche
@@ -170,6 +171,7 @@ export function useProjectLifecycle({
         if (!outcome.allowed) throw outcome.message || { key: 'home:project.landing.depthLimit', params: {} };
         store.setSelectedId('root');
         store.setMediaTags({});
+        store.setAudioRecipes({});
         setMediaLibraryPaths([]);
         savedSnapshotRef.current = null;
         importedPackPendingMetaRef.current = false;

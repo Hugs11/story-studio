@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+import { normalizeProjectData } from '../src/store/projectModel.js';
+import { getGenerateErrors } from '../src/store/projectValidation.js';
 
 import {
   CONTEXTUAL_NEXT_STORY_TARGET,
@@ -892,4 +896,41 @@ test('une fin personnelle force la lecture automatique, sauf histoire importée'
   assert.equal(getGeneratedStoryPlayControls(entry, null, project).forceAutoplay, true);
   const imported = { ...entry, nativeStageId: 'n1' };
   assert.equal(getGeneratedStoryPlayControls(imported, null, project).autoplay, false);
+});
+
+test('menu endings fixture shared with Rust: play controls and exit verdict', () => {
+  const fixtures = JSON.parse(readFileSync(new URL('./fixtures/menu-endings.json', import.meta.url), 'utf8'));
+  for (const fixture of fixtures.cases) {
+    const project = normalizeProjectData(fixture.project);
+    const find = (entries) => entries.flatMap((entry) => (entry.id === 'a' ? [entry] : find(entry.children ?? [])));
+    const findParent = (entries, parent = null) => entries.flatMap((entry) => (entry.id === 'a'
+      ? [parent] : findParent(entry.children ?? [], entry)));
+    const [entry] = find(project.rootEntries);
+    const [parent] = findParent(project.rootEntries);
+    const controls = getGeneratedStoryPlayControls(entry, parent, project);
+    const refused = getGenerateErrors(project, {}).some((message) => /Fin sans sortie/.test(String(message)));
+    assert.equal(refused, fixture.refused, fixture.name);
+    // Projet brut, sans normalisation : exerce `hasNonEmptyValue` sur les chaînes vides ou blanches.
+    const rawProject = fixture.project;
+    const [rawEntry] = find(rawProject.rootEntries);
+    const [rawParent] = findParent(rawProject.rootEntries);
+    const rawControls = getGeneratedStoryPlayControls(rawEntry, rawParent, rawProject);
+    assert.deepEqual(
+      { ok: rawControls.ok, autoplay: rawControls.autoplay, home: rawControls.home },
+      { ok: controls.ok, autoplay: controls.autoplay, home: controls.home },
+      `${fixture.name} (projet brut)`,
+    );
+    if (fixture.menu) {
+      const findMenu = (entries) => entries.flatMap((e) => (e.id === fixture.menu.id ? [e] : findMenu(e.children ?? [])));
+      for (const source of [project, rawProject]) {
+        const [menu] = findMenu(source.rootEntries);
+        const menuControls = getGeneratedMenuControls(menu, null, source);
+        assert.deepEqual({ wheel: menuControls.wheel, autoplay: menuControls.autoplay },
+          { wheel: fixture.menu.wheel, autoplay: fixture.menu.autoplay }, `${fixture.name} (menu)`);
+      }
+    }
+    if (fixture.play) {
+      assert.deepEqual({ ok: controls.ok, autoplay: controls.autoplay, home: controls.home }, fixture.play, fixture.name);
+    }
+  }
 });

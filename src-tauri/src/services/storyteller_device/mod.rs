@@ -3,14 +3,17 @@
 pub(crate) mod cards;
 mod install;
 mod orphans;
+mod replacement;
+pub(crate) mod version;
 pub(crate) use orphans::Identity;
 pub(crate) mod platform;
 mod preview;
+mod quarantine;
 mod read;
 mod state;
 pub(crate) use state::story_path;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod writes;
 
 use crate::domain::official_provenance::{recognizes_official, OfficialProvenance};
@@ -25,6 +28,7 @@ pub(crate) type Result<T> = std::result::Result<T, Error>;
 /// Headless errors: IPC must map these to translated messages before exposure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Error {
+    ReplacementRestored,
     Io,
     Duplicate {
         position: Option<usize>,
@@ -41,6 +45,8 @@ pub(crate) enum Error {
     OfficialStory,
     UnsafePath,
     UnknownFormat,
+    /// A Lunii V2 has no V3 (AES) transport material; see `read_v2_material`.
+    UnsupportedModel,
     InvalidMetadata,
     MetadataSize,
     InvalidPlaylist,
@@ -58,6 +64,10 @@ pub(crate) enum Error {
     Changed,
     Verification,
     RecoveryRequired,
+    ReplacementPending,
+    BarrierUnavailable,
+    QuarantineReleaseUnavailable,
+    BarrierInterrupted,
     NoRecoveryRequired,
     HiddenStory,
     /// A hidden story could not be moved to masquees/; it stays in .content.
@@ -93,6 +103,11 @@ impl From<Error> for crate::support::user_message::UserMessage {
             _ => {}
         }
         Self::new(match error {
+            Error::ReplacementRestored => codes::STORYTELLER_REPLACEMENT_RESTORED,
+            Error::ReplacementPending => codes::STORYTELLER_REPLACEMENT_PENDING,
+            Error::BarrierInterrupted => codes::STORYTELLER_BARRIER_INTERRUPTED,
+            Error::BarrierUnavailable => codes::STORYTELLER_BARRIER_UNAVAILABLE,
+            Error::QuarantineReleaseUnavailable => codes::STORYTELLER_RELEASE_UNAVAILABLE,
             Error::HiddenStory => codes::STORYTELLER_STORY_HIDDEN,
             Error::ParkingFailed => codes::STORYTELLER_STORY_PARKING_FAILED,
             Error::MissingStory => codes::STORYTELLER_STORY_MISSING,
@@ -102,9 +117,10 @@ impl From<Error> for crate::support::user_message::UserMessage {
             Error::InvalidOrder => codes::STORYTELLER_INVALID_ORDER,
             Error::Disconnected => codes::STORYTELLER_SEND_DISCONNECTED,
             Error::ReadOnly => codes::STORYTELLER_VOLUME_READ_ONLY,
-            Error::UnknownFormat | Error::InvalidMetadata | Error::MetadataSize => {
-                codes::STORYTELLER_READ_ONLY
-            }
+            Error::UnknownFormat
+            | Error::UnsupportedModel
+            | Error::InvalidMetadata
+            | Error::MetadataSize => codes::STORYTELLER_READ_ONLY,
             Error::Busy => codes::STORYTELLER_DEVICE_BUSY,
             Error::Cancelled => codes::STORYTELLER_SEND_CANCELLED,
             Error::InvalidName => codes::STORYTELLER_INVALID_NAME,
@@ -162,6 +178,8 @@ pub(crate) struct Inventory {
     pub free_bytes: Option<u64>,
     pub total_bytes: Option<u64>,
     pub recovery: Option<RecoveryState>,
+    pub replacement_pending: bool,
+    pub quarantines: quarantine::Summary,
     pub recognition_degraded: bool,
     pub playlist_error: Option<Error>,
     /// D27 unless a recoverable Story Studio temporary explains the damage.
@@ -183,7 +201,7 @@ pub(crate) enum ReadOnlyCause {
 impl Inventory {
     /// `writable` comes from `Volumes::writable` (statvfs `ST_RDONLY` on
     /// POSIX, `FILE_READ_ONLY_VOLUME` on Windows). The firmware version is never
-    /// a cause: any `.md` v6/v7 with valid public fields is writable. A dirty
+    /// a cause: any valid `.md` v1..v5 (V1/V2, 512 bytes) or v6/v7 (V3) is writable. A dirty
     /// FAT bit is not a cause either (D34).
     pub(crate) fn read_only_cause(&self, writable: bool) -> Option<ReadOnlyCause> {
         if !writable {
@@ -202,6 +220,7 @@ pub(crate) enum PlaylistState {
     Readable,
     Damaged,
     RecoveryRequired,
+    ReplacementPending,
     Unavailable,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -222,6 +241,9 @@ impl RecoveryState {
 /// Native differences are restricted to mounted-volume discovery, capacity and
 /// replacement durability. Tests inject discovery and never enumerate devices.
 pub(crate) trait Volumes {
+    fn barrier(&self, root: &Path) -> Result<platform::Barrier> {
+        platform::sync_volume_status(root)
+    }
     fn mounted_removable(&self) -> Result<Vec<PathBuf>>;
     fn capacity(&self, root: &Path) -> Result<(u64, u64)>;
     fn allocation_unit(&self, root: &Path) -> Result<u64> {
@@ -266,7 +288,10 @@ pub(crate) fn inspect<C: OfficialCatalogue + ?Sized>(
     };
     let hidden = read::hidden(root).unwrap_or_default();
     let recovery = read::recovery(root)?;
-    let playlist_state = if recovery.is_some_and(RecoveryState::requires_restore) {
+    let replacement_pending = !replacement::pending(root)?.is_empty();
+    let playlist_state = if replacement_pending {
+        PlaylistState::ReplacementPending
+    } else if recovery.is_some_and(RecoveryState::requires_restore) {
         PlaylistState::RecoveryRequired
     } else {
         match playlist_error {
@@ -306,6 +331,10 @@ pub(crate) fn inspect<C: OfficialCatalogue + ?Sized>(
         entries.sort_by_key(|e| e.file_name());
         for entry in entries {
             let name = entry.file_name().to_string_lossy().into_owned();
+            if replacement::quarantined(&name) || (replacement_pending && install_temporary(&name))
+            {
+                continue;
+            }
             if (valid_folder(&name) || install_temporary(&name))
                 && safe(&entry.path(), true).is_ok()
                 && !stories.iter().any(|s| s.folder == name)
@@ -346,6 +375,7 @@ pub(crate) fn inspect<C: OfficialCatalogue + ?Sized>(
         .iter()
         .filter(|s| s.listed || s.probable_hidden)
         .count();
+    let quarantines = quarantine::inspect(root, metadata.version);
     Ok(Inventory {
         metadata,
         story_count,
@@ -356,6 +386,8 @@ pub(crate) fn inspect<C: OfficialCatalogue + ?Sized>(
         playlist_state,
         recovery,
         recognition_degraded,
+        replacement_pending,
+        quarantines,
     })
 }
 fn official_state(recognized: bool, degraded: bool) -> OfficialProvenance {
@@ -368,6 +400,15 @@ fn official_state(recognized: bool, degraded: bool) -> OfficialProvenance {
     }
 }
 use crate::services::storyteller::story_folder as folder;
+/// Media file name inside `rf/000` or `sf/000`. Story Studio and STUdio write
+/// 8 hexadecimal digits; other tools, seen on a Lunii V2, use 8 uppercase
+/// letters or digits (`YZTQQNW1`). Story folders keep [`valid_folder`].
+pub(crate) fn valid_media_name(name: &str) -> bool {
+    name.len() == 8
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_digit() || b.is_ascii_uppercase())
+}
 fn valid_folder(name: &str) -> bool {
     name.len() == 8
         && name
@@ -404,6 +445,7 @@ pub(crate) use writes::{Action, Device, Outcome};
 
 fn install_temporary(name: &str) -> bool {
     name.strip_prefix(".story-studio-install-")
+        .or_else(|| name.strip_prefix(".story-studio-previous-"))
         .is_some_and(|s| Uuid::parse_str(s).is_ok())
 }
 
@@ -412,7 +454,11 @@ fn install_temporary(name: &str) -> bool {
 pub(crate) fn device_fault(code: &str, stage: &str) -> bool {
     use crate::support::user_message::codes;
     match code {
-        codes::STORYTELLER_NO_SPACE
+        codes::STORYTELLER_REPLACEMENT_PENDING
+        | codes::STORYTELLER_BARRIER_INTERRUPTED
+        | codes::STORYTELLER_BARRIER_UNAVAILABLE
+        | codes::STORYTELLER_RELEASE_UNAVAILABLE
+        | codes::STORYTELLER_NO_SPACE
         | codes::STORYTELLER_NO_SPACE_UNKNOWN
         | codes::STORYTELLER_SEND_DISCONNECTED
         | codes::STORYTELLER_DEVICE_GONE

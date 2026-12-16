@@ -23,7 +23,7 @@ function maskedRust(source) {
 export function stringCommands(source) {
   const masked = maskedRust(source);
   return [...masked.matchAll(/#\[tauri::command[^\]]*\][\s\S]*?\bfn\s+(\w+)[\s\S]*?\)\s*->\s*([^\{]+)\{/g)]
-    .filter((match) => /Result<[\s\S]*,\s*String\s*>/.test(match[2])).map((match) => match[1]);
+    .filter((match) => /Result<[\s\S]*,\s*String\s*>\s*$/.test(match[2])).map((match) => match[1]);
 }
 
 test('les erreurs IPC affichables ne redeviennent pas Result<_, String>', async () => {

@@ -75,6 +75,7 @@ impl AdvancedExportOptions {
 pub async fn export_advanced_pack(
     app: AppHandle,
     cancel_state: State<'_, Arc<GenerationCancelState>>,
+    analysis_state: State<'_, crate::support::audio_norm::analysis::SoundAnalysisState>,
     payload: String,
     media_bindings: Vec<AdvancedMediaBinding>,
     output_folder: String,
@@ -105,6 +106,10 @@ pub async fn export_advanced_pack(
     );
     cancel_state.reset();
     let cancel_state = cancel_state.inner().clone();
+    // Contexte de la session : le cache des analyses vit d'un export à l'autre.
+    // La résolution de ffmpeg reste celle de l'export (un projet sans son n'en a
+    // pas besoin).
+    let analysis = analysis_state.context_or_unavailable();
     let audio_options = options.unwrap_or_default().into_audio_options();
     let cover_image = cover_image
         .map(|path| path.trim().to_string())
@@ -133,6 +138,7 @@ pub async fn export_advanced_pack(
             cover_image.as_deref(),
             &emit,
             &should_cancel,
+            &analysis,
         )
         .inspect_err(
             |error| log::error!(target: "advanced_export", "export_advanced_pack failed: {error}"),

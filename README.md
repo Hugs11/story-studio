@@ -14,7 +14,7 @@
   <a href=".github/workflows/ci.yml"><img alt="CI: desktop builds" src="https://img.shields.io/badge/CI-desktop%20builds-2ea44f.svg"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <a href="#requirements"><img alt="Platforms: Windows, Linux and macOS" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D4.svg"></a>
-  <a href="CHANGELOG.md"><img alt="Version 0.9.13" src="https://img.shields.io/badge/version-0.9.13-2F80ED.svg"></a>
+  <a href="CHANGELOG.md"><img alt="Version 0.9.14" src="https://img.shields.io/badge/version-0.9.14-2F80ED.svg"></a>
   <a href="#beta-status"><img alt="Status: beta" src="https://img.shields.io/badge/status-beta-f59e0b.svg"></a>
   <a href="https://tauri.app/"><img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24C8DB.svg"></a>
   <a href="https://react.dev/"><img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB.svg"></a>
@@ -28,16 +28,17 @@ Story Studio lets you create and edit audiobooks for **My Fabulous Storyteller b
 editing tools, so you can build your audiobook without switching between Audacity and other
 applications. Everything stays local: images, audio, navigation, simulation and ZIP generation.
 
-Two editors let the workspace adapt to the project:
+Three editors adapt the workspace to your project:
 
+- the **Simple editor** offers a more guided starting point for a single story;
 - the **Menu editor** organizes folders and stories in a straightforward tree;
 - the **Graph editor** exposes Screens, choice lists and all their connections for branching stories, quizzes and intersecting paths. [Read the guide (in French)](https://hugs11.github.io/story-studio/docs/editeur-graphe/).
-
-For a single story, the **Simple editor** offers a more guided starting point.
 
 Import your media, assemble and trim audio, crop images, organize menus and
 story paths, then generate a Lunii-compatible ZIP without juggling between
 several tools.
+
+From any of the three editors, choose **Send to Lunii** to transfer your audiobook or **Update on the Lunii** to keep an existing audiobook in the same position.
 
 > Story Studio is a community tool. It is not affiliated with, endorsed by, or
 > sponsored by Lunii.
@@ -60,15 +61,15 @@ GitHub issues.
 
 ## Using Story Studio with your Lunii
 
-Writing to the device (sending, deleting, reordering and retrieving audiobooks) has been tested on a **Lunii V3 with firmware 3.1.5 and 3.3.4**, on Windows, Linux and macOS. Other models and firmware versions have not been verified on a real device, and a firmware update may change how the device stores audiobooks.
+Writing to the device (sending, deleting, reordering and retrieving audiobooks) has been tested on a **Lunii V3 with firmware 3.1.5 and 3.3.4**, on Windows, Linux and macOS. Other models and firmware versions have not been verified on a real device, and a firmware update may change how the device stores audiobooks. A **Lunii V2 with firmware 2.22** is supported too: sending, deleting, reordering, hiding, naming and retrieving have been tested on a real device, on Windows. Thanks to nicorominet for adding Lunii V2 support.
 
 - Back up your Lunii before writing to it for the first time, and keep copies of your packs.
 - Official Lunii audiobooks are never copied back to your computer.
 - Story Studio is provided "as is", without warranty of any kind (see [LICENSE](LICENSE)). **You use it with your device at your own risk**: the authors cannot be held responsible for data loss or a device malfunction.
 
-## Version 0.9.13
+## Version 0.9.14
 
-A quick follow-up to 0.9.12: saving a new project works again, the Graph Editor can turn on the Lunii night mode, and the "What's new" window also opens when the Catalogue is your start screen.
+A new audio workshop replaces the old audio editor, splitter and assembler. You can now send a project to your Lunii, or update a story already on it, straight from the Simple, Menu and Graph editors. The Lunii V2 is supported, thanks to a contribution by nicorominet, and the microphone and audio playback now run on a native engine.
 
 Since 0.9.10, Story Studio has a local audiobook catalogue and manages your Lunii directly. You can browse, send and retrieve audiobooks, manage the device list and eject it. Official titles and covers are optional and require your consent.
 
@@ -116,7 +117,7 @@ files and illustrations are not covered by Story Studio's MIT license.
 | **Project format** | `.mbah` |
 | **Generation format** | Lunii-compatible ZIP audiobooks |
 | **Main stack** | React 19, Vite, Tauri 2, Rust |
-| **Workflow** | Guided home workflows, Menu editor, Graph editor, combining audiobooks from ZIP files, Media, Simulator and controlled ZIP generation |
+| **Workflow** | Guided home workflows, Menu editor, Graph editor, combining audiobooks from ZIP files, Media, Simulator and controlled ZIP generation, Simple editor, audio workshop and direct transfer to your Lunii |
 | **Privacy model** | Local app, no hosted backend, no telemetry |
 
 ## From first import to finished audiobook
@@ -148,17 +149,11 @@ retrieve them into your catalogue and safely eject the device.
 
 </details>
 
-### 3. Prepare the audio
+### 3. Audio workshop
 
-Import or record audio, then adjust it before using it in a story. A long
-recording can be split into reusable clips, while several files can be reordered
-and assembled into a single track without changing the originals.
+Choose **Edit audio** in the field that contains your recording. Drag music from the media library onto a second track. Trim the clips, fade the music in or out and use crossfades between takes. Preview the mix, then choose **Apply** to save it to the audio field you opened it from. The original files stay intact.
 
-![Editing an audio waveform in Story Studio](docs/public/assets/screenshots/audio-editor-dark.png)
-
-| Split one recording into clips | Assemble several files into one track |
-|---|---|
-| ![Audio splitter with several prepared clips](docs/public/assets/screenshots/Audio-decoupe-light.png) | ![Audio assembly with reorderable source files](docs/public/assets/screenshots/Audio-assemble-light.png) |
+![Audio workshop showing the source waveform and separate tracks for a story and music](docs/public/assets/screenshots/audio-workshop-dark.png)
 
 ### 4. Create voices, generate artwork and adapt images
 
@@ -190,7 +185,7 @@ paths that reuse the same Screens in several places.
 
 ![Graph editor overview with the node list and Inspector](docs/public/assets/screenshots/graph-editor-overview-dark.png)
 
-Both editors share the Media, audio tools, generation queue and the same
+Both editors share the media library, audio workshop, generation queue and the same
 floating Simulator. You can play through the navigation before ZIP generation as it
 will behave on your Lunii.
 
@@ -214,16 +209,16 @@ a detailed report.
 
 ## Features
 
-- **Pack catalogue & Lunii**: organize local audiobooks, connect your Lunii, send and retrieve audiobooks, and manage its list.
-- **Menu editor** with Folders, Stories, nested menus, multi-select, drag-and-drop and a Diagram.
-- **Graph editor** with Screens, choice lists, connections, multi-selection, clipboard operations and automatic layout.
-- **Guided home workflows** to edit an existing audiobook, create from a podcast or YouTube, combine audiobooks from ZIP files, and check/correct a community audiobook.
+- **Lunii V2 and V3**: send or update audiobooks from all three editors. The catalogue lets you organize, reorder and retrieve them.
+- **Menu editor**: Folders, Stories, nested menus, multi-select, drag-and-drop and a Diagram.
+- **Graph editor**: Screens, choice lists, connections, multi-selection, clipboard operations and automatic layout.
+- **Guided home workflows**: edit an existing audiobook, create from a podcast or YouTube, combine audiobooks from ZIP files, and check/correct a community audiobook.
 - **Lunii audiobook import (ZIP)**: choose between the two editors when possible, open complex structures in the graph, and select an audiobook from files containing several audiobooks.
-- **Built-in audio workflow**: microphone recording, trimming, cuts, fades, assembly and silence insertion.
+- **Audio workshop**: mix several tracks, save reusable clips and merge consecutive stories. The native recorder captures lossless audio from your microphone and reduces background noise automatically.
 - **Built-in image workflow**: automatic 320×240 cropping, text-image generation from node names.
-- **Local voice generation** with Piper by default and XTTS as an advanced opt-in backend.
-- **Media** with tags, filters, usage counters and quick previews.
-- **Built-in Simulator** to test navigation and end nodes before ZIP generation.
+- **Local voice generation**: Piper by default and XTTS as an advanced opt-in backend.
+- **Media**: tags, filters, usage counters and quick previews.
+- **Built-in Simulator**: test navigation and end nodes before ZIP generation.
 - **Validation and generation queue**: compatibility checks and serial generation with log tracking.
 - **Optional local integrations**: YouTube via yt-dlp, XTTS (voice) and ComfyUI (images).
 - **Project comfort**: optional-save sessions, autosave, recovery snapshots, safety versions, configurable shortcuts, light/dark themes, full Diagram view.
@@ -245,7 +240,7 @@ navigation, simulation and ZIP generation into one clear local workspace.
 |---|---|
 | Windows x64 | Windows 10 or later with WebView2 |
 | Linux x86_64 | A glibc-based distribution with WebKitGTK 4.1 and the usual GStreamer codecs; AppImage, DEB and RPM packages are available |
-| macOS Apple Silicon | macOS 11 or later on an M1-or-newer Mac; Intel Macs are not supported |
+| macOS Apple Silicon | macOS 13.3 or later on an M1-or-newer Mac; Intel Macs are not supported |
 
 Bundled third-party binaries keep their own licenses and pinned provenance —
 see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the

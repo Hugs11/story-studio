@@ -481,6 +481,8 @@ fn generation_result_serializes_the_frontend_warning_contract() {
             expected_limiting_db: 20.0,
         }],
         gate_observations: Vec::new(),
+        // Un témoin interne rempli : il ne doit laisser aucune clé dans le contrat.
+        outputs: crate::native_pack::ExecutorOutputs::forged(["ab".repeat(32)]),
     })
     .expect("serialize generation result");
 
@@ -491,4 +493,7 @@ fn generation_result_serializes_the_frontend_warning_contract() {
     // Le résultat porte les observations, vides comprises : une clé
     // absente ferait lire « aucun contrôle branché » là où il n'y a rien à dire.
     assert_eq!(value["gateObservations"], serde_json::json!([]));
+    let mut keys: Vec<&String> = value.as_object().unwrap().keys().collect();
+    keys.sort();
+    assert_eq!(keys, ["gateObservations", "warnings", "zipPath"]);
 }

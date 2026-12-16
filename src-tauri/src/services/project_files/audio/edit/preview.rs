@@ -171,10 +171,6 @@ pub(crate) fn discard_audio_preview_in(
     })
 }
 
-pub fn discard_audio_preview(preview_path: &str, preview_root: &Path) -> Result<(), String> {
-    discard_audio_preview_in(Path::new(preview_path), preview_root)
-}
-
 pub(crate) fn cleanup_old_audio_previews_in(
     temp_root: &Path,
     max_age: Duration,

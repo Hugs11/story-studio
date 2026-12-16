@@ -60,6 +60,7 @@ jobs:
             build-essential \
             curl \
             file \
+            libasound2-dev \
             libayatana-appindicator3-dev \
             librsvg2-dev \
             libssl-dev \
@@ -144,8 +145,46 @@ jobs:
         run: cargo fmt --check
 
       - name: Rust tests
+        id: rust-tests
         working-directory: src-tauri
         run: cargo test --all-targets
+
+      # On Apple Silicon each Mach-O has its own deployment target. Tauri's
+      # bundle minimum cannot lower the requirement of a prebuilt dylib.
+      - name: Check macOS deployment targets
+        if: runner.os == 'macOS' && !cancelled() && steps.rust-tests.outcome != 'skipped'
+        working-directory: src-tauri
+        run: |
+          python3 - <<'PY'
+          import json, re, subprocess
+          from pathlib import Path
+
+          def version(value):
+              parts = tuple(map(int, value.split(".")))
+              return parts + (0,) * (3 - len(parts))
+
+          config = json.loads(Path("tauri.macos.conf.json").read_text())
+          minimum = config["bundle"]["macOS"]["minimumSystemVersion"]
+          # cargo test links src/main.rs as a test executable, without packaging.
+          apps = [p for p in Path("target/debug/deps").glob("story_studio-*")
+                  if re.fullmatch(r"story_studio-[0-9a-f]+", p.name)]
+          if not apps:
+              raise SystemExit("Missing story-studio test executable")
+          tools = Path("tools/macos-aarch64")
+          failed = False
+          for path in [*apps, *tools.rglob("*.dylib")]:
+              info = subprocess.check_output(
+                  ["xcrun", "vtool", "-arch", "arm64", "-show-build", path], text=True)
+              match = re.search(r"^\s*minos\s+([\d.]+)", info, re.M)
+              if not match:
+                  raise SystemExit(f"{path}: missing arm64 minos")
+              actual = match[1]
+              print(f"{path}: minos {actual}, declared {minimum}")
+              if version(actual) > version(minimum):
+                  failed = True
+          if failed:
+              raise SystemExit("macOS deployment target exceeds minimumSystemVersion")
+          PY
 
       # Les exemples du graphe passent par le vrai moteur Rust (collage,
       # préparation, copie standard). Le script réutilise src-tauri/target et

@@ -1,3 +1,4 @@
+import { createEntryMediaUpdate } from '../../../store/mediaFieldUpdates.js';
 import { Trans } from 'react-i18next';
 import { TreeText, useTreeTranslation } from "../../../i18n/useTreeTranslation.jsx";
 import { translateTree as t } from "../../../i18n/treePresentation.js";
@@ -528,7 +529,7 @@ export function AfterPlaySection({
           // eslint-disable-next-line i18next/no-literal-string -- repli technique du nom de fichier audio, pas un libellé UI
           ttsFilenameHint={`fin-${node.name || 'histoire'}`}
           xttsTarget={{ kind: 'story', entryId: node.id, field: 'afterPlaybackPromptAudio' }}
-          onPick={(f) => onUpdate({ afterPlaybackPromptAudio: f })}
+          onPick={(f) => onUpdate(createEntryMediaUpdate('afterPlaybackPromptAudio', f))}
           onClear={() => onUpdate({
             afterPlaybackPromptAudio: null,
             afterPlaybackPromptOkTarget: null,

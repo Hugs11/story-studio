@@ -83,6 +83,32 @@ async function withHarness(run) {
 
 const readJson = async (path) => JSON.parse(await fs.readFile(path, 'utf8'));
 
+test('transfert médiathèque : dossiers gérés et manquant écartés sans erreur, échec de copie conservé', async () => {
+  await withHarness(async harness => {
+    const managed = await harness.writeFile('workspace/fichiers-importes/son.wav', 'géré');
+    const missing = harness.dir('imports/absent.wav');
+    const savePath = harness.dir('projet/conte.mbah');
+    const library = [managed, missing];
+    assert.equal(io.isAlreadyManagedFile(managed, harness.workspace, savePath), true);
+    assert.deepEqual(io.collectTransferableProjectFiles(simpleProject(), savePath, { [missing]: false }, undefined, undefined, library), []);
+    const skipped = await io.transferProjectFilesToProject(simpleProject(), savePath,
+      () => assert.fail('aucune copie attendue'), { [missing]: false }, undefined, undefined, library);
+    assert.equal(skipped.copiedCount, 0);
+    assert.deepEqual(skipped.errors, []);
+    const unaudited = await io.transferProjectFilesToProject(simpleProject(), savePath,
+      () => assert.fail('un fichier absent ne doit pas être copié'), null, undefined, undefined, library);
+    assert.equal(unaudited.copiedCount, 0);
+    assert.deepEqual(unaudited.copies, []);
+    assert.deepEqual(unaudited.errors, []);
+    const source = await harness.writeFile('imports/present.wav', 'présent');
+    const failed = await io.transferProjectFilesToProject(simpleProject(), savePath,
+      () => { throw new Error('copie impossible'); }, null, undefined, undefined, [source]);
+    assert.equal(failed.copiedCount, 0);
+    assert.deepEqual(failed.errors.map(({ path }) => path), [source]);
+    assert.deepEqual(library, [managed, missing]);
+  });
+});
+
 test('les trois témoins Libre traversent enregistrement, relecture et Save As', async () => {
   await withHarness(async (harness) => {
     for (const [name, build] of [['simple', simpleProject], ['convergence', convergenceProject], ['oracle', oracleProject]]) {

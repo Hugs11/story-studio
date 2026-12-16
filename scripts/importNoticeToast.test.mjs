@@ -32,37 +32,40 @@ test('import notices share the stack, preserve paragraphs and dismiss through a 
           const [notice, setNotice] = React.useState(null);
           showNotice = () => setNotice(message);
           return React.createElement(React.Fragment, null,
-            React.createElement(NotificationToast, { visible: true, title: 'Episodes', actionLabel: 'Open', onAction: () => actions++, onClose() {} }),
+            React.createElement(NotificationToast, { visible: true, autoCloseMs: null, title: 'Episodes', actionLabel: 'Open', onAction: () => actions++, onClose() {} }),
             React.createElement(AppModals, { modals: { isOpen: () => false }, project: {}, packMetadata: {}, sdGenerate: {},
               importNotice: notice, setImportNotice: setNotice }));
         }
         await act(async () => root.render(React.createElement(Surface, { key: language + JSON.stringify(message) })));
         const stack = dom.document.getElementById('notification-toast-stack');
-        const region = stack.querySelectorAll('.media-subscriptions-toast-region')[1];
+        const statusRegions = () => stack.querySelectorAll('.notification-toast-region')
+          .filter(node => node.getAttribute('role') === 'status');
+        const region = statusRegions().find(node => node.textContent === '');
         assert.equal(region.getAttribute('role'), 'status');
         assert.equal(region.getAttribute('aria-live'), 'polite');
         assert.equal(region.textContent, '');
         await act(async () => showNotice());
-        assert.equal(stack.querySelectorAll('.media-subscriptions-toast-region')[1], region, 'live region exists before content appears');
-        assert.equal(stack.querySelectorAll('.media-subscriptions-toast').length, 2);
-        assert.equal(host.querySelector('.media-subscriptions-toast'), null, 'notices are portalled into the common stack');
+        assert.equal(statusRegions().at(-1), region, 'live region exists before content appears');
+        assert.equal(stack.querySelectorAll('.notification-toast').length, 2);
+        assert.equal(host.querySelector('.notification-toast'), null, 'notices are portalled into the common stack');
         assert.equal(dom.document.body.querySelector('.import-notice'), null);
-        const notice = stack.querySelectorAll('.media-subscriptions-toast')[1];
+        const notice = stack.querySelectorAll('.notification-toast')[1];
         assert.equal(notice.querySelector('strong').textContent, runtime.t('common:appModals.importNotice.title'));
+        assert.ok(notice.getAttribute('class').split(' ').includes('notification-toast--warning'), 'N5 (A1) : pack importé partiellement = avertissement');
         assert.equal(notice.querySelector('span').textContent, presentStoredError(message));
         assert.ok(notice.querySelector('span').textContent.includes('\n\n'));
         const detail = notice.querySelector('span');
         assert.equal(detail.getAttribute('tabindex'), '0');
         assert.equal(detail.getAttribute('role'), 'region');
         assert.equal(detail.getAttribute('aria-labelledby'), notice.querySelector('strong').getAttribute('id'));
-        assert.ok(notice.getAttribute('class').includes('notification-toast-long-detail'));
-        assert.ok(!stack.querySelector('.media-subscriptions-toast').getAttribute('class').includes('notification-toast-long-detail'));
+        assert.ok(notice.getAttribute('class').includes('notification-toast--long-detail'));
+        assert.ok(!stack.querySelector('.notification-toast').getAttribute('class').includes('notification-toast--long-detail'));
         assert.equal(notice.querySelectorAll('button').length, 1, 'no empty action button');
         const close = notice.querySelector('button');
-        assert.equal(close.getAttribute('aria-label'), runtime.t('common:dialog.close.label'));
+        assert.equal(close.getAttribute('aria-label'), runtime.t('common:notification.close.label'));
         await act(async () => click(close));
-        assert.equal(stack.querySelectorAll('.media-subscriptions-toast').length, 1);
-        assert.equal(stack.querySelectorAll('.media-subscriptions-toast-region')[1], region, 'live region remains mounted after dismissal');
+        assert.equal(stack.querySelectorAll('.notification-toast').length, 1);
+        assert.equal(statusRegions().at(-1), region, 'live region remains mounted after dismissal');
         await act(async () => click(stack.querySelector('button')));
       }
     }

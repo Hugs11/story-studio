@@ -1768,15 +1768,6 @@
     "source": "native_pack/assets/audio.rs:182"
   },
   {
-    "code": "AUDIO_ROLE_FFMPEG_MISSING",
-    "params": {
-      "role": "Exemple role",
-      "reason": "Exemple reason"
-    },
-    "expected": "FFmpeg introuvable pour Exemple role : Exemple reason",
-    "source": "native_pack/assets/audio.rs:292"
-  },
-  {
     "code": "GENERATION_AUDIO_PREPARE_FAILED",
     "params": {
       "role": "Exemple role",
@@ -1786,15 +1777,6 @@
     "source": "native_pack/assets/audio.rs:300"
   },
   {
-    "code": "GENERATION_AUDIO_SILENCE_MEASURE_FAILED",
-    "params": {
-      "role": "Exemple role",
-      "reason": "Exemple reason"
-    },
-    "expected": "Mesure des silences native échouée pour Exemple role : Exemple reason",
-    "source": "native_pack/assets/audio.rs:455"
-  },
-  {
     "code": "GENERATION_AUDIO_LEVEL_MEASURE_FAILED",
     "params": {
       "role": "Exemple role",
@@ -1802,15 +1784,6 @@
     },
     "expected": "Mesure audio native échouée pour Exemple role : Exemple reason",
     "source": "native_pack/assets/audio.rs:507"
-  },
-  {
-    "code": "GENERATION_AUDIO_PREPARE_UNAVAILABLE",
-    "params": {
-      "role": "Exemple role",
-      "loudness_action_reason_action": "Exemple loudness_action_reason_action"
-    },
-    "expected": "Préparation audio native impossible pour Exemple role : Exemple loudness_action_reason_action",
-    "source": "native_pack/assets/audio.rs:510"
   },
   {
     "code": "AUDIO_NEAR_MUTE_BOOST",
@@ -2794,12 +2767,6 @@
     "source": "graph_copy.rs:refusal"
   },
   {
-    "code": "GRAPH_COPY_UNFAITHFUL",
-    "params": {},
-    "expected": "La copie graphe ne produirait pas exactement le même pack que ton projet. Rien n'a été créé.",
-    "source": "graph_copy.rs:refusal"
-  },
-  {
     "code": "GRAPH_COPY_UNFAITHFUL_DETAIL",
     "params": {
       "reason": "Exemple reason"
@@ -3531,12 +3498,6 @@
     "code": "LABEL_NODE_MENU_KIND",
     "params": {},
     "expected": "menu",
-    "source": "Libellé P1 imbriqué ; rendu récursif dans la langue active"
-  },
-  {
-    "code": "AUDIO_INVALID_LEVEL_LABEL",
-    "params": {},
-    "expected": "mesure de niveau invalide",
     "source": "Libellé P1 imbriqué ; rendu récursif dans la langue active"
   },
   {

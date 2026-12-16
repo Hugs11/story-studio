@@ -5359,30 +5359,6 @@
     },
     "maxLength": 30
   },
-  "context.audio.split": {
-    "context": "Arbre ou diagramme > menu contextuel ; libellé de commande ou élément de vue (context.audio.split) : ouvre le découpage de la source audio de cette histoire dans Médias, sans modifier la source par ce clic. Contrainte : libellé compact, éviter l’allongement du bouton/badge.",
-    "en": {
-      "sourceHash": "2ea7ad1b752c",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "2ea7ad1b752c",
-      "status": "ai-reviewed"
-    },
-    "maxLength": 41
-  },
-  "context.audio.assembleReplace": {
-    "context": "Arbre ou diagramme > menu contextuel ; libellé de commande ou élément de vue (context.audio.assembleReplace) : ouvre l’assemblage dans Médias avec remplacement atomique des histoires sélectionnées si elles sont éligibles. Contrainte : libellé compact, éviter l’allongement du bouton/badge.",
-    "en": {
-      "sourceHash": "e7369a8a6134",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "e7369a8a6134",
-      "status": "ai-reviewed"
-    },
-    "maxLength": 49
-  },
   "context.audio.assembleCount_one": {
     "context": "Arbre ou diagramme > menu contextuel ; compteur grammatical (context.audio.assembleCount_one) : ouvre dans Médias l’outil d’assemblage avec les histoires audio sélectionnées dans l’ordre du projet. Paramètres nommés : count. Contrainte : libellé compact, éviter l’allongement du bouton/badge.",
     "en": {
@@ -7006,6 +6982,1232 @@
     },
     "it": {
       "sourceHash": "fd0ad5b9e7a4",
+      "status": "ai-reviewed"
+    }
+  },
+  "audio.level.unmeasured": {
+    "context": "audio.level.unmeasured : avis non bloquant, avant génération, quand le volume d'un audio n'a pas pu être mesuré (AUDIO_LEVEL_UNMEASURED_KEPT : mesure EBU illisible, niveau non fini, reprise d'un son court en échec) ; montré seulement si l'harmonisation est active ; texte au futur, fichier source inchangé ; {{label}} est le nom de l'emplacement, à ne pas traduire ; clé audio.level.unmeasured.",
+    "en": {
+      "sourceHash": "7bd649a3c9ce",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7bd649a3c9ce",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.projectRename.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (project-rename), phrase complète. Clé history.projectRename.undone.",
+    "en": {
+      "sourceHash": "944fff791674",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "944fff791674",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.projectRename.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (project-rename), phrase complète. Clé history.projectRename.redone.",
+    "en": {
+      "sourceHash": "c52e9b0f01e9",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c52e9b0f01e9",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.rootRename.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (root-rename), phrase complète. Clé history.rootRename.undone.",
+    "en": {
+      "sourceHash": "4e0e4365e2fc",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4e0e4365e2fc",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.rootRename.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (root-rename), phrase complète. Clé history.rootRename.redone.",
+    "en": {
+      "sourceHash": "63bfbb9ac6dd",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "63bfbb9ac6dd",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.endRename.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (end-rename), phrase complète. Clé history.endRename.undone.",
+    "en": {
+      "sourceHash": "46418608e21d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "46418608e21d",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.endRename.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (end-rename), phrase complète. Clé history.endRename.redone.",
+    "en": {
+      "sourceHash": "6bb9b4709cf9",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6bb9b4709cf9",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.projectUpdate.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (project-update), phrase complète. Clé history.projectUpdate.undone.",
+    "en": {
+      "sourceHash": "ee401a47e363",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ee401a47e363",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.projectUpdate.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (project-update), phrase complète. Clé history.projectUpdate.redone.",
+    "en": {
+      "sourceHash": "56d8e7d67da4",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "56d8e7d67da4",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.packMetadata.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (pack-metadata), phrase complète. Clé history.packMetadata.undone.",
+    "en": {
+      "sourceHash": "7a42ecf566ee",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7a42ecf566ee",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.packMetadata.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (pack-metadata), phrase complète. Clé history.packMetadata.redone.",
+    "en": {
+      "sourceHash": "5d7106caca43",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5d7106caca43",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.storyAudio.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (story-audio), phrase complète. Clé history.storyAudio.undone.",
+    "en": {
+      "sourceHash": "149fa15c39b3",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "149fa15c39b3",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.storyAudio.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (story-audio), phrase complète. Clé history.storyAudio.redone.",
+    "en": {
+      "sourceHash": "695397bd337b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "695397bd337b",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.rootMedia.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (root-media), phrase complète. Clé history.rootMedia.undone.",
+    "en": {
+      "sourceHash": "917195113478",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "917195113478",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.rootMedia.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (root-media), phrase complète. Clé history.rootMedia.redone.",
+    "en": {
+      "sourceHash": "0b28b06fccd7",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0b28b06fccd7",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.globalOption.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (global-option), phrase complète. Clé history.globalOption.undone.",
+    "en": {
+      "sourceHash": "b99ed2610b61",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b99ed2610b61",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.globalOption.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (global-option), phrase complète. Clé history.globalOption.redone.",
+    "en": {
+      "sourceHash": "1d685a230da8",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1d685a230da8",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.endMessageEdit.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (end-message-edit), phrase complète. Clé history.endMessageEdit.undone.",
+    "en": {
+      "sourceHash": "4459d9abfc5f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4459d9abfc5f",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.endMessageEdit.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (end-message-edit), phrase complète. Clé history.endMessageEdit.redone.",
+    "en": {
+      "sourceHash": "22bf91806ca9",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "22bf91806ca9",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.endMessagePlayback.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (end-message-playback), phrase complète. Clé history.endMessagePlayback.undone.",
+    "en": {
+      "sourceHash": "c2ae30d1b231",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c2ae30d1b231",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.endMessagePlayback.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (end-message-playback), phrase complète. Clé history.endMessagePlayback.redone.",
+    "en": {
+      "sourceHash": "c609ee891700",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c609ee891700",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.endMessageAdd.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (end-message-add), phrase complète. Clé history.endMessageAdd.undone.",
+    "en": {
+      "sourceHash": "a184890a8f90",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a184890a8f90",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.endMessageAdd.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (end-message-add), phrase complète. Clé history.endMessageAdd.redone.",
+    "en": {
+      "sourceHash": "311c73e83f75",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "311c73e83f75",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.endMessageAttach.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (end-message-attach), phrase complète. Clé history.endMessageAttach.undone.",
+    "en": {
+      "sourceHash": "6459597f4874",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6459597f4874",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.endMessageAttach.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (end-message-attach), phrase complète. Clé history.endMessageAttach.redone.",
+    "en": {
+      "sourceHash": "f8b586f01074",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f8b586f01074",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.endMessageRemove.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (end-message-remove), phrase complète. Clé history.endMessageRemove.undone.",
+    "en": {
+      "sourceHash": "80030469b430",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "80030469b430",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.endMessageRemove.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (end-message-remove), phrase complète. Clé history.endMessageRemove.redone.",
+    "en": {
+      "sourceHash": "9e83d76f45e5",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9e83d76f45e5",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.packSheet.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (pack-sheet), phrase complète. Clé history.packSheet.undone.",
+    "en": {
+      "sourceHash": "540c8db8fa96",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "540c8db8fa96",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.packSheet.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (pack-sheet), phrase complète. Clé history.packSheet.redone.",
+    "en": {
+      "sourceHash": "3b418249d7c8",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3b418249d7c8",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.menuAdd.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (menu-add), phrase complète. Clé history.menuAdd.undone.",
+    "en": {
+      "sourceHash": "82fb42ae3871",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "82fb42ae3871",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.menuAdd.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (menu-add), phrase complète. Clé history.menuAdd.redone.",
+    "en": {
+      "sourceHash": "a08635c63645",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a08635c63645",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entryRename.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (entry-rename), phrase complète. Clé history.entryRename.undone.",
+    "en": {
+      "sourceHash": "b09d1a3dd68c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b09d1a3dd68c",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entryRename.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (entry-rename), phrase complète. Clé history.entryRename.redone.",
+    "en": {
+      "sourceHash": "ef588571c93e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ef588571c93e",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.menuUpdate.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (menu-update), phrase complète. Clé history.menuUpdate.undone.",
+    "en": {
+      "sourceHash": "1fbe7e65599d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1fbe7e65599d",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.menuUpdate.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (menu-update), phrase complète. Clé history.menuUpdate.redone.",
+    "en": {
+      "sourceHash": "6a2cd15c670e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6a2cd15c670e",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.itemUpdate.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (item-update), phrase complète. Clé history.itemUpdate.undone.",
+    "en": {
+      "sourceHash": "8343b9024dd9",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "8343b9024dd9",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.itemUpdate.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (item-update), phrase complète. Clé history.itemUpdate.redone.",
+    "en": {
+      "sourceHash": "ebd52f6a84b9",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ebd52f6a84b9",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.menuDelete.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (menu-delete), phrase complète. Clé history.menuDelete.undone.",
+    "en": {
+      "sourceHash": "66bf4a44c473",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "66bf4a44c473",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.menuDelete.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (menu-delete), phrase complète. Clé history.menuDelete.redone.",
+    "en": {
+      "sourceHash": "9d83f8236cf7",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9d83f8236cf7",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entryDelete.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (entry-delete), phrase complète. Clé history.entryDelete.undone.",
+    "en": {
+      "sourceHash": "b97bed5377f9",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b97bed5377f9",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entryDelete.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (entry-delete), phrase complète. Clé history.entryDelete.redone.",
+    "en": {
+      "sourceHash": "74d36dc3b0ef",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "74d36dc3b0ef",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.menuPromote.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (menu-promote), phrase complète. Clé history.menuPromote.undone.",
+    "en": {
+      "sourceHash": "8621236e4da2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "8621236e4da2",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.menuPromote.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (menu-promote), phrase complète. Clé history.menuPromote.redone.",
+    "en": {
+      "sourceHash": "3d2cf32e5db7",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3d2cf32e5db7",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.rootDemote.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (root-demote), phrase complète. Clé history.rootDemote.undone.",
+    "en": {
+      "sourceHash": "a762c6907f6f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a762c6907f6f",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.rootDemote.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (root-demote), phrase complète. Clé history.rootDemote.redone.",
+    "en": {
+      "sourceHash": "4e3296a8e451",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4e3296a8e451",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.storyAdd.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (story-add), phrase complète. Clé history.storyAdd.undone.",
+    "en": {
+      "sourceHash": "8906b9349196",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "8906b9349196",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.storyAdd.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (story-add), phrase complète. Clé history.storyAdd.redone.",
+    "en": {
+      "sourceHash": "1a35514d296d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1a35514d296d",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.zipAdd.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (zip-add), phrase complète. Clé history.zipAdd.undone.",
+    "en": {
+      "sourceHash": "23afc75b4203",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "23afc75b4203",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.zipAdd.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (zip-add), phrase complète. Clé history.zipAdd.redone.",
+    "en": {
+      "sourceHash": "dcdff0f7e30c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "dcdff0f7e30c",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.itemsUpdate.undone_one": {
+    "context": "Notification d’annulation/rétablissement : étape items-update avec un nombre (one), phrase complète. Clé history.itemsUpdate.undone_one.",
+    "en": {
+      "sourceHash": "260947c5cbee",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "260947c5cbee",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.itemsUpdate.undone_many": {
+    "context": "Notification d’annulation/rétablissement : étape items-update avec un nombre (many), phrase complète. Clé history.itemsUpdate.undone_many.",
+    "it": {
+      "sourceHash": "985a901f7414",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.itemsUpdate.undone_other": {
+    "context": "Notification d’annulation/rétablissement : étape items-update avec un nombre (other), phrase complète. Clé history.itemsUpdate.undone_other.",
+    "en": {
+      "sourceHash": "985a901f7414",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "985a901f7414",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.itemsUpdate.redone_one": {
+    "context": "Notification d’annulation/rétablissement : étape items-update avec un nombre (one), phrase complète. Clé history.itemsUpdate.redone_one.",
+    "en": {
+      "sourceHash": "529df51a7918",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "529df51a7918",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.itemsUpdate.redone_many": {
+    "context": "Notification d’annulation/rétablissement : étape items-update avec un nombre (many), phrase complète. Clé history.itemsUpdate.redone_many.",
+    "it": {
+      "sourceHash": "cc36a02a402d",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.itemsUpdate.redone_other": {
+    "context": "Notification d’annulation/rétablissement : étape items-update avec un nombre (other), phrase complète. Clé history.itemsUpdate.redone_other.",
+    "en": {
+      "sourceHash": "cc36a02a402d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "cc36a02a402d",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entriesDelete.undone_one": {
+    "context": "Notification d’annulation/rétablissement : étape entries-delete avec un nombre (one), phrase complète. Clé history.entriesDelete.undone_one.",
+    "en": {
+      "sourceHash": "ba20722a5485",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ba20722a5485",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entriesDelete.undone_many": {
+    "context": "Notification d’annulation/rétablissement : étape entries-delete avec un nombre (many), phrase complète. Clé history.entriesDelete.undone_many.",
+    "it": {
+      "sourceHash": "ee1e0f1ea762",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entriesDelete.undone_other": {
+    "context": "Notification d’annulation/rétablissement : étape entries-delete avec un nombre (other), phrase complète. Clé history.entriesDelete.undone_other.",
+    "en": {
+      "sourceHash": "ee1e0f1ea762",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ee1e0f1ea762",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entriesDelete.redone_one": {
+    "context": "Notification d’annulation/rétablissement : étape entries-delete avec un nombre (one), phrase complète. Clé history.entriesDelete.redone_one.",
+    "en": {
+      "sourceHash": "36292a8262d8",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "36292a8262d8",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entriesDelete.redone_many": {
+    "context": "Notification d’annulation/rétablissement : étape entries-delete avec un nombre (many), phrase complète. Clé history.entriesDelete.redone_many.",
+    "it": {
+      "sourceHash": "239b9b6b9cc2",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entriesDelete.redone_other": {
+    "context": "Notification d’annulation/rétablissement : étape entries-delete avec un nombre (other), phrase complète. Clé history.entriesDelete.redone_other.",
+    "en": {
+      "sourceHash": "239b9b6b9cc2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "239b9b6b9cc2",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.storiesAssemble.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (stories-assemble), phrase complète. Clé history.storiesAssemble.undone.",
+    "en": {
+      "sourceHash": "851bf2a29639",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "851bf2a29639",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.storiesAssemble.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (stories-assemble), phrase complète. Clé history.storiesAssemble.redone.",
+    "en": {
+      "sourceHash": "984f18184ff3",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "984f18184ff3",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.zipExtract.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (zip-extract), phrase complète. Clé history.zipExtract.undone.",
+    "en": {
+      "sourceHash": "f7974005b5a7",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f7974005b5a7",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.zipExtract.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (zip-extract), phrase complète. Clé history.zipExtract.redone.",
+    "en": {
+      "sourceHash": "f1bc04fa9bd7",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f1bc04fa9bd7",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entriesPaste.undone_one": {
+    "context": "Notification d’annulation/rétablissement : étape entries-paste avec un nombre (one), phrase complète. Clé history.entriesPaste.undone_one.",
+    "en": {
+      "sourceHash": "a26aa58fd21f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a26aa58fd21f",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entriesPaste.undone_many": {
+    "context": "Notification d’annulation/rétablissement : étape entries-paste avec un nombre (many), phrase complète. Clé history.entriesPaste.undone_many.",
+    "it": {
+      "sourceHash": "68a57a6dd2bd",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entriesPaste.undone_other": {
+    "context": "Notification d’annulation/rétablissement : étape entries-paste avec un nombre (other), phrase complète. Clé history.entriesPaste.undone_other.",
+    "en": {
+      "sourceHash": "68a57a6dd2bd",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "68a57a6dd2bd",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entriesPaste.redone_one": {
+    "context": "Notification d’annulation/rétablissement : étape entries-paste avec un nombre (one), phrase complète. Clé history.entriesPaste.redone_one.",
+    "en": {
+      "sourceHash": "778b723da5b0",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "778b723da5b0",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entriesPaste.redone_many": {
+    "context": "Notification d’annulation/rétablissement : étape entries-paste avec un nombre (many), phrase complète. Clé history.entriesPaste.redone_many.",
+    "it": {
+      "sourceHash": "aa549a2b24e6",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entriesPaste.redone_other": {
+    "context": "Notification d’annulation/rétablissement : étape entries-paste avec un nombre (other), phrase complète. Clé history.entriesPaste.redone_other.",
+    "en": {
+      "sourceHash": "aa549a2b24e6",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "aa549a2b24e6",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entriesMove.undone_one": {
+    "context": "Notification d’annulation/rétablissement : étape entries-move avec un nombre (one), phrase complète. Clé history.entriesMove.undone_one.",
+    "en": {
+      "sourceHash": "96d49d82a9b6",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "96d49d82a9b6",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entriesMove.undone_many": {
+    "context": "Notification d’annulation/rétablissement : étape entries-move avec un nombre (many), phrase complète. Clé history.entriesMove.undone_many.",
+    "it": {
+      "sourceHash": "d6f659097e71",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entriesMove.undone_other": {
+    "context": "Notification d’annulation/rétablissement : étape entries-move avec un nombre (other), phrase complète. Clé history.entriesMove.undone_other.",
+    "en": {
+      "sourceHash": "d6f659097e71",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d6f659097e71",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entriesMove.redone_one": {
+    "context": "Notification d’annulation/rétablissement : étape entries-move avec un nombre (one), phrase complète. Clé history.entriesMove.redone_one.",
+    "en": {
+      "sourceHash": "409b088bab1d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "409b088bab1d",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entriesMove.redone_many": {
+    "context": "Notification d’annulation/rétablissement : étape entries-move avec un nombre (many), phrase complète. Clé history.entriesMove.redone_many.",
+    "it": {
+      "sourceHash": "f5882024c1d9",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entriesMove.redone_other": {
+    "context": "Notification d’annulation/rétablissement : étape entries-move avec un nombre (other), phrase complète. Clé history.entriesMove.redone_other.",
+    "en": {
+      "sourceHash": "f5882024c1d9",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f5882024c1d9",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entryDuplicate.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (entry-duplicate), phrase complète. Clé history.entryDuplicate.undone.",
+    "en": {
+      "sourceHash": "9e19bf116ef6",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9e19bf116ef6",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entryDuplicate.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (entry-duplicate), phrase complète. Clé history.entryDuplicate.redone.",
+    "en": {
+      "sourceHash": "fe92d6317d87",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fe92d6317d87",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entriesReorder.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (entries-reorder), phrase complète. Clé history.entriesReorder.undone.",
+    "en": {
+      "sourceHash": "35556db6ba20",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "35556db6ba20",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.entriesReorder.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (entries-reorder), phrase complète. Clé history.entriesReorder.redone.",
+    "en": {
+      "sourceHash": "26d40531d447",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "26d40531d447",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.mediaUnlink.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (media-unlink), phrase complète. Clé history.mediaUnlink.undone.",
+    "en": {
+      "sourceHash": "dd1dd80a4b67",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "dd1dd80a4b67",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.mediaUnlink.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (media-unlink), phrase complète. Clé history.mediaUnlink.redone.",
+    "en": {
+      "sourceHash": "fa05f17cf0ee",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fa05f17cf0ee",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.mediaRelink.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (media-relink), phrase complète. Clé history.mediaRelink.undone.",
+    "en": {
+      "sourceHash": "fd0552b0eb9d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fd0552b0eb9d",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.mediaRelink.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (media-relink), phrase complète. Clé history.mediaRelink.redone.",
+    "en": {
+      "sourceHash": "cf001f771bb4",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "cf001f771bb4",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.audioReplaceAll.undone_one": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (audio-replace-all) avec un nombre (one), phrase complète. Clé history.audioReplaceAll.undone_one.",
+    "en": {
+      "sourceHash": "dae726b083b9",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "dae726b083b9",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.audioReplaceAll.undone_many": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (audio-replace-all) avec un nombre (many), phrase complète. Clé history.audioReplaceAll.undone_many.",
+    "it": {
+      "sourceHash": "ef45d7859cd5",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.audioReplaceAll.undone_other": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (audio-replace-all) avec un nombre (other), phrase complète. Clé history.audioReplaceAll.undone_other.",
+    "en": {
+      "sourceHash": "ef45d7859cd5",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ef45d7859cd5",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.audioReplaceAll.redone_one": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (audio-replace-all) avec un nombre (one), phrase complète. Clé history.audioReplaceAll.redone_one.",
+    "en": {
+      "sourceHash": "fba7c5f86b75",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fba7c5f86b75",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.audioReplaceAll.redone_many": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (audio-replace-all) avec un nombre (many), phrase complète. Clé history.audioReplaceAll.redone_many.",
+    "it": {
+      "sourceHash": "20350faddcd8",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.audioReplaceAll.redone_other": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (audio-replace-all) avec un nombre (other), phrase complète. Clé history.audioReplaceAll.redone_other.",
+    "en": {
+      "sourceHash": "20350faddcd8",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "20350faddcd8",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.audioAssignRecit.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (audio-assign-recit), phrase complète. Clé history.audioAssignRecit.undone.",
+    "en": {
+      "sourceHash": "24af2b0cc6d3",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "24af2b0cc6d3",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.audioAssignRecit.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (audio-assign-recit), phrase complète. Clé history.audioAssignRecit.redone.",
+    "en": {
+      "sourceHash": "ce38cc0fda4c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ce38cc0fda4c",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.audioAssignSelection.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (audio-assign-selection), phrase complète. Clé history.audioAssignSelection.undone.",
+    "en": {
+      "sourceHash": "fcfda124ea71",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fcfda124ea71",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.audioAssignSelection.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (audio-assign-selection), phrase complète. Clé history.audioAssignSelection.redone.",
+    "en": {
+      "sourceHash": "ed6e4c512d2f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ed6e4c512d2f",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.mediaMove.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (media-move), phrase complète. Clé history.mediaMove.undone.",
+    "en": {
+      "sourceHash": "1e07bf19d787",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1e07bf19d787",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.mediaMove.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (media-move), phrase complète. Clé history.mediaMove.redone.",
+    "en": {
+      "sourceHash": "3420ebae034e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3420ebae034e",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.mediaListImport.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (media-list-import), phrase complète. Clé history.mediaListImport.undone.",
+    "en": {
+      "sourceHash": "3f1c7c366c1e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3f1c7c366c1e",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.mediaListImport.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (media-list-import), phrase complète. Clé history.mediaListImport.redone.",
+    "en": {
+      "sourceHash": "ec3620536577",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ec3620536577",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.mediaFollow.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (media-follow), phrase complète. Clé history.mediaFollow.undone.",
+    "en": {
+      "sourceHash": "d0c9d570c239",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d0c9d570c239",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.mediaFollow.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (media-follow), phrase complète. Clé history.mediaFollow.redone.",
+    "en": {
+      "sourceHash": "46f8adbdbda0",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "46f8adbdbda0",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.packImport.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (pack-import), phrase complète. Clé history.packImport.undone.",
+    "en": {
+      "sourceHash": "1f61703fc7fb",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1f61703fc7fb",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.packImport.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (pack-import), phrase complète. Clé history.packImport.redone.",
+    "en": {
+      "sourceHash": "a8c6bfaae069",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a8c6bfaae069",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.unnamed": {
+    "context": "Valeur du paramètre {{name}} des libellés d’annulation quand l’élément n’a pas de nom (s’insère entre guillemets). Clé history.unnamed.",
+    "en": {
+      "sourceHash": "9f7c21e34d40",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9f7c21e34d40",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.generic.undone": {
+    "context": "Notification d’annulation/rétablissement : étape dont le type est inconnu, phrase générique. Clé history.generic.undone.",
+    "en": {
+      "sourceHash": "3a22fbe80672",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3a22fbe80672",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.generic.redone": {
+    "context": "Notification d’annulation/rétablissement : étape dont le type est inconnu, phrase générique. Clé history.generic.redone.",
+    "en": {
+      "sourceHash": "9c61370225fe",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9c61370225fe",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.audioReplaceRecit.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (audio-replace-recit), phrase complète. Clé history.audioReplaceRecit.undone.",
+    "en": {
+      "sourceHash": "b7507f6e5784",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b7507f6e5784",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.audioReplaceRecit.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (audio-replace-recit), phrase complète. Clé history.audioReplaceRecit.redone.",
+    "en": {
+      "sourceHash": "fcb894f2190d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fcb894f2190d",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.audioReplaceSelection.undone": {
+    "context": "Notification d’annulation/rétablissement : « Annulé : » + description de l’étape (audio-replace-selection), phrase complète. Clé history.audioReplaceSelection.undone.",
+    "en": {
+      "sourceHash": "6ca24a648bc4",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6ca24a648bc4",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.audioReplaceSelection.redone": {
+    "context": "Notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (audio-replace-selection), phrase complète. Clé history.audioReplaceSelection.redone.",
+    "en": {
+      "sourceHash": "379f47625eff",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "379f47625eff",
+      "status": "ai-reviewed"
+    }
+  },
+  "audio.level.monoVanishes": {
+    "context": "Champ audio partagé des éditeurs > première ligne de l'infobulle de niveau, avant génération ; AUDIO_MONO_VANISHES : les canaux du son s'annulent en mono, que l'harmonisation du volume soit active ou non ; texte au futur, fichier source inchangé ; {{label}} est le nom de l'emplacement, à ne pas traduire ; clé audio.level.monoVanishes.",
+    "en": {
+      "sourceHash": "9db6d1c28570",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9db6d1c28570",
+      "status": "ai-reviewed"
+    }
+  },
+  "audio.level.monoDropouts": {
+    "context": "Champ audio partagé des éditeurs > première ligne de l'infobulle de niveau, avant génération ; AUDIO_MONO_DROPOUTS : des passages du son s'annulent en mono ; texte au futur, fichier source inchangé ; {{label}} est le nom de l'emplacement, à ne pas traduire ; clé audio.level.monoDropouts.",
+    "en": {
+      "sourceHash": "570c4a488ecd",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "570c4a488ecd",
+      "status": "ai-reviewed"
+    }
+  },
+  "audio.level.monoCancellation": {
+    "context": "Champ audio partagé des éditeurs > première ligne de l'infobulle de niveau, avant génération ; AUDIO_MONO_CANCELLATION : le son perd nettement du volume en mono ; texte au futur, fichier source inchangé ; {{label}} est le nom de l'emplacement, à ne pas traduire ; clé audio.level.monoCancellation.",
+    "en": {
+      "sourceHash": "ae60544171a6",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ae60544171a6",
+      "status": "ai-reviewed"
+    }
+  },
+  "audio.level.monoFolded": {
+    "context": "Champ audio partagé des éditeurs > première ligne de l’infobulle de niveau, avant génération ; AUDIO_MONO_FOLDED : les canaux du son s’annulent en mono et Story Studio en inversera un (repli automatique activé) ; texte au futur, fichier source inchangé ; {{label}} est le nom de l’emplacement, à ne pas traduire ; clé audio.level.monoFolded.",
+    "en": {
+      "sourceHash": "260740fdaa73",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "260740fdaa73",
+      "status": "ai-reviewed"
+    }
+  },
+  "audio.restore.action": {
+    "context": "audio.restore.action : menu contextuel du champ audio ; restaurer la source conservée par le sidecar, y compris un son partagé.",
+    "maxLength": 28,
+    "en": {
+      "sourceHash": "98fd8f780756",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "98fd8f780756",
       "status": "ai-reviewed"
     }
   }

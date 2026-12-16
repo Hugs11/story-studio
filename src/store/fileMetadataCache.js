@@ -1,4 +1,5 @@
-import { exists, stat } from '@tauri-apps/plugin-fs';
+import { exists } from '@tauri-apps/plugin-fs';
+import { invoke } from '@tauri-apps/api/core';
 import { pathKey, stripWindowsLongPathPrefix } from '../utils/fileUtils.js';
 
 export const FILE_REFRESH_THROTTLE_MS = 1500;
@@ -7,7 +8,6 @@ const PATH_QUERY_TIMEOUT_MS = 4000;
 
 const pathSnapshotCache = new Map();
 const inflightPathSnapshots = new Map();
-let statPermissionAvailable = true;
 
 function readablePath(path) {
   if (typeof path !== 'string') return '';
@@ -61,23 +61,26 @@ export async function readPathExistence(path, { timeoutMs = PATH_QUERY_TIMEOUT_M
   }
 }
 
+// Taille et date relevées par le moteur : les capacités du plugin fs
+// n'autorisent pas `stat`.
+async function readStamp(path) {
+  const [row] = await invoke('media_file_stamps', { paths: [path] });
+  return { size: row?.size_bytes ?? null, mtime: row?.mtime_ms ?? null };
+}
+
 async function queryPathSnapshot(path) {
   const pathExists = await readPathExistence(path);
   if (pathExists !== true) return buildSnapshot(path, null, pathExists);
-  if (!statPermissionAvailable) return buildSnapshot(path, null, true);
   let statTimeoutId;
   try {
     const info = await Promise.race([
-      stat(path),
+      readStamp(path),
       new Promise((_, reject) => {
         statTimeoutId = setTimeout(() => reject(new Error('fs.stat timeout')), PATH_QUERY_TIMEOUT_MS);
       }),
     ]);
     return buildSnapshot(path, info, true);
-  } catch (error) {
-    if (String(error).includes('fs.stat not allowed')) {
-      statPermissionAvailable = false;
-    }
+  } catch {
     // `exists` a établi la présence, même si les métadonnées restent illisibles.
     return buildSnapshot(path, null, true);
   } finally {

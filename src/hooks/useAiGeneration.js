@@ -72,6 +72,8 @@ export function useAiGeneration({
 
   async function handleQueueXttsGenerate(job) {
     const projectEpoch = store.workEpochRef.current;
+    // La préparation de la voix peut se terminer après la fermeture du projet.
+    if (job.target?.kind === 'mediaLibrary' && job.target.projectEpoch !== projectEpoch) return;
     const settings = { ...xttsSettings };
     const target = job.target ? { projectEpoch, ...job.target } : null;
     const mediaOutput = await captureProjectMediaJob(mediaStorageRef.current);
@@ -92,7 +94,9 @@ export function useAiGeneration({
       mediaOutput,
       projectEpoch,
     });
-    handleOpenAiQueue();
+    if (target?.kind !== 'mediaLibrary' || store.workEpochRef.current === projectEpoch) {
+      handleOpenAiQueue();
+    }
   }
 
   function relocateMediaJobPaths(remap) {

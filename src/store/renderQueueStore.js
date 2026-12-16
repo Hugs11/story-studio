@@ -87,6 +87,7 @@ export function useRenderQueueStore() {
 
   const activeCount = jobs.filter(j => isActiveStatus(j.status)).length;
   const hasResults = jobs.some(j => j.status === JOB_STATUS.DONE);
+  const hasErrors = jobs.some(j => j.status === JOB_STATUS.ERROR);
   const runningJob = jobs.find(j => j.status === JOB_STATUS.RUNNING) ?? null;
   // La suspension de l'édition d'un projet graphe est dérivée de la file, jamais
   // tenue à côté : c'est ce qui la fait survivre à une annulation, à une panne
@@ -103,6 +104,7 @@ export function useRenderQueueStore() {
     clearDone,
     activeCount,
     hasResults,
+    hasErrors,
     runningJob,
     advancedWorkActive,
     panelOpen,
