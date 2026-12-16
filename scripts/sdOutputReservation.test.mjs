@@ -19,6 +19,7 @@ for (const firstFails of [true, false]) {
     const slow = new Promise(resolve => { finishSlow = resolve; });
     const started = [];
     let slowFinished = false;
+    let fastSettled = false;
     const disk = await createDiskHarness({ commands: {
       'plugin:event|listen': () => 1,
       'plugin:event|unlisten': () => null,
@@ -29,7 +30,7 @@ for (const firstFails of [true, false]) {
       ] }),
       comfyui_download_output: async ({ filename, workspaceDir, projectDestination }) => {
         started.push(filename);
-        if (filename === 'fast.png' && firstFails) throw new Error('fast output failed');
+        if (filename === 'fast.png' && firstFails) { fastSettled = true; throw new Error('fast output failed'); }
         if (filename === 'slow.png') await slow;
         const folder = await projectStorageDiskCommands.resolve_project_folder({
           root: workspaceDir, ...projectDestination, create: true, category: 'images-generees',
@@ -37,6 +38,7 @@ for (const firstFails of [true, false]) {
         const path = `${workspaceDir}/images-generees/${folder}/${filename}`;
         await fs.writeFile(path, filename);
         if (filename === 'slow.png') slowFinished = true;
+        if (filename === 'fast.png') fastSettled = true;
         return path;
       },
     } });
@@ -74,6 +76,10 @@ for (const firstFails of [true, false]) {
       assert.equal(deferred.deferred, true);
       assert.equal(deferred.project.storage.provisional, true);
       assert.equal(disk.countCalls('rename_project_folder'), 0);
+      // The fast download must have claimed its folder before the slow one resolves it
+      // (a slow machine can still be writing the folder marker here).
+      for (let i = 0; i < 400 && !fastSettled; i++) await new Promise(resolve => setTimeout(resolve, 5));
+      assert.equal(fastSettled, true);
       finishSlow();
       await polling; app.render();
       assert.equal(slowFinished, true);

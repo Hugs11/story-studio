@@ -176,8 +176,10 @@ fn a_computation_nobody_waits_for_is_stopped() {
         started_rx.recv_timeout(Duration::from_secs(5)).unwrap();
         call.abort();
         let _ = call.await;
+        // The worker sees the stop request, then releases its flight entry:
+        // wait for both, a slow machine can observe the first before the second.
         for _ in 0..100 {
-            if stopped.load(Ordering::SeqCst) == 1 {
+            if stopped.load(Ordering::SeqCst) == 1 && service.flights.lock().unwrap().is_empty() {
                 break;
             }
             tokio_sleep().await;
