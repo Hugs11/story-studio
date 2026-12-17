@@ -43,8 +43,10 @@ export function exampleBuilder(id, title, description, {
   function finish(hub, returnAction) {
     // Le hub n'est pas l'entrée : aucun retour ne transforme squareOne en option.
     // Son Accueil reste sans destination, pour ne jamais retomber sur lui-même.
-    for (let rank = 0; rank < stages.length; rank += 1) {
-      if (rank !== 0 && rank !== hub) transition(rank, returnAction, 0, 'home');
+    if (returnAction !== undefined) {
+      for (let rank = 0; rank < stages.length; rank += 1) {
+        if (rank !== 0 && rank !== hub) transition(rank, returnAction, 0, 'home');
+      }
     }
     return { id, title, description, entryRank: 0, stages, actions, transitions, language, titleKey, descriptionKey };
   }

@@ -32,9 +32,11 @@ async function examplesHarness(original = false, mounted = false) {
 
 const PIPER = { backend: 'piper', piperVoice: 'fr_FR-siwis-medium' };
 const noop = () => {};
-function dialog(h, state, { xttsSettings = PIPER, replacesInitialRoot = true } = {}) {
+function dialog(h, state, { xttsSettings = PIPER, replacesInitialRoot = true, onStoryCountChange, onConfirm = noop } = {}) {
   return React.createElement(h.ProjectContext.Provider, { value: { xttsSettings } },
-    React.createElement(h.ExampleDialog, { state, replacesInitialRoot, disabled: false, onCancel: noop, onConfirm: noop, onStop: noop }));
+    React.createElement(h.ExampleDialog, {
+      state, replacesInitialRoot, disabled: false, onCancel: noop, onConfirm, onStop: noop, onStoryCountChange,
+    }));
 }
 // Texte hors catalogue en pseudo-locale ; le détail technique brut (<pre>,
 // replié sous <details>) reste une donnée technique et en est exclu.
@@ -47,6 +49,46 @@ function outsideCatalogue(html) {
 const visible = (html) => ({
   text: html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(),
   attributes: [...html.matchAll(/\b(title|aria-label|alt|placeholder)="([^"]*)"/g)].map((m) => [m[1], m[2]]),
+});
+
+test('rituel monté : choisir dix histoires avant de créer le graphe', async () => {
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { installMountedDom, click } = await import('./treeMountedDom.mjs');
+  const dom = installMountedDom();
+  dom.document.getElementById = (id) => dom.document.body.querySelector(`#${id}`);
+  const h = await examplesHarness(false, true);
+  const host = dom.document.createElement('div');
+  dom.document.body.appendChild(host);
+  const root = createRoot(host);
+  const confirmed = [];
+  function App() {
+    const [example, setExample] = React.useState(() => h.catalog.createAdvancedExample('bedtime-ritual'));
+    return dialog(h, states(example, true).initial, {
+      onStoryCountChange: (storyCount) => setExample(h.catalog.createAdvancedExample(example.id, example.language, { storyCount })),
+      onConfirm: () => confirmed.push(example.storyCount),
+    });
+  }
+  try {
+    await act(async () => root.render(React.createElement(App)));
+    const panel = dom.document.body.querySelector('.advanced-dialog');
+    const trigger = panel.querySelectorAll('button').find((button) => button.getAttribute('role') === 'combobox');
+    assert.match(trigger.textContent, /3/u);
+    await act(async () => click(trigger));
+    const options = dom.document.body.querySelectorAll('.select-option');
+    assert.deepEqual(options.map((option) => Number(option.textContent)), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    await act(async () => click(options.at(-1)));
+    assert.match(trigger.textContent, /10/u);
+    assert.ok(panel.textContent.includes(h.engine.t('examples:menu.item.counts', {
+      screens: h.engine.t('examples:count.screens.label', { count: 41 }),
+      lists: h.engine.t('examples:count.choiceLists.label', { count: 18 }),
+    })));
+    const confirm = panel.querySelectorAll('button').find(
+      (button) => button.textContent === h.engine.t('examples:dialog.confirm.create'),
+    );
+    await act(async () => click(confirm));
+    assert.deepEqual(confirmed, [10]);
+  } finally { await act(async () => root.unmount()); await h.server.close(); dom.restore(); }
 });
 
 // États équivalents : BASE reçoit les textes que l'ancien hook présentait,
@@ -176,7 +218,7 @@ test('exemples montés : menu ouvert et dialogue ouvert suivent FR → EN → IT
     const trigger = host.querySelector('.advanced-examples-trigger');
     await act(async () => click(trigger));
     const items = host.querySelectorAll('.advanced-examples-item');
-    assert.equal(items.length, 5);
+    assert.equal(items.length, 6);
     const panel = dom.document.body.querySelector('.advanced-dialog');
     for (const language of ['fr', 'en', 'it']) {
       await act(async () => h.engine.changeLanguage(language));
@@ -185,6 +227,7 @@ test('exemples montés : menu ouvert et dialogue ouvert suivent FR → EN → IT
       assert.equal(trigger.getAttribute('title'), t('examples:menu.trigger.title'));
       assert.equal(host.querySelector('.advanced-examples-list').getAttribute('aria-label'), t('examples:menu.list.ariaLabel'));
       assert.equal(items[3].querySelector('strong').textContent, t('examples:lighthouse.example.title'));
+      assert.equal(items[5].querySelector('strong').textContent, t('examples:bedtime.example.title'));
       assert.equal(items[3].querySelector('small').textContent, t('examples:menu.item.counts', {
         screens: t('examples:count.screens.label', { count: example.stages.length }), lists: t('examples:count.choiceLists.label', { count: example.actions.length }) }));
       assert.equal(dom.document.body.querySelector('.advanced-dialog'), panel, 'dialogue conservé ouvert');

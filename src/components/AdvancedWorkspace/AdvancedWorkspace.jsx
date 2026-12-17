@@ -1663,6 +1663,7 @@ export function AdvancedWorkspace({
           disabled={editingDisabled}
           onCancel={examples.close}
           onStop={examples.stop}
+          onStoryCountChange={examples.setStoryCount}
           onConfirm={(options) => examples.confirm({ ...options, anchor: viewCenter() ?? { x: 0, y: 0 } })}
         />
       )}

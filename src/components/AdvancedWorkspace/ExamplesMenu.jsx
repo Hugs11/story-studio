@@ -68,10 +68,10 @@ export function ExamplesMenu({ disabled, disabledReason, onChoose }) {
             }}>
               <strong>{t(example.titleKey)}</strong>
               <span>{t(example.descriptionKey)}</span>
-              <small>{t('examples:menu.item.counts', {
+              {!example.configurable && <small>{t('examples:menu.item.counts', {
                 screens: t('examples:count.screens.label', { count: example.stageCount }),
                 lists: t('examples:count.choiceLists.label', { count: example.actionCount }),
-              })}</small>
+              })}</small>}
             </button>
           ))}
         </div>

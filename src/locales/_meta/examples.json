@@ -1,4 +1,213 @@
 {
+  "bedtime.count.label": {
+    "context": "Libellé de la liste de 1 à 10 histoires dans le dialogue d’insertion du Rituel du soir.",
+    "en": {
+      "sourceHash": "0655526a3ef2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0655526a3ef2",
+      "status": "ai-reviewed"
+    }
+  },
+  "bedtime.count.hint": {
+    "context": "Aide associée au réglage du nombre d’histoires. Trois histoires servent de base aux tirages indépendants.",
+    "en": {
+      "sourceHash": "c5647e0b26c9",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c5647e0b26c9",
+      "status": "ai-reviewed"
+    }
+  },
+  "bedtime.example.title": {
+    "context": "Rituel du soir dans l’exemple du graphe. Titre dans le catalogue des exemples du graphe.",
+    "en": {
+      "sourceHash": "a058898a3185",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a058898a3185",
+      "status": "ai-reviewed"
+    }
+  },
+  "bedtime.example.description": {
+    "context": "Rituel du soir dans l’exemple du graphe. Description dans le catalogue des exemples du graphe.",
+    "en": {
+      "sourceHash": "078bd0530695",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "078bd0530695",
+      "status": "ai-reviewed"
+    }
+  },
+  "bedtime.entry": {
+    "context": "Rituel du soir dans l’exemple du graphe. Titre prononcé à l’entrée du pack de démonstration.",
+    "en": {
+      "sourceHash": "906c11c3b08a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "906c11c3b08a",
+      "status": "ai-reviewed"
+    }
+  },
+  "bedtime.intro": {
+    "context": "Rituel du soir dans l’exemple du graphe. Introduction prononcée à l’entrée du pack.",
+    "en": {
+      "sourceHash": "ce905b43a6c4",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ce905b43a6c4",
+      "status": "ai-reviewed"
+    }
+  },
+  "bedtime.menu": {
+    "context": "Rituel du soir dans l’exemple du graphe. Consigne prononcée avant l’ouverture du menu principal.",
+    "en": {
+      "sourceHash": "69130fe69d36",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "69130fe69d36",
+      "status": "ai-reviewed"
+    }
+  },
+  "bedtime.ritual": {
+    "context": "Rituel du soir dans l’exemple du graphe. Nom prononcé de la dernière option du menu principal.",
+    "en": {
+      "sourceHash": "da8c5363fbb3",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "da8c5363fbb3",
+      "status": "ai-reviewed"
+    }
+  },
+  "bedtime.owl.title": {
+    "context": "Rituel du soir dans l’exemple du graphe. Titre prononcé de l’histoire de la chouette.",
+    "en": {
+      "sourceHash": "2fdd792019fe",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2fdd792019fe",
+      "status": "ai-reviewed"
+    }
+  },
+  "bedtime.owl.narration": {
+    "context": "Rituel du soir dans l’exemple du graphe. Courte histoire de la chouette, prononcée dans le pack.",
+    "en": {
+      "sourceHash": "5b8efdd857fc",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5b8efdd857fc",
+      "status": "ai-reviewed"
+    }
+  },
+  "bedtime.fox.title": {
+    "context": "Rituel du soir dans l’exemple du graphe. Titre prononcé de l’histoire du renard.",
+    "en": {
+      "sourceHash": "907a4435f2d7",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "907a4435f2d7",
+      "status": "ai-reviewed"
+    }
+  },
+  "bedtime.fox.narration": {
+    "context": "Rituel du soir dans l’exemple du graphe. Courte histoire du renard, prononcée dans le pack.",
+    "en": {
+      "sourceHash": "5fa53bdab97e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5fa53bdab97e",
+      "status": "ai-reviewed"
+    }
+  },
+  "bedtime.boat.title": {
+    "context": "Rituel du soir dans l’exemple du graphe. Titre prononcé de l’histoire du bateau.",
+    "en": {
+      "sourceHash": "31aa8221509e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "31aa8221509e",
+      "status": "ai-reviewed"
+    }
+  },
+  "bedtime.boat.narration": {
+    "context": "Rituel du soir dans l’exemple du graphe. Courte histoire du bateau, prononcée dans le pack.",
+    "en": {
+      "sourceHash": "cb8fa481f2d2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "cb8fa481f2d2",
+      "status": "ai-reviewed"
+    }
+  },
+  "bedtime.choose": {
+    "context": "Rituel du soir dans l’exemple du graphe. Nom de l’Action du menu principal dans le graphe.",
+    "en": {
+      "sourceHash": "39bcba4a7841",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "39bcba4a7841",
+      "status": "ai-reviewed"
+    }
+  },
+  "bedtime.listen": {
+    "context": "Nom d’une Action de lecture. {{title}} contient le titre de l’histoire.",
+    "en": {
+      "sourceHash": "30ff01fe293e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "30ff01fe293e",
+      "status": "ai-reviewed"
+    }
+  },
+  "bedtime.draw": {
+    "context": "Nom d’une Action de tirage dans le graphe. {{number}} indique le rang du tirage.",
+    "en": {
+      "sourceHash": "ec15fef86029",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ec15fef86029",
+      "status": "ai-reviewed"
+    }
+  },
+  "bedtime.farewell": {
+    "context": "Rituel du soir dans l’exemple du graphe. Message prononcé après le troisième tirage.",
+    "en": {
+      "sourceHash": "4d5c272dd471",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4d5c272dd471",
+      "status": "ai-reviewed"
+    }
+  },
+  "bedtime.finish": {
+    "context": "Rituel du soir dans l’exemple du graphe. Nom de l’Action qui ouvre l’Écran de bonne nuit.",
+    "en": {
+      "sourceHash": "2c6524a60eb8",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2c6524a60eb8",
+      "status": "ai-reviewed"
+    }
+  },
   "menu.trigger.label": {
     "context": "Éditeur graphe > barre de création > bouton qui ouvre le menu des exemples (suivi d’une flèche). Nom court, pas un verbe.",
     "maxLength": 16,
@@ -23,7 +232,7 @@
     }
   },
   "menu.list.ariaLabel": {
-    "context": "Éditeur graphe > menu Exemples ouvert > nom accessible (aria-label) de la liste des cinq exemples.",
+    "context": "Éditeur graphe > menu Exemples ouvert > nom accessible (aria-label) de la liste des exemples.",
     "en": {
       "sourceHash": "bd953acd2a18",
       "status": "ai-reviewed"
