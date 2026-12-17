@@ -56,6 +56,7 @@ export const NodeEditorContent = memo(function NodeEditorContent({
     return (
       <RootEditor
         node={node}
+        project={project}
         projectType={projectType}
         onUpdateRoot={onUpdateRoot}
         onUpdateMedia={onUpdateMedia}

@@ -5,6 +5,7 @@ pub(crate) mod menu;
 mod menu_branch;
 pub(crate) mod night_mode;
 mod returns;
+mod ritual;
 mod root;
 pub(crate) mod story;
 mod story_branch;

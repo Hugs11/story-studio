@@ -233,6 +233,10 @@ export function FlatSimulator({
 
     function advance() {
       if (!mountedRef.current) return;
+      if (currentStage.exitsPack) {
+        (onExit ?? onClose)?.();
+        return;
+      }
       // Nouvelle entrée dans l'Action : une sélection aléatoire retire un
       // index, elle n'est pas figée une fois pour le pack.
       const entry = resolveTransitionEntry(
@@ -330,6 +334,10 @@ export function FlatSimulator({
     // pas, le geste est ignoré quand OK est désactivé sur l'Écran courant. La
     // lecture automatique suit son propre chemin et n'est pas concernée.
     if (currentStage?.controlSettings?.ok !== true) return;
+    if (currentStage.exitsPack) {
+      (onExit ?? onClose)?.();
+      return;
+    }
     followTransition(currentStage.okTransition, 'ok');
   }
 

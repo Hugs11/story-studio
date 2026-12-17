@@ -1,4 +1,5 @@
 {
+  "VALIDATION_RITUAL_CONFIGURATION": "Vérifie le titre, le message, le nombre d’histoires et le dossier source du rituel du soir.",
   "CHECKER_ROLE_ROOT": "Racine",
   "CHECKER_ROLE_STORY": "Histoire",
   "CHECKER_ROLE_END_MESSAGE": "Message de fin",

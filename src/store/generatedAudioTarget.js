@@ -22,6 +22,15 @@ export function applyGeneratedAudioToTarget({
     case 'rootStory':
       store.updateStoryAudio(path);
       return;
+    case 'bedtimeRitual':
+      store.updateGlobalOption('ritual', (ritual) => {
+        if (!ritual?.enabled || (target.field !== 'title' && target.field !== 'message')) return ritual;
+        const field = target.field === 'title' ? 'titleAudio' : 'messageAudio';
+        return ritual[target.field] === target.previousText
+          && (ritual[field] ?? null) === (target.previousPath ?? null)
+          ? { ...ritual, [field]: path } : ritual;
+      });
+      return;
     case 'newStory':
       store.addStory(target.menuId ?? null, path, { name: getStoryName(job?.request?.text) });
       return;

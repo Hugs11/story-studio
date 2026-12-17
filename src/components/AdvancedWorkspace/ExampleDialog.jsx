@@ -6,7 +6,7 @@ import { AdvancedDialog } from './AdvancedDialog.jsx';
 import { useProjectContext } from '../../store/ProjectContext';
 import { batchTitleVoice, isTtsAvailable } from '../../store/xttsSettings.js';
 import { exampleMediaPlan } from '../../store/advancedExamples/media.js';
-import { BEDTIME_STORY_COUNTS } from '../../store/advancedExamples/bedtimeRitual.js';
+import { BEDTIME_STORY_COUNTS } from '../../store/bedtimeRitual.js';
 import { Button } from '../common/Button';
 import { Select } from '../common/Select';
 import { Toggle } from '../common/Toggle';

@@ -37,6 +37,7 @@ import {
   resolveTransitionEntry,
 } from '../../store/optionSelection.js';
 import { toPackAssetName } from '../../utils/zipAssetName.js';
+import { RITUAL_EXIT_STAGE_TYPE } from '../../store/bedtimeRitual.js';
 
 export const MEDIA_FROM_PACK = 'pack';
 export const MEDIA_FROM_DISK = 'disk';
@@ -127,7 +128,7 @@ export function packFlatGraph(story, zipPath, mediaFor = null) {
   for (const node of nodes) {
     const id = packStageId(node);
     if (!id) continue;
-    stages.set(id, flatStage({
+    const stage = flatStage({
       id,
       uuid: id,
       name: typeof node.name === 'string' ? node.name : '',
@@ -140,7 +141,11 @@ export function packFlatGraph(story, zipPath, mediaFor = null) {
       image: media(node.image),
       okTransition: node.okTransition ?? null,
       homeTransition: node.homeTransition ?? null,
-    }));
+    });
+    if (node.type === RITUAL_EXIT_STAGE_TYPE && node.okTransition === null && node.controlSettings?.autoplay === true) {
+      stage.exitsPack = true;
+    }
+    stages.set(id, stage);
   }
 
   const actions = new Map();
@@ -185,7 +190,7 @@ function documentStage(stage, mediaFor) {
     // elle sert. Le bandeau le déclare ; il n'est pas deviné à l'oreille.
     controlSettings[key] = presenceValue(stage.controls?.[key]) === true;
   }
-  return flatStage({
+  const result = flatStage({
     id: stage.path,
     uuid: stage.uuid,
     name: presenceValue(stage.name) ?? stage.fallbackLabel ?? '',
@@ -196,6 +201,10 @@ function documentStage(stage, mediaFor) {
     okTransition: documentTransition(stage.okTransition),
     homeTransition: documentTransition(stage.homeTransition),
   });
+  if (presenceValue(stage.stageType) === RITUAL_EXIT_STAGE_TYPE && stage.okTransition?.presence === 'null' && controlSettings.autoplay) {
+    result.exitsPack = true;
+  }
+  return result;
 }
 
 // La transition de la vue redevient la paire du dialecte que le simulateur

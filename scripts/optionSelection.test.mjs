@@ -180,12 +180,19 @@ test('project simulator enters a random autoplay action exactly once', () => {
   let context = initial.context;
   const setStageId = value => {currentStageId=value;};
   const setContext = value => {context=value;};
-  const advance = new Function('mountedRef','t','graph','resolveTransitionEntry','optionDrawRef','setStageId','setContext',
-    advanceBlock+'\nreturn advance;')({current:true},graph.stages.get(currentStageId).okTransition,
-      graph,resolveTransitionEntry,optionDrawRef,setStageId,setContext);
-  advance();
+  const bindAdvance = new Function('mountedRef', 'currentStage', 't', 'graph', 'resolveTransitionEntry',
+    'optionDrawRef', 'setStageId', 'setContext', 'onExit', 'onClose', advanceBlock + '\nreturn advance;');
+  const intermediate = graph.stages.get(currentStageId);
+  bindAdvance({ current: true }, intermediate, intermediate.okTransition, graph,
+    resolveTransitionEntry, optionDrawRef, setStageId, setContext, null, null)();
 
   assert.equal(currentStageId, 'autoplay-target');
   assert.deepEqual(context, { actionNodeId: 'random', optionIdx: 1, slot: 'ok' });
+  assert.deepEqual(observedDraws, [1]);
+
+  let exits = 0;
+  bindAdvance({ current: true }, { exitsPack: true }, null, graph,
+    resolveTransitionEntry, optionDrawRef, setStageId, setContext, null, () => { exits += 1; })();
+  assert.equal(exits, 1);
   assert.deepEqual(observedDraws, [1]);
 });

@@ -28,6 +28,7 @@ fn story_project() -> CanonicalProject {
         night_mode_home_return: None,
         native_graph: None,
         options: CanonicalOptions {
+            ritual: None,
             silence_mode: crate::domain::project::SilenceMode::Off,
             harmonize_loudness: true,
             auto_next: false,

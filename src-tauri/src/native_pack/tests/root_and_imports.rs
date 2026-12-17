@@ -16,6 +16,7 @@ fn makes_root_menu_selectable_when_pack_has_multiple_root_entries() {
             night_mode_home_return: None,
             native_graph: None,
             options: CanonicalOptions {
+                ritual: None,
                 silence_mode: crate::domain::project::SilenceMode::Off,
                 harmonize_loudness: true,
                 auto_next: false,
@@ -133,6 +134,7 @@ fn keeps_single_cover_stage_when_pack_has_multiple_root_entries() {
             night_mode_home_return: None,
             native_graph: None,
             options: CanonicalOptions {
+                ritual: None,
                 silence_mode: crate::domain::project::SilenceMode::Off,
                 harmonize_loudness: true,
                 auto_next: false,
@@ -291,6 +293,7 @@ fn wraps_imported_zips_when_multiple_root_entries_are_selectable() {
             night_mode_home_return: None,
             native_graph: None,
             options: CanonicalOptions {
+                ritual: None,
                 silence_mode: crate::domain::project::SilenceMode::Off,
                 harmonize_loudness: true,
                 auto_next: false,
@@ -533,6 +536,7 @@ fn imported_zip_wrapper_inside_menu_returns_home_to_parent_selector() {
             night_mode_home_return: None,
             native_graph: None,
             options: CanonicalOptions {
+                ritual: None,
                 silence_mode: crate::domain::project::SilenceMode::Off,
                 harmonize_loudness: true,
                 auto_next: false,
@@ -638,6 +642,7 @@ fn omits_menu_image_when_auto_black_image_is_enabled() {
             night_mode_home_return: None,
             native_graph: None,
             options: CanonicalOptions {
+                ritual: None,
                 silence_mode: crate::domain::project::SilenceMode::Off,
                 harmonize_loudness: true,
                 auto_next: false,
@@ -795,6 +800,7 @@ fn builds_regular_imported_zip_under_root() {
             night_mode_home_return: None,
             native_graph: None,
             options: CanonicalOptions {
+                ritual: None,
                 silence_mode: crate::domain::project::SilenceMode::Off,
                 harmonize_loudness: true,
                 auto_next: false,
@@ -1025,6 +1031,7 @@ fn builds_collection_import_without_extra_square_one() {
             night_mode_home_return: None,
             native_graph: None,
             options: CanonicalOptions {
+                ritual: None,
                 silence_mode: crate::domain::project::SilenceMode::Off,
                 harmonize_loudness: true,
                 auto_next: false,
@@ -1202,6 +1209,7 @@ fn an_embedded_zip_keeps_the_enriched_fields_and_authored_positions_of_its_sourc
             night_mode_home_return: None,
             native_graph: None,
             options: CanonicalOptions {
+                ritual: None,
                 silence_mode: crate::domain::project::SilenceMode::Off,
                 harmonize_loudness: true,
                 auto_next: false,
@@ -1397,6 +1405,7 @@ fn an_embedded_zip_keeps_a_random_selection_of_its_source() {
             night_mode_home_return: None,
             native_graph: None,
             options: CanonicalOptions {
+                ritual: None,
                 silence_mode: crate::domain::project::SilenceMode::Off,
                 harmonize_loudness: true,
                 auto_next: false,
@@ -1537,6 +1546,7 @@ fn an_embedded_zip_omitting_media_keeps_the_omission_but_never_drops_the_pack_ke
             night_mode_home_return: None,
             native_graph: None,
             options: CanonicalOptions {
+                ritual: None,
                 silence_mode: crate::domain::project::SilenceMode::Off,
                 harmonize_loudness: true,
                 auto_next: false,
@@ -1578,6 +1588,7 @@ fn an_embedded_zip_omitting_media_keeps_the_omission_but_never_drops_the_pack_ke
             night_mode_home_return: None,
             native_graph: None,
             options: CanonicalOptions {
+                ritual: None,
                 silence_mode: crate::domain::project::SilenceMode::Off,
                 harmonize_loudness: true,
                 auto_next: false,
@@ -1739,6 +1750,7 @@ fn an_embedded_zip_with_incomplete_controls_is_kept_but_refused_by_the_pack_writ
             night_mode_home_return: None,
             native_graph: None,
             options: CanonicalOptions {
+                ritual: None,
                 silence_mode: crate::domain::project::SilenceMode::Off,
                 harmonize_loudness: true,
                 auto_next: false,

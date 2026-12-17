@@ -56,6 +56,7 @@ fn builds_story_title_without_item_audio() {
         night_mode_home_return: None,
         native_graph: None,
         options: CanonicalOptions {
+            ritual: None,
             silence_mode: crate::domain::project::SilenceMode::Off,
             harmonize_loudness: true,
             auto_next: false,
@@ -150,6 +151,7 @@ fn imported_direct_story_stage_stays_combined() {
         night_mode_home_return: None,
         native_graph: None,
         options: CanonicalOptions {
+            ritual: None,
             silence_mode: crate::domain::project::SilenceMode::Off,
             harmonize_loudness: true,
             auto_next: false,
@@ -232,6 +234,7 @@ fn a_single_authored_story_at_the_root_never_loops_on_itself() {
                     night_mode_home_return: None,
                     native_graph: None,
                     options: CanonicalOptions {
+                        ritual: None,
                         silence_mode: crate::domain::project::SilenceMode::Off,
                         harmonize_loudness: true,
                         auto_next,
@@ -281,6 +284,7 @@ fn imported_title_home_story_play_targets_playback_stage() {
         night_mode_home_return: None,
         native_graph: None,
         options: CanonicalOptions {
+            ritual: None,
             silence_mode: crate::domain::project::SilenceMode::Off,
             harmonize_loudness: true,
             auto_next: false,
@@ -386,6 +390,7 @@ fn imported_menu_home_story_play_targets_playback_stage() {
         night_mode_home_return: None,
         native_graph: None,
         options: CanonicalOptions {
+            ritual: None,
             silence_mode: crate::domain::project::SilenceMode::Off,
             harmonize_loudness: true,
             auto_next: false,
@@ -478,6 +483,7 @@ fn imported_story_home_story_play_targets_playback_stage() {
         night_mode_home_return: None,
         native_graph: None,
         options: CanonicalOptions {
+            ritual: None,
             silence_mode: crate::domain::project::SilenceMode::Off,
             harmonize_loudness: true,
             auto_next: false,
@@ -584,6 +590,7 @@ fn root_story_return_to_shared_story_uses_single_option_action() {
         night_mode_home_return: None,
         native_graph: None,
         options: CanonicalOptions {
+            ritual: None,
             silence_mode: crate::domain::project::SilenceMode::Off,
             harmonize_loudness: true,
             auto_next: false,
@@ -668,6 +675,7 @@ fn generates_imported_prompt_controls_and_home_null() {
         night_mode_home_return: None,
         native_graph: None,
         options: CanonicalOptions {
+            ritual: None,
             silence_mode: crate::domain::project::SilenceMode::Off,
             harmonize_loudness: true,
             auto_next: false,
@@ -755,6 +763,7 @@ fn exports_after_playback_sequence_before_story_return() {
         night_mode_home_return: None,
         native_graph: None,
         options: CanonicalOptions {
+            ritual: None,
             silence_mode: crate::domain::project::SilenceMode::Off,
             harmonize_loudness: true,
             auto_next: false,
@@ -938,6 +947,7 @@ fn auto_next_overrides_end_steps_and_story_returns() {
         night_mode_home_return: None,
         native_graph: None,
         options: CanonicalOptions {
+            ritual: None,
             silence_mode: crate::domain::project::SilenceMode::Off,
             harmonize_loudness: true,
             auto_next: true,
@@ -1209,6 +1219,7 @@ fn collects_asset_requests_for_pack() {
         night_mode_home_return: None,
         native_graph: None,
         options: CanonicalOptions {
+            ritual: None,
             silence_mode: crate::domain::project::SilenceMode::Off,
             harmonize_loudness: true,
             auto_next: false,
@@ -1332,6 +1343,7 @@ fn writes_each_deduplicated_asset_only_once_in_final_zip() {
             ..ProjectEntry::default()
         }],
         global_options: GlobalOptions {
+            ritual: None,
             end_node: false,
             add_silence: false,
             silence_mode: None,
@@ -1457,6 +1469,7 @@ fn builds_simple_story_pack() {
             night_mode_home_return: None,
             native_graph: None,
             options: CanonicalOptions {
+                ritual: None,
                 silence_mode: crate::domain::project::SilenceMode::Off,
                 harmonize_loudness: true,
                 auto_next: false,
@@ -1566,6 +1579,7 @@ fn builds_menu_story_with_title_returning_to_root_and_play_to_menu() {
             night_mode_home_return: None,
             native_graph: None,
             options: CanonicalOptions {
+                ritual: None,
                 silence_mode: crate::domain::project::SilenceMode::Off,
                 harmonize_loudness: true,
                 auto_next: false,
@@ -1704,6 +1718,7 @@ fn single_root_menu_with_multiple_children_preserves_choice_controls() {
             night_mode_home_return: None,
             native_graph: None,
             options: CanonicalOptions {
+                ritual: None,
                 silence_mode: crate::domain::project::SilenceMode::Off,
                 harmonize_loudness: true,
                 auto_next: false,
@@ -1778,6 +1793,7 @@ fn builds_recursive_menu_story_tree() {
             night_mode_home_return: None,
             native_graph: None,
             options: CanonicalOptions {
+                ritual: None,
                 silence_mode: crate::domain::project::SilenceMode::Off,
                 harmonize_loudness: true,
                 auto_next: false,
@@ -2110,6 +2126,7 @@ fn preserves_explicit_menu_home_transition() {
                 night_mode_home_return: None,
                 native_graph: None,
                 options: CanonicalOptions {
+                    ritual: None,
                     silence_mode: crate::domain::project::SilenceMode::Off,
             harmonize_loudness: true,
                     auto_next: false,
@@ -2223,6 +2240,7 @@ fn preserves_imported_story_title_home_transition() {
             night_mode_home_return: None,
             native_graph: None,
                 options: CanonicalOptions {
+                    ritual: None,
                     silence_mode: crate::domain::project::SilenceMode::Off,
             harmonize_loudness: true,
                     auto_next: false,
@@ -2371,6 +2389,7 @@ fn active_home_without_destination_writes_no_home_transition() {
         night_mode_home_return: None,
         native_graph: None,
         options: CanonicalOptions {
+            ritual: None,
             silence_mode: crate::domain::project::SilenceMode::Off,
             harmonize_loudness: true,
             auto_next: false,

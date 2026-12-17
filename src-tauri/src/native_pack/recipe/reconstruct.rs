@@ -30,6 +30,39 @@ pub(crate) fn reconstruct(
         return Err(Refusal("simple shape"));
     }
     let global_audio = resolve(&mut media, recipe.global_end.audio, "nightModeAudio")?;
+    let ritual = recipe
+        .settings
+        .ritual
+        .as_ref()
+        .map(|settings| -> Result<BedtimeRitual> {
+            use crate::native_pack::ritual::{
+                MESSAGE_AUDIO, MESSAGE_IMAGE, TITLE_AUDIO, TITLE_IMAGE,
+            };
+            if recipe.project_type != ProjectType::Pack || !(1..=10).contains(&settings.count) {
+                return Err(Refusal("invalid ritual"));
+            }
+            let source_menu_id = settings
+                .source_menu
+                .map(|id| {
+                    ids.get(&id)
+                        .filter(|(menu, _)| *menu)
+                        .map(|_| format!("recipe-{id}"))
+                        .ok_or(Refusal("invalid ritual menu"))
+                })
+                .transpose()?;
+            Ok(BedtimeRitual {
+                enabled: true,
+                count: settings.count,
+                source_menu_id,
+                title: settings.title.clone(),
+                message: settings.message.clone(),
+                title_audio: resolve(&mut media, true, TITLE_AUDIO)?,
+                title_image: resolve(&mut media, true, TITLE_IMAGE)?,
+                message_audio: resolve(&mut media, true, MESSAGE_AUDIO)?,
+                message_image: resolve(&mut media, true, MESSAGE_IMAGE)?,
+            })
+        })
+        .transpose()?;
     let mut r = Reconstruction {
         ids,
         media: &mut media,
@@ -68,6 +101,7 @@ pub(crate) fn reconstruct(
             .collect::<Result<_>>()?,
         shared_entries: vec![],
         global_options: GlobalOptions {
+            ritual,
             end_node: recipe.global_end.present,
             add_silence: false,
             silence_mode: Some(SilenceMode::Off),

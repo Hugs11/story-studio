@@ -12,6 +12,7 @@ fn simple_story_controls() -> ControlSettings {
 
 fn sample_options() -> GlobalOptions {
     GlobalOptions {
+        ritual: None,
         end_node: false,
         harmonize_loudness: true,
         add_silence: false,

@@ -165,6 +165,7 @@ mod tests {
             root_entries: vec![child],
             shared_entries: Vec::new(),
             global_options: GlobalOptions {
+                ritual: None,
                 end_node: false,
                 add_silence: false,
                 silence_mode: None,

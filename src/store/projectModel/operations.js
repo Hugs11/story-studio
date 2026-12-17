@@ -1,6 +1,7 @@
 import { isSameMediaPath, makeId, normalizeBaseProject, normalizeEntry, remapEntryIds } from './schema.js';
 import { extractEntry, findEntryById } from './index.js';
 import { getProjectMenuDepthDiagnostic } from './menuDepth.js';
+import { RITUAL_MEDIA_FIELDS } from '../bedtimeRitual.js';
 
 function replaceEntryTree(entries, entryId, replacer) {
   return entries.map((entry) => {
@@ -218,6 +219,11 @@ export function updateEntry(project, entryId, fields) {
 export function clearMediaField(project, source, path) {
   if (!source || !path) return project;
   const { kind, field, entryId, stepId } = source;
+  if (kind === 'bedtimeRitual') {
+    const ritual = project.globalOptions?.ritual;
+    if (!RITUAL_MEDIA_FIELDS.includes(field) || !isSameMediaPath(ritual?.[field], path)) return project;
+    return { ...project, globalOptions: { ...project.globalOptions, ritual: { ...ritual, [field]: null } } };
+  }
   if (kind === 'nativeStage') {
     if (source.workId !== project.storage?.workId) return project;
     const owner = entryId ? findEntryById(project, entryId) : project;
@@ -256,6 +262,13 @@ export function clearMediaReferences(project, path) {
   for (const field of ['rootAudio', 'rootImage', 'thumbnailImage', 'nightModeAudio']) {
     if (isSameMediaPath(next[field], path)) {
       next[field] = null;
+    }
+  }
+  const ritual = next.globalOptions?.ritual;
+  if (ritual) {
+    const removed = RITUAL_MEDIA_FIELDS.filter((field) => isSameMediaPath(ritual[field], path));
+    if (removed.length) {
+      next.globalOptions = { ...next.globalOptions, ritual: { ...ritual, ...Object.fromEntries(removed.map((field) => [field, null])) } };
     }
   }
   next.nativeGraph = clearNativeGraphMedia(next.nativeGraph, path);

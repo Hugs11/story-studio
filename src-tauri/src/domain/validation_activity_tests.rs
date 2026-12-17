@@ -46,6 +46,7 @@ impl Drop for Disk {
 
 fn options(auto_next: bool, night_mode: bool) -> GlobalOptions {
     GlobalOptions {
+        ritual: None,
         end_node: false,
         harmonize_loudness: true,
         add_silence: false,

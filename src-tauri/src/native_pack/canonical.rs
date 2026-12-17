@@ -1,8 +1,8 @@
 use serde::Serialize;
 
 use crate::domain::project::{
-    AfterPlaybackSequenceStep, EntryControlSettings, GlobalOptions, Project, ProjectEntry,
-    SilenceMode,
+    AfterPlaybackSequenceStep, BedtimeRitual, EntryControlSettings, GlobalOptions, Project,
+    ProjectEntry, SilenceMode,
 };
 use crate::domain::validation::{project_root_entries, project_shared_entries};
 
@@ -26,6 +26,8 @@ pub(crate) struct CanonicalProject {
 
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct CanonicalOptions {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) ritual: Option<BedtimeRitual>,
     pub(crate) silence_mode: SilenceMode,
     pub(crate) auto_next: bool,
     pub(crate) night_mode: bool,
@@ -36,6 +38,7 @@ pub(crate) struct CanonicalOptions {
 impl Default for CanonicalOptions {
     fn default() -> Self {
         Self {
+            ritual: None,
             silence_mode: SilenceMode::default(),
             auto_next: false,
             night_mode: false,
@@ -318,6 +321,7 @@ pub(crate) fn canonicalize_project(project: &Project) -> CanonicalProject {
         entries.extend(root_entries.iter().map(canonicalize_project_entry));
     }
 
+    let supports_ritual = project_type == "pack" && project.native_graph.is_none();
     CanonicalProject {
         name: project.name.clone(),
         project_type,
@@ -330,14 +334,19 @@ pub(crate) fn canonicalize_project(project: &Project) -> CanonicalProject {
         night_mode_return: project.night_mode_return.clone(),
         night_mode_home_return: project.night_mode_home_return.clone(),
         native_graph: project.native_graph.clone(),
-        options: canonicalize_options(&project.global_options),
+        options: canonicalize_options(&project.global_options, supports_ritual),
         entries,
         shared_entries,
     }
 }
 
-fn canonicalize_options(options: &GlobalOptions) -> CanonicalOptions {
+fn canonicalize_options(options: &GlobalOptions, supports_ritual: bool) -> CanonicalOptions {
     CanonicalOptions {
+        ritual: options
+            .ritual
+            .as_ref()
+            .filter(|ritual| supports_ritual && ritual.enabled)
+            .cloned(),
         silence_mode: options.silence_mode(),
         auto_next: options.auto_next,
         night_mode: options.night_mode,

@@ -64,7 +64,8 @@ impl<'a> StoryBuilder<'a> {
         entries: &[CanonicalEntry],
         root_action_id: &str,
     ) -> Result<Vec<String>, String> {
-        let root_has_multiple_entries = entries.len() > 1;
+        let root_has_multiple_entries =
+            entries.len() > 1 || self.report.project.options.ritual.is_some();
         (0..entries.len())
             .map(|index| {
                 self.build_root_entry(

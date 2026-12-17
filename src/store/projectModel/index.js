@@ -1,4 +1,5 @@
 import { isAbsoluteFilePath } from '../../utils/fileUtils.js';
+import { RITUAL_MEDIA_FIELDS } from '../bedtimeRitual.js';
 import { translateTree as t } from "../../i18n/treePresentation.js";
 import { makeId, normalizeMenuEntry, normalizeStoryEntry, normalizeZipEntry, remapEntryIds } from './schema.js';
 import { walkMediaBindingReferences } from './mediaBindings.js';
@@ -286,6 +287,10 @@ function* walkRootReferences(project) {
   if (project.rootImage) yield { obj: project, key: 'rootImage', path: project.rootImage, get label() { return t("tree:media.cover.image"); }, scope: 'root' };
   if (project.thumbnailImage) yield { obj: project, key: 'thumbnailImage', path: project.thumbnailImage, get label() { return t("tree:media.library.image"); }, scope: 'root' };
   if (project.nightModeAudio) yield { obj: project, key: 'nightModeAudio', path: project.nightModeAudio, get label() { return t("tree:media.night.audio"); }, scope: 'root' };
+  const ritual = project.globalOptions?.ritual;
+  for (const key of RITUAL_MEDIA_FIELDS) {
+    if (ritual?.[key]) yield { obj: ritual, key, path: ritual[key], get label() { return t('tree:ritual.label'); }, scope: 'root' };
+  }
 }
 
 function* walkNativeGraphReferences(graph, labelPrefix) {

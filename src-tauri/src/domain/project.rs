@@ -11,6 +11,8 @@ pub(crate) enum SilenceMode {
 
 #[derive(Deserialize, Serialize)]
 pub(crate) struct GlobalOptions {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) ritual: Option<BedtimeRitual>,
     /// Nœud « Message de fin » présent dans l'éditeur ; lu seulement par la recette.
     #[serde(rename = "endNode", default)]
     pub(crate) end_node: bool,
@@ -34,6 +36,20 @@ pub(crate) struct GlobalOptions {
     // projets → `true` (comportement historique : volume toujours harmonisé).
     #[serde(rename = "harmonizeLoudness", default = "default_true")]
     pub(crate) harmonize_loudness: bool,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct BedtimeRitual {
+    pub(crate) enabled: bool,
+    pub(crate) count: usize,
+    pub(crate) source_menu_id: Option<String>,
+    pub(crate) title: String,
+    pub(crate) message: String,
+    pub(crate) title_audio: Option<String>,
+    pub(crate) title_image: Option<String>,
+    pub(crate) message_audio: Option<String>,
+    pub(crate) message_image: Option<String>,
 }
 
 impl GlobalOptions {

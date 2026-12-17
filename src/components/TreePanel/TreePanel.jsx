@@ -30,6 +30,8 @@ import {
   resolveDropTargetForNode,
 } from '../tree/treeOperations';
 import { hasVisibleEndNode } from '../../store/generatedNavigation';
+import { projectRitual } from '../../store/bedtimeRitual.js';
+import { Moon } from '../icons/LucideLocal';
 import { useStoryMerge } from '../../hooks/useStoryMerge.js';
 import { StoryMergeNotice } from '../common/StoryMergeNotice.jsx';
 import './TreePanel.css';
@@ -527,6 +529,14 @@ export function TreePanel({
             />
 
             {projectType === 'pack' ? renderEntries(rootEntries, 1, null) : null}
+            {projectRitual(project) && (
+              <button type="button" className="tree-end-node-wrap link-button"
+                title={t('tree:ritual.openSettings')}
+                onClick={() => handleNodeSelect('root')}>
+                <Moon width={14} height={14} aria-hidden="true" />
+                {projectRitual(project).title || t('tree:ritual.label')}
+              </button>
+            )}
 
             {hasEndNode ? <div className="tree-end-node-sep" /> : null}
             {hasEndNode ? (

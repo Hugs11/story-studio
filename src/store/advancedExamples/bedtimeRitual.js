@@ -1,8 +1,8 @@
 import { exampleContentLanguage, exampleTranslator } from '../../i18n/examplesPresentation.js';
 import { RANDOM_OPTION_INDEX } from '../optionSelection.js';
+import { BEDTIME_STORY_COUNTS, DEFAULT_BEDTIME_STORY_COUNT } from '../bedtimeRitual.js';
 import { exampleBuilder } from './exampleBuilder.js';
 
-export const BEDTIME_STORY_COUNTS = Object.freeze(Array.from({ length: 10 }, (_, index) => index + 1));
 const FIRST_DRAW_X = 2480;
 const DRAW_SPACING = 840;
 
@@ -12,7 +12,7 @@ const STORIES = [
   { title: 'examples:bedtime.boat.title', narration: 'examples:bedtime.boat.narration' },
 ];
 
-export function bedtimeRitual(language = 'fr', { storyCount = 3 } = {}) {
+export function bedtimeRitual(language = 'fr', { storyCount = DEFAULT_BEDTIME_STORY_COUNT } = {}) {
   if (!BEDTIME_STORY_COUNTS.includes(storyCount)) throw new RangeError('Le rituel attend de 1 à 10 histoires.');
   const tx = exampleTranslator(language);
   const titleKey = 'examples:bedtime.example.title';

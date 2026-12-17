@@ -366,6 +366,7 @@ fn fidelity_project(extracted: &serde_json::Value, title: &str) -> Project {
             .cloned(),
         root_entries: entries,
         global_options: GlobalOptions {
+            ritual: None,
             end_node: false,
             add_silence: false,
             silence_mode: None,

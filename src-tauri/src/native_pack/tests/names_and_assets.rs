@@ -224,6 +224,7 @@ fn writes_catalog_thumbnail_as_png_even_when_source_is_jpeg() {
             night_mode_home_return: None,
             native_graph: None,
             options: CanonicalOptions {
+                ritual: None,
                 silence_mode: crate::domain::project::SilenceMode::Off,
                 harmonize_loudness: true,
                 auto_next: false,
@@ -314,6 +315,7 @@ fn the_libre_archive_keeps_its_exact_shape_after_the_shared_extraction() {
             night_mode_home_return: None,
             native_graph: None,
             options: CanonicalOptions {
+                ritual: None,
                 silence_mode: crate::domain::project::SilenceMode::Off,
                 harmonize_loudness: true,
                 auto_next: false,
@@ -406,6 +408,7 @@ fn detects_mp3_frame_after_id3_header() {
 #[test]
 fn builds_audio_filters_with_shared_normalizer() {
     let no_silence = CanonicalOptions {
+        ritual: None,
         silence_mode: crate::domain::project::SilenceMode::Off,
         harmonize_loudness: true,
         auto_next: false,
@@ -413,6 +416,7 @@ fn builds_audio_filters_with_shared_normalizer() {
         end_message_autoplay: true,
     };
     let with_silence = CanonicalOptions {
+        ritual: None,
         silence_mode: crate::domain::project::SilenceMode::Add,
         harmonize_loudness: true,
         auto_next: false,
@@ -430,6 +434,7 @@ fn builds_audio_filters_with_shared_normalizer() {
 #[test]
 fn builds_audio_filters_with_gain_limiter_before_silence() {
     let with_silence = CanonicalOptions {
+        ritual: None,
         silence_mode: crate::domain::project::SilenceMode::Add,
         harmonize_loudness: true,
         auto_next: false,
@@ -453,6 +458,7 @@ fn builds_audio_filters_with_gain_limiter_before_silence() {
 #[test]
 fn builds_audio_filters_with_configured_silence_duration() {
     let with_silence = CanonicalOptions {
+        ritual: None,
         silence_mode: crate::domain::project::SilenceMode::Add,
         harmonize_loudness: true,
         auto_next: false,

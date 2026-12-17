@@ -316,6 +316,10 @@ fn map_media(value: &mut Value, resolve: &impl Fn(&str) -> Option<String>) {
                             | "rootImage"
                             | "nightModeAudio"
                             | "afterPlaybackPromptAudio"
+                            | "titleAudio"
+                            | "titleImage"
+                            | "messageAudio"
+                            | "messageImage"
                     ) {
                         *v = json!(v.as_str().and_then(resolve));
                     } else {

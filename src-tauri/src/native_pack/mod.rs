@@ -27,6 +27,7 @@ mod builder;
 mod canonical;
 mod dialect;
 mod document;
+pub(crate) mod ritual;
 // Gestes d'auteur du chemin de production. Ils vivent hors de
 // `authoring.rs`, qui porte les diagnostics : muter le document et le
 // diagnostiquer sont deux responsabilités, et le writer n'en porte aucune.

@@ -5,7 +5,8 @@ import { remove } from '@tauri-apps/plugin-fs';
 import { invoke } from '@tauri-apps/api/core';
 
 import { useProjectContext } from '../store/ProjectContext';
-import { BEDTIME_STORY_COUNTS, bedtimeRitual } from '../store/advancedExamples/bedtimeRitual.js';
+import { bedtimeRitual } from '../store/advancedExamples/bedtimeRitual.js';
+import { BEDTIME_STORY_COUNTS } from '../store/bedtimeRitual.js';
 import { exampleMediaPlan, exampleVoicePlan, generateExampleMedia } from '../store/advancedExamples/media.js';
 import { isTauriRuntime } from '../utils/tauriRuntime';
 import { createExampleHistory } from '../store/advancedExamples/exampleHistory.js';

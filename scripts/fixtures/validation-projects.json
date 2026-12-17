@@ -6,6 +6,53 @@
   ],
   "cases": [
     {
+      "name": "bedtime_ritual_removed_source",
+      "expect": "fail",
+      "jsKeywords": ["dossier du rituel"],
+      "project": {
+        "projectType": "pack",
+        "packMetadata": { "title": "Rituel", "version": 1, "minAge": "3" },
+        "rootAudio": "valid/root.mp3",
+        "rootImage": "valid/root.png",
+        "thumbnailImage": "valid/root.png",
+        "rootEntries": [{
+          "id": "story-1", "type": "story", "name": "Histoire",
+          "audio": "valid/story.mp3", "itemAudio": "valid/title.mp3", "itemImage": "valid/story.png"
+        }],
+        "globalOptions": {
+          "ritual": {
+            "enabled": true, "count": 3, "sourceMenuId": "removed",
+            "title": "Rituel", "message": "Bonne nuit",
+            "titleAudio": "valid/ritual.mp3", "titleImage": "valid/ritual.png",
+            "messageAudio": "valid/night.mp3", "messageImage": "valid/night.png"
+          }
+        }
+      }
+    },
+    {
+      "name": "bedtime_ritual_all_stories",
+      "expect": "ok",
+      "project": {
+        "projectType": "pack",
+        "packMetadata": { "title": "Rituel", "version": 1, "minAge": "3" },
+        "rootAudio": "valid/root.mp3",
+        "rootImage": "valid/root.png",
+        "thumbnailImage": "valid/root.png",
+        "rootEntries": [{
+          "id": "story-1", "type": "story", "name": "Histoire",
+          "audio": "valid/story.mp3", "itemAudio": "valid/title.mp3", "itemImage": "valid/story.png"
+        }],
+        "globalOptions": {
+          "ritual": {
+            "enabled": true, "count": 10, "sourceMenuId": null,
+            "title": "Rituel", "message": "Bonne nuit",
+            "titleAudio": "valid/ritual.mp3", "titleImage": "valid/ritual.png",
+            "messageAudio": "valid/night.mp3", "messageImage": "valid/night.png"
+          }
+        }
+      }
+    },
+    {
       "name": "pack_valid_minimal",
       "comment": "Pack avec une histoire complete. Doit passer JS (0 erreur) ET Rust (Ok).",
       "expect": "ok",

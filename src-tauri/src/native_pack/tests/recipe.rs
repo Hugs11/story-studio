@@ -521,6 +521,80 @@ fn reopen_for_test(zip: &Path, dir: &Path) -> (Value, Project) {
 }
 
 #[test]
+fn ritual_zip_reopens_with_its_source_and_four_media_roles() {
+    let dir = TestDir::new();
+    let narration = dir.path().join("story.wav");
+    let announcement = dir.path().join("announcement.wav");
+    let image = dir.path().join("card.png");
+    fs::write(&narration, reopening_wav(330.0)).unwrap();
+    fs::write(&announcement, reopening_wav(440.0)).unwrap();
+    write_test_png(&image);
+    let project = source(&json!({
+        "name": "Rituel", "projectType": "pack",
+        "packUuid": "11111111-2222-4333-8444-555566667777",
+        "rootAudio": announcement, "rootImage": image,
+        "rootEntries": [{
+            "id": "calm", "type": "menu", "name": "Calmes", "audio": announcement,
+            "image": image, "children": [{
+                "id": "fox", "type": "story", "name": "Renard", "audio": narration,
+                "itemAudio": announcement, "itemImage": image
+            }]
+        }],
+        "globalOptions": {
+            "autoNext": false, "nightMode": true, "silenceMode": "off", "harmonizeLoudness": false,
+            "ritual": {
+                "enabled": true, "count": 10, "sourceMenuId": "calm",
+                "title": "Le rituel du soir", "message": "Bonne nuit",
+                "titleAudio": announcement, "titleImage": image,
+                "messageAudio": announcement, "messageImage": image
+            }
+        }
+    }));
+    let generated = generate_native_pack_v1_with_cancel(
+        &project,
+        dir.path().join("out").to_str().unwrap(),
+        &|_| {},
+        &|| false,
+    )
+    .expect("production du ZIP");
+    let path = Path::new(&generated.zip_path);
+    let story: Value = serde_json::from_slice(&zip_bytes(path, "story.json")).unwrap();
+    let stages = story["stageNodes"].as_array().unwrap();
+    let play = stages
+        .iter()
+        .find(|stage| stage["name"] == "Histoire - Renard")
+        .unwrap();
+    assert_eq!(
+        stages
+            .iter()
+            .filter(|stage| stage["audio"] == play["audio"])
+            .count(),
+        11
+    );
+    let mut archive = zip::ZipArchive::new(fs::File::open(path).unwrap()).unwrap();
+    assert!(archive
+        .by_name(&format!("assets/{}", play["audio"].as_str().unwrap()))
+        .is_ok());
+    let (result, reopened) = reopen_for_test(path, &dir.path().join("open"));
+    let ritual = reopened.global_options.ritual.as_ref().unwrap();
+    assert!(ritual.enabled);
+    assert_eq!(ritual.count, 10);
+    assert_eq!(
+        ritual.source_menu_id.as_deref(),
+        Some(reopened.root_entries[0].id.as_str())
+    );
+    assert_eq!(ritual.message, "Bonne nuit");
+    for path in [
+        &ritual.title_audio,
+        &ritual.title_image,
+        &ritual.message_audio,
+        &ritual.message_image,
+    ] {
+        assert!(Path::new(path.as_deref().unwrap()).is_file(), "{result}");
+    }
+}
+
+#[test]
 fn recipe_production_js_entry_types() {
     let dir = TestDir::new();
     let audio = dir.path().join("sound.wav");

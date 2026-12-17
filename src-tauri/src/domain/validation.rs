@@ -1092,6 +1092,33 @@ fn validate_project_for_generation_with_mode(
         errors.push(UserMessage::new(codes::VALIDATION_PROJECT_TYPE_UNSELECTED).into_transport());
     }
 
+    if let Some(ritual) = project.global_options.ritual.as_ref().filter(|ritual| {
+        ritual.enabled
+            && project.project_type.as_deref() == Some("pack")
+            && project.native_graph.is_none()
+    }) {
+        use crate::native_pack::{canonicalize_project, ritual as bedtime};
+        let canonical = canonicalize_project(project);
+        let candidates = bedtime::candidates(&canonical.entries, ritual);
+        if bedtime::effective_count(ritual.count, candidates.len()).is_none()
+            || ritual.title.trim().is_empty()
+            || ritual.message.trim().is_empty()
+        {
+            errors.push(UserMessage::new(codes::VALIDATION_RITUAL_CONFIGURATION).into_transport());
+        }
+        for (path, label) in [
+            (&ritual.title_audio, &ritual.title),
+            (&ritual.title_image, &ritual.title),
+            (&ritual.message_audio, &ritual.message),
+            (&ritual.message_image, &ritual.message),
+        ] {
+            let label = MessageLabel::data(label);
+            if let Some(path) = required_file_path(path.as_deref(), &label, &mut errors) {
+                validate_optional_file(Some(path), &label, file_validation, &mut errors);
+            }
+        }
+    }
+
     if let Some(root_audio) = required_file_path(
         project.root_audio.as_deref(),
         &MessageLabel::literal("Audio racine", codes::LABEL_PROJECT_ROOT_AUDIO),
@@ -1368,6 +1395,7 @@ mod tests {
 
     fn options() -> GlobalOptions {
         GlobalOptions {
+            ritual: None,
             end_node: false,
             harmonize_loudness: true,
             add_silence: false,

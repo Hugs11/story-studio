@@ -143,9 +143,19 @@ pub(crate) fn port_violations(document: &StoryDocument) -> Vec<PortViolation> {
             .reached
             .as_ref()
             .is_none_or(|reached| reached[index]);
+        // Le rituel termine via la transition OK explicitement nulle.
+        // Son retour Maison doit rester utilisable pendant le message.
         if reachable
             && (stage.control_settings.ok() || stage.control_settings.autoplay())
             && !usable(stage.ok_transition.value())
+            && !(stage
+                .stage_type
+                .value()
+                .is_some_and(|kind| kind == super::ritual::EXIT_STAGE_TYPE)
+                && matches!(stage.ok_transition, Presence::Null)
+                && stage.control_settings.autoplay()
+                && stage.control_settings.home()
+                && usable(stage.home_transition.value()))
         {
             violations.push(PortViolation::OkWithoutUsableDestination { stage: index });
         }
