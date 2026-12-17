@@ -11,8 +11,6 @@ import { findShortcutAction, getCurrentShortcuts } from '../../store/keyboardSho
 import { surfaceShortcutsSuspended } from '../../utils/shortcutTarget';
 import { useShortcutLabels } from '../../store/ShortcutLabelsContext';
 import { ContextMenu } from '../TreePanel/ContextMenu';
-import { Moon } from '../icons/LucideLocal';
-import { RITUAL_ENTRY_TYPE } from '../../store/bedtimeRitual.js';
 import {
   BUTTON_ZOOM_FACTOR,
   getCompleteMetrics,
@@ -806,14 +804,6 @@ export function CompleteDiagramTree({
                     entry={node.entry}
                     onExpand={handleToggleStoryGroup}
                   />
-                ) : node.entry.type === RITUAL_ENTRY_TYPE ? (
-                  <button type="button" className="link-button" style={{ width: '100%', minHeight: node.height }}
-                    title={t('tree:ritual.openSettings')}
-                    onPointerDown={(event) => event.stopPropagation()}
-                    onClick={() => handleSelectNode('root')}>
-                    <Moon width={16} height={16} aria-hidden="true" />
-                    {node.entry.name}
-                  </button>
                 ) : (
                 <FullDiagramNode
                   entry={node.entry}

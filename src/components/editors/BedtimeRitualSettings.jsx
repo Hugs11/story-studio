@@ -13,6 +13,7 @@ import { formatDuration } from '../MediaExplorer/durationLabel';
 import { pathKey } from '../../utils/fileUtils.js';
 import { AudioField } from './AudioField';
 import { ImageField } from './ImageField';
+import './BedtimeRitualSettings.css';
 
 const COUNTS = BEDTIME_STORY_COUNTS.map((value) => ({ value, label: String(value) }));
 export function BedtimeRitualSettings({ project, onChange }) {
@@ -90,18 +91,24 @@ export function BedtimeRitualSettings({ project, onChange }) {
   }
 
   return (
-    <section className="card">
-      <label className="sequence-control">
+    <section className="card ritual-settings">
+      <div className="card-title-row ritual-settings-heading">
+        <h3 className="card-title">{t('tree:ritual.label')}</h3>
         <Toggle on={ritual?.enabled === true} onChange={toggle} disabled={imagesBusy} ariaLabel={t('tree:ritual.label')} />
-        <span className="card-title">{t('tree:ritual.label')}</span>
-      </label>
+      </div>
       {summary && (
         <div className="editor-setting-stack">
           {imageError && <div className="info-box warn"><UserMessage value={imageError} /></div>}
-          <label htmlFor={`${labelId}-count`}>{t('tree:ritual.count')}</label>
-          <Select id={`${labelId}-count`} value={ritual.count} options={COUNTS} onChange={(count) => update({ count })} />
-          <label htmlFor={`${labelId}-source`}>{t('tree:ritual.source')}</label>
-          <Select id={`${labelId}-source`} value={source} options={menus} onChange={(sourceMenuId) => update({ sourceMenuId: sourceMenuId || null })} />
+          <div className="ritual-settings-options">
+            <div className="ritual-field">
+              <label className="field-label" htmlFor={`${labelId}-count`}>{t('tree:ritual.count')}</label>
+              <Select id={`${labelId}-count`} value={ritual.count} options={COUNTS} onChange={(count) => update({ count })} />
+            </div>
+            <div className="ritual-field">
+              <label className="field-label" htmlFor={`${labelId}-source`}>{t('tree:ritual.source')}</label>
+              <Select id={`${labelId}-source`} value={source} options={menus} onChange={(sourceMenuId) => update({ sourceMenuId: sourceMenuId || null })} />
+            </div>
+          </div>
           <p className="card-copy">{summary.poolSize === 1 && summary.count > 1
             ? t('tree:ritual.singleStory') : t('tree:ritual.repeats')}</p>
           {!summary.candidates && (
@@ -111,7 +118,7 @@ export function BedtimeRitualSettings({ project, onChange }) {
             <p className="info-box warn">{t('tree:ritual.limit', { steps: summary.count, stories: summary.poolSize })}</p>
           )}
           {estimateKey && (
-            <div className="field-row">
+            <div className="field-row ritual-estimate">
               <Button size="sm" onClick={estimateDuration} disabled={estimating}>{t('tree:ritual.estimate')}</Button>
               <span role="status">{estimate?.key === estimateKey && (estimate.seconds === null
                 ? t('tree:ritual.estimateUnavailable')
@@ -119,23 +126,33 @@ export function BedtimeRitualSettings({ project, onChange }) {
             </div>
           )}
           {media.map(({ field, audio, image, heading, audioLabel, imageLabel, audioRef }) => (
-            <div className="editor-setting-stack" key={field}>
-              <label htmlFor={`${labelId}-${field}`}>{heading}</label>
-              <input id={`${labelId}-${field}`} className="field-input" maxLength={200} value={ritual[field]}
-                onChange={(event) => update({ [field]: event.target.value })} />
-              <AudioField
-                label={audioLabel} labelRef={{ key: audioRef }} file={ritual[audio]}
-                ttsTextSuggestion={ritual[field]} ttsFilenameHint={`rituel-${field}`}
-                xttsTarget={{ kind: 'bedtimeRitual', field, previousText: ritual[field], previousPath: ritual[audio] }}
-                mediaTarget={{ kind: 'bedtimeRitual', field: audio }}
-                onPick={(path) => update({ [audio]: path })} onClear={() => update({ [audio]: null })}
-              />
-              <ImageField
-                fieldId={`ritual:${image}`} label={imageLabel} file={ritual[image]}
-                mediaTarget={{ kind: 'bedtimeRitual', field: image }}
-                onPick={(path) => update({ [image]: path })} onClear={() => update({ [image]: null })}
-                extraActions={[{ key: 'generate-text', onClick: () => setImageField({ image, text: ritual[field], epoch: readWorkEpoch?.() }) }]}
-              />
+            <div className="ritual-media-section" key={field}>
+              <div className="ritual-field">
+                <label className="field-label" htmlFor={`${labelId}-${field}`}>{heading}</label>
+                <input id={`${labelId}-${field}`} className="field-input" maxLength={200} value={ritual[field]}
+                  onChange={(event) => update({ [field]: event.target.value })} />
+              </div>
+              <div className="media-split">
+                <div className="media-split-left">
+                  <div className="media-col-header">{imageLabel}</div>
+                  <ImageField
+                    fieldId={`ritual:${image}`} align="start" file={ritual[image]}
+                    mediaTarget={{ kind: 'bedtimeRitual', field: image }}
+                    onPick={(path) => update({ [image]: path })} onClear={() => update({ [image]: null })}
+                    extraActions={[{ key: 'generate-text', onClick: () => setImageField({ image, text: ritual[field], epoch: readWorkEpoch?.() }) }]}
+                  />
+                </div>
+                <div className="media-split-right">
+                  <div className="media-col-header">{audioLabel}</div>
+                  <AudioField
+                    label={audioLabel} labelRef={{ key: audioRef }} file={ritual[audio]}
+                    ttsTextSuggestion={ritual[field]} ttsFilenameHint={`rituel-${field}`}
+                    xttsTarget={{ kind: 'bedtimeRitual', field, previousText: ritual[field], previousPath: ritual[audio] }}
+                    mediaTarget={{ kind: 'bedtimeRitual', field: audio }}
+                    onPick={(path) => update({ [audio]: path })} onClear={() => update({ [audio]: null })}
+                  />
+                </div>
+              </div>
             </div>
           ))}
         </div>

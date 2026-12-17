@@ -1,0 +1,46 @@
+.ritual-settings {
+  container: media-card / inline-size;
+}
+
+.ritual-settings-heading {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ritual-settings-heading > .card-title {
+  margin: 0;
+}
+
+.ritual-settings-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 12px;
+}
+
+.ritual-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ritual-estimate {
+  flex-wrap: wrap;
+}
+
+.ritual-media-section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding-block-start: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.ritual-media-section .image-field.is-align-start {
+  --image-field-max: 180px;
+}
+
+@container media-card (max-width: 480px) {
+  .ritual-settings-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

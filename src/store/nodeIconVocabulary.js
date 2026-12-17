@@ -22,6 +22,7 @@ import {
   WORKSPACE_MODE_ADVANCED,
   WORKSPACE_MODE_HIERARCHICAL,
 } from './projectWorkState.js';
+import { RITUAL_ENTRY_TYPE } from './bedtimeRitual.js';
 
 // Les noms de dessin. Ce sont des chaînes, pas des composants : la table reste
 // lisible par un test qui ne monte rien, et le pinceau est le seul module qui
@@ -46,6 +47,7 @@ export const HIERARCHICAL_NATURES = Object.freeze({
   ZIP: 'zip',
   END_NODE: 'end-node',
   END_NIGHT: 'end-night',
+  RITUAL: RITUAL_ENTRY_TYPE,
 });
 
 // Les natures du document de graphe. Il n'y en a que deux, et le DTO n'en porte
@@ -63,6 +65,7 @@ const HIERARCHICAL_VOCABULARY = Object.freeze({
   [HIERARCHICAL_NATURES.ZIP]: ICON_FILE_ARCHIVE,
   [HIERARCHICAL_NATURES.END_NODE]: ICON_SQUARE,
   [HIERARCHICAL_NATURES.END_NIGHT]: ICON_MOON,
+  [HIERARCHICAL_NATURES.RITUAL]: ICON_MOON,
 });
 
 // L'Écran et l'Action portent le dessin que le canvas peint dans leur forme :

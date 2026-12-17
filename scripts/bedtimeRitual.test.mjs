@@ -32,6 +32,7 @@ test('ritual settings and their media survive project encoding and become a last
   const refs = [...walkProjectMediaReferences(project)].filter(({ obj }) => obj === project.globalOptions.ritual);
   assert.deepEqual(refs.map(({ key, path }) => [key, path]), ['titleAudio', 'titleImage', 'messageAudio', 'messageImage'].map((key) => [key, settings[key]]));
   assert.equal(buildStructureProjection(project).children.at(-1).id, RITUAL_ENTRY_ID);
+  assert.equal(buildStructureProjection(project).children.at(-1).entry.image, settings.titleImage);
   assert.equal(project.rootEntries.length, 2);
   assert.notEqual(buildStructureProjection(fixture({ ...settings, enabled: false })).children.at(-1).id, RITUAL_ENTRY_ID);
   const media = collectMediaLibrary({ project }).find(({ path }) => path === settings.titleAudio);

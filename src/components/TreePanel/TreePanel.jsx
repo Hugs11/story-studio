@@ -30,8 +30,7 @@ import {
   resolveDropTargetForNode,
 } from '../tree/treeOperations';
 import { hasVisibleEndNode } from '../../store/generatedNavigation';
-import { projectRitual } from '../../store/bedtimeRitual.js';
-import { Moon } from '../icons/LucideLocal';
+import { projectRitual, RITUAL_ENTRY_ID, RITUAL_ENTRY_TYPE } from '../../store/bedtimeRitual.js';
 import { useStoryMerge } from '../../hooks/useStoryMerge.js';
 import { StoryMergeNotice } from '../common/StoryMergeNotice.jsx';
 import './TreePanel.css';
@@ -80,6 +79,7 @@ export function TreePanel({
   const treeScrollRef = useRef(null);
 
   const rootEntries = project.rootEntries ?? [];
+  const ritual = projectRitual(project);
   const validationIssues = validationIssuesProp ?? [];
 
   const flatNodes = useMemo(() => {
@@ -529,13 +529,18 @@ export function TreePanel({
             />
 
             {projectType === 'pack' ? renderEntries(rootEntries, 1, null) : null}
-            {projectRitual(project) && (
-              <button type="button" className="tree-end-node-wrap link-button"
-                title={t('tree:ritual.openSettings')}
-                onClick={() => handleNodeSelect('root')}>
-                <Moon width={14} height={14} aria-hidden="true" />
-                {projectRitual(project).title || t('tree:ritual.label')}
-              </button>
+            {ritual && (
+              <TreeNode
+                id={RITUAL_ENTRY_ID}
+                type={RITUAL_ENTRY_TYPE}
+                label={ritual.title || t('tree:ritual.label')}
+                level={1}
+                hovered={hoveredNodeId === RITUAL_ENTRY_ID}
+                showNavigationBadgeColumn={showNavigationBadgeColumn}
+                actionLabel={t('tree:ritual.openSettings')}
+                onSelect={() => handleNodeSelect('root')}
+                onNodeHoverChange={onNodeHoverChange}
+              />
             )}
 
             {hasEndNode ? <div className="tree-end-node-sep" /> : null}

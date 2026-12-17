@@ -1,5 +1,5 @@
 {
-  "ritual.singleStory": "Ce dossier contient une seule histoire utilisable. Elle sera rejouée à chaque tirage.",
+  "ritual.singleStory": "La source contient une seule histoire utilisable. Elle sera rejouée à chaque tirage.",
   "ritual.estimate": "Estimer la durée",
   "ritual.estimateUnavailable": "Durée indisponible pour une ou plusieurs histoires.",
   "ritual.estimatedDuration": "Durée moyenne estimée des histoires jouées · {{duration}}",

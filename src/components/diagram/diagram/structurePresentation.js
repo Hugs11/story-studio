@@ -86,7 +86,7 @@ export function buildStructureProjection(project, options = {}) {
   const ritual = projectRitual(project);
   if (ritual) {
     projection.children.push(projectEntry({
-      id: RITUAL_ENTRY_ID, type: RITUAL_ENTRY_TYPE, name: ritual.title || t('tree:ritual.label'),
+      id: RITUAL_ENTRY_ID, type: RITUAL_ENTRY_TYPE, name: ritual.title || t('tree:ritual.label'), image: ritual.titleImage,
     }, 1, { parentId: 'root' }));
   }
   return projection;

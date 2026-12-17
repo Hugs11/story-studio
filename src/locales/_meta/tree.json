@@ -1,8 +1,8 @@
 {
   "ritual.singleStory": {
     "context": "Rituel du soir : avertissement affiché quand le réglage demande plusieurs tirages au sein d’une source qui ne contient qu’une histoire exploitable.",
-    "en": { "sourceHash": "3ef5c7d96d9f", "status": "ai-reviewed" },
-    "it": { "sourceHash": "3ef5c7d96d9f", "status": "ai-reviewed" }
+    "en": { "sourceHash": "5adcba75fb13", "status": "ai-reviewed" },
+    "it": { "sourceHash": "5adcba75fb13", "status": "ai-reviewed" }
   },
   "ritual.estimate": {
     "context": "Éditeur par menus, estimation de la durée cumulée des récits tirés du rituel du soir. {{duration}} indique une durée affichée au format minutes et secondes lorsqu’elle est présente.",

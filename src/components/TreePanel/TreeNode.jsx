@@ -105,6 +105,7 @@ function TreeNodeInner({
   onRenameCommit,
   onRenameCancel,
   onSelect,
+  actionLabel,
   onNavigationBadgeActivate,
   onContextMenu,
   onNodeHoverChange,
@@ -209,16 +210,24 @@ function TreeNodeInner({
         showForbiddenCycle ? 'drop-forbidden-cycle' : '',
       ].filter(Boolean).join(' ')}
       aria-label={type === 'menu' ? t("tree:node.folder.aria", { label, level }) : undefined}
+      role={actionLabel ? 'button' : undefined}
+      tabIndex={actionLabel ? 0 : undefined}
       title={showForbiddenDepth
         ? MENU_DEPTH_LIMIT_REACHED_MESSAGE
         : showForbiddenCycle
           ? MENU_CYCLE_MESSAGE
-          : undefined}
+          : actionLabel}
       data-tree-node-id={id}
       {...(type === 'story' || type === 'menu' || type === 'root'
         ? { 'data-media-node-id': id, 'data-media-node-type': type }
         : {})}
       onClick={(e) => onSelect(id, e)}
+      onKeyDown={actionLabel ? (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        event.stopPropagation();
+        onSelect(id, event);
+      } : undefined}
       onDoubleClick={(event) => {
         if (!onStartRename || event.target.closest('button, input, .badge-nav')) return;
         event.preventDefault();
@@ -336,6 +345,7 @@ export const TreeNode = memo(TreeNodeInner, (prev, next) => (
   && prev.onRenameCommit === next.onRenameCommit
   && prev.onRenameCancel === next.onRenameCancel
   && prev.onSelect === next.onSelect
+  && prev.actionLabel === next.actionLabel
   && prev.onNavigationBadgeActivate === next.onNavigationBadgeActivate
   && prev.onContextMenu === next.onContextMenu
   && prev.onNodeHoverChange === next.onNodeHoverChange
