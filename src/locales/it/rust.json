@@ -1,4 +1,5 @@
 {
+  "VALIDATION_RITUAL_CONFIGURATION": "Verifica il titolo, il messaggio, il numero di storie e la cartella di origine del rituale.",
   "CHECKER_ROLE_ROOT": "Radice",
   "CHECKER_ROLE_STORY": "Storia",
   "CHECKER_ROLE_END_MESSAGE": "Messaggio finale",

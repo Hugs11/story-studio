@@ -1,4 +1,5 @@
 import { translateTree as t } from '../../../i18n/treePresentation.js';
+import { projectRitual, RITUAL_ENTRY_ID, RITUAL_ENTRY_TYPE } from '../../../store/bedtimeRitual.js';
 const STORY_GROUP_PREFIX = 'story-group:';
 
 export function getStoryGroupId(parentId) {
@@ -70,7 +71,7 @@ function projectEntry(entry, depth, options) {
 }
 
 export function buildStructureProjection(project, options = {}) {
-  return projectEntry({
+  const projection = projectEntry({
     id: 'root',
     type: 'root',
     name: project.projectType === 'simple'
@@ -82,6 +83,13 @@ export function buildStructureProjection(project, options = {}) {
     expandedStoryGroupIds: options.expandedStoryGroupIds ?? new Set(),
     parentId: null,
   });
+  const ritual = projectRitual(project);
+  if (ritual) {
+    projection.children.push(projectEntry({
+      id: RITUAL_ENTRY_ID, type: RITUAL_ENTRY_TYPE, name: ritual.title || t('tree:ritual.label'), image: ritual.titleImage,
+    }, 1, { parentId: 'root' }));
+  }
+  return projection;
 }
 
 export function getStructureEdgeId(edge) {

@@ -78,6 +78,7 @@ fn auto_next_pack(base: &Path) -> (std::path::PathBuf, StoryDocument) {
         night_mode_home_return: None,
         native_graph: None,
         options: CanonicalOptions {
+            ritual: None,
             silence_mode: crate::domain::project::SilenceMode::Off,
             harmonize_loudness: false,
             auto_next: true,

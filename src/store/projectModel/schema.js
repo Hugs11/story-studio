@@ -74,6 +74,20 @@ function normalizeOptions(options) {
     ...edgeSilenceOverrides,
     autoNext: options?.autoNext ?? false,
     nightMode: options?.nightMode ?? false,
+    ...(options?.ritual && typeof options.ritual === 'object' && {
+      ritual: {
+        enabled: options.ritual.enabled === true,
+        count: Number.isInteger(options.ritual.count) && options.ritual.count >= 1 && options.ritual.count <= 10
+          ? options.ritual.count : 3,
+        sourceMenuId: typeof options.ritual.sourceMenuId === 'string' ? options.ritual.sourceMenuId || null : null,
+        title: typeof options.ritual.title === 'string' ? options.ritual.title : '',
+        message: typeof options.ritual.message === 'string' ? options.ritual.message : '',
+        titleAudio: normalizeLocalFilePath(options.ritual.titleAudio),
+        titleImage: normalizeLocalFilePath(options.ritual.titleImage),
+        messageAudio: normalizeLocalFilePath(options.ritual.messageAudio),
+        messageImage: normalizeLocalFilePath(options.ritual.messageImage),
+      },
+    }),
     // Absent des anciens projets : conserver l'enchaînement automatique historique.
     // Les nouveaux messages de fin écrivent explicitement `false` à leur création.
     endMessageAutoplay: options?.endMessageAutoplay ?? true,

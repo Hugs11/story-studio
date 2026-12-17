@@ -25,6 +25,7 @@ const { useProjectStore } = await import('../src/store/projectStore.js');
 const { useAdvancedAuthoring } = await import('../src/hooks/useAdvancedAuthoring.js');
 const { useAdvancedExamples } = await import('../src/hooks/useAdvancedExamples.js');
 const { createAdvancedProject, readAuthoringPayload } = await import('../src/store/projectModel/authoring.js');
+const { createAdvancedExample } = await import('../src/store/advancedExamples/catalog.js');
 
 const controls = { wheel: false, ok: true, home: true, pause: false, autoplay: false };
 const example = {
@@ -141,6 +142,36 @@ function harness({ gateImages = false } = {}) {
   };
   return { app, live, render, settle, files, jobs, created, imageGates, media, undoSteps };
 }
+
+test('rituel : le réglage avant insertion fixe les tirages et conserve un audio par histoire', async () => {
+  const h = harness();
+  const ritual = createAdvancedExample('bedtime-ritual');
+  h.live.examples.open(ritual);
+  h.render();
+  h.live.examples.setStoryCount(10);
+  h.render();
+  h.live.examples.setStoryCount(11);
+  h.render();
+  assert.equal(h.live.examples.state.example.storyCount, 10);
+  assert.equal(h.live.examples.state.example.stages.length, 41);
+  assert.deepEqual(Object.keys(h.media()), ['auteur'], 'la configuration ne modifie pas le projet');
+  await h.live.examples.confirm({ images: false, audios: true });
+  h.render();
+  h.live.examples.setStoryCount(1);
+  h.render();
+  assert.equal(h.live.examples.state.example.storyCount, 10);
+  assert.equal(Object.keys(h.media()).length, 42);
+  assert.equal(h.jobs.length, 11);
+  const narration = ritual.stages.find(({ audioSourceRank }) => audioSourceRank !== undefined).name;
+  const jobs = h.jobs.filter(({ request }) => request.text === narration);
+  assert.equal(jobs.length, 1);
+  const path = '/espace/histoire.flac';
+  assert.equal((await jobs[0].target.apply(path)).status, 'applied');
+  h.render();
+  assert.equal(Object.values(h.media()).filter(({ audio }) => audio === path).length, 11);
+  assert.equal(h.undoSteps(), 1);
+  assert.deepEqual(Object.keys(h.media()), ['auteur']);
+});
 
 test('insertion avec images et audios : un seul Ctrl+Z retire l’exemple entier', async () => {
   const h = harness();

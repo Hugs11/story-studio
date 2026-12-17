@@ -9,6 +9,8 @@ import { basename, pathKey, stripWindowsLongPathPrefix } from '../utils/fileUtil
 import { mediaTagsFor } from './mediaTags.js';
 import { translateMedia } from '../i18n/mediaPresentation.js';
 import { isAudioExtension } from '../utils/mediaFormats.js';
+import { translateTree } from '../i18n/treePresentation.js';
+import { RITUAL_MEDIA_FIELDS } from './bedtimeRitual.js';
 
 // Provenances : identifiants techniques (lus par detectOrigin), jamais du texte
 // à traduire. Leur présentation passe par presentMediaSource.
@@ -346,6 +348,12 @@ export function collectMediaLibrary({
   addMedia(map, project?.rootImage, homeLabel, SOURCE.PROJECT, 'rootImage', statusByPath, true);
   addMedia(map, project?.thumbnailImage, translateMedia('media:usage.label.thumbnail'), SOURCE.PROJECT, 'thumbnailImage', statusByPath, true);
   addMedia(map, project?.nightModeAudio, translateMedia('media:usage.label.nightMode'), SOURCE.PROJECT, 'nightModeAudio', statusByPath, true);
+  const ritual = project?.globalOptions?.ritual;
+  if (ritual) {
+    for (const field of RITUAL_MEDIA_FIELDS) {
+      addMedia(map, ritual[field], ritual.title || translateTree('tree:ritual.label'), SOURCE.PROJECT, field, statusByPath, true, 'root');
+    }
+  }
 
   const addGraph = (graph, scope) => {
     for (const stage of graph?.document?.stageNodes ?? []) {

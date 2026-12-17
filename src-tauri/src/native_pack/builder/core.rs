@@ -99,7 +99,7 @@ impl<'a> StoryBuilder<'a> {
             &shared_approach_action_ids,
         );
 
-        let root_targets = if project.project_type == "simple" {
+        let mut root_targets = if project.project_type == "simple" {
             vec![self.build_simple_story(project, &root_action_id)?]
         } else {
             self.build_root_entries(&project.entries, &root_action_id)?
@@ -107,6 +107,10 @@ impl<'a> StoryBuilder<'a> {
 
         if root_targets.is_empty() {
             return Err(UserMessage::new(codes::GENERATION_NATIVE_ENTRIES_EMPTY).into_transport());
+        }
+        if let Some(ritual) = &project.options.ritual {
+            let stage = self.build_bedtime_ritual(ritual, &root_action_id, root_targets.len())?;
+            root_targets.push(stage);
         }
 
         if let Some(action_id) = shared_action_id.as_deref() {

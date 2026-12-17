@@ -16,6 +16,7 @@ fn inserts_night_stage_between_story_end_and_next_choice() {
             night_mode_home_return: None,
             native_graph: None,
             options: CanonicalOptions {
+                ritual: None,
                 silence_mode: crate::domain::project::SilenceMode::Off,
                 harmonize_loudness: true,
                 auto_next: false,
@@ -169,6 +170,7 @@ fn night_stage_preserves_story_specific_return_after_play() {
             night_mode_home_return: None,
             native_graph: None,
             options: CanonicalOptions {
+                ritual: None,
                 silence_mode: crate::domain::project::SilenceMode::Off,
                 harmonize_loudness: true,
                 auto_next: false,
@@ -312,6 +314,7 @@ fn night_mode_return_next_story_creates_story_specific_night_stages() {
             night_mode_home_return: None,
             native_graph: None,
             options: CanonicalOptions {
+                ritual: None,
                 silence_mode: crate::domain::project::SilenceMode::Off,
                 harmonize_loudness: true,
                 auto_next: false,
@@ -448,6 +451,7 @@ fn night_mode_return_global_menu_reuses_single_night_stage() {
             night_mode_home_return: None,
             native_graph: None,
             options: CanonicalOptions {
+                ritual: None,
                 silence_mode: crate::domain::project::SilenceMode::Off,
                 harmonize_loudness: true,
                 auto_next: false,
@@ -600,6 +604,7 @@ fn night_mode_return_story_target_routes_to_story_title() {
             night_mode_home_return: None,
             native_graph: None,
             options: CanonicalOptions {
+                ritual: None,
                 silence_mode: crate::domain::project::SilenceMode::Off,
                 harmonize_loudness: true,
                 auto_next: false,

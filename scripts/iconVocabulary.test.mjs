@@ -47,6 +47,7 @@ test('la table couvre toutes les natures de l\'éditeur par menus', () => {
     zip: ICON_FILE_ARCHIVE,
     'end-node': ICON_SQUARE,
     'end-night': ICON_MOON,
+    ritual: ICON_MOON,
   });
 });
 

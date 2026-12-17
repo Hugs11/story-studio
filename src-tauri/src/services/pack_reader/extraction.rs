@@ -1269,6 +1269,7 @@ fn project_from_imported_entries(
         root_entries: entries,
         shared_entries,
         global_options: GlobalOptions {
+            ritual: None,
             end_node: false,
             add_silence: false,
             silence_mode: None,

@@ -15,6 +15,7 @@ import { WORKSPACE_MODE_HIERARCHICAL } from '../../store/projectWorkState.js';
 import { END_NODE_ID } from './flowDiagramLayout';
 import { toggleDiagramSelection } from './diagram/diagramSelection';
 import { useZipCover } from '../editors/useZipCover.js';
+import { RITUAL_ENTRY_TYPE } from '../../store/bedtimeRitual.js';
 
 function DiagramNodeTypeIcon({ entry }) {
   useTreeTranslation();
@@ -81,12 +82,14 @@ export function FullDiagramNode({
   hasExpandedStoryGroup = false,
 }) {
   useTreeTranslation();
+  const isRitual = entry.type === RITUAL_ENTRY_TYPE;
   const compact = compactMode !== 'full';
   const showThumbnail = !compact
     || entry.type === 'story'
     || entry.type === 'root'
-    || entry.type === 'menu';
-  const imagePath = entry?.type === 'zip' ? null : getEntryThumbnailPath(entry, { rootImage, isRoot });
+    || entry.type === 'menu'
+    || isRitual;
+  const imagePath = isRitual ? entry.image : entry.type === 'zip' ? null : getEntryThumbnailPath(entry, { rootImage, isRoot });
   const zipCoverImage = entry.type === 'zip' ? entry.coverImage ?? null : null;
   const zipPath = entry.type === 'zip' ? entry.zipPath ?? null : null;
   const shouldObserveMedia = showThumbnail && !!(imagePath || (zipPath && zipCoverImage));
@@ -97,7 +100,7 @@ export function FullDiagramNode({
   const url = showThumbnail ? (entry.type === 'zip' ? zipUrl : localUrl) : null;
   const sequenceCount = entry.type === 'story' ? (entry.afterPlaybackSequence?.length ?? 0) : 0;
   const containerId = isRoot ? null : entry.type === 'menu' ? entry.id : undefined;
-  const isDropTarget = containerId === dragOverContainerId && draggingId !== null;
+  const isDropTarget = !isRitual && containerId === dragOverContainerId && draggingId !== null;
   const isForbiddenDepth = isDropTarget && dragBlockedReason === 'VALIDATION_MENU_DEPTH_LIMIT';
   const isForbiddenCycle = isDropTarget && dragBlockedReason === 'menu_cycle';
   const isDragging = draggingId === entry.id;
@@ -115,9 +118,12 @@ export function FullDiagramNode({
     : null;
 
   function handleClick(e) {
+    if (isRitual) {
+      selectOnly('root');
+      return;
+    }
     if (entry.id === END_NODE_ID) {
-      onSelectionChange?.(new Set([END_NODE_ID]));
-      onSelect?.(END_NODE_ID);
+      selectOnly(END_NODE_ID);
       return;
     }
 
@@ -126,9 +132,13 @@ export function FullDiagramNode({
       onSelectionChange?.(next);
       onSelect?.(nextSelectedId);
     } else {
-      onSelectionChange?.(new Set([entry.id]));
-      onSelect?.(entry.id);
+      selectOnly(entry.id);
     }
+  }
+
+  function selectOnly(id) {
+    onSelectionChange?.(new Set([id]));
+    onSelect?.(id);
   }
 
   return (
@@ -143,21 +153,20 @@ export function FullDiagramNode({
       }}
       data-fd-drop-container={containerId === undefined ? undefined : (containerId === null ? 'root' : containerId)}
       {...((entry.type === 'story' || entry.type === 'menu' || entry.type === 'root') ? { 'data-media-node-id': entry.id, 'data-media-node-type': entry.type } : {})}
-      onPointerDown={(!isRoot && entry.type !== 'end-node') ? (event) => onDragPointerDown?.(event, entry.id) : undefined}
+      onPointerDown={(!isRoot && !isRitual && entry.type !== 'end-node') ? (event) => onDragPointerDown?.(event, entry.id) : undefined}
       onPointerEnter={() => onNodeHoverChange?.(entry.id, true)}
       onPointerLeave={() => onNodeHoverChange?.(entry.id, false)}
       onClick={handleClick}
-      onContextMenu={(e) => onContextMenu?.(e, entry.id, entry.type)}
+      onContextMenu={isRitual ? (event) => { event.preventDefault(); event.stopPropagation(); } : (e) => onContextMenu?.(e, entry.id, entry.type)}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           // Emettre la selection avant onSelect pour reduire une eventuelle multi
           // au seul noeud focus (l'arbre controle reflete alors le singleton).
-          onSelectionChange?.(new Set([entry.id]));
-          onSelect?.(entry.id);
+          selectOnly(isRitual ? 'root' : entry.id);
         }
       }}
-      title={entry.name || t('tree:navigation.name.fallback')}
+      title={isRitual ? t('tree:ritual.openSettings') : entry.name || t('tree:navigation.name.fallback')}
     >
       {canRegroupStories ? (
         <Tooltip text={collapseLabel} className="fd-complete-node-regroup-wrap">
@@ -175,7 +184,7 @@ export function FullDiagramNode({
           </button>
         </Tooltip>
       ) : null}
-      <div className="fd-complete-node-actions">
+      {!isRitual && <div className="fd-complete-node-actions">
         <Tooltip text={t("tree:diagram.node.preview")}>
           <button
             type="button"
@@ -190,7 +199,7 @@ export function FullDiagramNode({
             <Eye style={{ width: 16, height: 16 }} />
           </button>
         </Tooltip>
-      </div>
+      </div>}
       <div className="fd-complete-node-thumb">
         {entry.type === 'end-node' ? (
           <span

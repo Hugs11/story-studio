@@ -53,10 +53,10 @@ test('exemples : catalogues, métadonnées, formes neutres nominatives et fuite 
   assert.equal(BASE, '68a303312a393191f714b465232bf25dc4707876');
   assert.deepEqual(checkCatalogues(resources, { examples: meta }), { errors: [], warnings: [] });
   const bases = new Set(Object.keys(fr).map((key) => key.replace(PLURAL, '')));
-  assert.equal(bases.size, 353);
-  assert.equal(Object.keys(fr).length, 367);
-  assert.equal(Object.keys(en).length, 360);
-  assert.equal(Object.keys(it).length, 367);
+  assert.equal(bases.size, 372);
+  assert.equal(Object.keys(fr).length, 386);
+  assert.equal(Object.keys(en).length, 379);
+  assert.equal(Object.keys(it).length, 386);
   for (const language of ['en', 'it']) {
     const catalogue = resources[language].examples;
     for (const [key, value] of Object.entries(catalogue)) {
@@ -105,8 +105,9 @@ test('exemples : pluriels CLDR 0, 1, 2 et 1 000 000 dans les trois langues, sans
 test('exemples FR : contenu, topologie et métadonnées identiques aux cinq exemples de BASE', async () => {
   const base = await originalModules();
   try {
-    assert.deepEqual(ADVANCED_EXAMPLES.map(({ id }) => id), base.catalog.ADVANCED_EXAMPLES.map(({ id }) => id));
-    for (const [rank, entry] of ADVANCED_EXAMPLES.entries()) {
+    const existing = ADVANCED_EXAMPLES.filter(({ id }) => IDS.includes(id));
+    assert.deepEqual(existing.map(({ id }) => id), base.catalog.ADVANCED_EXAMPLES.map(({ id }) => id));
+    for (const [rank, entry] of existing.entries()) {
       const original = base.catalog.ADVANCED_EXAMPLES[rank];
       for (const field of ['id', 'title', 'description', 'stageCount', 'actionCount']) assert.equal(entry[field], original[field], `${entry.id}.${field}`);
       const created = createAdvancedExample(entry.id, 'fr');
@@ -122,7 +123,7 @@ test('exemples FR : contenu, topologie et métadonnées identiques aux cinq exem
 });
 
 test('exemples EN/IT : même topologie, noms entièrement traduits, contraintes des scénarios conservées', async () => {
-  for (const id of IDS) {
+  for (const { id } of ADVANCED_EXAMPLES) {
     const source = createAdvancedExample(id, 'fr');
     for (const language of ['en', 'it']) {
       const example = createAdvancedExample(id, language);

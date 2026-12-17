@@ -495,7 +495,11 @@ export function useProjectStore() {
   }, [setProject]);
 
   const updateGlobalOption = useCallback((key, value) => {
-    setProject(p => ({ ...p, globalOptions: { ...p.globalOptions, [key]: value } }), { action: historyAction(HISTORY_TYPE.GLOBAL_OPTION) });
+    setProject(p => {
+      const current = p.globalOptions?.[key];
+      const next = typeof value === 'function' ? value(current) : value;
+      return next === current ? p : { ...p, globalOptions: { ...p.globalOptions, [key]: next } };
+    }, { action: historyAction(HISTORY_TYPE.GLOBAL_OPTION) });
   }, [setProject]);
 
   // Une modification du message global et de ses projections liees est une

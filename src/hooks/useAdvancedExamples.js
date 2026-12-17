@@ -5,6 +5,8 @@ import { remove } from '@tauri-apps/plugin-fs';
 import { invoke } from '@tauri-apps/api/core';
 
 import { useProjectContext } from '../store/ProjectContext';
+import { bedtimeRitual } from '../store/advancedExamples/bedtimeRitual.js';
+import { BEDTIME_STORY_COUNTS } from '../store/bedtimeRitual.js';
 import { exampleMediaPlan, exampleVoicePlan, generateExampleMedia } from '../store/advancedExamples/media.js';
 import { isTauriRuntime } from '../utils/tauriRuntime';
 import { createExampleHistory } from '../store/advancedExamples/exampleHistory.js';
@@ -79,6 +81,14 @@ export function useAdvancedExamples({ authoring, projectEpoch, onAssignMedia, on
     setState(null);
   }
 
+  function setStoryCount(storyCount) {
+    const draft = activeRef.current;
+    if (!draft || draft.busy || draft.inserted || draft.example.id !== 'bedtime-ritual'
+      || storyCount === draft.example.storyCount || !BEDTIME_STORY_COUNTS.includes(storyCount)) return;
+    draft.example = bedtimeRitual(draft.language, { storyCount });
+    setState({ ...draft });
+  }
+
   // Seule la phase des médias est interruptible : l'insertion du graphe est
   // un geste unique, déjà atomique.
   function stop() {
@@ -101,10 +111,10 @@ export function useAdvancedExamples({ authoring, projectEpoch, onAssignMedia, on
       setState({ ...draft });
     };
     if (audios && draft.voices === undefined) {
-      draft.busy = true;
+      update({ busy: true });
       await draft.voicesReady;
-      draft.busy = false;
       if (!current()) return;
+      update({ busy: false });
     }
     // La voix et la langue sont figées ici : un changement de langue de
     // l'interface pendant la génération ne modifie aucune requête envoyée.
@@ -176,12 +186,17 @@ export function useAdvancedExamples({ authoring, projectEpoch, onAssignMedia, on
           }
           return assigned;
         },
-        queueAudio: ({ stageUuid, text }) => captured.onQueueXttsGenerate({
+        queueAudio: ({ stageUuid, stageUuids = [stageUuid], text }) => captured.onQueueXttsGenerate({
           target: {
             kind: 'advancedStage', projectEpoch: epoch,
-            apply: (path) => latest.current.projectEpoch === epoch
-              ? latest.current.onAssignMedia(stageUuid, 'audio', path, { projectEpoch: epoch, history })
-              : null,
+            apply: async (path) => {
+              let outcome = null;
+              for (const uuid of stageUuids) {
+                if (latest.current.projectEpoch !== epoch) break;
+                outcome = await latest.current.onAssignMedia(uuid, 'audio', path, { projectEpoch: epoch, history });
+              }
+              return outcome;
+            },
           },
           targetLabelRef: aiRef('ai:queue.example.target', { name: text }), voiceLabel: voice,
           request: {
@@ -208,6 +223,6 @@ export function useAdvancedExamples({ authoring, projectEpoch, onAssignMedia, on
       ...state,
       voice: exampleVoicePlan({ settings: context.xttsSettings, language: state.language, voices: state.voices }),
     } : null,
-    open, close, stop, confirm,
+    open, close, stop, confirm, setStoryCount,
   };
 }

@@ -607,6 +607,31 @@ pub(crate) fn collect_asset_requests(
     if let Some(path) = project.root_image.as_ref() {
         requests.push(image_request("rootImage", path));
     }
+    if let Some(ritual) = &project.options.ritual {
+        use crate::native_pack::ritual::{MESSAGE_AUDIO, MESSAGE_IMAGE, TITLE_AUDIO, TITLE_IMAGE};
+        for (role, path, label) in [
+            (TITLE_AUDIO, &ritual.title_audio, &ritual.title),
+            (MESSAGE_AUDIO, &ritual.message_audio, &ritual.message),
+        ] {
+            if let Some(path) = path {
+                requests.push(audio_request(
+                    role,
+                    path,
+                    leading_silence_sec,
+                    trailing_silence_sec,
+                    MessageLabel::data(label),
+                ));
+            }
+        }
+        for (role, path) in [
+            (TITLE_IMAGE, &ritual.title_image),
+            (MESSAGE_IMAGE, &ritual.message_image),
+        ] {
+            if let Some(path) = path {
+                requests.push(image_request(role, path));
+            }
+        }
+    }
     // La vignette catalogue est écrite séparément sous `thumbnail.png` par le
     // writer depuis `project.thumbnail_image`. La préparer comme asset ordinaire
     // ajouterait une copie sous `assets/` qu'aucun élément du pack ne désigne.

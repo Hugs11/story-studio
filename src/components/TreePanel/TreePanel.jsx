@@ -30,6 +30,7 @@ import {
   resolveDropTargetForNode,
 } from '../tree/treeOperations';
 import { hasVisibleEndNode } from '../../store/generatedNavigation';
+import { projectRitual, RITUAL_ENTRY_ID, RITUAL_ENTRY_TYPE } from '../../store/bedtimeRitual.js';
 import { useStoryMerge } from '../../hooks/useStoryMerge.js';
 import { StoryMergeNotice } from '../common/StoryMergeNotice.jsx';
 import './TreePanel.css';
@@ -78,6 +79,7 @@ export function TreePanel({
   const treeScrollRef = useRef(null);
 
   const rootEntries = project.rootEntries ?? [];
+  const ritual = projectRitual(project);
   const validationIssues = validationIssuesProp ?? [];
 
   const flatNodes = useMemo(() => {
@@ -527,6 +529,19 @@ export function TreePanel({
             />
 
             {projectType === 'pack' ? renderEntries(rootEntries, 1, null) : null}
+            {ritual && (
+              <TreeNode
+                id={RITUAL_ENTRY_ID}
+                type={RITUAL_ENTRY_TYPE}
+                label={ritual.title || t('tree:ritual.label')}
+                level={1}
+                hovered={hoveredNodeId === RITUAL_ENTRY_ID}
+                showNavigationBadgeColumn={showNavigationBadgeColumn}
+                actionLabel={t('tree:ritual.openSettings')}
+                onSelect={() => handleNodeSelect('root')}
+                onNodeHoverChange={onNodeHoverChange}
+              />
+            )}
 
             {hasEndNode ? <div className="tree-end-node-sep" /> : null}
             {hasEndNode ? (

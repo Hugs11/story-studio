@@ -3,6 +3,7 @@ import { useTreeTranslation } from "../../i18n/useTreeTranslation.jsx";
 import { translateTree as t } from "../../i18n/treePresentation.js";
 import { memo, useEffect, useRef, useState } from 'react';
 import { AudioField } from './AudioField';
+import { BedtimeRitualSettings } from './BedtimeRitualSettings';
 import { ImageField } from './ImageField';
 import { NativeGraphEditor } from './NativeGraphEditor';
 import { TextImagePromptModal } from '../TextImageGenerator/TextImagePromptModal';
@@ -19,6 +20,7 @@ const AUTO_NEXT_TOOLTIP = "tree:root.autoNext.description";
 
 export const RootEditor = memo(function RootEditor({
   node,
+  project,
   projectType,
   onUpdateRoot,
   onUpdateMedia,
@@ -278,6 +280,10 @@ export const RootEditor = memo(function RootEditor({
           </div>
         </div>
       ) : null}
+
+      {projectType === 'pack' && project && !project.nativeGraph && (
+        <BedtimeRitualSettings key={project.storage?.workId ?? project.packMetadata?.uuid} project={project} onChange={onUpdateOption} />
+      )}
 
       {isSimple && (
         <div className="card">

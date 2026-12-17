@@ -110,9 +110,20 @@ pub(crate) struct Recipe {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Settings {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) ritual: Option<Ritual>,
     pub(crate) auto_next: bool,
     pub(crate) night_mode: bool,
     pub(crate) end_message_autoplay: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct Ritual {
+    pub(crate) count: usize,
+    pub(crate) source_menu: Option<u32>,
+    pub(crate) title: String,
+    pub(crate) message: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

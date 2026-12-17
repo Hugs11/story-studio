@@ -31,6 +31,7 @@ pub(crate) fn adapt(source: &Project, canonical: &CanonicalProject) -> Result<Re
         shared_entries: _,
     } = source;
     let GlobalOptions {
+        ritual: _,
         end_node,
         add_silence: _,
         silence_mode: _,
@@ -57,6 +58,7 @@ pub(crate) fn adapt(source: &Project, canonical: &CanonicalProject) -> Result<Re
         shared_entries,
     } = canonical;
     let CanonicalOptions {
+        ritual,
         silence_mode: _,
         auto_next,
         night_mode,
@@ -106,6 +108,29 @@ pub(crate) fn adapt(source: &Project, canonical: &CanonicalProject) -> Result<Re
         end_name: end_node_name.clone(),
         tree_color: color(tree_color)?,
         settings: Settings {
+            ritual: ritual
+                .as_ref()
+                .map(|settings| -> Result<Ritual> {
+                    let source_menu = settings
+                        .source_menu_id
+                        .as_ref()
+                        .map(|id| {
+                            adapter
+                                .ids
+                                .get(id.as_str())
+                                .filter(|(_, menu, _)| *menu)
+                                .map(|(id, _, _)| *id)
+                                .ok_or(Refusal("invalid ritual menu"))
+                        })
+                        .transpose()?;
+                    Ok(Ritual {
+                        count: settings.count,
+                        source_menu,
+                        title: settings.title.clone(),
+                        message: settings.message.clone(),
+                    })
+                })
+                .transpose()?,
             auto_next: *auto_next,
             night_mode: *night_mode,
             end_message_autoplay: *end_message_autoplay,

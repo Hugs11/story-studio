@@ -221,6 +221,7 @@ fn aggregate(packs: Vec<(&str, StoryDocument)>) -> StoryDocument {
             night_mode_home_return: None,
             native_graph: None,
             options: CanonicalOptions {
+                ritual: None,
                 silence_mode: crate::domain::project::SilenceMode::Off,
                 harmonize_loudness: true,
                 auto_next: false,
@@ -344,6 +345,7 @@ fn two_story_studio_packs_keep_both_stories_on_the_wheel_once_aggregated() {
         night_mode_home_return: None,
         native_graph: None,
         options: CanonicalOptions {
+            ritual: None,
             silence_mode: crate::domain::project::SilenceMode::Off,
             harmonize_loudness: true,
             auto_next: false,

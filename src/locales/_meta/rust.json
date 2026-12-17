@@ -1,4 +1,15 @@
 {
+  "VALIDATION_RITUAL_CONFIGURATION": {
+    "context": "Éditeur par menus, réglages ou validation du rituel du soir. Vérifie le titre, le message, le nombre d’histoires et le dossier source du rituel du soir.",
+    "en": {
+      "sourceHash": "03e572da7add",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "03e572da7add",
+      "status": "ai-reviewed"
+    }
+  },
   "AUDIO_WORKSHOP_FILE_NOT_FOUND": {
     "context": "Motif de fichier dans le détail d’un avis de l’atelier audio.",
     "en": {

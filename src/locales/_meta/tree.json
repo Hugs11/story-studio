@@ -1,4 +1,251 @@
 {
+  "ritual.singleStory": {
+    "context": "Rituel du soir : avertissement affiché quand le réglage demande plusieurs tirages au sein d’une source qui ne contient qu’une histoire exploitable.",
+    "en": { "sourceHash": "5adcba75fb13", "status": "ai-reviewed" },
+    "it": { "sourceHash": "5adcba75fb13", "status": "ai-reviewed" }
+  },
+  "ritual.estimate": {
+    "context": "Éditeur par menus, estimation de la durée cumulée des récits tirés du rituel du soir. {{duration}} indique une durée affichée au format minutes et secondes lorsqu’elle est présente.",
+    "en": {
+      "sourceHash": "e2daa4565d42",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e2daa4565d42",
+      "status": "ai-reviewed"
+    }
+  },
+  "ritual.estimateUnavailable": {
+    "context": "Éditeur par menus, estimation de la durée cumulée des récits tirés du rituel du soir. {{duration}} indique une durée affichée au format minutes et secondes lorsqu’elle est présente.",
+    "en": {
+      "sourceHash": "74086835ec45",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "74086835ec45",
+      "status": "ai-reviewed"
+    }
+  },
+  "ritual.estimatedDuration": {
+    "context": "Éditeur par menus, estimation de la durée cumulée des récits tirés du rituel du soir. {{duration}} indique une durée affichée au format minutes et secondes lorsqu’elle est présente.",
+    "en": {
+      "sourceHash": "c34165f5a2d0",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c34165f5a2d0",
+      "status": "ai-reviewed"
+    }
+  },
+  "ritual.label": {
+    "context": "Éditeur par menus, réglages ou validation du rituel du soir. Rituel du soir",
+    "en": {
+      "sourceHash": "a058898a3185",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a058898a3185",
+      "status": "ai-reviewed"
+    }
+  },
+  "ritual.defaultTitle": {
+    "context": "Éditeur par menus, réglages ou validation du rituel du soir. Le rituel du soir",
+    "en": {
+      "sourceHash": "da8c5363fbb3",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "da8c5363fbb3",
+      "status": "ai-reviewed"
+    }
+  },
+  "ritual.defaultMessage": {
+    "context": "Éditeur par menus, réglages ou validation du rituel du soir. Bonne nuit, fais de beaux rêves.",
+    "en": {
+      "sourceHash": "4d5c272dd471",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4d5c272dd471",
+      "status": "ai-reviewed"
+    }
+  },
+  "ritual.count": {
+    "context": "Éditeur par menus, réglages ou validation du rituel du soir. Nombre d’histoires",
+    "en": {
+      "sourceHash": "0655526a3ef2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0655526a3ef2",
+      "status": "ai-reviewed"
+    }
+  },
+  "ritual.source": {
+    "context": "Éditeur par menus, réglages ou validation du rituel du soir. Histoires tirées au sort",
+    "en": {
+      "sourceHash": "691da6d79ba5",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "691da6d79ba5",
+      "status": "ai-reviewed"
+    }
+  },
+  "ritual.all": {
+    "context": "Éditeur par menus, réglages ou validation du rituel du soir. Tout le pack",
+    "en": {
+      "sourceHash": "9b92c2995828",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9b92c2995828",
+      "status": "ai-reviewed"
+    }
+  },
+  "ritual.missingFolder": {
+    "context": "Éditeur par menus, réglages ou validation du rituel du soir. Le dossier du rituel a disparu. Choisis une autre source.",
+    "en": {
+      "sourceHash": "ae710c113dde",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ae710c113dde",
+      "status": "ai-reviewed"
+    }
+  },
+  "ritual.repeats": {
+    "context": "Éditeur par menus, réglages ou validation du rituel du soir. Les tirages sont indépendants. Une même histoire peut revenir.",
+    "en": {
+      "sourceHash": "9edd287b6bac",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9edd287b6bac",
+      "status": "ai-reviewed"
+    }
+  },
+  "ritual.emptyPool": {
+    "context": "Éditeur par menus, réglages ou validation du rituel du soir. Le rituel a besoin d’au moins une histoire avec un récit audio.",
+    "en": {
+      "sourceHash": "539c48763480",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "539c48763480",
+      "status": "ai-reviewed"
+    }
+  },
+  "ritual.limit": {
+    "context": "Éditeur par menus, réglages ou validation du rituel du soir. Pour limiter la taille du pack, le rituel fera {{steps}} tirage(s) parmi les {{stories}} premières histoires disponibles.",
+    "en": {
+      "sourceHash": "8a2c776960dc",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "8a2c776960dc",
+      "status": "ai-reviewed"
+    }
+  },
+  "ritual.title": {
+    "context": "Éditeur par menus, réglages ou validation du rituel du soir. Titre de l’entrée",
+    "en": {
+      "sourceHash": "3f89eacbbf18",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3f89eacbbf18",
+      "status": "ai-reviewed"
+    }
+  },
+  "ritual.message": {
+    "context": "Éditeur par menus, réglages ou validation du rituel du soir. Texte du message de bonne nuit",
+    "en": {
+      "sourceHash": "d717f0f4971c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d717f0f4971c",
+      "status": "ai-reviewed"
+    }
+  },
+  "ritual.titleAudio": {
+    "context": "Éditeur par menus, réglages ou validation du rituel du soir. Titre lu du rituel",
+    "en": {
+      "sourceHash": "67f54529b103",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "67f54529b103",
+      "status": "ai-reviewed"
+    }
+  },
+  "ritual.titleImage": {
+    "context": "Éditeur par menus, réglages ou validation du rituel du soir. Image de l’entrée du rituel",
+    "en": {
+      "sourceHash": "f82306db5045",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f82306db5045",
+      "status": "ai-reviewed"
+    }
+  },
+  "ritual.messageAudio": {
+    "context": "Éditeur par menus, réglages ou validation du rituel du soir. Message de bonne nuit lu",
+    "en": {
+      "sourceHash": "9f5e51f556c2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9f5e51f556c2",
+      "status": "ai-reviewed"
+    }
+  },
+  "ritual.messageImage": {
+    "context": "Éditeur par menus, réglages ou validation du rituel du soir. Image de bonne nuit",
+    "en": {
+      "sourceHash": "f8861ba9206e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f8861ba9206e",
+      "status": "ai-reviewed"
+    }
+  },
+  "ritual.textRequired": {
+    "context": "Éditeur par menus, réglages ou validation du rituel du soir. Renseigne le titre et le message du rituel.",
+    "en": {
+      "sourceHash": "c342fd9653ef",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c342fd9653ef",
+      "status": "ai-reviewed"
+    }
+  },
+  "ritual.mediaRequired": {
+    "context": "Éditeur par menus, réglages ou validation du rituel du soir. Prépare les deux sons et les deux images du rituel.",
+    "en": {
+      "sourceHash": "bf752965501f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "bf752965501f",
+      "status": "ai-reviewed"
+    }
+  },
+  "ritual.openSettings": {
+    "context": "Éditeur par menus, réglages ou validation du rituel du soir. Ouvrir les réglages du rituel dans le menu principal",
+    "en": {
+      "sourceHash": "0db9ed8c32ae",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0db9ed8c32ae",
+      "status": "ai-reviewed"
+    }
+  },
   "audio.file.missing": {
     "context": "Champ audio partagé des éditeurs arbre > file / missing ; Fichier audio introuvable — cliquer pour en choisir un autre ; présentation uniquement ; ne modifie pas les noms d’auteur.",
     "en": {

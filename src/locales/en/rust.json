@@ -1,4 +1,5 @@
 {
+  "VALIDATION_RITUAL_CONFIGURATION": "Check the bedtime ritual’s title, message, story count and source folder.",
   "CHECKER_ROLE_ROOT": "Root",
   "CHECKER_ROLE_STORY": "Story",
   "CHECKER_ROLE_END_MESSAGE": "End message",

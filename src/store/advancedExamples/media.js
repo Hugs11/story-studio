@@ -46,7 +46,8 @@ export function exampleVoicePlan({ settings, language, voices }) {
 // distinctes des emplacements vides du document avant génération.
 export function exampleMediaPlan(example, stageUuids = []) {
   const images = [];
-  const audios = [];
+  const audios = new Map();
+  let audioStages = 0;
   for (const [rank, stage] of example.stages.entries()) {
     const image = stage.mediaIntent?.image === true;
     const audio = stage.mediaIntent?.audio === true;
@@ -58,12 +59,23 @@ export function exampleMediaPlan(example, stageUuids = []) {
     if (!text) throw new TypeError('Un Écran avec média doit avoir un texte.');
     const target = { rank, text, stageUuid: stageUuids[rank] ?? null };
     if (image) images.push(target);
-    if (audio) audios.push(target);
+    if (audio) {
+      audioStages += 1;
+      if (stage.audioSourceRank === undefined) {
+        audios.set(rank, target);
+      } else {
+        const source = audios.get(stage.audioSourceRank);
+        // eslint-disable-next-line i18next/no-literal-string -- Invariant de développement du catalogue.
+        if (!source || source.text !== text) throw new TypeError('Source audio partagée invalide.');
+        source.stageUuids ??= [source.stageUuid];
+        source.stageUuids.push(target.stageUuid);
+      }
+    }
   }
   return {
-    images, audios,
+    images, audios: [...audios.values()],
     withoutImage: example.stages.length - images.length,
-    withoutAudio: example.stages.length - audios.length,
+    withoutAudio: example.stages.length - audioStages,
   };
 }
 

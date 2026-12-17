@@ -77,6 +77,13 @@ fn entries<'a>(list: Option<&'a Value>, out: &mut Vec<&'a str>) {
 pub fn references(raw: &Value) -> Vec<&str> {
     let mut out = Vec::new();
     push_keys(raw, &ROOT_KEYS, &mut out);
+    if let Some(ritual) = raw.pointer("/globalOptions/ritual") {
+        push_keys(
+            ritual,
+            &["titleAudio", "titleImage", "messageAudio", "messageImage"],
+            &mut out,
+        );
+    }
     for binding in items(raw.pointer("/authoring/mediaBindings")) {
         push_keys(binding, &["path"], &mut out);
     }

@@ -21,6 +21,7 @@ use std::path::{Path, PathBuf};
 
 fn canonical_options() -> CanonicalOptions {
     CanonicalOptions {
+        ritual: None,
         silence_mode: crate::domain::project::SilenceMode::Off,
         harmonize_loudness: true,
         auto_next: false,

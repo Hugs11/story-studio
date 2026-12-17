@@ -31,8 +31,15 @@ async function transport() {
   const applyGesture = (project, gesture) => applyAdvancedGesture(project, gesture, { invokeCommand: invoke });
   const diagnostics = [];
   const previews = [];
-  for (const metadata of ADVANCED_EXAMPLES) {
-    const example = createAdvancedExample(metadata.id);
+  const scenarios = ADVANCED_EXAMPLES.map(({ id }) => ({ id, example: createAdvancedExample(id), preview: true }));
+  for (const storyCount of [1, 10]) {
+    scenarios.push({
+      id: `bedtime-ritual-${storyCount}`,
+      example: createAdvancedExample('bedtime-ritual', 'fr', { storyCount }),
+      preview: false,
+    });
+  }
+  for (const { id, example, preview } of scenarios) {
     const initial = createAdvancedProject({ payload: await invoke('create'), projectName: 'Nouveau pack' });
     const before = await readView(initial);
     const inserted = await prepareExampleInsertion(initial, example, { applyGesture, readView });
@@ -40,7 +47,7 @@ async function transport() {
     const view = await readView(inserted.project);
     assert.equal(view.metadata.title.value, example.title, 'le pack neuf porte le titre de son exemple');
     assert.equal(inserted.project.projectName, example.title);
-    previews.push({ id: metadata.id, title: metadata.title, project: inserted.project, view });
+    if (preview) previews.push({ id, title: example.title, project: inserted.project, view });
     assert.equal(view.stages.length, example.stages.length);
     assert.equal(view.actions.length, example.actions.length);
     assert.equal(view.entry.status, 'unique');
@@ -48,7 +55,7 @@ async function transport() {
     assert(!view.stages.some((stage) => stage.uuid === before.stages[0].uuid));
     assert.deepEqual(view.packIdentity, before.packIdentity, 'identité du pack conservée');
     const readiness = await invoke('readiness', { payload: inserted.project.authoring.payload });
-    assert.equal(readiness.blocked, false, `${metadata.id}: ${JSON.stringify(readiness.diagnostics)}`);
+    assert.equal(readiness.blocked, false, `${id}: ${JSON.stringify(readiness.diagnostics)}`);
     const prepared = await invoke('prepare', { payload: inserted.project.authoring.payload });
     const standard = prepared.story;
     const documentGraph = documentFlatGraph(view, inserted.project);
@@ -95,7 +102,7 @@ async function transport() {
     }
     assert.equal((await invoke('readiness', { payload: second.project.authoring.payload })).blocked, false);
     await invoke('prepare', { payload: second.project.authoring.payload });
-    diagnostics.push({ id: metadata.id, stages: view.stages.length, actions: view.actions.length,
+    diagnostics.push({ id, stages: view.stages.length, actions: view.actions.length,
       readiness: readiness.diagnostics });
   }
   if (process.env.STORY_EXAMPLE_PREVIEW) {

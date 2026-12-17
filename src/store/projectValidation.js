@@ -1,4 +1,6 @@
 import { presentImportWarning } from '../i18n/importWarnings.js';
+import { translateTree } from '../i18n/treePresentation.js';
+import { projectRitual, ritualSourceSummary, RITUAL_MEDIA_FIELDS } from './bedtimeRitual.js';
 // Validation projet cote frontend.
 //
 // Contrat partage avec Rust : src-tauri/src/domain/validation.rs#validate_project_for_generation.
@@ -235,6 +237,19 @@ export function getProjectValidationIssues(project, fileAudit = {}, providedProj
       pushWarning(issues, 'root', brokenField(rootName, 'histoire'));
     }
     return issues;
+  }
+
+  const ritual = projectRitual(project);
+  if (ritual) {
+    const summary = ritualSourceSummary(project.rootEntries, ritual.sourceMenuId, ritual.count);
+    if (!summary.sourceExists) pushWarning(issues, 'root', () => translateTree('tree:ritual.missingFolder'));
+    else if (!summary.candidates) pushWarning(issues, 'root', () => translateTree('tree:ritual.emptyPool'));
+    if (!hasPath(ritual.title) || !hasPath(ritual.message)) {
+      pushWarning(issues, 'root', () => translateTree('tree:ritual.textRequired'));
+    }
+    if (RITUAL_MEDIA_FIELDS.some((field) => !hasPath(ritual[field]) || isBrokenPath(ritual[field], fileAudit))) {
+      pushWarning(issues, 'root', () => translateTree('tree:ritual.mediaRequired'));
+    }
   }
 
   // Une destination du message de fin qui ne mène plus nulle part (histoire ou

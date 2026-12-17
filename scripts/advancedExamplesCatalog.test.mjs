@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ADVANCED_EXAMPLES, createAdvancedExample } from '../src/store/advancedExamples/catalog.js';
 import { packFlatGraph, resolveInitialStage } from '../src/tabs/EmulatorTab/flatGraph.js';
-import { resolveTransitionEntry } from '../src/store/optionSelection.js';
+import { RANDOM_OPTION_INDEX, resolveTransitionEntry } from '../src/store/optionSelection.js';
 import { exampleBuilder } from '../src/store/advancedExamples/exampleBuilder.js';
+import { exampleMediaPlan } from '../src/store/advancedExamples/media.js';
 
 test('un choix ne peut être muet et une fin audible peut attendre OK', () => {
   const builder = exampleBuilder('test', 'Test', 'Test');
@@ -36,16 +37,27 @@ function transitionFor(example, stage, slot = 'ok') {
   return example.transitions.find((transition) => transition.stage === stage && transition.slot === slot);
 }
 
-test('cinq scénarios complets, métadonnées exactes et nouvelles descriptions à chaque insertion', () => {
-  assert.equal(ADVANCED_EXAMPLES.length, 5);
-  assert.equal(new Set(ADVANCED_EXAMPLES.map((entry) => entry.id)).size, 5);
+function assertNodeSpacing(nodes) {
+  for (let left = 0; left < nodes.length; left += 1) {
+    for (let right = left + 1; right < nodes.length; right += 1) {
+      const a = nodes[left].offset;
+      const b = nodes[right].offset;
+      assert.ok(Math.abs(a.x - b.x) >= 240 || Math.abs(a.y - b.y) >= 180,
+        `Les noms de « ${nodes[left].name} » et « ${nodes[right].name} » se superposent`);
+    }
+  }
+}
+
+test('six scénarios complets, métadonnées exactes et nouvelles descriptions à chaque insertion', () => {
+  assert.equal(ADVANCED_EXAMPLES.length, 6);
+  assert.equal(new Set(ADVANCED_EXAMPLES.map((entry) => entry.id)).size, ADVANCED_EXAMPLES.length);
   for (const metadata of ADVANCED_EXAMPLES) {
     const first = createAdvancedExample(metadata.id);
     const next = createAdvancedExample(metadata.id);
     assert.deepEqual(first, next);
     assert.equal(first.stages.length, metadata.stageCount);
     assert.equal(first.actions.length, metadata.actionCount);
-    assert.ok(first.stages.length >= 30 && first.stages.length <= 70);
+    assert.ok(first.stages.length >= 20 && first.stages.length <= 70);
     first.stages[0].name = 'Modifié dans le projet';
     first.stages[0].mediaIntent.audio = false;
     first.actions[0].options[0].stage = -1;
@@ -80,16 +92,20 @@ for (const metadata of ADVANCED_EXAMPLES) {
       assert.ok(resolved);
       assert.notEqual(Number(resolved.target), transition.stage, 'Accueil et OK ne reviennent pas au même Écran');
       assert.notEqual(Number(resolved.target), example.entryRank, 'L’entrée ne devient jamais une option');
-      assert.equal(example.stages[transition.stage].controls[transition.slot], true);
+      const controls = example.stages[transition.stage].controls;
+      assert.ok(controls[transition.slot] || (transition.slot === 'ok' && controls.autoplay));
     });
-    example.actions.forEach((action) => {
+    example.actions.forEach((action, rank) => {
+      const isWheel = action.options.length > 1 && example.transitions.some(
+        (transition) => transition.action === rank && transition.optionIndex !== RANDOM_OPTION_INDEX,
+      );
       assert.ok(action.options.length > 0);
       action.options.forEach((option, index) => {
         assert.equal(option.target, 'stage');
         assert.ok(example.stages[option.stage]);
         assert.notEqual(option.stage, example.entryRank);
         assert.equal(Number(resolveTransitionEntry({ optionIndex: index }, { options: action.options.map((target) => String(target.stage)) }).target), option.stage);
-        if (action.options.length > 1) {
+        if (isWheel) {
           assert.equal(example.stages[option.stage].mediaIntent.audio, true, 'Chaque choix de roue est audible');
           assert.equal(example.stages[option.stage].controls.wheel, true, 'Une option de roue laisse tourner vers ses voisines');
           assert.equal(example.stages[option.stage].controls.autoplay, false, 'Le choix attend une validation');
@@ -109,7 +125,10 @@ for (const metadata of ADVANCED_EXAMPLES) {
       }
     }
     assert.equal(reachable.size, example.stages.length, 'Aucun Écran oublié dans la composition');
-    example.stages.forEach((_, rank) => assert.ok(transitionFor(example, rank), 'Chaque Écran propose une suite ou un retour'));
+    example.stages.forEach((_, rank) => assert.ok(
+      transitionFor(example, rank) ?? transitionFor(example, rank, 'home'),
+      'Chaque Écran propose une suite ou un retour',
+    ));
   });
 
   test(`${metadata.id} : noms parlables, intentions médias et positions d’auteur lisibles`, () => {
@@ -137,15 +156,76 @@ for (const metadata of ADVANCED_EXAMPLES) {
         assert.equal(stage.controls.pause, false);
       }
     });
-    for (let left = 0; left < nodes.length; left += 1) {
-      for (let right = left + 1; right < nodes.length; right += 1) {
-        const a = nodes[left].offset;
-        const b = nodes[right].offset;
-        assert.ok(Math.abs(a.x - b.x) >= 240 || Math.abs(a.y - b.y) >= 180,
-          `Les noms de « ${nodes[left].name} » et « ${nodes[right].name} » se superposent`);
-      }
-    }
+    assertNodeSpacing(nodes);
   });
+}
+
+test('rituel : trois tirages par défaut et rejet des valeurs hors limites', () => {
+  const create = (storyCount) => createAdvancedExample('bedtime-ritual', 'fr', { storyCount });
+  assert.deepEqual(create(undefined), create(3));
+  assert.equal(create(undefined).storyCount, 3);
+  for (const invalid of [-1, 0, 11, 3.5, '3', null, NaN, Infinity]) {
+    assert.throws(() => create(invalid), RangeError);
+  }
+});
+
+for (let storyCount = 1; storyCount <= 10; storyCount += 1) {
+  test(`rituel : ${storyCount} tirage(s), navigation et partage des audios`, () => {
+    checkBedtimeRitual(storyCount);
+  });
+}
+
+function checkBedtimeRitual(storyCount) {
+  const example = createAdvancedExample('bedtime-ritual', 'fr', { storyCount });
+  const graph = simulation(example);
+  const menuTransition = graph.stages.get('screen-1').okTransition;
+  const menu = graph.actions.get(menuTransition.actionNode);
+  const ritualIndex = menu.options.length - 1;
+  const ritualId = menu.options[ritualIndex];
+  const resolve = (transition, draw) => resolveTransitionEntry(
+    transition, graph.actions.get(transition.actionNode), draw,
+  );
+  const plan = exampleMediaPlan(example, example.stages.map((_, rank) => `screen-${rank}`));
+  const shared = plan.audios.filter(({ stageUuids }) => stageUuids);
+  assert.equal(example.storyCount, storyCount);
+  assert.equal(example.stages.length, 11 + 3 * storyCount);
+  assert.equal(example.actions.length, 8 + storyCount);
+  assert.equal(plan.audios.length, 11);
+  assert.equal(shared.length, 3);
+  assert.ok(shared.every(({ stageUuids }) => stageUuids.length === storyCount + 1));
+  assert.equal(plan.withoutAudio, 0);
+
+  let transitions = [graph.stages.get(ritualId).okTransition];
+  for (let round = 1; round <= storyCount; round += 1) {
+    assert.ok(transitions.every(({ optionIndex }) => optionIndex === RANDOM_OPTION_INDEX));
+    const [current] = transitions;
+    assert.ok(transitions.every(({ actionNode }) => actionNode === current.actionNode));
+    shared.forEach(({ stageUuids }, storyIndex) => {
+      const next = resolve(current, (count) => {
+        assert.equal(count, shared.length);
+        return storyIndex;
+      });
+      assert.equal(next.target, stageUuids[round]);
+      const story = graph.stages.get(next.target);
+      assert.deepEqual(story.controlSettings, { wheel: false, ok: false, home: true, pause: true, autoplay: true });
+      assert.equal(story.homeTransition.actionNode, menuTransition.actionNode);
+      assert.deepEqual(resolve(story.homeTransition), { index: ritualIndex, target: ritualId });
+    });
+    transitions = shared.map(({ stageUuids }) => graph.stages.get(stageUuids[round]).okTransition);
+  }
+  const farewell = graph.stages.get(resolve(transitions[0]).target);
+  assert.ok(transitions.every((transition) => transition.optionIndex === 0 && resolve(transition).target === farewell.id));
+  assert.equal(farewell.name, 'Bonne nuit, fais de beaux rêves.');
+  assert.equal(farewell.okTransition, null);
+  assert.equal(farewell.homeTransition.actionNode, menuTransition.actionNode);
+  assert.deepEqual(resolve(farewell.homeTransition), { index: ritualIndex, target: ritualId });
+  const nodes = [...example.stages, ...example.actions];
+  assert.equal(
+    example.stages.at(-1).offset.x,
+    Math.max(...nodes.map(({ offset }) => offset.x)),
+    'l’écran final reste à droite du dernier tirage',
+  );
+  assertNodeSpacing(nodes);
 }
 
 test('le catalogue propose des illustrations sélectives et une grande roue de onze choix audibles', () => {

@@ -8,6 +8,7 @@ use std::collections::HashSet;
 
 fn options(auto_next: bool, night_mode: bool) -> CanonicalOptions {
     CanonicalOptions {
+        ritual: None,
         silence_mode: crate::domain::project::SilenceMode::Off,
         harmonize_loudness: true,
         auto_next,

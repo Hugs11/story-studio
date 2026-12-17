@@ -6090,6 +6090,10 @@
     "params": []
   },
   {
+    "code": "VALIDATION_RITUAL_CONFIGURATION",
+    "params": []
+  },
+  {
     "code": "GRAPH_REFERENCE_BINDING_MISSING",
     "params": []
   },

@@ -1,12 +1,14 @@
 import { useTranslation } from 'react-i18next';
 import { presentStoredError, presentUserMessage } from '../../i18n/userMessage.js';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { AdvancedDialog } from './AdvancedDialog.jsx';
 import { useProjectContext } from '../../store/ProjectContext';
 import { batchTitleVoice, isTtsAvailable } from '../../store/xttsSettings.js';
 import { exampleMediaPlan } from '../../store/advancedExamples/media.js';
+import { BEDTIME_STORY_COUNTS } from '../../store/bedtimeRitual.js';
 import { Button } from '../common/Button';
+import { Select } from '../common/Select';
 import { Toggle } from '../common/Toggle';
 import { TechnicalDetail, UserMessage } from '../common/UserMessage';
 import './Examples.css';
@@ -14,6 +16,7 @@ import './Examples.css';
 // Langue parlée par l'exemple : nom de la langue dans sa propre langue,
 // comme le sélecteur de voix (clés `ai`).
 const LANGUAGE_KEYS = Object.freeze({ fr: 'ai:voice.language.fr', en: 'ai:voice.language.en', it: 'ai:voice.language.it' });
+const STORY_COUNT_OPTIONS = BEDTIME_STORY_COUNTS.map((value) => ({ value, label: String(value) }));
 
 // Détail technique d'une cause imbriquée dans une erreur de média : replié,
 // seulement quand la cause n'a pas de message traduit dédié.
@@ -24,7 +27,7 @@ function nestedDetail(error, options) {
   return presented.fallback ? presented.technicalDetail : '';
 }
 
-export function ExampleDialog({ state, replacesInitialRoot, disabled, onCancel, onConfirm, onStop }) {
+export function ExampleDialog({ state, replacesInitialRoot, disabled, onCancel, onConfirm, onStop, onStoryCountChange }) {
   const { t, i18n } = useTranslation('examples');
   const { xttsSettings } = useProjectContext();
   const [images, setImages] = useState(true);
@@ -32,6 +35,8 @@ export function ExampleDialog({ state, replacesInitialRoot, disabled, onCancel, 
   const [audios, setAudios] = useState(audioAvailable);
   const plan = exampleMediaPlan(state.example);
   const created = state.inserted;
+  const storyCountId = useId();
+  const storyCountHintId = useId();
   // eslint-disable-next-line i18next/no-literal-string -- Noms de moteurs TTS (marques invariables).
   const engine = xttsSettings?.backend === 'xtts' ? 'XTTS' : 'Piper';
   const voice = state.voice;
@@ -83,6 +88,25 @@ export function ExampleDialog({ state, replacesInitialRoot, disabled, onCancel, 
               ? t('examples:dialog.replace.explanation')
               : t('examples:dialog.add.explanation')}
           </p>
+          {state.example.storyCount !== undefined && (
+            <div className="advanced-example-toggle">
+              <div>
+                <label htmlFor={storyCountId}>{t('examples:bedtime.count.label')}</label>
+                <small id={storyCountHintId}>{t('examples:bedtime.count.hint')}</small>
+                <small aria-live="polite">{t('examples:menu.item.counts', {
+                  screens: screens(state.example.stages.length), lists: lists(state.example.actions.length),
+                })}</small>
+              </div>
+              <Select
+                id={storyCountId}
+                aria-describedby={storyCountHintId}
+                value={state.example.storyCount}
+                options={STORY_COUNT_OPTIONS}
+                onChange={onStoryCountChange}
+                disabled={disabled || state.busy}
+              />
+            </div>
+          )}
           <fieldset className="advanced-example-media" disabled={state.busy}>
             <legend>{t('examples:dialog.media.legend')}</legend>
             <label className="advanced-example-toggle">
