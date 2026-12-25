@@ -20,6 +20,48 @@
     var(--bg1);
 }
 
+.mode-selector[data-dragging="true"] {
+  outline: 2px dashed var(--info);
+  outline-offset: -4px;
+  background: color-mix(in srgb, var(--info) 10%, var(--bg1));
+}
+
+/* Annonce du dépôt : posée au-dessus de l'accueil, sans jamais recevoir la souris ni le focus. */
+.mode-drop-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--bg1) 82%, transparent);
+}
+
+.mode-drop-veil-message {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 560px;
+  padding: 20px 26px;
+  border: 2px dashed var(--info);
+  border-radius: 12px;
+  background: var(--bg1);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.4;
+  box-shadow: var(--shadow-overlay);
+}
+
+.mode-drop-veil-icon {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  color: var(--info);
+}
+
 .mode-home {
   width: 100%;
   max-width: 1340px;
@@ -77,7 +119,6 @@
 /* ---- Corps : zone création + volet projets ---- */
 .mode-home-body {
   display: flex;
-  flex-wrap: wrap;
   align-items: flex-start;
   border-top: 1px solid var(--border);
   padding-top: 28px;
@@ -112,11 +153,18 @@
   gap: 14px;
 }
 
+/* La carte de dépôt, dernière de la grille, prend les colonnes restantes de sa rangée. */
+.mode-tile--drop:nth-child(3n + 1) { grid-column: span 3; }
+.mode-tile--drop:nth-child(3n + 2) { grid-column: span 2; }
+
 @container (max-width: 660px) {
   .mode-editor-grid,
   .mode-action-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .mode-tile--drop:nth-child(n) { grid-column: auto; }
+  .mode-tile--drop:nth-child(2n + 1) { grid-column: span 2; }
 }
 
 @container (max-width: 420px) {
@@ -124,6 +172,8 @@
   .mode-action-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .mode-tile--drop:nth-child(n) { grid-column: auto; }
 }
 
 /* ---- Tuiles (éditeurs + actions) ---- */
@@ -145,6 +195,10 @@
 .mode-tile:hover {
   border-color: var(--accent);
   transform: translateY(-1px);
+}
+
+.mode-tile--drop {
+  border: 2px dashed var(--borderLt);
 }
 
 .mode-tile--editor {
@@ -295,14 +349,22 @@
   background: var(--bg2);
 }
 
-.mode-projects-list > .tooltip-wrap {
+.mode-proj-line {
   display: flex;
-  width: 100%;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
 }
 
-.mode-projects-list > .tooltip-wrap > .mode-proj-row {
+.mode-proj-line > .tooltip-wrap:first-child {
+  display: flex;
   flex: 1;
   min-width: 0;
+}
+
+.mode-proj-line .mode-proj-row {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
 }
 
 .mode-proj-row--recovery {
@@ -385,6 +447,10 @@
   color: var(--muted);
 }
 
+.mode-proj-row--recovery .mode-proj-sub {
+  white-space: normal;
+}
+
 .mode-proj-date {
   font-size: 12px;
   white-space: nowrap;
@@ -435,7 +501,11 @@
 }
 
 /* ---- Volet projets replié sous la zone création (fenêtre étroite) ---- */
-@media (max-width: 900px) {
+@media (max-width: 899px) {
+  .mode-home-body {
+    flex-wrap: wrap;
+  }
+
   .mode-home-create {
     padding-right: 0;
   }

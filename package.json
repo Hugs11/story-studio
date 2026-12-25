@@ -1,7 +1,7 @@
 {
   "name": "story-studio",
   "private": true,
-  "version": "0.9.14",
+  "version": "0.9.15",
   "description": "Open-source desktop editor for creating Lunii-compatible story packs",
   "license": "MIT",
   "type": "module",
@@ -45,6 +45,7 @@
     "check:version": "node scripts/checkVersionConsistency.mjs",
     "check:blank-lines": "node scripts/check-blank-lines.mjs",
     "regression:preflight": "node scripts/regression-preflight.mjs",
+    "test:tooling": "node --test --test-concurrency=1 e2e/*/*.test.mjs e2e/*/*/*.test.mjs bench/*/*.test.mjs",
     "test:examples-native": "node scripts/advancedExamplesNative.mjs",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",

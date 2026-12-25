@@ -200,6 +200,6 @@ pub use operations::*;
 pub use preview::cleanup_old_audio_previews;
 #[cfg(test)]
 pub(crate) use preview::cleanup_old_audio_previews_in;
+pub(crate) use preview::AUDIO_PREVIEW_PREFIX;
 #[cfg(test)]
-pub(crate) use preview::validate_managed_audio_preview_in;
-pub(crate) use preview::{discard_audio_preview_in, AUDIO_PREVIEW_PREFIX};
+pub(crate) use preview::{discard_audio_preview_in, validate_managed_audio_preview_in};

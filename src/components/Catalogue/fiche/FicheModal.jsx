@@ -107,7 +107,7 @@ export function FicheModal({ card, position, onStep, onClose, onSimulate, onEdit
         <div className="catalogue-fiche catalogue-fiche-modal-body">
           <div className="catalogue-fiche-modal-grid">
             <aside className="catalogue-fiche-modal-side">
-              <div className="catalogue-fiche-cover"><CoverImage ficheId={card.id} coverSignature={card.coverSignature} /><CoverPencil idPrefix={PREFIX} reload={reload} onBeforeAction={beforeAction} /></div>
+              <div className="catalogue-fiche-cover"><CoverImage ficheId={card.id} coverSignature={card.coverSignature} /><CoverPencil card={card} idPrefix={PREFIX} reload={reload} onBeforeAction={beforeAction} /></div>
               {ficheOpenActions({ t, idPrefix: PREFIX, card, onEdit: onEdit && leaveThen(onEdit), onSimulate: onSimulate && leaveThen(onSimulate) })}
               <h3 className="catalogue-fiche-modal-section-title catalogue-section-title">{t('catalogue:fiche.modal.information')}</h3>
               {ficheFields({ t, cell, card, detail, row, editing, editor, onEditField, idPrefix: PREFIX })}

@@ -16,9 +16,17 @@ routed to managed workspace folders (`fichiers-importes/`, `enregistrements/`,
 `voix-generees/`, `images-generees/`, `zips-extraits/`) by the frontend or by
 Rust commands depending on the workflow.
 
-Destructive operations such as deleting media from disk are routed through Rust
-Tauri commands. User-facing media deletion is constrained to files inside the
-configured workspace, and only under:
+Write access is broad too. The frontend holds the Tauri filesystem plugin's
+write commands (write, copy, create directory, rename, remove) over the same
+scope as reads: every path except the system locations denied per platform in
+`src-tauri/capabilities/`. The app uses them for its own files: project saves,
+backups, recovery snapshots, edited images. This is a deliberate trade-off of a
+local file editor, not a sandbox: guarantees enforced in Rust only cover
+operations that go through a Rust command.
+
+User-facing destructive operations, such as deleting media from disk, are
+routed through Rust Tauri commands. Media deletion is constrained to files
+inside the configured workspace, and only under:
 
 - `fichiers-importes/`
 - `enregistrements/`
@@ -31,7 +39,22 @@ removed from the project/library, but the original disk file is preserved.
 
 The Tauri capability configuration lives in `src-tauri/capabilities/`.
 
-The optional XTTS and ComfyUI integrations make HTTP requests to `localhost` only — no external servers are contacted by default.
+## Network
+
+No external server is contacted without a user action or an explicit opt-in.
+
+- The optional XTTS and ComfyUI integrations only accept `localhost`, loopback
+  and private local-network addresses (so a server on another machine of the
+  local network works); public URLs are refused.
+- Podcast and RSS import fetch the URL the user enters (http/https only, size
+  and time bounded, no host filtering).
+- Searching by name sends the search term and the country derived from the interface language to the Apple Podcasts directory.
+- YouTube import fetches the link the user enters with yt-dlp, downloaded on
+  first use (see next item).
+- Piper voice downloads and yt-dlp/Deno provisioning only reach a fixed list of
+  official HTTPS hosts (GitHub, Hugging Face) and verify SHA-256 checksums.
+- The official Lunii metadata lookup and the new-release check run only after
+  the user enables them in Preferences.
 
 ## Bundled binaries
 

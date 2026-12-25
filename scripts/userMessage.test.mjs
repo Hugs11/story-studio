@@ -13,6 +13,14 @@ import { STAGE_KIND, ACTION_KIND } from '../src/store/advancedGraphView/graphVie
 const engine = createTestI18n();
 i18next.init(engine.options);
 
+test('le son illisible garde son chemin dans le détail et son nom dans le message', () => {
+  for (const path of ['/dossier/été.wav', 'C:\\dossier\\été.wav']) {
+    const shown = presentUserMessage({ code: 'AUDIO_OUTPUT_SOURCE_UNREADABLE', params: { path }, detail: 'RAW' });
+    assert.equal(shown.message, 'Impossible de lire le son « été.wav ». Vérifie que le fichier est toujours là ou remplace-le.');
+    assert.equal(shown.technicalDetail, path + '\nRAW');
+  }
+});
+
 test('coded messages translate independently of detail and preserve the original French legacy message', () => {
   for (const language of ['fr', 'en', 'it']) {
     engine.changeLanguage(language);

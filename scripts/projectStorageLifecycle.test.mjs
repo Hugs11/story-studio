@@ -111,7 +111,7 @@ test('failed mbah write rolls disk back before publishing any memory or history 
   assert.equal(await c.saveAs(),null);assert.deepEqual(c.store.project,before);
   assert.equal(await c.disk.exists(source),true);assert.equal(await c.disk.exists(`${c.disk.workspace}/voix-generees/Azuro`),false);
   assert.deepEqual(c.library.current,[source]);assert.deepEqual(c.store.readMediaTags(),{[source]:['voix']});
-  assert.match(presentStoredError(c.errors.at(-1).message),/panne injectée/);
+  assert.match(presentStoredError(c.errors.at(-1).message),/L’enregistrement a échoué/);assert.match(c.errors.at(-1).technicalDetail,/panne injectée/);
   assert.equal(await c.saveAs(),c.target);assert.equal(c.store.project.storage.provisional,false);
 }));
 
@@ -187,6 +187,34 @@ test('ephemeral promotion succeeds with a missing library sound and no incomplet
   assert.equal(c.promotions[0].promote, true);
   assert.equal(c.store.project.storage.provisional, false);
   assert.equal((await loadProjectFromPath(c.target)).data.storage.provisional, false);
+}, { ephemeral: true, useTriage: true }));
+
+test('premier enregistrement raté puis réussi : Médias et l’arbre gardent les mêmes fichiers, copiés une seule fois', async () => withProject(async (c) => {
+  const used = await c.media('voix-generees', 'used.mp3');
+  const spare = await c.media('voix-generees', 'spare.mp3');
+  c.store.updateRootMedia('rootAudio', used); c.store.updateProjectName('Azuro');
+  c.store.addMediaTag(used, 'voix'); c.library.current = [used, spare]; c.render();
+  async function saveKeepingSpare() {
+    const saving = c.saveAs();
+    const deadline = Date.now() + 3000;
+    while (!c.triageRequest && Date.now() < deadline) { await new Promise(resolve => setImmediate(resolve)); c.render(); }
+    c.triageRequest.resolve({ keptPaths: [spare] });
+    const saved = await saving;
+    c.render();
+    return saved;
+  }
+  const folder = `${c.disk.workspace}/voix-generees/Azuro`;
+  const sounds = async () => (await fs.readdir(folder)).filter((name) => name.endsWith('.mp3')).sort();
+  c.disk.injectFailure({ cmd: 'plugin:fs|write_text_file', match: 'Azuro.mbah' });
+  assert.equal(await saveKeepingSpare(), null);
+  assert.deepEqual(c.library.current, [used, spare]);
+  assert.deepEqual(c.store.readMediaTags(), { [used]: ['voix'] });
+  assert.equal(portable(c.store.project.rootAudio), portable(used));
+  assert.deepEqual(await sounds(), []);
+  assert.equal(await saveKeepingSpare(), c.target);
+  assert.deepEqual(await sounds(), ['spare.mp3', 'used.mp3']);
+  assert.deepEqual(c.library.current.map(portable).sort(), [`${folder}/spare.mp3`, `${folder}/used.mp3`]);
+  assert.equal(portable(c.store.project.rootAudio), `${folder}/used.mp3`);
 }, { ephemeral: true, useTriage: true }));
 
 for (const inLibrary of [true, false]) test(`App wiring keeps the save token at the first save: unassigned voice in ${inLibrary ? 'library' : 'tags only'} asks what to keep`, async () => withProject(async (c) => {

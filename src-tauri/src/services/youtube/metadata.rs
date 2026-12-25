@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use super::error::{classify_failure, YoutubeError};
+use super::error::{classify_failure, YoutubeError, YoutubeErrorCode};
 use super::info_cache;
 use super::process::run_command_with_timeout;
 use super::tool::{pace_analysis, ToolMode, Ytdlp, SLEEP_REQUESTS};
@@ -110,6 +110,88 @@ pub(super) fn validate_youtube_url(url: &str) -> Result<(), String> {
     }
 }
 
+/// Langues dans lesquelles demander les titres d'une liste. Fermées : seule
+/// une valeur connue atteint les arguments de yt-dlp.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ListLanguage {
+    French,
+    English,
+    Italian,
+}
+
+impl ListLanguage {
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code {
+            "fr" => Some(Self::French),
+            "en" => Some(Self::English),
+            "it" => Some(Self::Italian),
+            _ => None,
+        }
+    }
+
+    fn extractor_args(self) -> &'static str {
+        match self {
+            Self::French => "youtube:lang=fr",
+            Self::English => "youtube:lang=en",
+            Self::Italian => "youtube:lang=it",
+        }
+    }
+}
+
+/// L'adresse désigne une chaîne ou une playlist, `watch?v=…&list=…` compris
+/// (yt-dlp lit alors la playlist). Demander une langue peut faire échouer la
+/// lecture d'une vidéo seule : dans le doute, l'adresse est traitée comme une vidéo.
+pub(super) fn is_list_url(url: &str) -> bool {
+    let Ok(parsed) = reqwest::Url::parse(url.trim()) else {
+        return false;
+    };
+    if parsed
+        .query_pairs()
+        .any(|(key, value)| key == "list" && !value.is_empty())
+    {
+        return true;
+    }
+    if parsed.host_str() == Some("youtu.be") {
+        return false;
+    }
+    let segments: Vec<_> = parsed
+        .path_segments()
+        .map(|parts| parts.filter(|part| !part.is_empty()).collect())
+        .unwrap_or_default();
+    // `/@chaîne/live` mène à la vidéo en direct.
+    match segments.as_slice() {
+        [.., "live"] => false,
+        ["channel" | "c" | "user", _] | ["channel" | "c" | "user", _, _] => true,
+        [name] | [name, _] => name.starts_with('@') || is_custom_channel_name(name),
+        _ => false,
+    }
+}
+
+/// Lit une liste dans la langue demandée puis, si YouTube refuse, une seule
+/// fois sans langue : le résultat et la cause d'échec sont alors ceux d'une
+/// lecture ordinaire (avec une langue, YouTube traduit aussi ses messages
+/// d'erreur). `read` rend `Ok(Err(…))` pour un refus et `Err(…)` pour un
+/// dépassement de délai ou un lancement impossible, jamais rejoué. Un blocage
+/// ou une panne de réseau reconnus ne le sont pas non plus.
+fn read_with_language<T>(
+    language: Option<ListLanguage>,
+    mut read: impl FnMut(Option<ListLanguage>) -> Result<Result<T, YoutubeError>, YoutubeError>,
+) -> Result<T, YoutubeError> {
+    match read(language)? {
+        Err(refusal)
+            if language.is_some()
+                && !matches!(
+                    refusal.code,
+                    YoutubeErrorCode::Blocked | YoutubeErrorCode::Network
+                ) =>
+        {
+            read(None)?
+        }
+        result => result,
+    }
+}
+
+#[cfg(test)]
 pub fn fetch_list(
     home: &Path,
     output_dir: &Path,
@@ -119,10 +201,9 @@ pub fn fetch_list(
     mode: ToolMode,
     emit: &dyn Fn(&str),
 ) -> Result<YoutubeList, YoutubeError> {
-    fetch_list_named(home, output_dir, custom, url, page, mode, emit, None)
+    fetch_list_named(home, output_dir, custom, url, page, mode, emit, None, None)
 }
 
-// Un nom facultatif de plus ; la signature historique reste disponible aux autres appelants.
 #[allow(clippy::too_many_arguments)]
 pub fn fetch_list_named(
     home: &Path,
@@ -133,6 +214,7 @@ pub fn fetch_list_named(
     mode: ToolMode,
     emit: &dyn Fn(&str),
     proposed_video_name: Option<&str>,
+    language: Option<ListLanguage>,
 ) -> Result<YoutubeList, YoutubeError> {
     let natural_series_order = is_channel_source(url)?;
     let listing_url = normalize_listing_url(url)?;
@@ -149,26 +231,32 @@ pub fn fetch_list_named(
             ))
             .into_transport()
     });
-    let mut cmd = ytdlp.command();
-    cmd.args([
-        "-J",
-        "--flat-playlist",
-        "--playlist-items",
-        &format!("{}:{}", start, end_with_sentinel),
-        &listing_url,
-    ]);
-
-    let output = run_command_with_timeout(
-        cmd,
-        LIST_TIMEOUT,
-        codes::YOUTUBE_READING_SERVICE_LABEL_TRANSPORT,
-    )?;
-    if !output.status.success() {
-        return Err(classify_failure(
-            &String::from_utf8_lossy(&output.stderr),
-            codes::YOUTUBE_YTDLP_URL_READ_FAILED_TRANSPORT,
-        ));
-    }
+    let output = read_with_language(language.filter(|_| is_list_url(url)), |language| {
+        let mut cmd = ytdlp.command();
+        cmd.args([
+            "-J",
+            "--flat-playlist",
+            "--playlist-items",
+            &format!("{}:{}", start, end_with_sentinel),
+        ]);
+        if let Some(language) = language {
+            cmd.args(["--extractor-args", language.extractor_args()]);
+        }
+        cmd.arg(&listing_url);
+        let output = run_command_with_timeout(
+            cmd,
+            LIST_TIMEOUT,
+            codes::YOUTUBE_READING_SERVICE_LABEL_TRANSPORT,
+        )?;
+        Ok(if output.status.success() {
+            Ok(output)
+        } else {
+            Err(classify_failure(
+                &String::from_utf8_lossy(&output.stderr),
+                codes::YOUTUBE_YTDLP_URL_READ_FAILED_TRANSPORT,
+            ))
+        })
+    })?;
 
     // Une vidéo seule est déjà analysée en entier : son téléchargement pourra
     // réutiliser cette analyse.
@@ -308,6 +396,7 @@ pub(super) fn parse_audio_language_lines(output: &[u8]) -> Vec<YoutubeAudioLangu
             Some(YoutubeAudioLanguages {
                 id,
                 languages: audio_language_codes(&value),
+                chapters: super::chapters::parse(&value),
             })
         })
         .collect()
@@ -573,6 +662,7 @@ fn build_video(entry: &Value, proposed_video_name: Option<&str>) -> Option<Youtu
         audio_url,
         duration: format_duration(entry.get("duration").and_then(Value::as_f64)),
         image_url: pick_image(entry, id),
+        chapters: super::chapters::parse(entry),
         audio_languages: audio_language_codes(entry),
         audio_languages_resolved,
     })
@@ -805,5 +895,98 @@ mod proposed_names_tests {
             "webpage_url": "https://example.com/v"
         });
         assert_eq!(super::watch_url(&stream_only, None), None);
+    }
+}
+
+#[cfg(test)]
+mod list_language_tests {
+    use super::{is_list_url, read_with_language, ListLanguage, YoutubeError, YoutubeErrorCode};
+
+    #[test]
+    fn list_language_is_a_closed_list() {
+        for (code, args) in [
+            ("fr", "youtube:lang=fr"),
+            ("en", "youtube:lang=en"),
+            ("it", "youtube:lang=it"),
+        ] {
+            assert_eq!(
+                ListLanguage::from_code(code).unwrap().extractor_args(),
+                args
+            );
+        }
+        for code in ["", "FR", "pseudo", "de", "fr;player_client=web"] {
+            assert_eq!(ListLanguage::from_code(code), None, "{code}");
+        }
+    }
+
+    #[test]
+    fn only_channels_and_playlists_are_read_in_a_language() {
+        let examples: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+            "../../../../scripts/fixtures/youtubeSubscriptionUrls.json"
+        ))
+        .unwrap();
+        for example in examples {
+            let url = example["url"].as_str().unwrap();
+            assert_eq!(is_list_url(url), !example["kind"].is_null(), "{url}");
+        }
+        for url in [
+            "https://www.youtube.com/watch?v=abc&list=PL1",
+            "https://youtu.be/abc?list=PL1",
+            "https://www.youtube.com/playlist?list=PL1",
+            "https://www.youtube.com/@chaine/playlists",
+        ] {
+            assert!(is_list_url(url), "{url}");
+        }
+        for url in [
+            "https://www.youtube.com/watch?v=abc",
+            "https://www.youtube.com/watch?v=abc&list=",
+            "https://youtu.be/abc",
+            "https://www.youtube.com/shorts/abc",
+            "https://www.youtube.com/live/abc",
+            "https://www.youtube.com/@chaine/live",
+            "https://www.youtube-nocookie.com/embed/abc",
+            "pas une adresse",
+        ] {
+            assert!(!is_list_url(url), "{url}");
+        }
+    }
+
+    #[test]
+    fn a_refused_language_is_retried_once_without_it() {
+        let fr = Some(ListLanguage::French);
+        let refusal = |code| YoutubeError::new(code, "refus");
+        let read = |language, answers: Vec<Result<Result<u8, YoutubeError>, YoutubeError>>| {
+            let mut asked = Vec::new();
+            let mut answers = answers.into_iter();
+            let result = read_with_language(language, |language| {
+                asked.push(language);
+                answers.next().expect("aucune lecture de trop")
+            });
+            (result.map_err(|error| error.code), asked)
+        };
+        use YoutubeErrorCode::{Blocked, Network, Other, Private};
+
+        assert_eq!(read(fr, vec![Ok(Ok(1))]), (Ok(1), vec![fr]));
+        assert_eq!(
+            read(fr, vec![Ok(Err(refusal(Other))), Ok(Ok(2))]),
+            (Ok(2), vec![fr, None])
+        );
+        // La cause rapportée est celle de la lecture ordinaire.
+        assert_eq!(
+            read(fr, vec![Ok(Err(refusal(Other))), Ok(Err(refusal(Private)))]),
+            (Err(Private), vec![fr, None])
+        );
+        for code in [Blocked, Network] {
+            assert_eq!(
+                read(fr, vec![Ok(Err(refusal(code)))]),
+                (Err(code), vec![fr])
+            );
+        }
+        // Dépassement de délai : jamais rejoué.
+        assert_eq!(read(fr, vec![Err(refusal(Other))]), (Err(Other), vec![fr]));
+        assert_eq!(
+            read(None, vec![Ok(Err(refusal(Other)))]),
+            (Err(Other), vec![None])
+        );
     }
 }

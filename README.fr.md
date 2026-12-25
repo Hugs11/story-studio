@@ -14,7 +14,7 @@
   <a href=".github/workflows/ci.yml"><img alt="CI : builds desktop" src="https://img.shields.io/badge/CI-desktop%20builds-2ea44f.svg"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <a href="#configuration-requise"><img alt="Plateformes : Windows, Linux et macOS" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D4.svg"></a>
-  <a href="CHANGELOG.md"><img alt="Version 0.9.14" src="https://img.shields.io/badge/version-0.9.14-2F80ED.svg"></a>
+  <a href="CHANGELOG.md"><img alt="Version 0.9.15" src="https://img.shields.io/badge/version-0.9.15-2F80ED.svg"></a>
   <a href="#statut-bêta"><img alt="Statut : bêta" src="https://img.shields.io/badge/status-beta-f59e0b.svg"></a>
   <a href="https://tauri.app/"><img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24C8DB.svg"></a>
   <a href="https://react.dev/"><img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB.svg"></a>
@@ -69,9 +69,9 @@ L'écriture sur la conteuse (envoi, suppression, réorganisation et rapatriement
 - Les packs officiels Lunii ne sont jamais recopiés sur ton ordinateur.
 - Story Studio est fourni « en l'état », sans aucune garantie (voir la [licence](LICENSE)). **Tu l'utilises avec ta conteuse à tes propres risques** : les auteurs ne peuvent pas être tenus responsables d'une perte de données ou d'un dysfonctionnement de l'appareil.
 
-## Version 0.9.14
+## Version 0.9.15
 
-Un nouvel atelier audio remplace l’ancien éditeur audio, le découpeur et l’assembleur. Tu peux maintenant envoyer un projet sur ta Lunii, ou mettre à jour une histoire déjà présente, directement depuis l’éditeur simplifié, l’éditeur par menus et l’éditeur graphe. La Lunii V2 est prise en charge, grâce à la contribution de nicorominet, et le micro et la lecture audio passent par un moteur natif.
+La 0.9.15 ajoute une bibliothèque de pictogrammes proposés d’après le nom de tes histoires. Tu peux chercher un podcast par son nom, transformer une vidéo YouTube à chapitres en plusieurs histoires, et déposer tes fichiers depuis ton ordinateur sur l’accueil, une histoire, le catalogue ou la Lunii. Les images ne sont plus étirées dans les packs.
 
 Depuis la 0.9.10, Story Studio a un catalogue local et gère directement la Lunii. Tu peux consulter, envoyer et rapatrier des packs, gérer la liste de la conteuse et l’éjecter. Les titres et jaquettes officiels sont facultatifs et demandent ton accord.
 

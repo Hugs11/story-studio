@@ -100,6 +100,9 @@ export function AppShell({
           validationOpen={toolbar.validationOpen}
           onValidationOpenChange={toolbar.onValidationOpenChange}
           onSelectIssue={toolbar.onSelectIssue}
+          onRelinkMedia={titleBar.hasSavePath && appModalsProps.missingMedia?.length
+            ? () => appModalsProps.setDismissedMissingMediaSignature('')
+            : undefined}
         />
       )}
 
@@ -113,6 +116,7 @@ export function AppShell({
               selectedId={workspace.selectedId}
               onSetProjectType={workspace.onSetProjectType}
               onStartAdvancedProject={workspace.onStartAdvancedProject}
+              homeFiles={workspace.homeFiles}
               onEditPack={workspace.onEditPack}
               onPodcastFunnel={workspace.onPodcastFunnel}
               onYoutubeFunnel={workspace.onYoutubeFunnel}
@@ -125,6 +129,7 @@ export function AppShell({
               onOpenPreferences={workspace.onOpenPreferences}
               recentProjects={workspace.recentProjects}
               onOpenRecentProject={workspace.onOpenRecentProject}
+              onForgetRecentProject={workspace.onForgetRecentProject}
               sessionRecoveries={workspace.sessionRecoveries}
               onRecoverSession={workspace.onRecoverSession}
               onIgnoreSessionRecovery={workspace.onIgnoreSessionRecovery}

@@ -191,7 +191,7 @@ export function AudioWorkshop({
   // Zone montage : la recette du champ, ou un montage vide depuis la médiathèque.
   const montage = useFieldMontage({ file: fieldFile, readAudioRecipes, blank: !field, initialItems });
   const montageTransport = useMontageTransport({
-    basePath: fieldFile ?? montage.recipe?.sources?.[0]?.path ?? null,
+    fieldFile,
     recipe: montage.recipe, sources: montage.sources, failed: montage.status === 'failed',
   });
   const montageLength = montage.recipe?.length ?? 0;
@@ -357,8 +357,8 @@ export function AudioWorkshop({
     setFieldFailure(null);
     setWorking('gesture');
     try {
-      // Un geste de l'utilisateur = une étape d'historique, même s'il envoie plusieurs gestes au moteur.
-      for (const [index, gesture] of gestures.entries()) await montage.apply(gesture, { label, join: index > 0 });
+      // Un geste de l'utilisateur = une étape d'historique, même s'il envoie plusieurs gestes au moteur ; tout ou rien.
+      await montage.applyAll(gestures, { label });
       if (mounted.current) { notices.settle(noticeMark); after?.(); }
     } catch (error) {
       if (mounted.current) setFieldFailure(workshopErrorNotice(error));

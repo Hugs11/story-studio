@@ -1,3 +1,4 @@
+import { translateMedia } from '../i18n/mediaPresentation.js';
 import { presentUserMessage } from '../i18n/userMessage.js';
 
 const message = (code, params = {}) => presentUserMessage({ code, params }).message;
@@ -35,7 +36,8 @@ export function missingField(label, field, { feminine = false } = {}) {
   return message('VALIDATION_PROJECT_UI_MISSING_FIELD', { label, field: fieldLabel(field) });
 }
 export function brokenField(label, field) {
-  return message('VALIDATION_PROJECT_UI_BROKEN_FIELD', { label, field: lowerField(field) });
+  const name = field === 'histoire' || field === 'audio' ? translateMedia('media:explorer.kind.audio') : fieldLabel(field);
+  return message('VALIDATION_PROJECT_UI_BROKEN_FIELD', { label, field: name });
 }
 export function missingTarget(label, what) {
   return message('VALIDATION_PROJECT_UI_MISSING_TARGET', { label, what: lowerField(what) });

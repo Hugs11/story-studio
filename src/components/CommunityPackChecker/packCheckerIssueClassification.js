@@ -254,3 +254,47 @@ export function silenceSummaryParts(issues, item) {
   if (hasEnd) parts.push(t('checker:summary.silenceEnd.value', { value: formatSeconds(item?.trailingSilenceSecs) }));
   return parts;
 }
+
+const WARNED_VERDICT = Object.freeze({ valid: 'validWithWarnings' });
+
+// Un son saturé le reste après correction : son volume baisse, et la seconde
+// analyse ne voit plus la saturation. Le rapport du pack corrigé reprend donc
+// l'alerte d'origine, rattachée au même son : son fichier a changé de nom, on le
+// retrouve par son nom affiché, son rôle et son rang parmi les homonymes.
+export function carrySaturation(corrected, original) {
+  const saturated = new Map((original?.issues ?? []).filter(isSaturatedIssue).map((issue) => [issue.filePath, issue]));
+  if (!saturated.size) return corrected;
+  const known = new Set((corrected.issues ?? []).filter(isSaturatedIssue).map((issue) => issue.filePath));
+  const sameSound = (a, b) => a.label === b.label && a.itemType === b.itemType;
+  const carried = [];
+  for (const [filePath, issue] of saturated) {
+    const sounds = original.audioItems ?? [];
+    const source = sounds.find((item) => item.filePath === filePath);
+    const rank = source ? sounds.filter((item) => sameSound(item, source)).indexOf(source) : -1;
+    const target = source ? (corrected.audioItems ?? []).filter((item) => sameSound(item, source))[rank] : null;
+    const targetPath = target?.filePath ?? filePath;
+    if (known.has(targetPath)) continue;
+    known.add(targetPath);
+    carried.push({ ...issue, filePath: targetPath });
+  }
+  if (!carried.length) return corrected;
+  const paths = new Set(carried.map((issue) => issue.filePath));
+  const audioSummary = { ...corrected.audioSummary };
+  const summary = { ...corrected.summary, warnings: (corrected.summary?.warnings ?? 0) + carried.length };
+  const audioItems = (corrected.audioItems ?? []).map((item) => {
+    if (!paths.has(item.filePath) || !['ok', 'info'].includes(item.status)) return item;
+    const from = item.status === 'ok' ? 'ok' : 'infos';
+    audioSummary[from] = Math.max(0, (audioSummary[from] ?? 0) - 1);
+    audioSummary.warnings = (audioSummary.warnings ?? 0) + 1;
+    if (from === 'ok') summary.ok = Math.max(0, (summary.ok ?? 0) - 1);
+    return { ...item, status: 'warning' };
+  });
+  return {
+    ...corrected,
+    verdict: WARNED_VERDICT[corrected.verdict] ?? corrected.verdict,
+    issues: [...(corrected.issues ?? []), ...carried],
+    summary,
+    audioItems,
+    audioSummary,
+  };
+}

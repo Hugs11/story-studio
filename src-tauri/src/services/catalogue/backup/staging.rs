@@ -16,6 +16,8 @@ pub(super) struct Staged {
     pub manifest: Manifest,
     pub document: Value,
     pub digest: String,
+    /// Unportable reference values left out (`matching::omit_unportable`).
+    pub omitted: usize,
 }
 impl Drop for Staged {
     fn drop(&mut self) {
@@ -57,6 +59,44 @@ fn image(bytes: &[u8]) -> Result<&'static str> {
     reader.limits(limits);
     reader.decode().map_err(|_| invalid())?;
     Ok(media)
+}
+/// The complete import check of an archive, without its staging copy, in two
+/// halves: the bounded format, then the document (after leaving out unportable
+/// values) and decodable images, each handed to `accept`. Export runs both on
+/// its temporary before publication.
+pub(super) fn verified_manifest(target: &Path, cancel: &AtomicBool) -> Result<Manifest> {
+    validate::archive_cancel(target, cancel).map_err(|e| {
+        if e.code == codes::CATALOG_BACKUP_ROW_LIMIT_EXCEEDED {
+            return limit();
+        }
+        if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+            e
+        } else {
+            invalid().with_detail(e.to_string())
+        }
+    })
+}
+/// Second half of the check, on the archive whose manifest was just verified.
+pub(super) fn verified_document(
+    target: &Path,
+    manifest: &Manifest,
+    cancel: &AtomicBool,
+    mut accept: impl FnMut(&str, &[u8]) -> Result<()>,
+) -> Result<(Value, usize)> {
+    let mut zip =
+        zip::ZipArchive::new(File::open(target).map_err(error)?).map_err(|_| invalid())?;
+    let mut document = validate::strict_json(&member(&mut zip, "catalogue.json", MAX_JSON)?)
+        .map_err(|_| invalid())?;
+    validate::ignore_collections(&mut document);
+    let omitted = super::matching::omit_unportable(&mut document);
+    super::matching::validate_cancellable(&document, cancel)?;
+    for name in manifest.entries.keys().filter(|n| n.starts_with("images/")) {
+        super::export::check(cancel)?;
+        let bytes = member(&mut zip, name, MAX_IMAGE)?;
+        image(&bytes)?;
+        accept(&name[7..], &bytes)?;
+    }
+    Ok((document, omitted))
 }
 pub(super) fn prepare(store: &Store, path: &Path, cancel: &AtomicBool) -> Result<Staged> {
     let meta = fs::metadata(path).map_err(error)?;
@@ -137,44 +177,28 @@ pub(super) fn prepare(store: &Store, path: &Path, cancel: &AtomicBool) -> Result
             }
         }
         drop(zip);
-        let manifest = validate::archive_cancel(&target, cancel).map_err(|e| {
-            if e.code == codes::CATALOG_BACKUP_ROW_LIMIT_EXCEEDED {
-                return limit();
-            }
-            if cancel.load(std::sync::atomic::Ordering::Relaxed) {
-                e
-            } else {
-                invalid().with_detail(e.to_string())
-            }
-        })?;
+        let manifest = verified_manifest(&target, cancel)?;
         let digest = super::export::digest(&target, cancel)?.sha256;
         // A concurrent replacement never supplies a mixture of validated bytes.
         if super::export::digest(path, cancel)?.sha256 != digest {
             return Err(UserMessage::new(codes::CATALOG_IMPORT_SOURCE_CHANGED));
         }
-        let mut zip =
-            zip::ZipArchive::new(File::open(&target).map_err(error)?).map_err(|_| invalid())?;
-        let mut document = validate::strict_json(&member(&mut zip, "catalogue.json", MAX_JSON)?)
-            .map_err(|_| invalid())?;
-        validate::ignore_collections(&mut document);
-        super::matching::validate_cancellable(&document, cancel)?;
-        for name in manifest.entries.keys().filter(|n| n.starts_with("images/")) {
-            super::export::check(cancel)?;
-            let bytes = member(&mut zip, name, MAX_IMAGE)?;
-            image(&bytes)?;
+        let (document, omitted) = verified_document(&target, &manifest, cancel, |sha, bytes| {
             let mut file = OpenOptions::new()
                 .write(true)
                 .create_new(true)
-                .open(root.join(&name[7..]))
+                .open(root.join(sha))
                 .map_err(error)?;
-            file.write_all(&bytes).map_err(error)?;
+            file.write_all(bytes).map_err(error)?;
             file.sync_all().map_err(error)?;
-        }
+            Ok(())
+        })?;
         Ok(Staged {
             root: root.clone(),
             manifest,
             document,
             digest,
+            omitted,
         })
     })();
     if result.is_err() {

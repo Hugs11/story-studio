@@ -22,6 +22,7 @@ import './tauriDiskHarness.mjs';
 const { useProjectStore } = await import('../src/store/projectStore.js');
 const { useImportSession } = await import('../src/hooks/useImportSession.js');
 const { useProjectLifecycle } = await import('../src/hooks/useProjectLifecycle.js');
+const { OWN_PACK } = await import('../src/hooks/importedUuidRevision.js');
 const { useAdvancedProjectEntry } = await import('../src/hooks/useAdvancedProjectEntry.js');
 const { normalizeProjectData, buildProjectIndex } = await import('../src/store/projectModel.js');
 const { createAdvancedProject } = await import('../src/store/projectModel/authoring.js');
@@ -129,6 +130,7 @@ function mount(initialProject, result = unpackResult()) {
     notices,
     library,
     savedSnapshotRef,
+    importedPackPendingMetaRef,
     restore: () => { window.__TAURI_INTERNALS__.invoke = previousInvoke; },
   };
 }
@@ -137,6 +139,18 @@ async function land(c) {
   await c.lifecycle.handleLandEditablePack({ zipPath: 'C:/packs/pack.zip', packLabel: 'Pack ouvert' });
   c.render();
 }
+
+test('un pack fait avec Story Studio est reconnu à l’atterrissage, un autre non', async () => {
+  for (const recipeReopened of [true, undefined]) {
+    const c = mount(filledProject(), { ...unpackResult(), recipeReopened });
+    try {
+      await land(c);
+      assert.equal(c.importedPackPendingMetaRef.current, recipeReopened ? OWN_PACK : true);
+    } finally {
+      c.restore();
+    }
+  }
+});
 
 test('le mode nuit du pack est adopté sans son global de fin', async () => {
   const result = { ...unpackResult(), nightMode: true, nightModeAudio: null };

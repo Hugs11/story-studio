@@ -6,6 +6,7 @@ import { createDiskHarness } from './tauriDiskHarness.mjs';
 const { useMediaImport } = await import('../src/hooks/useMediaImport.js');
 const { useProjectStore } = await import('../src/store/projectStore.js');
 const { buildProjectIndex } = await import('../src/store/projectModel.js');
+const { missingImportItems, retryPlacement } = await import('../src/store/importBatchResult.js');
 const noop = () => {};
 
 test('YouTube : le blocage compte une vidéo en échec et laisse les deux dernières non tentées', async () => {
@@ -120,4 +121,28 @@ test('Simplifié : aucun téléchargement après avoir rempli le seul emplacemen
     app.unmount();
     await disk.dispose();
   }
+});
+
+test('Relance : les manquants gardent leur rang d’origine d’un essai à l’autre', () => {
+  const first = missingImportItems(['A', 'B', 'C', 'D'], ['failed', 'imported', 'failed', 'notAttempted'].map(outcome => ({ outcome })));
+  assert.deepEqual(first, { episodes: ['A', 'C', 'D'], ranks: [0, 2, 3] });
+  assert.deepEqual(missingImportItems(first.episodes, ['imported', 'failed', 'imported'].map(outcome => ({ outcome })), first.ranks),
+    { episodes: ['C'], ranks: [2] });
+});
+
+test('Relance : place retrouvée selon les voisines et le dossier encore là', () => {
+  const story = id => ({ id, type: 'story', name: id });
+  const menu = (id, ...children) => ({ id, type: 'menu', name: id, children });
+  const place = (rootEntries, ids, rank) => retryPlacement(buildProjectIndex({ rootEntries }), ids, rank, 'dossier');
+  const after = id => ({ id, position: 'after' });
+  const before = id => ({ id, position: 'before' });
+  const full = [menu('dossier', story('b'), story('d'))];
+  assert.deepEqual(place(full, [null, 'b', null, 'd', null], 0), { menuId: 'dossier', anchor: before('b') }, 'début');
+  assert.deepEqual(place(full, [null, 'b', null, 'd', null], 2), { menuId: 'dossier', anchor: after('b') }, 'milieu');
+  assert.deepEqual(place(full, [null, 'b', null, 'd', null], 4), { menuId: 'dossier', anchor: after('d') }, 'fin');
+  assert.deepEqual(place([menu('dossier', story('a'))], ['a', 'b', null], 2), { menuId: 'dossier', anchor: after('a') }, 'voisine supprimée');
+  assert.deepEqual(place([menu('dossier', story('d'))], ['a', null, 'd'], 1), { menuId: 'dossier', anchor: before('d') }, 'précédente supprimée');
+  assert.deepEqual(place([menu('dossier'), menu('autre', story('a'))], ['a', null], 1), { menuId: 'autre', anchor: after('a') }, 'voisine déplacée');
+  assert.deepEqual(place([menu('dossier')], ['a', null], 1), { menuId: 'dossier' }, 'plus aucune voisine');
+  assert.deepEqual(place([story('x')], ['a', null], 1), { menuId: null }, 'dossier supprimé');
 });

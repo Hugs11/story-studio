@@ -23,13 +23,15 @@
 
 use crate::support::user_message::{codes, UserMessage};
 use serde::Deserialize;
+use std::collections::BTreeMap;
 use uuid::Uuid;
 
 use super::constructions::{ConstructionReport, ConstructionTransition};
 use super::media::{CreatedMedia, MediaBindingReport};
+use super::node_presentation::set_node_color;
 use super::options::ActionOptionTarget;
 use super::positions::{
-    place_authored, LayoutEntry, NodeKind, NodeRef, PositionInput, PositionReport,
+    node_path, place_authored, LayoutEntry, NodeKind, NodeRef, PositionInput, PositionReport,
 };
 use super::structure::{
     create_action, create_stage, ControlsInput, CreateActionRequest, CreateStageRequest,
@@ -67,6 +69,11 @@ pub(crate) struct PasteStage {
     pub(crate) audio: Option<CreatedMedia>,
     #[serde(default)]
     pub(crate) image: Option<CreatedMedia>,
+    /// La couleur d'auteur de la carte copiée. Elle vit dans le contexte,
+    /// ancrée par chemin (`node_presentation`), et non dans le nœud : sans ce
+    /// champ, la copie la perdrait.
+    #[serde(default)]
+    pub(crate) color: Option<String>,
     #[serde(default)]
     pub(crate) position: Option<PositionInput>,
 }
@@ -93,6 +100,8 @@ pub(crate) struct PasteAction {
     pub(crate) name: Option<String>,
     #[serde(default)]
     pub(crate) options: Vec<PasteOptionTarget>,
+    #[serde(default)]
+    pub(crate) color: Option<String>,
     #[serde(default)]
     pub(crate) position: Option<PositionInput>,
 }
@@ -287,6 +296,37 @@ pub(crate) fn paste_subgraph(
         .collect();
     if !entries.is_empty() {
         place_authored(payload, &entries, positions)?;
+    }
+
+    // Les couleurs d'auteur, reposées sur le chemin de chaque copie par la
+    // règle unique de `set_node_color` (palette fermée, chemin connu). Une
+    // couleur refusée refuse le collage entier, comme une position refusée.
+    let colored = request
+        .stages
+        .iter()
+        .zip(&stages)
+        .map(|(stage, uuid)| (stage.color.as_deref(), NodeKind::Stage, uuid))
+        .chain(
+            request
+                .actions
+                .iter()
+                .zip(&actions)
+                .map(|(action, id)| (action.color.as_deref(), NodeKind::Action, id)),
+        );
+    let mut by_color: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for (color, kind, id) in colored {
+        let Some(color) = color else { continue };
+        let path = node_path(
+            &payload.document,
+            &NodeRef {
+                kind,
+                id: id.clone(),
+            },
+        )?;
+        by_color.entry(color).or_default().push(path);
+    }
+    for (color, paths) in by_color {
+        set_node_color(payload, &paths, Some(color))?;
     }
 
     Ok((

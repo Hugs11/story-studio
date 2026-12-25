@@ -26,7 +26,7 @@ export function collectSessionOnlyMedia({ project, mediaLibraryPaths, mediaTags 
     referenced.add(pathKey(ref.path));
   }
   // Un produit de montage appartient à sa recette : jamais présenté au tri, donc
-  // « Tout abandonner » ne peut pas le retirer de la bibliothèque ni du disque.
+  // « Supprimer » ne peut pas le retirer de la bibliothèque ni du disque.
   for (const product of audioRecipeProductPaths(audioRecipes)) referenced.add(pathKey(product));
   for (const source of recipeProtectedSources(audioRecipes, audioRecipeProductPaths(audioRecipes))) {
     referenced.add(pathKey(source));

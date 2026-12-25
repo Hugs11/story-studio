@@ -320,8 +320,8 @@ fn end_steps_and_selection_screens_with_every_button_off_are_normalized() {
         json!({"name": "H", "audio": "h.mp3", "controlSettings": off.clone()});
     let mut selection = story("a");
     selection["titleControlSettings"] = off;
-    // Une étape de fin active donne une destination OK à l'écran de lecture :
-    // le générateur y rallume OK, même sans Accueil.
+    // Une étape de fin active force la lecture automatique de l'écran de lecture :
+    // elle part seule, même sans OK ni Accueil.
     for entry in [prompt.clone(), sequence.clone()] {
         assert!(build(pack(json!([without_home(entry), story("b")]))).is_ok());
     }

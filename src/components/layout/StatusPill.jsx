@@ -50,6 +50,7 @@ export function StatusPill({
   const buttonRef = useRef(null);
   const closeTimerRef = useRef(null);
   const ignoreFocusRef = useRef(false);
+  const openedByHoverRef = useRef(false);
 
   useEffect(() => () => {
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
@@ -80,13 +81,18 @@ export function StatusPill({
     };
   }, [isOpen, keepOpen, onOpenChange, restoreFocusOnEscape, wrapRef]);
 
+  // Le survol (ou la prise de focus) vient d'ouvrir le popover : le clic qui suit le garde, le suivant le ferme.
   function handlePillClick() {
-    if (interactive) onOpenChange?.(!open);
+    if (!interactive) return;
+    const keep = open && openedByHoverRef.current;
+    openedByHoverRef.current = false;
+    onOpenChange?.(keep || !open);
   }
 
   function openPopover() {
     if (!interactive || ignoreFocusRef.current) return;
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    if (!open) openedByHoverRef.current = true;
     onOpenChange?.(true);
   }
 

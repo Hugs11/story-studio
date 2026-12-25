@@ -29,9 +29,13 @@ import { useCommunityPackChecker } from './useCommunityPackChecker';
 import { Download, FolderOpen, House, Package, TriangleAlert, Wrench } from '../icons/LucideLocal';
 import { getLastExportDir, saveLastExportDir } from '../../hooks/useFileDialog';
 import { basename } from '../../utils/fileUtils';
+import { cleanLabel } from './packCheckerFormat.js';
 import {
+  isSaturatedIssue,
+  issueRoleLabel,
   optionalSilenceSelectionKey,
   packCorrectionCounts,
+  reportPresentationCounts,
   serializeOptionalSilenceSelection,
 } from './packCheckerIssueClassification';
 import './CommunityPackChecker.css';
@@ -57,6 +61,28 @@ function correctionCount(result) {
   return parts.length ? parts.join(' · ') : translateChecker('checker:done.pack.fixed');
 }
 
+// Un nom par son saturé, avec son rôle quand deux sons portent le même nom.
+function saturatedSounds(report) {
+  const sounds = [...new Map((report?.issues ?? []).filter(isSaturatedIssue)
+    .map((issue) => [issue.filePath || issue.label, issue])).values()];
+  const names = sounds.map((issue) => cleanLabel(issue.label));
+  return sounds.map((issue, i) => (names.filter((name) => name === names[i]).length > 1
+    ? `${names[i]} (${issueRoleLabel({ issue })})` : names[i]));
+}
+
+function remainingPoints(report) {
+  const names = saturatedSounds(report);
+  const counts = reportPresentationCounts({ ...report, issues: (report?.issues ?? []).filter((issue) => !isSaturatedIssue(issue)) });
+  const count = counts.listen + counts.review + counts.assisted + counts.automatic;
+  if (!names.length && !count) return null;
+  return (
+    <>
+      {names.length > 0 && <div>{translateChecker('checker:funnel.done.saturated', { count: names.length, names: names.join(' · ') })}</div>}
+      {count > 0 && <div>{translateChecker('checker:funnel.done.remaining', { count })}</div>}
+    </>
+  );
+}
+
 export function CommunityPackCheckerFunnel({ onClose, initialEntry = null, preparationLifetime = null }) {
   const { t } = useCheckerTranslation();
   const checker = useCommunityPackChecker(initialEntry, preparationLifetime);
@@ -69,6 +95,9 @@ export function CommunityPackCheckerFunnel({ onClose, initialEntry = null, prepa
   const [openFolderFailure, setOpenFolderFailure] = useState(null);
   const [selectedOptionalSilences, setSelectedOptionalSilences] = useState(() => new Set());
 
+  const reviewing = phase === 'review';
+  const showVerdict = phase === 'done' && !initialEntry;
+  const remaining = showVerdict && remainingPoints(checker.report);
   const busy = phase === 'analyzing' || phase === 'fixing' || checker.status === 'analyzing' || checker.status === 'fixing';
   const correctionCounts = useMemo(() => packCorrectionCounts(checker.report), [checker.report]);
   const canCreateFixedPack = useMemo(() => (
@@ -95,7 +124,7 @@ export function CommunityPackCheckerFunnel({ onClose, initialEntry = null, prepa
   useEffect(() => {
     const body = contentRef.current?.closest('.funnel-body');
     if (body) body.scrollTop = 0;
-  }, [step]);
+  }, [step, phase]);
 
   const initialStarted = useRef(false);
   useEffect(() => {
@@ -199,16 +228,22 @@ export function CommunityPackCheckerFunnel({ onClose, initialEntry = null, prepa
       size="wide"
       onClose={busy ? () => {} : onClose}
       closeDisabled={Boolean(initialEntry) && busy}
-      showChrome={phase === 'collect'}
+      showChrome={phase === 'collect' || reviewing}
       ariaLabel={t('checker:funnel.shell.aria')}
-      stepper={(
+      stepper={!reviewing && (
         <FunnelStepper
           steps={STEPS.map((entry) => ({ key: entry.key, label: t(entry.labelKey) }))}
           current={step}
           onStepClick={handleStepClick}
         />
       )}
-      footer={(
+      footer={reviewing ? (
+        <FunnelFooter
+          onBack={() => setPhase('done')}
+          onPrimary={onClose}
+          primaryLabel={t('checker:funnel.primary.finish')}
+        />
+      ) : (
         <FunnelFooter
           onBack={() => setStep(Math.max(0, step - 1))}
           backDisabled={step === 0}
@@ -235,16 +270,26 @@ export function CommunityPackCheckerFunnel({ onClose, initialEntry = null, prepa
         <FunnelDoneState
           title={t('checker:funnel.done.title')}
           fileName={basename(result?.fixedZipPath) || result?.fixedZipPath}
-          meta={correctionCount(result)}
+          meta={showVerdict && checker.report && !remaining
+            ? <><div role="status">{t('checker:verdict.conform.title')}</div>{correctionCount(result)}</>
+            : correctionCount(result)}
+          notice={showVerdict && !checker.report ? <>{t('checker:funnel.done.failed')}{remaining}</> : remaining}
         >
           <button type="button" className="funnel-btn" onClick={() => outputDir && void openOrNotify(outputDir, { onFailure: setOpenFolderFailure })}>
             <FolderOpen />
             {t('checker:funnel.done.openFolder')}
           </button>
-          <button type="button" className="funnel-btn" onClick={() => checker.exportReport('report')}>
-            <Download />
-            {t('checker:report.export.action')}
-          </button>
+          {remaining && checker.report && (
+            <button type="button" className="funnel-btn" onClick={() => { setStep(1); setPhase('review'); }}>
+              {t('checker:funnel.done.viewReport')}
+            </button>
+          )}
+          {(!showVerdict || checker.report) && (
+            <button type="button" className="funnel-btn" onClick={() => checker.exportReport('report')}>
+              <Download />
+              {t('checker:report.export.action')}
+            </button>
+          )}
           <button type="button" className="funnel-btn funnel-btn-primary" onClick={onClose}>
             <House />
             {t('checker:funnel.primary.finish')}
@@ -272,12 +317,12 @@ export function CommunityPackCheckerFunnel({ onClose, initialEntry = null, prepa
                 disabled={busy}
                 onFiles={(paths) => analyzePath(paths?.[0])}
               >
-                <button type="button" className="funnel-btn" onClick={pickPack} disabled={busy}>
+                <FunnelToolButton icon={<Package />} accent="neutral" onClick={pickPack} disabled={busy}>
                   {t('checker:funnel.pack.choose')}
-                </button>
-                <button type="button" className="funnel-btn" onClick={() => { void checker.pickFolderPack(); }} disabled={busy}>
+                </FunnelToolButton>
+                <FunnelToolButton icon={<FolderOpen />} accent="neutral" onClick={() => { void checker.pickFolderPack(); }} disabled={busy}>
                   {t('checker:funnel.folder.choose')}
-                </button>
+                </FunnelToolButton>
               </FunnelDropZone>
               {checker.zipPath ? (
                 <div className="pack-checker-selected" title={checker.sourceFolder || checker.zipPath}>
@@ -299,11 +344,12 @@ export function CommunityPackCheckerFunnel({ onClose, initialEntry = null, prepa
               <ReportView
                 report={checker.report}
                 busy={busy}
-                canFix={canCreateFixedPack}
+                canFix={!reviewing && canCreateFixedPack}
                 onExportReport={checker.exportReport}
                 onFixPack={(metadataPatch) => fixPack(metadataPatch)}
                 onStartFix={() => setStep(2)}
                 showFixButton={false}
+                readOnly={reviewing}
                 selectedOptionalSilences={selectedOptionalSilences}
                 onToggleOptionalSilence={toggleOptionalSilence}
               />

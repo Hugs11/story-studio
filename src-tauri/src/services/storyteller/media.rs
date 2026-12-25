@@ -14,6 +14,7 @@ use std::{
     sync::atomic::AtomicBool,
 };
 
+#[cfg(test)]
 pub(super) fn prepare(
     document: &StoryDocument,
     bindings: &[AdvancedMediaBinding],

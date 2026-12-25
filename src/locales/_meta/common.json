@@ -2009,201 +2009,223 @@
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.audioWorkshop.title": {
-    "context": "Notes de version 0.9.14 (NEW) ; titre court : Un nouvel atelier audio.",
+  "releaseNotes.current.pictograms.title": {
+    "context": "Notes de version 0.9.15 (NEW) ; titre court : Une bibliothèque de pictogrammes.",
     "en": {
-      "sourceHash": "b77fee7e77b1",
+      "sourceHash": "b132c793c1e1",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "b77fee7e77b1",
+      "sourceHash": "b132c793c1e1",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.audioWorkshop.detail": {
-    "context": "Notes de version 0.9.14 (NEW) ; détail, commence en minuscule après le titre : Un nouvel atelier audio.",
+  "releaseNotes.current.pictograms.detail": {
+    "context": "Notes de version 0.9.15 (NEW) ; détail, commence en minuscule après le titre : Une bibliothèque de pictogrammes.",
     "en": {
-      "sourceHash": "f882db784261",
+      "sourceHash": "31a0a60665e9",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "f882db784261",
+      "sourceHash": "31a0a60665e9",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.luniiSend.title": {
-    "context": "Notes de version 0.9.14 (NEW) ; titre court : Envoyer et mettre à jour sur la Lunii depuis les éditeurs.",
+  "releaseNotes.current.podcastSearch.title": {
+    "context": "Notes de version 0.9.15 (NEW) ; titre court : Podcasts : cherche par nom.",
     "en": {
-      "sourceHash": "a8c51d0c4ac6",
+      "sourceHash": "5c32d00273ae",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "a8c51d0c4ac6",
+      "sourceHash": "5c32d00273ae",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.luniiSend.detail": {
-    "context": "Notes de version 0.9.14 (NEW) ; détail, commence en minuscule après le titre : Envoyer et mettre à jour sur la Lunii depuis les éditeurs.",
+  "releaseNotes.current.podcastSearch.detail": {
+    "context": "Notes de version 0.9.15 (NEW) ; détail, commence en minuscule après le titre : Podcasts : cherche par nom.",
     "en": {
-      "sourceHash": "a5795fbdde3e",
+      "sourceHash": "fb81e4cdfa64",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "a5795fbdde3e",
+      "sourceHash": "fb81e4cdfa64",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.luniiV2.title": {
-    "context": "Notes de version 0.9.14 (NEW) ; titre court : Prise en charge de la Lunii V2.",
+  "releaseNotes.current.youtubeChapters.title": {
+    "context": "Notes de version 0.9.15 (NEW) ; titre court : Vidéos YouTube à chapitres.",
     "en": {
-      "sourceHash": "cb81bb978f80",
+      "sourceHash": "848ee0aefd90",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "cb81bb978f80",
+      "sourceHash": "848ee0aefd90",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.luniiV2.detail": {
-    "context": "Notes de version 0.9.14 (NEW) ; détail, commence en minuscule après le titre : Prise en charge de la Lunii V2.",
+  "releaseNotes.current.youtubeChapters.detail": {
+    "context": "Notes de version 0.9.15 (NEW) ; détail, commence en minuscule après le titre : Vidéos YouTube à chapitres.",
     "en": {
-      "sourceHash": "0e2b40fb6d22",
+      "sourceHash": "71af18cd2c25",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "0e2b40fb6d22",
+      "sourceHash": "71af18cd2c25",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.microphone.title": {
-    "context": "Notes de version 0.9.14 (NEW) ; titre court : Micro : enregistrement sans perte et nettoyé.",
+  "releaseNotes.current.dropFiles.title": {
+    "context": "Notes de version 0.9.15 (NEW) ; titre court : Dépose tes fichiers.",
     "en": {
-      "sourceHash": "fc39f9bb49ef",
+      "sourceHash": "7f4a31cfea84",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "fc39f9bb49ef",
+      "sourceHash": "7f4a31cfea84",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.microphone.detail": {
-    "context": "Notes de version 0.9.14 (NEW) ; détail, commence en minuscule après le titre : Micro : enregistrement sans perte et nettoyé.",
+  "releaseNotes.current.dropFiles.detail": {
+    "context": "Notes de version 0.9.15 (NEW) ; détail, commence en minuscule après le titre : Dépose tes fichiers.",
     "en": {
-      "sourceHash": "e157a59539b0",
+      "sourceHash": "16b9a6d6ffc8",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "e157a59539b0",
+      "sourceHash": "16b9a6d6ffc8",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.mergeStories.title": {
-    "context": "Notes de version 0.9.14 (NEW) ; titre court : Fusionner les histoires.",
+  "releaseNotes.current.trimSeries.title": {
+    "context": "Notes de version 0.9.15 (NEW) ; titre court : Enlever un générique d'un coup.",
     "en": {
-      "sourceHash": "2a5365214a12",
+      "sourceHash": "affed178dfee",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "2a5365214a12",
+      "sourceHash": "affed178dfee",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.mergeStories.detail": {
-    "context": "Notes de version 0.9.14 (NEW) ; détail, commence en minuscule après le titre : Fusionner les histoires.",
+  "releaseNotes.current.trimSeries.detail": {
+    "context": "Notes de version 0.9.15 (NEW) ; détail, commence en minuscule après le titre : Enlever un générique d'un coup.",
     "en": {
-      "sourceHash": "47b817d36933",
+      "sourceHash": "b3becf87f56e",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "47b817d36933",
+      "sourceHash": "b3becf87f56e",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.audioLevels.title": {
-    "context": "Notes de version 0.9.14 (FIX) ; titre court : Des niveaux sonores plus justes.",
+  "releaseNotes.current.voiceMicrophone.title": {
+    "context": "Notes de version 0.9.15 (NEW) ; titre court : Voix et micro.",
     "en": {
-      "sourceHash": "3ec016fc7c9f",
+      "sourceHash": "8f702e39d2da",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "3ec016fc7c9f",
+      "sourceHash": "8f702e39d2da",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.audioLevels.detail": {
-    "context": "Notes de version 0.9.14 (FIX) ; détail, commence en minuscule après le titre : Des niveaux sonores plus justes.",
+  "releaseNotes.current.voiceMicrophone.detail": {
+    "context": "Notes de version 0.9.15 (NEW) ; détail, commence en minuscule après le titre : Voix et micro.",
     "en": {
-      "sourceHash": "b209eb83ce62",
+      "sourceHash": "158bb57c29bc",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "b209eb83ce62",
+      "sourceHash": "158bb57c29bc",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.speed.title": {
-    "context": "Notes de version 0.9.14 (FIX) ; titre court : Moins d'attente.",
+  "releaseNotes.current.wholeImages.title": {
+    "context": "Notes de version 0.9.15 (FIX) ; titre court : Les images ne sont plus étirées.",
     "en": {
-      "sourceHash": "41f752512a89",
+      "sourceHash": "587f66067c2d",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "41f752512a89",
+      "sourceHash": "587f66067c2d",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.speed.detail": {
-    "context": "Notes de version 0.9.14 (FIX) ; détail, commence en minuscule après le titre : Moins d'attente.",
+  "releaseNotes.current.wholeImages.detail": {
+    "context": "Notes de version 0.9.15 (FIX) ; détail, commence en minuscule après le titre : Les images ne sont plus étirées.",
     "en": {
-      "sourceHash": "1ab354a5556f",
+      "sourceHash": "eeb991b93b57",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "1ab354a5556f",
+      "sourceHash": "eeb991b93b57",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.luniiNames.title": {
-    "context": "Notes de version 0.9.14 (FIX) ; titre court : Les noms d'histoires suivent la Lunii.",
+  "releaseNotes.current.storyEndings.title": {
+    "context": "Notes de version 0.9.15 (FIX) ; titre court : Fins d'histoires et rangement.",
     "en": {
-      "sourceHash": "2a306bd08472",
+      "sourceHash": "788bf0591383",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "2a306bd08472",
+      "sourceHash": "788bf0591383",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.luniiNames.detail": {
-    "context": "Notes de version 0.9.14 (FIX) ; détail, commence en minuscule après le titre : Les noms d'histoires suivent la Lunii.",
+  "releaseNotes.current.storyEndings.detail": {
+    "context": "Notes de version 0.9.15 (FIX) ; détail, commence en minuscule après le titre : Fins d'histoires et rangement.",
     "en": {
-      "sourceHash": "1489d1feb461",
+      "sourceHash": "7f91311c808d",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "1489d1feb461",
+      "sourceHash": "7f91311c808d",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.notificationsUnified.title": {
-    "context": "Notes de version 0.9.14 (FIX) ; titre court : Notifications unifiées.",
+  "releaseNotes.current.catalogueBackup.title": {
+    "context": "Notes de version 0.9.15 (FIX) ; titre court : Sauvegardes du catalogue.",
     "en": {
-      "sourceHash": "95d563c415fa",
+      "sourceHash": "74699ede30b4",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "95d563c415fa",
+      "sourceHash": "74699ede30b4",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.notificationsUnified.detail": {
-    "context": "Notes de version 0.9.14 (FIX) ; détail, commence en minuscule après le titre : Notifications unifiées.",
+  "releaseNotes.current.catalogueBackup.detail": {
+    "context": "Notes de version 0.9.15 (FIX) ; détail, commence en minuscule après le titre : Sauvegardes du catalogue.",
     "en": {
-      "sourceHash": "7a0f5afd9b28",
+      "sourceHash": "b194186d8bb0",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "7a0f5afd9b28",
+      "sourceHash": "b194186d8bb0",
+      "status": "ai-reviewed"
+    }
+  },
+  "releaseNotes.current.helpfulMessages.title": {
+    "context": "Notes de version 0.9.15 (FIX) ; titre court : Des messages plus utiles.",
+    "en": {
+      "sourceHash": "ec31d8b68b21",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ec31d8b68b21",
+      "status": "ai-reviewed"
+    }
+  },
+  "releaseNotes.current.helpfulMessages.detail": {
+    "context": "Notes de version 0.9.15 (FIX) ; détail, commence en minuscule après le titre : Des messages plus utiles.",
+    "en": {
+      "sourceHash": "ecfac35b97fa",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ecfac35b97fa",
       "status": "ai-reviewed"
     }
   },

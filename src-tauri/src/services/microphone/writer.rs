@@ -7,7 +7,7 @@
 //! débordement, flux en erreur, micro silencieux depuis trop longtemps, veille du
 //! système, écriture impossible. Dans tous les cas ce qui est écrit reste finalisable.
 use super::failure::Failure;
-use super::ring::SampleRing;
+use super::pause::{PauseGate, Splice};
 use super::source::StreamState;
 use crate::services::project_files::RecordingJournal;
 use crate::support::user_message::UserMessage;
@@ -98,7 +98,7 @@ pub(crate) struct WriterOutcome {
 
 pub(crate) struct WriterInput {
     pub journal: RecordingJournal,
-    pub ring: Arc<SampleRing>,
+    pub gate: Arc<PauseGate>,
     pub stream: Arc<StreamState>,
     pub stop: Arc<AtomicBool>,
     pub sample_rate: u32,
@@ -108,7 +108,7 @@ pub(crate) struct WriterInput {
 pub(crate) fn run(input: WriterInput, on_progress: &mut dyn FnMut(Progress)) -> WriterOutcome {
     let WriterInput {
         mut journal,
-        ring,
+        gate,
         stream,
         stop,
         sample_rate,
@@ -117,6 +117,7 @@ pub(crate) fn run(input: WriterInput, on_progress: &mut dyn FnMut(Progress)) -> 
     let silence_samples = (config.silence_window.as_secs_f64() * sample_rate as f64) as u64;
     let mut buffer = vec![0_i16; sample_rate.max(8_000) as usize / 4];
     let mut clipping = ClippingWindow::new(sample_rate);
+    let mut splice = Splice::new(sample_rate);
     let mut last_data = Instant::now();
     let mut last_progress: Option<Instant> = None;
     let mut last_reported = Progress {
@@ -130,20 +131,29 @@ pub(crate) fn run(input: WriterInput, on_progress: &mut dyn FnMut(Progress)) -> 
     let mut interruption = None;
 
     loop {
-        let count = ring.pop_captured(&mut buffer, |clipped| clipping.push(clipped));
+        let (count, paused) = gate.pop_captured(&mut buffer, |clipped| clipping.push(clipped));
         if count > 0 {
-            let block = &buffer[..count];
-            if let Err(message) = journal.append(block) {
+            let block = &mut buffer[..count];
+            let written = if !paused {
+                splice.kept(block);
+                heard_sound |= block.iter().any(|sample| *sample != 0);
+                journal.append(block)
+            } else if splice.skipped() {
+                // La pause peut durer : tout ce qui la précède va sur le disque maintenant.
+                journal.sync()
+            } else {
+                Ok(())
+            };
+            if let Err(message) = written {
                 interruption = Some(UserMessage::from(message));
                 break;
             }
-            heard_sound |= block.iter().any(|sample| *sample != 0);
             last_data = Instant::now();
         } else {
             // L'anneau est vide : c'est le moment de chercher pourquoi la prise s'arrêterait.
             // Le débordement passe avant l'ordre d'arrêt : il se dit même si l'utilisateur
             // arrête juste après.
-            if ring.overflowed() {
+            if gate.overflowed() {
                 interruption = Some(Failure::Overflow.message());
                 break;
             }

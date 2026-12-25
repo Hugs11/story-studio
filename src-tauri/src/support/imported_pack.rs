@@ -1719,6 +1719,14 @@ fn collect_pack_candidates(
         })?;
         let path = entry.path();
         if path.is_dir() {
+            // À la racine d'une clé USB, Windows interdit de lire « System Volume Information » :
+            // un sous-dossier fermé ne doit pas cacher le pack posé à côté.
+            if fs::read_dir(&path)
+                .is_err_and(|error| error.kind() == std::io::ErrorKind::PermissionDenied)
+            {
+                log::warn!(target: "files", "pack lookup: unreadable folder skipped '{}'", path.display());
+                continue;
+            }
             collect_pack_candidates(&path, depth - 1, candidates)?;
         }
     }
@@ -3205,6 +3213,52 @@ mod tests {
         let error = cache_key_for_source(&pack_dir).expect_err("reject Windows junction");
         assert!(error.contains_any_code(&[codes::IMPORT_FOLDER_SYMLINK_FORBIDDEN]));
         fs::remove_dir_all(dir).expect("cleanup temp import dir");
+    }
+
+    #[cfg(unix)]
+    fn set_readable(directory: &Path, readable: bool) {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = if readable { 0o700 } else { 0o000 };
+        fs::set_permissions(directory, fs::Permissions::from_mode(mode)).expect("set permissions");
+    }
+
+    #[cfg(windows)]
+    fn set_readable(directory: &Path, readable: bool) {
+        // S-1-1-0 : « Tout le monde », quel que soit la langue de Windows.
+        let mut command = std::process::Command::new("icacls");
+        command.arg(directory);
+        if readable {
+            command.args(["/remove:d", "*S-1-1-0"]);
+        } else {
+            command.args(["/deny", "*S-1-1-0:(RD)"]);
+        }
+        assert!(command.output().expect("run icacls").status.success());
+    }
+
+    #[test]
+    fn a_pack_next_to_an_unreadable_folder_is_still_found() {
+        let dir = temp_import_dir("pack_beside_unreadable");
+        let locked = dir.join("System Volume Information");
+        let pack = dir.join("Zoo");
+        fs::create_dir_all(&locked).expect("create locked dir");
+        fs::create_dir_all(pack.join("assets")).expect("create pack dir");
+        fs::write(pack.join("story.json"), b"{}").expect("write story");
+        set_readable(&locked, false);
+        let locked_out = fs::read_dir(&locked).is_err();
+        let found = locate_pack_root(&dir);
+        fs::remove_file(pack.join("story.json")).expect("remove story");
+        let missing = locate_pack_root(&dir);
+        set_readable(&locked, true);
+        fs::remove_dir_all(&dir).expect("cleanup temp import dir");
+
+        // Sous root, les droits ne ferment rien : le cas ne peut pas être reproduit.
+        if !locked_out {
+            return;
+        }
+        assert_eq!(found.expect("pack found"), pack);
+        assert!(missing
+            .unwrap_err()
+            .contains_any_code(&[codes::IMPORT_EXTRACTED_LUNII_PACK_MISSING]));
     }
 
     #[test]

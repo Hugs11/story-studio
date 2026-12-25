@@ -169,7 +169,8 @@ fn paste_group_mixed_tracks_follow_w_and_keep_internal_crossfades_atomically() {
     assert_eq!(spans(&after, 1), [(0, 0, 7), (7, 60, 62), (9, 9, 20)]);
     assert_eq!(after.length, 28);
     let original = before.clone();
-    entries[2].clip.source.path = "conflicting.flac".into();
+    // Même fichier, autre contenu : la vraie règle protégée (un identifiant repris n'est plus un conflit).
+    entries[2].clip.source.identity.sha256 = "f".repeat(64);
     assert_eq!(
         blocks::insert_paste_group(&before, 5, &entries),
         Err(GestureError::SourceConflict)
@@ -677,6 +678,110 @@ fn clipboard_can_restore_a_pruned_source_and_individual_envelopes() {
         copy_block(&before, "voix", "absent"),
         Err(GestureError::UnknownBlock)
     );
+}
+
+/// Son `file` inscrit sous l'identifiant `id` que l'interface lui donne (`source-N`, premier libre).
+fn sound(id: &str, file: &str) -> Source {
+    Source {
+        id: id.into(),
+        path: format!("/m/{file}.flac"),
+        ..synthetic_source(id, 48_000, 2, 50_000)
+    }
+}
+
+fn whole(recipe: &Recipe, id: &str, source: &Source, placement: Placement) -> Recipe {
+    place(recipe, "voix", id, source, 0, source.length, placement).unwrap()
+}
+
+#[test]
+fn a_cut_block_pastes_back_after_its_source_id_went_to_another_sound() {
+    // A posé, coupé (sa source quitte la recette), C posé : l'interface lui redonne `source-1`.
+    let before = whole(
+        &track(&Recipe::empty(), "voix"),
+        "a",
+        &sound("source-1", "a"),
+        Placement::Append,
+    );
+    let clip = copy_block(&before, "voix", "a").unwrap();
+    let cut = delete_block(&before, "voix", "a").unwrap();
+    assert!(cut.sources.is_empty());
+    let with_c = whole(&cut, "c", &sound("source-1", "c"), Placement::Append);
+    let after = paste_block(&with_c, "voix", "a2", &clip, Placement::Append).unwrap();
+    let paths: Vec<_> = after
+        .sources
+        .iter()
+        .map(|s| (s.id.as_str(), s.path.as_str()))
+        .collect();
+    assert_eq!(
+        paths,
+        [("source-1", "/m/c.flac"), ("source-2", "/m/a.flac")]
+    );
+    let blocks = &after.tracks[0].blocks;
+    assert_eq!(
+        (blocks[1].id.as_str(), blocks[1].source_id.as_str()),
+        ("a2", "source-2")
+    );
+    assert_eq!(blocks[1].at, blocks[0].duration());
+    // Même règle pour une pose (E, W, D, glisser) qui reprendrait l'identifiant périmé.
+    let placed = whole(&with_c, "a3", &clip.source, Placement::Append);
+    assert_eq!(placed.sources, after.sources);
+    // La règle gardée : un même fichier n'a qu'une forme dans le montage, quel que soit l'identifiant.
+    let mut changed = clip.source.clone();
+    changed.identity.sha256 = "f".repeat(64);
+    assert_eq!(
+        paste_block(
+            &after,
+            "voix",
+            "a4",
+            &blocks::Clip {
+                source: changed,
+                block: clip.block.clone()
+            },
+            Placement::Append
+        ),
+        Err(GestureError::SourceConflict)
+    );
+}
+
+#[test]
+fn a_cut_group_pastes_back_after_its_source_ids_went_to_another_sound() {
+    // A, puis B inséré avant A (W) ; les deux coupés ; C posé ; le groupe collé dans C (occupé) puis après C.
+    let recipe = whole(
+        &track(&Recipe::empty(), "voix"),
+        "a",
+        &sound("source-1", "a"),
+        Placement::Append,
+    );
+    let recipe = whole(&recipe, "b", &sound("source-2", "b"), Placement::Insert(0));
+    let length = recipe.tracks[0].blocks[0].duration();
+    let entries: Vec<_> = ["b", "a"]
+        .iter()
+        .enumerate()
+        .map(|(i, id)| blocks::PasteEntry {
+            track: "voix".into(),
+            id: format!("{id}2"),
+            clip: copy_block(&recipe, "voix", id).unwrap(),
+            offset: i as u64 * length,
+            crossfade_in: 0,
+        })
+        .collect();
+    let cut = delete_block(&delete_block(&recipe, "voix", "a").unwrap(), "voix", "b").unwrap();
+    let with_c = whole(&cut, "c", &sound("source-1", "c"), Placement::Append);
+    for at in [length / 2, length] {
+        let after = blocks::insert_paste_group(&with_c, at, &entries).unwrap();
+        let mut paths: Vec<_> = after.sources.iter().map(|s| s.path.as_str()).collect();
+        paths.sort_unstable();
+        assert_eq!(paths, ["/m/a.flac", "/m/b.flac", "/m/c.flac"]);
+        let ids: HashSet<_> = after.sources.iter().map(|s| s.id.as_str()).collect();
+        assert_eq!(ids.len(), 3);
+        let a = after.tracks[0]
+            .blocks
+            .iter()
+            .find(|b| b.id == "a2")
+            .unwrap();
+        let a_source = after.sources.iter().find(|s| s.id == a.source_id).unwrap();
+        assert_eq!(a_source.path, "/m/a.flac");
+    }
 }
 
 #[test]

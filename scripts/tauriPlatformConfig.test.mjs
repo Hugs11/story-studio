@@ -297,11 +297,12 @@ test('frontend-visible temporary files use the app-owned cache instead of the sy
   }
 
   assert.match(fileCommands, /app_cache_subdir[\s\S]*TEMP_IMAGES_DIR/);
-  // The legacy preview command is gone; workshop publication still uses this cache.
+  // No preview is produced any more: workshop publication no longer touches the preview cache.
   const workshopPublishCommand = workshopCommands.match(
     /pub async fn audio_workshop_publish[\s\S]*?(?=\n#\[tauri::command\]|$)/,
   )?.[0] ?? '';
-  assert.match(workshopPublishCommand, /app_cache_subdir[\s\S]*AUDIO_PREVIEWS_DIR/);
+  assert.match(workshopPublishCommand, /get_ffmpeg_path/);
+  assert.doesNotMatch(workshopPublishCommand, /AUDIO_PREVIEWS_DIR/);
   assert.doesNotMatch(workshopPublishCommand, /std::env::temp_dir/);
   const folderConversionCommand = packCommands.match(
     /pub async fn convert_folder_pack_to_zip[\s\S]*?(?=\n#\[tauri::command\])/,
@@ -326,4 +327,22 @@ test('only the e2e configuration carries the .e2e identifier that selects the sy
     assert.doesNotMatch(config.identifier ?? '', /\.e2e$/, platform);
   }
   assert.match(e2e.identifier, /\.e2e$/);
+});
+
+test('Rust toolchain is pinned to the same version everywhere it is installed', async () => {
+  const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
+  const [toolchain, ci, release, containerfile] = await Promise.all([
+    read('../rust-toolchain.toml'),
+    read('../.github/workflows/ci.yml'),
+    read('../.github/workflows/release-build.yml'),
+    read('../packaging/linux/Containerfile'),
+  ]);
+  const pinned = toolchain.match(/^channel = "([^"]+)"$/m)?.[1];
+  assert.ok(pinned, 'rust-toolchain.toml must pin a channel');
+  for (const [name, text] of [['ci.yml', ci], ['release-build.yml', release]]) {
+    const versions = [...text.matchAll(/^\s+toolchain: "([^"]+)"$/gm)].map((match) => match[1]);
+    assert.ok(versions.length > 0, `${name} must pin a Rust toolchain`);
+    assert.deepEqual([...new Set(versions)], [pinned], name);
+  }
+  assert.equal(containerfile.match(/^ARG RUST_TOOLCHAIN=(\S+)$/m)?.[1], pinned, 'Containerfile');
 });

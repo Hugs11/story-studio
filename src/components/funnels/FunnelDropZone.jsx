@@ -31,9 +31,10 @@ export function FunnelDropZone({ icon, title, hint, onFiles, disabled = false, c
     let unlisten;
     let cancelled = false;
     const win = getCurrentWindow();
-    win.scaleFactor()
+    const readScale = () => win.scaleFactor()
       .then((factor) => { if (!cancelled && Number.isFinite(factor) && factor > 0) scaleRef.current = factor; })
       .catch(() => {});
+    void readScale();
 
     const overZone = (position) => {
       if (!position) return false;
@@ -45,6 +46,8 @@ export function FunnelDropZone({ icon, title, hint, onFiles, disabled = false, c
 
     win.onDragDropEvent((event) => {
       const { type, paths, position } = event.payload;
+      // La fenêtre a pu changer d'écran depuis le dernier glisser.
+      if (type === 'enter') void readScale();
       if (type === 'over') { setIsOver(overZone(position)); return; }
       if (type === 'leave' || type === 'cancel') { setIsOver(false); return; }
       if (type === 'drop') {

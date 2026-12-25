@@ -1,14 +1,15 @@
-import { presentUserMessage } from '../../i18n/userMessage.js';
+import { presentStoredError, presentUserMessage } from '../../i18n/userMessage.js';
 import { translateHome as t } from '../../i18n/homePresentation.js';
 import { useHomeTranslation } from '../../i18n/useHomeTranslation.js';
 import { getIntlLocale } from '../../i18n/language.js';
 import { openUrl } from '@tauri-apps/plugin-opener';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import './ModeSelector.css';
 import { LanguageAnnouncement } from './LanguageAnnouncement.jsx';
-import { BookOpenText, FilePen, FolderOpen, Layers, Rss, ShieldCheck, SlidersHorizontal, SquarePen, SwatchBook, Waypoints, X, Youtube } from '../icons/LucideLocal';
+import { BookOpenText, FilePen, FolderOpen, Layers, Rss, ShieldCheck, SlidersHorizontal, SquarePen, SwatchBook, Upload, Waypoints, X, Youtube } from '../icons/LucideLocal';
 import { useErrorDialog } from '../common/Dialog';
 import { Tooltip } from '../common/Tooltip';
+import { useMediaTransfer } from '../../store/MediaTransferContext.js';
 import { useLocalFile } from '../../hooks/useLocalFile';
 import { previewProjectFromPath } from '../../store/projectIO';
 import { isTauriRuntime } from '../../utils/tauriRuntime';
@@ -67,6 +68,7 @@ function ProjectThumb({ project, index, loadedThumbnail = undefined }) {
 export function ModeSelector({
   onSelect,
   onSelectGraph,
+  homeFiles,
   onEditPack,
   onPodcastFunnel,
   onYoutubeFunnel,
@@ -77,16 +79,16 @@ export function ModeSelector({
   onOpenPreferences,
   recentProjects = [],
   onOpenRecent,
+  onForgetRecent,
   sessionRecoveries = [],
   onRecoverSession,
   onIgnoreSessionRecovery,
 }) {
   const { t } = useHomeTranslation();
+  const { activeDropZone } = useMediaTransfer();
   const { showErrorDialog } = useErrorDialog();
   const [loadedThumbnails, setLoadedThumbnails] = useState({});
-  const visibleRecentProjects = useMemo(() => recentProjects.slice(0, 6), [recentProjects]);
-  const visibleRecoveries = useMemo(() => sessionRecoveries.slice(0, 2), [sessionRecoveries]);
-  const hasProjects = visibleRecentProjects.length > 0 || visibleRecoveries.length > 0;
+  const hasProjects = recentProjects.length > 0 || sessionRecoveries.length > 0;
 
   async function handleDocumentationClick(event) {
     // En développement web, laisser le lien HTTPS suivre son comportement natif.
@@ -184,7 +186,7 @@ export function ModeSelector({
 
   useEffect(() => {
     let cancelled = false;
-    const projectsToLoad = visibleRecentProjects.filter((project) => project?.path);
+    const projectsToLoad = recentProjects.filter((project) => project?.path);
     if (!projectsToLoad.length) return undefined;
 
     Promise.all(projectsToLoad.map((project) => (
@@ -206,10 +208,11 @@ export function ModeSelector({
     });
 
     return () => { cancelled = true; };
-  }, [visibleRecentProjects]);
+  }, [recentProjects]);
 
   return (
-    <div className="mode-selector">
+    <>
+    <div className="mode-selector" data-os-drop-zone="home" data-dragging={activeDropZone === 'home'}>
       <div className="mode-home">
         <header className="mode-home-header">
           <Tooltip text={t('home:modeSelector.brand.dedication')} placement="below">
@@ -256,6 +259,15 @@ export function ModeSelector({
                   <span className="mode-tile-desc">{tile.desc}</span>
                 </button>
               ))}
+              <button
+                type="button"
+                className="mode-tile mode-tile--drop"
+                onClick={(event) => homeFiles?.pick(event.currentTarget)}
+              >
+                <span className="mode-tile-icon"><Upload className="mode-tile-icon-svg" strokeWidth={1.9} /></span>
+                <span className="mode-tile-name">{t('home:modeSelector.drop.title')}</span>
+                <span className="mode-tile-desc">{t('home:modeSelector.drop.description')}</span>
+              </button>
             </div>
 
             <div className="mode-home-links">
@@ -280,7 +292,7 @@ export function ModeSelector({
             <aside className="mode-projects-pane">
               <div className="mode-projects-eyebrow">{t('home:modeSelector.recent.title')}</div>
               <div className="mode-projects-list">
-                {visibleRecoveries.map((recovery, index) => (
+                {sessionRecoveries.map((recovery, index) => (
                   <div
                     className="mode-proj-row mode-proj-row--recovery"
                     key={recovery.sessionDir || recovery.snapshotPath}
@@ -316,25 +328,41 @@ export function ModeSelector({
                   </div>
                 ))}
 
-                {visibleRecentProjects.map((project, index) => (
-                  <Tooltip key={project.path} text={project.path} placement="above" multiline>
-                    <button
-                      type="button"
-                      className="mode-proj-row"
-                      onClick={() => onOpenRecent?.(project.path)}
+                {recentProjects.map((project, index) => (
+                  <div className="mode-proj-line" key={project.path}>
+                    <Tooltip text={project.path} placement="above" multiline>
+                      <button
+                        type="button"
+                        className="mode-proj-row"
+                        onClick={() => onOpenRecent?.(project.path)}
+                      >
+                        <ProjectThumb
+                          project={project}
+                          index={sessionRecoveries.length + index}
+                          loadedThumbnail={loadedThumbnails[project.path]}
+                        />
+                        <span className="mode-proj-copy">
+                          <span className="mode-proj-name">{project.projectName || project.name}</span>
+                          <span className="mode-proj-sub">{projectTypeLabel(project.projectType)}</span>
+                        </span>
+                        <span className="mode-proj-date">{formatRecentDate(project.updatedAt)}</span>
+                      </button>
+                    </Tooltip>
+                    <Tooltip
+                      text={t('home:modeSelector.recent.forget')}
+                      placement="above"
+                      className="mode-proj-dismiss-tooltip"
                     >
-                      <ProjectThumb
-                        project={project}
-                        index={visibleRecoveries.length + index}
-                        loadedThumbnail={loadedThumbnails[project.path]}
-                      />
-                      <span className="mode-proj-copy">
-                        <span className="mode-proj-name">{project.projectName || project.name}</span>
-                        <span className="mode-proj-sub">{projectTypeLabel(project.projectType)}</span>
-                      </span>
-                      <span className="mode-proj-date">{formatRecentDate(project.updatedAt)}</span>
-                    </button>
-                  </Tooltip>
+                      <button
+                        type="button"
+                        className="mode-proj-dismiss"
+                        aria-label={t('home:modeSelector.recent.forgetNamed', { name: project.projectName || project.name })}
+                        onClick={() => onForgetRecent?.(project.path)}
+                      >
+                        <X className="mode-proj-dismiss-icon" strokeWidth={2} />
+                      </button>
+                    </Tooltip>
+                  </div>
                 ))}
               </div>
             </aside>
@@ -342,5 +370,14 @@ export function ModeSelector({
         </div>
       </div>
     </div>
+    {activeDropZone === 'home' && homeFiles?.drag && (
+      <div className="mode-drop-veil" aria-hidden="true">
+        <div className="mode-drop-veil-message">
+          <Upload className="mode-drop-veil-icon" strokeWidth={1.9} />
+          <span>{presentStoredError(homeFiles.drag)}</span>
+        </div>
+      </div>
+    )}
+    </>
   );
 }

@@ -25,7 +25,9 @@ export function errorMessage(error) {
 export function youtubeImportFailureRef(result, fallback) {
   const cause = result?.firstError;
   if (!cause) return fallback;
-  const envelope = rustMessageEnvelope(cause);
+  // Le code YouTube « other » peut porter un message de Story Studio dans son texte.
+  const nested = rustMessageEnvelope(cause.message);
+  const envelope = nested?.code ? nested : rustMessageEnvelope(cause);
   const code = envelope?.code ?? result.firstErrorCode;
   if (code && code !== 'other') return { key: 'import:youtube.failure.known', params: {
     message: fallback, reason: { userMessage: envelope ?? { code, params: {} }, codedOnly: true },

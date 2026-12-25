@@ -20,6 +20,7 @@ fn story_project() -> CanonicalProject {
         project_type: "pack".to_string(),
         pack_version: 1,
         pack_description: String::new(),
+        pack_title: None,
         root_audio: Some("root.mp3".to_string()),
         root_image: Some("root.png".to_string()),
         thumbnail_image: None,

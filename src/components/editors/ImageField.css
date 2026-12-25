@@ -195,17 +195,17 @@
 
 /* **Invariant de cadrage — ne pas toucher sans lire ceci.**
 
-   Tout fichier qui entre dans un champ passe par `ImageEditorModal` en
-   `forceExport`, qui le rend dans un canvas 320x240 (`CANVAS_W`/`CANVAS_H`) :
-   le fichier stocké est **toujours exactement 4:3**. La boîte est donc
-   verrouillée sur ce même ratio et l'aperçu est peint en `object-fit: fill`,
-   ce qui est une correspondance exacte — ni rognage, ni bande, ni
-   déformation, à n'importe quelle largeur.
+   Une image choisie dans le champ passe par `ImageEditorModal` en `forceExport`,
+   qui la rend dans un canvas 320x240 (`CANVAS_W`/`CANVAS_H`) : elle est alors
+   exactement 4:3. Les images qui n'y passent pas (pochettes de podcasts et de
+   MP3, miniatures YouTube, photo déposée sur l'arbre) gardent leur forme dans le
+   projet ; à la génération, `native_pack/assets/image.rs` les met entières et
+   centrées sur fond noir.
 
-   Conséquence : **réduire la boîte est sûr, la proportion se tient seule.**
-   Ce qui la casserait : changer `aspect-ratio`, ou passer l'aperçu en `cover`
-   (qui rognerait) ou `contain` (qui ajouterait une seconde bande par-dessus
-   celle que l'éditeur a déjà cuite dans le fichier).
+   La boîte est verrouillée en 4:3 et l'aperçu peint en `object-fit: contain`
+   sur fond noir : il montre donc ce que la Lunii affichera, dans les deux cas et
+   à n'importe quelle largeur. Ce qui le fausserait : changer `aspect-ratio`, ou
+   passer l'aperçu en `fill` (déforme) ou `cover` (rogne).
 
    `container` : le placeholder et les icônes se règlent sur la largeur réelle
    de la boîte, que le panneau redimensionne en JS — une media query de
@@ -248,7 +248,7 @@
 }
 
 .image-drop.filled {
-  background: #111;
+  background: #000;
 }
 
 /* Aperçu image */
@@ -257,7 +257,7 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: fill;
+  object-fit: contain;
   display: block;
   border: 0;
 }
@@ -429,6 +429,24 @@
   }
 
   .image-slot[data-tools="5"] .image-slot__toolbar {
+    --image-tool-cols: 2;
+  }
+}
+
+/* Six gestes : racine, Dossier ou Histoire avec pictogrammes, image texte, IA et
+   retrait. Même formule : icône réduite sous 265 px, barre pliée sous 233 px. */
+@container image-slot (max-width: 265px) {
+  .image-slot[data-tools="6"] .image-slot__toolbar {
+    --image-tool-icon: 13px;
+  }
+}
+
+@container image-slot (max-width: 233px) {
+  .image-slot[data-tools="6"]:not(.image-slot--bare) .image-drop {
+    --image-tool-gutter: 63px;
+  }
+
+  .image-slot[data-tools="6"] .image-slot__toolbar {
     --image-tool-cols: 2;
   }
 }

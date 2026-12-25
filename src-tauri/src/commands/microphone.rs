@@ -63,6 +63,23 @@ pub async fn microphone_stop(recorder: Recorder<'_>) -> Result<StoppedTake, User
     .map_err(UserMessage::from)
 }
 
+/// Met la prise en cours en pause (`paused`) ou la reprend, dans le même enregistrement.
+#[tauri::command]
+pub async fn microphone_set_paused(
+    recorder: Recorder<'_>,
+    paused: bool,
+) -> Result<(), UserMessage> {
+    let recorder = recorder.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        recorder.set_paused(paused).inspect_err(
+            |error| log::warn!(target: "recording", "microphone_set_paused failed: {error}"),
+        )
+    })
+    .await
+    .map_err(join_error)?
+    .map_err(UserMessage::from)
+}
+
 /// Annule la prise en cours (son journal disparaît) ou la prise en attente de nom
 /// (son FLAC disparaît). Sans effet s'il n'y a rien.
 #[tauri::command]

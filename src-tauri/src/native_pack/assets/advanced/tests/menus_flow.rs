@@ -351,3 +351,61 @@ fn the_launch_count_of_a_sound_is_a_b_and_the_notice_measures_its_output() {
     assert_eq!(launches_of_notice(&report), 2, "enveloppe + passe B");
     let _ = std::fs::remove_dir_all(&report.stage_dir);
 }
+
+/// Chaque format commun entre dans le pack en MP3 mono 44,1 kHz, jamais tel quel : une vidéo
+/// n'y laisse que son son.
+#[test]
+fn every_common_format_is_generated_as_a_conforming_mp3() {
+    use crate::native_pack::assets::advanced::format::parse_mpeg_frame_header;
+    use crate::support::audio_norm::analysis::AnalysisContext;
+    use crate::support::media_formats::{tests as formats, AUDIO_EXTENSIONS};
+    let Some(ffmpeg) = ffmpeg_or_skip("menus_every_format") else {
+        return;
+    };
+    let scratch = Scratch::new("menus-every-format");
+    let image = scratch.write_source("src", "cover.png", &png_bytes(320, 240, 11));
+    let ctx = AnalysisContext::new(ffmpeg);
+    let mut verified = 0;
+    for ext in AUDIO_EXTENSIONS {
+        let Some(sound) = formats::make_real_audio(&scratch.sources(), ext, 1.0) else {
+            continue;
+        };
+        for harmonize in [false, true] {
+            let report = prepared_report(one_sound_project(&sound, &image, 1), &ctx, harmonize);
+            let assets = std::fs::read_dir(Path::new(&report.stage_dir).join("assets")).unwrap();
+            let mut sounds = 0;
+            for path in assets.map(|entry| entry.unwrap().path()) {
+                let extension = path.extension().unwrap().to_str().unwrap().to_owned();
+                assert!(
+                    ["mp3", "png"].contains(&extension.as_str()),
+                    "{ext} -> {extension}"
+                );
+                if extension == "mp3" {
+                    let header = parse_mpeg_frame_header(&std::fs::read(&path).unwrap());
+                    assert!(header.unwrap().is_studio_conform(), "{ext}");
+                    sounds += 1;
+                }
+            }
+            assert_eq!(sounds, 1, "{ext}");
+            let _ = std::fs::remove_dir_all(&report.stage_dir);
+        }
+        verified += 1;
+    }
+    assert!(verified >= formats::PRODUCED_FORMATS_MIN, "{verified}");
+}
+
+#[test]
+fn a_video_without_sound_is_refused_by_name() {
+    let Some(_) = ffmpeg_or_skip("menus_mute_video") else {
+        return;
+    };
+    let scratch = Scratch::new("menus-mute-video");
+    let image = scratch.write_source("src", "cover.png", &png_bytes(320, 240, 12));
+    let good = scratch.write_source("src", "ok.wav", &wav_bytes(&tone(440.0, 0.4, 0.5)));
+    let mute = crate::support::media_formats::tests::make_silent_video(&scratch.sources());
+    let label = refusal_label(
+        &two_sound_project(&good, &mute, &image),
+        &scratch.root.join("out"),
+    );
+    assert!(label.contains("Histoire"), "{label}");
+}

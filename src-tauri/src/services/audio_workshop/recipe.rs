@@ -18,7 +18,6 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
-use serde_json::value::RawValue;
 
 use super::profile::{render_profile, RENDER_PROFILE_V1};
 use super::source::{DecodeProvenance, SourceIdentity};
@@ -74,45 +73,6 @@ pub(crate) struct Source {
     pub length: u64,
     pub identity: SourceIdentity,
     pub decode: DecodeProvenance,
-}
-
-/// Une version future est transportée sans convertir ses nombres, ses chaînes
-/// ou ses espaces. Le chemin du produit appartient à la table qui la contient.
-#[derive(Debug)]
-pub(crate) enum StoredRecipe {
-    Editable(Recipe),
-    Opaque(Box<RawValue>),
-}
-
-#[derive(Deserialize)]
-struct RecipeVersion {
-    version: Option<u64>,
-}
-
-impl StoredRecipe {
-    pub(crate) fn read(json: &str) -> Result<Self, RecipeError> {
-        let raw: Box<RawValue> =
-            serde_json::from_str(json).map_err(|e| RecipeError::Malformed(e.to_string()))?;
-        let Ok(RecipeVersion { version: Some(1) }) = serde_json::from_str(raw.get()) else {
-            return Ok(Self::Opaque(raw));
-        };
-        match Recipe::from_json(raw.get()) {
-            Ok(recipe) => Ok(Self::Editable(recipe)),
-            Err(
-                RecipeError::UnknownVersion(_)
-                | RecipeError::UnknownField(_)
-                | RecipeError::UnknownRenderProfile(_),
-            ) => Ok(Self::Opaque(raw)),
-            Err(error) => Err(error),
-        }
-    }
-
-    pub(crate) fn to_json(&self) -> Result<String, RecipeError> {
-        match self {
-            Self::Editable(recipe) => recipe.to_json(),
-            Self::Opaque(raw) => Ok(raw.get().to_owned()),
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -322,6 +282,7 @@ impl Recipe {
     }
 
     /// Sérialise après validation (jamais de valeur inexacte côté JavaScript).
+    #[cfg(test)]
     pub(crate) fn to_json(&self) -> Result<String, RecipeError> {
         self.validate()?;
         serde_json::to_string(self).map_err(|e| RecipeError::Malformed(e.to_string()))

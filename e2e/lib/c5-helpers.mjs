@@ -133,7 +133,9 @@ export async function performRecording(page, {
   await modal.locator('.record-preview-icon').first().waitFor({ timeout: 15_000 });
 
   if (fileName) await modal.locator('.record-name-input').fill(fileName);
-  const finalName = fileName ?? await modal.locator('.record-name-input').inputValue();
+  // Éditeur par menus : champ vide, le nom donné sans saisie est en grisé.
+  const nameInput = modal.locator('.record-name-input');
+  const finalName = fileName ?? (await nameInput.inputValue() || await nameInput.getAttribute('placeholder'));
 
   await clickButton(modal, '✓ Utiliser');
   await modal.waitFor({ state: 'hidden', timeout: 15_000 }).catch(() => {});
@@ -207,12 +209,12 @@ export async function runYoutubeImport(page, { videoUrl, followedSourceTitle, ti
     return { ok: false, phase: 'liste', error, elapsedMs: Date.now() - startedAt };
   }
   const videoTitle = (await row.locator('.youtube-funnel-row-name').innerText()).trim();
-  await row.click();
+  if (await row.getAttribute('aria-pressed') !== 'true') await row.click();
   await clickButton(modal, 'Importer');
 
   const outcome = await Promise.race([
     modal.waitFor({ state: 'hidden', timeout }).then(() => 'closed').catch(() => 'pending'),
-    modal.getByText("L'import a échoué").waitFor({ timeout }).then(() => 'failed').catch(() => 'pending'),
+    modal.locator('.funnel-error, .tts-error').first().waitFor({ timeout }).then(() => 'failed').catch(() => 'pending'),
   ]);
   const elapsedMs = Date.now() - startedAt;
   if (outcome === 'closed') return { ok: true, videoTitle, elapsedMs };

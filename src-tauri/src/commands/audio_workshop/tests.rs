@@ -116,7 +116,6 @@ impl Fixture {
             kind,
             output_stem: stem.into(),
             project: "projects/a.mbah".into(),
-            previews: Vec::new(),
             workspace_dir: Some(self.workspace()),
             project_destination: None,
         }
@@ -128,13 +127,9 @@ impl Fixture {
         args: PublishArgs,
     ) -> (Result<PublishOutcome, UserMessage>, Vec<PublishEvent>) {
         let events = Mutex::new(Vec::new());
-        let result = run_publish(
-            state,
-            args,
-            self.ffmpeg.clone(),
-            self.scratch.file("previews"),
-            &|event| events.lock().unwrap().push(event),
-        );
+        let result = run_publish(state, args, self.ffmpeg.clone(), &|event| {
+            events.lock().unwrap().push(event)
+        });
         (result, events.into_inner().unwrap())
     }
 }
@@ -943,7 +938,6 @@ fn the_request_id_leaves_the_registry_when_the_worker_panics() {
             &state,
             f.args("r1", validation(None, false), "histoire"),
             f.ffmpeg.clone(),
-            f.scratch.file("previews"),
             &|_| panic!("émission"),
         );
     }));

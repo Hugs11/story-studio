@@ -186,6 +186,7 @@ impl ContractLine {
     }
 
     /// La colonne « État / construct » de la matrice.
+    #[cfg(test)]
     pub(crate) fn label(self) -> &'static str {
         match self {
             Self::GraphTopology => "Cycle, self-loops, convergence, Action partagé, HOME==OK",

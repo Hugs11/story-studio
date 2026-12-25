@@ -33,11 +33,6 @@ export function getImageJobTargetRef(context = null, projectIndex = null) {
     return aiRef("ai:target.story.home", { name: getEntryName(projectIndex, entryId, aiRef("ai:target.node.story")) });
   }
 
-  if (fieldId.startsWith('stage:') && fieldId.endsWith(':image')) {
-    const stageId = fieldId.slice('stage:'.length, -':image'.length);
-    return aiRef("ai:target.stage.image", { id: stageId || "?" });
-  }
-
   const [entryId, field] = fieldId.split(':');
   if (field === 'itemImage') {
     return aiRef("ai:target.story.selection", { name: getEntryName(projectIndex, entryId, aiRef("ai:target.node.story")) });

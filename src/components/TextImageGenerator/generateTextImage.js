@@ -1,5 +1,6 @@
 import { translateAi as t } from '../../i18n/aiPresentation.js';
 import { beginProjectMediaOutput } from '../../store/projectMediaOutput';
+import { claimProjectPng } from '../../store/projectImageFiles.js';
 import { logger } from '../../utils/logger';
 import { writeFile, mkdir } from '@tauri-apps/plugin-fs';
 import { appCacheDir, join } from '@tauri-apps/api/path';
@@ -33,12 +34,11 @@ export async function generateTextImage(text, workspaceDir = '', { filename: req
         return await (async () => {
           const destDir = await output.directory('images-generees');
           await mkdir(destDir, { recursive: true });
-          for (let index = 1; index <= 1000; index += 1) {
-            const destPath = await join(destDir, index === 1 ? filename : filename.replace(/\.png$/, `_${index}.png`));
-            try { await writeFile(destPath, new Uint8Array(buf), { createNew: true }); return destPath; }
-            catch (error) { if (!/already exists|file exists|os error (80|183)/i.test(String(error))) throw error; }
-          }
-          throw new Error(t("ai:textImage.filename.tooMany"));
+          const { path } = await claimProjectPng({
+            directory: destDir, filename, bytes: new Uint8Array(buf), join, writeFile,
+            tooMany: () => new Error(t("ai:textImage.filename.tooMany")),
+          });
+          return path;
         })();
       } catch (error) {
         logger.warn('text-image:workspace-output-failed-cache-fallback', error);

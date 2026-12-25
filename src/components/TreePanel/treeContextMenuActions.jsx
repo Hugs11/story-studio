@@ -10,6 +10,7 @@ import {
 import { getAssemblyReplacementEligibility, resolveAudioStoriesInProjectOrder } from '../../store/mediaToolContext';
 import { END_NODE_ID } from './treePanelConstants';
 import {
+  AudioLines,
   ArrowUpRight,
   ClipboardPaste,
   Copy,
@@ -17,6 +18,7 @@ import {
   FolderOpen,
   FolderPlus,
   House,
+  ListMusic,
   Moon,
   Music,
   PenLine,
@@ -211,8 +213,8 @@ export function buildTreeContextActions({
       actions.push('sep');
       if (audioContext.stories.length === 1) {
         actions.push({
-          icon: <Scissors />,
-          label: t("workshop:entry.extracts"),
+          icon: <AudioLines />,
+          label: t("workshop:entry.open"),
           fn: () => {
             closeContextMenu();
             onOpenMediaAudioTool({
@@ -234,7 +236,7 @@ export function buildTreeContextActions({
         });
       } else {
         actions.push({
-          icon: <Music />,
+          icon: <ListMusic />,
           label: t("tree:context.audio.assembleCount", { count: audioContext.stories.length }),
           fn: () => {
             closeContextMenu();

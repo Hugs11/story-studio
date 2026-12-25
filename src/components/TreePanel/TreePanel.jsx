@@ -64,7 +64,7 @@ export function TreePanel({
   showTreeGuides = true,
 }) {
   useTreeTranslation();
-  const { activeDropZone } = useMediaTransfer();
+  const { activeDropZone, dropOnNode } = useMediaTransfer();
   const [ctxMenu, setCtxMenu] = useState(null);
   const [collapsedIds, setCollapsedIds] = useState(new Set());
   const [hoverScopeParentId, setHoverScopeParentId] = useState(null);
@@ -76,6 +76,13 @@ export function TreePanel({
 
   const isExpanded = useCallback((id) => !collapsedIds.has(id), [collapsedIds]);
   const treeScrollRef = useRef(null);
+  useEffect(() => {
+    const tree = treeScrollRef.current;
+    if (!tree) return;
+    const drop = event => dropOnNode(event.detail);
+    tree.addEventListener('media-drop', drop);
+    return () => tree.removeEventListener('media-drop', drop);
+  }, [dropOnNode]);
 
   const rootEntries = project.rootEntries ?? [];
   const validationIssues = validationIssuesProp ?? [];

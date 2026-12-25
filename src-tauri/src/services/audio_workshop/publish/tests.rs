@@ -129,8 +129,6 @@ impl Fixture {
             output,
             kind,
             project: PROJECT.to_owned(),
-            previews: Vec::new(),
-            preview_root: self.scratch.file("previews"),
             work_cache: None,
         }
     }
@@ -421,42 +419,17 @@ fn failed_render_leaves_nothing_visible() {
 }
 
 #[test]
-fn preview_wav_is_deleted_before_validation_and_never_a_source() {
+fn a_preview_wav_is_never_a_source() {
     let f = Fixture::new();
-    let root = f.scratch.file("previews");
-    fs::create_dir_all(&root).unwrap();
-    let preview = root.join(format!("{AUDIO_PREVIEW_PREFIX}one.wav"));
-    fs::copy(&f.original, &preview).unwrap();
-    // Le rendu échoue (aucune source résolue) : l'aperçu a pourtant disparu
-    // avant, donc la suppression précède le rendu.
-    let mut request = f.validation(&f.scratch.file("a.flac"), None);
-    request.previews = vec![preview.clone()];
-    request.sources.clear();
-    assert!(publish(request).is_err());
-    assert!(!preview.exists());
-
-    // Succès : l'aperçu est supprimé, le son vient des originaux.
-    fs::copy(&f.original, &preview).unwrap();
-    let mut request = f.validation(&f.scratch.file("b.flac"), None);
-    request.previews = vec![preview.clone()];
-    let published = publish(request).unwrap();
-    assert!(!preview.exists());
-    published.confirm_assigned();
-
-    // Un aperçu ne peut pas être la matière du rendu.
+    let preview = f.scratch.file(&format!("{AUDIO_PREVIEW_PREFIX}one.wav"));
     fs::copy(&f.original, &preview).unwrap();
     let mut request = f.validation(&f.scratch.file("c.flac"), None);
-    request.sources.insert("s".into(), preview.clone());
+    request.sources.insert("s".into(), preview);
     assert!(matches!(
         publish(request),
         Err(PublishError::PreviewAsSource(_))
     ));
     assert!(!f.scratch.file("c.flac").exists());
-    // Un chemin qui n'est pas un aperçu géré est refusé avant tout rendu.
-    let mut request = f.validation(&f.scratch.file("d.flac"), None);
-    request.previews = vec![f.original.clone()];
-    assert!(matches!(publish(request), Err(PublishError::Preview(_))));
-    assert!(f.original.exists());
 }
 
 #[test]

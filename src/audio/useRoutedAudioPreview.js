@@ -43,7 +43,7 @@ export function useRoutedAudioPreview(usage, path, { rewindOnPause = false } = {
     void release();
   }
 
-  async function toggle() {
+  async function toggle(range) {
     if (!path) return;
     setError(null);
     const current = audioRef.current;
@@ -82,7 +82,8 @@ export function useRoutedAudioPreview(usage, path, { rewindOnPause = false } = {
     audio.onerror = (event) => fail(audio, event?.error ?? audio.error);
     startingRef.current = audio;
     try {
-      await audio.play();
+      if (range) await audio.playRange(...range);
+      else await audio.play();
     } catch (cause) {
       fail(audio, cause);
     } finally {
@@ -90,5 +91,5 @@ export function useRoutedAudioPreview(usage, path, { rewindOnPause = false } = {
     }
   }
 
-  return { playing, toggle, release, error };
+  return { playing, toggle: () => toggle(), playRange: (from, to) => toggle([from, to]), release, error };
 }

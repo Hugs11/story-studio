@@ -174,6 +174,7 @@ pub(crate) struct Story {
 pub(crate) struct Inventory {
     pub metadata: Metadata,
     pub stories: Vec<Story>,
+    #[cfg(test)]
     pub story_count: usize,
     pub free_bytes: Option<u64>,
     pub total_bytes: Option<u64>,
@@ -253,8 +254,6 @@ pub(crate) trait Volumes {
         Ok(!fs::metadata(root)?.permissions().readonly())
     }
 }
-// Public headless facade, consumed by the forthcoming host integration.
-#[allow(unused_imports)]
 pub(crate) use platform::NativeVolumes;
 
 pub(crate) fn detect(volumes: &impl Volumes) -> Result<Vec<PathBuf>> {
@@ -371,6 +370,7 @@ pub(crate) fn inspect<C: OfficialCatalogue + ?Sized>(
     let capacity = volumes.capacity(root).ok();
     let free_bytes = capacity.map(|v| v.0);
     let total_bytes = capacity.map(|v| v.1);
+    #[cfg(test)]
     let story_count = stories
         .iter()
         .filter(|s| s.listed || s.probable_hidden)
@@ -378,6 +378,7 @@ pub(crate) fn inspect<C: OfficialCatalogue + ?Sized>(
     let quarantines = quarantine::inspect(root, metadata.version);
     Ok(Inventory {
         metadata,
+        #[cfg(test)]
         story_count,
         stories,
         free_bytes,
@@ -440,7 +441,6 @@ fn safe(path: &Path, directory: bool) -> Result<()> {
     Ok(())
 }
 pub(crate) use install::CopyEvent;
-#[allow(unused_imports)]
 pub(crate) use writes::{Action, Device, Outcome};
 
 fn install_temporary(name: &str) -> bool {

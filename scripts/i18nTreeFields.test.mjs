@@ -14,7 +14,7 @@ import { createTestI18n } from './i18nTestSetup.mjs';
 import { pseudoResources } from '../src/i18n/pseudo.js';
 import { checkCatalogues, sourceHash } from './check-i18n.mjs';
 
-const names = ['AudioField', 'ImageField', 'ZipEditor', 'story/StoryDisclosure', 'EndMessagePlaybackControl', 'EndNodeEditor', 'MenuEditor', 'MultiEditor', 'NativeGraphEditor', 'RootEditor', 'StoryEditor', 'story/AfterPlaySection', 'story/DuringPlaySection', 'story/EndSequenceEditor'];
+const names = ['AudioField', 'ImageField', 'ZipEditor', 'story/StoryDisclosure', 'EndMessagePlaybackControl', 'EndNodeEditor', 'MenuEditor', 'MultiEditor', 'RootEditor', 'StoryEditor', 'story/AfterPlaySection', 'story/DuringPlaySection', 'story/EndSequenceEditor'];
 const resources = createTestI18n().options.resources;
 const pseudoFragments = new Set(Object.values(pseudoResources(resources.fr).tree).flatMap(value => value.split(/<[^>]*>/).map(part => part.replace(/{{[^}]*}}/g, '').trim()).filter(Boolean)));
 // Un dossier de pack vaut une archive : le nœud Zip gagne un bouton « Choisir un dossier »
@@ -24,13 +24,24 @@ const withZipFolderButton = (name, texts) => {
   const at = texts.findIndex((text) => text === 'Choisir' || text === 'Remplacer');
   return at < 0 ? texts : [...texts.slice(0, at + 1), 'Choisir un dossier', ...texts.slice(at + 1)];
 };
-// Une histoire avec message de fin personnel enchaîne toujours sur ce message : la bascule
-// « Rester / Enchaîner » n'y a plus d'effet et n'est plus affichée (retrait volontaire, présente dans la base).
+// Une histoire avec message de fin personnel enchaîne toujours sur ce message, histoire importée
+// (`nativeStageId`) comprise : la bascule « Rester / Enchaîner » n'y a plus d'effet et n'est plus
+// affichée (retrait volontaire, présente dans la base). Sélection groupée : retirée quand toutes
+// les histoires sélectionnées ont une fin personnelle, ou sous Auto-next.
 const END_MODE_TOGGLE_TEXTS = ['À la fin', 'Rester sur l’Écran', 'Enchaîner', 'Comportement à la fin de l’histoire'];
+const MULTI_END_MODE_TOGGLE_TEXTS = ['À la fin', 'Comportement à la fin des histoires', 'Rester sur l’Écran', 'Enchaîner'];
+const hasLocalEnd = (node) => !!node?.afterPlaybackPromptAudio || (node?.afterPlaybackSequence?.length ?? 0) > 0;
 const withoutEndModeToggle = (name, props, texts) => {
-  if (name !== 'AfterPlaySection' || !props.node?.afterPlaybackPromptAudio || props.node.nativeStageId) return texts;
+  let removed = null;
+  if (name === 'AfterPlaySection' && hasLocalEnd(props.node)) removed = END_MODE_TOGGLE_TEXTS;
+  if (name === 'MultiEditor') {
+    const selected = props.project.rootEntries.filter((entry) => props.selectedIds.has(entry.id));
+    const autoNext = !!props.project.globalOptions?.autoNext;
+    if (selected.length > 0 && (autoNext || selected.every(hasLocalEnd))) removed = MULTI_END_MODE_TOGGLE_TEXTS;
+  }
+  if (!removed) return texts;
   const remaining = [...texts];
-  for (const text of END_MODE_TOGGLE_TEXTS) {
+  for (const text of removed) {
     const at = remaining.indexOf(text);
     if (at >= 0) remaining.splice(at, 1);
   }
@@ -40,8 +51,14 @@ const sourceTexts = (html) => [...html.matchAll(/>([^<>]+)</g)].map((m) => m[1])
   .concat([...html.matchAll(/(?:title|aria-label|placeholder|alt)="([^"]+)"/g)].map((m) => m[1]))
   .map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
 
+const RETIRED_GRAPH_CARD = '\0retired-native-graph-editor';
 async function surfaceServer(original, openNavigation = false) {
-  return createServer({ configFile: false, plugins: [{ name: 'tree-field-fixtures', enforce: 'pre', transform(code, id) {
+  return createServer({ configFile: false, plugins: [{ name: 'tree-field-fixtures', enforce: 'pre', resolveId(source) {
+    // Carte retirée de `src/` : les éditeurs de la base l'importent encore, aucun scénario ne la rend.
+    if (original && source === './NativeGraphEditor') return RETIRED_GRAPH_CARD;
+  }, load(id) {
+    if (id === RETIRED_GRAPH_CARD) return 'export function NativeGraphEditor() { return null; }';
+  }, transform(code, id) {
     const file = id.slice(id.indexOf('/src/') + 1);
     if (original && fixture.sources[file]) code = fixture.sources[file];
     if (original) code = withBaseSourceAliases(code, id);
@@ -49,7 +66,7 @@ async function surfaceServer(original, openNavigation = false) {
     if (id.endsWith('/ProjectContext.js')) return `export function useProjectContext() { return { pathAudit: globalThis.__treeFieldFixture.missing ? { '/_AUTHOR_FILE_.wav': false, '/_AUTHOR_FILE_.png': false } : {}, xttsSettings: {}, sdSettings: { aiImageGen: true }, sdJobs: globalThis.__treeFieldFixture.jobs ?? [], onOpenSDGenerate() {} }; }`;
     if (id.endsWith('/MediaTransferContext.js')) return 'export function useMediaTransfer() { return { notifyCutPaste() {} }; }';
     if (id.endsWith('/ProjectActionsContext.js')) return 'export function useProjectActions() { return { onAttachStoryEndToGlobal() {} }; }';
-    if (id.endsWith('/Dialog.jsx')) return 'export function useErrorDialog() { return { showConfirmDialog() {}, showErrorDialog() {} }; }';
+    if (id.endsWith('/Dialog.jsx')) return 'export function useErrorDialog() { return { showConfirmDialog() {}, showErrorDialog() {} }; } export const useOptionalErrorDialog = useErrorDialog;';
     if (id.endsWith('/useLocalFile.js')) return 'export function useLocalFile(path) { return path; }';
     if (id.endsWith('/useMediaMetadata.js')) return 'export function useMediaMetadata() { return { getMeta() { return null; }, markForProbe() {} }; }';
     if (id.endsWith('/xttsSettings.js')) return 'export function isTtsAvailable() { return true; }';
@@ -80,8 +97,10 @@ async function load(server) {
 const noop = () => {};
 const story = { id: 's', type: 'story', name: '_AUTHOR_STORY_', audio: null, controlSettings: {} };
 const project = { projectType: 'pack', rootName: '', rootEntries: [story], globalOptions: {}, packMetadata: {} };
-const graph = { document: { stageNodes: [{ uuid: '_AUTHOR_STAGE_ID_', name: '_AUTHOR_STAGE_', controlSettings: {}, squareOne: true }], actionNodes: [] } };
 const baseProps = { project, allMenus: [], allStories: [story], onUpdate: noop, onDelete: noop }; 
+const markedEndStory = { ...story, id: 'marked', name: '_AUTHOR_MARKED_', nativeStageId: '_AUTHOR_STAGE_ID_', afterPlaybackPromptAudio: '/_AUTHOR_LOCAL_AUDIO_', controlSettings: { ok: true, autoplay: false } };
+const sequenceEndStory = { ...story, id: 'sequence', name: '_AUTHOR_SEQUENCE_', afterPlaybackSequence: [{ id: 'step', name: '_AUTHOR_STEP_', controlSettings: {} }] };
+const endProject = { ...project, rootEntries: [story, markedEndStory, sequenceEndStory] };
 
 test('message de fin : Histoire suivante disponible en pack, repli affiché en Histoire seule sans modifier le projet', async () => {
   const server = await surfaceServer(false, true);
@@ -139,8 +158,7 @@ const scenarios = [
   ...['wait', 'auto', 'mixed'].map(mode => ['EndMessagePlaybackControl', { summary: { total: 2, waitingOk: 1, autoPlay: 1, stays: 1, mode } }, {}]),
   ['EndNodeEditor', { ...baseProps, onUpdateNightModeAudio: noop }, {}],
   ['MenuEditor', { ...baseProps, node: { id: 'm', type: 'menu', name: '_AUTHOR_MENU_', children: [] } }, {}],
-  ['MenuEditor', { ...baseProps, node: { id: 'm', type: 'menu', name: '_AUTHOR_MENU_', children: [story], importedContinuation: { sourceStoryName: '_AUTHOR_SOURCE_', sourceStepName: '_AUTHOR_STEP_' }, nativeGraph: graph } }, {}],
-  ['NativeGraphEditor', { graph, onChange: noop }, {}],
+  ['MenuEditor', { ...baseProps, node: { id: 'm', type: 'menu', name: '_AUTHOR_MENU_', children: [story], importedContinuation: { sourceStoryName: '_AUTHOR_SOURCE_', sourceStepName: '_AUTHOR_STEP_' } } }, {}],
   ...['pack', 'simple'].map(projectType => ['RootEditor', { node: project, projectType, onUpdateRoot: noop, onUpdateMedia: noop, onUpdateStoryAudio: noop }, {}]),
   ['StoryEditor', { ...baseProps, node: story }, {}],
   ['DuringPlaySection', { ...baseProps, node: story }, {}],
@@ -149,6 +167,9 @@ const scenarios = [
   ['AfterPlaySection', { ...baseProps, node: { ...story, afterPlaybackPromptAudio: '/_AUTHOR_LOCAL_AUDIO_', afterPlaybackPromptHomeNone: true } }, {}],
   ['EndSequenceEditor', { ...baseProps, node: story, steps: [{ id: 'step', name: '_AUTHOR_STEP_', controlSettings: {} }], homeStep: { id: 'home', name: '_AUTHOR_HOME_', controlSettings: {} } }, {}],
   ['MultiEditor', { ...baseProps, selectedIds: new Set(['s']), onBulkUpdateItems: noop, onBulkDeleteItems: noop }, {}],
+  ['AfterPlaySection', { ...baseProps, node: markedEndStory }, {}],
+  ['MultiEditor', { ...baseProps, project: endProject, selectedIds: new Set(['marked', 'sequence']), onBulkUpdateItems: noop, onBulkDeleteItems: noop }, {}],
+  ['MultiEditor', { ...baseProps, project: endProject, selectedIds: new Set(['s', 'marked']), onBulkUpdateItems: noop, onBulkDeleteItems: noop }, {}],
 ];
 
 test('champs arbre : FR rendu contre git show BASE indépendant, EN/IT/pseudo, attributs accessibles compris', async () => {
@@ -191,9 +212,9 @@ test('catalogue tree : hash, paramètres, statuts et fuite FR détectée par mut
     for (const language of ['en', 'it']) {
       if (resources[language].tree[key] === undefined) { assert.ok(language === 'en' && key.endsWith('_many') || key.endsWith('_zero'));  continue; }
       // modèles de ponctuation sans prose et marqueur de format ZIP ; les assertions des anciennes clés restent identiques.
-      const neutral = new Set(['display.option.aria', 'context.disabled.aria', 'nodeType.zip', 'control.ok.short', 'root.image.badge', 'nativeGraph.counts.summary', 'nativeGraph.stage.name', 'endPlayback.mixed.summary', 'media.image.label', 'navigation.destination.label', 'multi.image.progress', 'media.native.audio', 'media.native.image']);
-      // « l’audio » (IT), « Pause » (EN) et « OK » sont identiques dans la langue cible (TREE_LANGUAGE_NEUTRAL_KEYS).
-      if ({ en: ['nativeGraph.control.pause', 'nativeGraph.control.ok'], it: ['context.file.audio', 'nativeGraph.control.ok'] }[language].includes(key)) continue;
+      const neutral = new Set(['display.option.aria', 'context.disabled.aria', 'nodeType.zip', 'root.image.badge', 'endPlayback.mixed.summary', 'media.image.label', 'navigation.destination.label', 'multi.image.progress', 'media.native.audio', 'media.native.image']);
+      // « l’audio » (IT) est identique dans la langue cible (TREE_LANGUAGE_NEUTRAL_KEYS).
+      if (language === 'it' && key === 'context.file.audio') continue;
       // Traductions identiques : mots identiques dans la langue cible, déclarés aussi dans TREE_NEUTRAL_KEYS.
       if (neutral.has(key) || ['color.orange.label', 'diagram.focus.short'].includes(key)) continue;
       assert.notEqual(resources[language].tree[key], value);
@@ -215,9 +236,9 @@ test('pluriels véritables : catégories complètes et count 0/1/2/1 000 000 dan
       const category = new Intl.PluralRules(language).select(count);
       const key = base + '_' + category;
       assert.ok(Object.hasOwn(resources[language].tree, key), `${language}/${key}`);
-      const rendered = instance.t('tree:' + base, { count, items: '_AUTHOR_NAMES_' });
+      const rendered = instance.t('tree:' + base, { count, total: count + 1, items: '_AUTHOR_NAMES_' });
       assert.ok(rendered.includes(String(count))); assert.doesNotMatch(rendered, /tree:|{{count}}/);
-      assert.equal(rendered, resources[language].tree[key].replaceAll('{{count}}', String(count)).replaceAll('{{items}}', '_AUTHOR_NAMES_'));
+      assert.equal(rendered, resources[language].tree[key].replaceAll('{{count}}', String(count)).replaceAll('{{total}}', String(count + 1)).replaceAll('{{items}}', '_AUTHOR_NAMES_'));
     }
   }
   // Source indépendante : le compteur historique de formatFrenchCount conserve le pluriel à zéro.

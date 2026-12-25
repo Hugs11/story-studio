@@ -8,6 +8,7 @@ import { Toggle } from '../../common/Toggle';
 import { Tooltip } from '../../common/Tooltip';
 import { Button } from '../../common/Button';
 import { MoveDown, MoveUp, Trash2 } from '../../icons/LucideLocal';
+import { pictogramHomeStepSuggestionContext } from '../../../pictograms/suggestionContext.js';
 import {
   CONTROL_DEFS,
   SEQUENCE_CONTROL_DEFAULTS,
@@ -295,7 +296,7 @@ export function EndSequenceEditor({
             ttsTextSuggestion={homeStep.name || node.name || ''}
             // eslint-disable-next-line i18next/no-literal-string -- repli technique du nom de fichier audio, pas un libellé UI
             ttsFilenameHint={`attente-${node.name || 'histoire'}`}
-            xttsTarget={{ kind: 'storyHomeStep', entryId: node.id, field: 'audio' }}
+            xttsTarget={{ kind: 'storyHomeStep', entryId: node.id, stepId: homeStep.id, field: 'audio' }}
             onPick={(file) => onUpdate(createHomeStepMediaUpdate(homeStep, 'audio', file))}
             onClear={() => updateHomeStep({ audio: null })}
           />
@@ -304,6 +305,14 @@ export function EndSequenceEditor({
             mediaTarget={{ kind: 'storyHomeStep', entryId: node.id, field: 'image' }}
             label={{ key: "tree:story.home.imageLabel" }}
             file={homeStep.image}
+            // La réaction est visée par l'histoire et par son propre identifiant : revalidée au
+            // moment d'écrire, puis `createHomeStepMediaUpdate` sur l'étape vivante.
+            pictogramTarget={{
+              // eslint-disable-next-line i18next/no-literal-string -- identifiants de cible du modèle, pas des libellés
+              nodeType: 'story', entryId: node.id, field: 'image', scope: 'storyHomeStep', stepId: homeStep.id,
+              name: homeStep.name || t("tree:story.home.reaction"),
+            }}
+            pictogramSuggestion={(live) => pictogramHomeStepSuggestionContext(live, node.id, homeStep.id)}
             onPick={(file) => onUpdate(createHomeStepMediaUpdate(homeStep, 'image', file))}
             onClear={() => updateHomeStep({ image: null })}
           />

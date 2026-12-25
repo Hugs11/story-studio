@@ -104,14 +104,20 @@ fn included_pack(dir: &Path, name: &str, audios: &[(&str, Vec<u8>)]) -> String {
 /// Agrégat sans son racine : une image de couverture, puis les packs inclus.
 fn aggregate_project(dir: &Path, packs: &[(&str, &str)]) -> Project {
     let image = dir.join("root.png");
-    write_test_png(&image);
+    // En 4:3 : une image carrée reçoit désormais des bandes noires, ce qui n'est pas le sujet ici.
+    // La vignette, écrite à sa taille d'origine, garde l'image de la référence.
+    image::RgbImage::from_pixel(4, 3, image::Rgb([32, 64, 96]))
+        .save(&image)
+        .expect("image racine");
+    let thumbnail = dir.join("thumbnail.png");
+    write_test_png(&thumbnail);
     let entries: Vec<_> = packs
         .iter()
         .map(|(name, zip)| json!({"id":format!("z-{name}"),"type":"zip","name":name,"zipPath":zip}))
         .collect();
     serde_json::from_value(json!({
         "name":"Agrégat","projectType":"pack","packUuid":"aaaaaaaa-2222-4333-8444-555566667777",
-        "rootImage":image,
+        "rootImage":image,"thumbnailImage":thumbnail,
         "globalOptions":{"autoNext":false,"nightMode":false,"silenceMode":"off","harmonizeLoudness":false},
         "rootEntries":entries
     }))

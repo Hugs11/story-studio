@@ -172,3 +172,33 @@ test('a graph title that repeats the age does not double it in the file name', (
     '3+]Example-graphe_V3',
   );
 });
+
+// Parité des deux éditeurs sur la même fiche : ce que la chaîne par menus remet
+// au moteur (`projectToRustExport`) et ce que le graphe compose
+// (`advancedArchiveBaseName`, `advancedStoryTitle`, titre du document).
+test('même fiche, mêmes noms : nom du fichier et titre livré identiques dans les deux éditeurs', async () => {
+  const { projectToRustExport } = await import('../src/store/projectModel/schema.js');
+  const { advancedStoryTitle } = await import('../src/store/advancedExport/archiveName.js');
+  const cases = [
+    { title: 'Les histoires de Léa', namingMode: ARCHIVE_NAMING_FREE, legacyExportName: 'cadeau_noel' },
+    { title: '', namingMode: ARCHIVE_NAMING_FREE, legacyExportName: 'cadeau_noel' },
+    { title: 'Les histoires de Léa', namingMode: ARCHIVE_NAMING_CONVENTION, author: 'Léa', producer: 'Studio', minAge: '3', version: 2 },
+  ];
+  for (const fields of cases) {
+    const packMetadata = { ...fields };
+    const menus = projectToRustExport({ projectType: 'pack', projectName: '', packMetadata, rootEntries: [] });
+    const graphArchive = advancedArchiveBaseName({ packMetadata, title: fields.title, version: fields.version ?? 1 });
+    const graphDelivered = advancedStoryTitle({ packMetadata, title: fields.title, version: fields.version ?? 1 });
+    assert.equal(menus.name, graphArchive, JSON.stringify(fields));
+    if (fields.namingMode === ARCHIVE_NAMING_FREE) {
+      // Le graphe garde le titre du document ; le moteur des deux côtés
+      // retombe sur « Sans titre » quand il est vide.
+      assert.equal(graphDelivered, '');
+      assert.equal(menus.packTitle, fields.title);
+    } else {
+      // Convention : le nom de convention est le titre, rien ne part à part.
+      assert.equal(graphDelivered, menus.name);
+      assert.equal('packTitle' in menus, false);
+    }
+  }
+});

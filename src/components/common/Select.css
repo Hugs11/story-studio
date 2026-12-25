@@ -38,6 +38,7 @@
 .project-submenu.select-list { z-index: 11500; width: max-content; min-width: 0; max-width: min(360px, calc(100vw - 16px)); max-height: 320px; padding: 6px; box-shadow: var(--shadow-lg); }
 .select-option { grid-template-columns: 14px minmax(0, 1fr); gap: 8px; padding: 6px 7px; align-items: center; }
 .select-option strong { overflow: hidden; text-overflow: ellipsis; font-weight: var(--weight-regular, 400); }
+.select-list[data-wrap-labels] .select-option strong { white-space: normal; overflow-wrap: anywhere; }
 .select-option[aria-selected='true'] strong { font-weight: var(--weight-semibold); }
 .select-check { display: inline-flex; justify-content: center; color: var(--accent-2-text); }
 .select-option[data-active] { background: var(--control-bg-hover); }

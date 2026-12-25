@@ -52,11 +52,14 @@ test('IA : source française figée, métadonnées et règle d’or par mutation
   assert.deepEqual(checkCatalogues(resources, { ai: meta }).errors, []);
   // corrections FR explicites appliquées à la source BASE.
   const original = applyFrenchSourceCorrections(Object.values(sources).join('\n'));
-  const templates = new Set(['voice.text.emptyCount', 'voice.text.tooLong', 'voice.output.help', 'voice.speed.label', 'voice.option.download', 'queue.progress.label', 'queue.image.preview', 'queue.audio.stopFile', 'queue.audio.playFile', 'image.submit.multiple', 'usage.screen.detail', 'usage.node.detail', 'usage.node.modified', 'usage.field.missing', 'usage.node.homeStep', 'target.story.home', 'target.stage.image', 'target.story.selection', 'target.folder.image', 'queue.example.target']);
+  const templates = new Set(['voice.text.emptyCount', 'voice.text.tooLong', 'voice.output.help', 'voice.speed.label', 'voice.option.download', 'queue.progress.label', 'queue.image.preview', 'queue.audio.stopFile', 'queue.audio.playFile', 'image.submit.multiple', 'usage.screen.detail', 'usage.node.detail', 'usage.node.modified', 'usage.field.missing', 'usage.node.homeStep', 'target.story.home', 'target.story.selection', 'target.folder.image', 'queue.example.target']);
   for (const [key, value] of Object.entries(fr)) {
     // queue.example.target relue (statut ai → ai-reviewed).
     assert.equal(meta[key].en?.status ?? 'ai-reviewed', 'ai-reviewed');
     for (const lng of ['en', 'it']) if (key in resources[lng].ai) assert.equal(meta[key][lng].sourceHash, sourceHash(value));
+    // L'écoute Piper est postérieure à BASE.
+    if (key === 'voice.preview.listen') { assert.equal(value, 'Écouter'); continue; }
+    if (key === 'voice.preview.example') { assert.equal(value, 'Il était une fois un petit renard qui aimait les histoires.'); continue; }
     if (templates.has(key) || /_one|_many|_other/.test(key)) continue;
     // « Envoi... » / « Génération... » : la source corrigée (applyFrenchSourceCorrections) porte déjà « … ».
     const old = value;
@@ -129,7 +132,9 @@ test('IA : FR rendu contre git show BASE, EN/IT et surface pseudo avec attributs
       const old = (await original.ssrLoadModule(`/src/components/${file}.jsx`))[name];
       const render = component => renderToStaticMarkup(React.createElement(I18nextProvider, { i18n: runtime }, React.createElement(component, props)));
       await runtime.changeLanguage('fr');
-      assert.equal(plain(render(now)), plain(applyFrenchSourceCorrections(name === 'GenerateVoiceModal' ? collapseNativeSelect(render(old), block => block.includes('tts-input')) : render(old))).replace('Envoi...', 'Envoi…').replace('Génération...', 'Génération…'), name);
+      const expected = plain(applyFrenchSourceCorrections(name === 'GenerateVoiceModal' ? collapseNativeSelect(render(old), block => block.includes('tts-input')) : render(old))).replace('Envoi...', 'Envoi…').replace('Génération...', 'Génération…');
+      assert.equal(plain(render(now)), props.xttsSettings?.backend === 'piper'
+        ? expected.replace(/Générer$/, 'ÉcouterGénérer') : expected, name);
       for (const language of ['en', 'it', 'pseudo']) {
         await runtime.changeLanguage(language); const html = render(now);
         assert.doesNotMatch(html, /\[object Object\]|ai:[a-z]+\./);
@@ -167,7 +172,7 @@ test('IA : usages rendus et replis de destination comparés aux sources indépen
     }
     const currentLabels = await current.ssrLoadModule('/src/store/aiJobLabels.js'); const originalLabels = await original.ssrLoadModule('/src/store/aiJobLabels.js');
     await engine.changeLanguage('fr');
-    for (const fieldId of ['root:coverImage', 'root:rootImage', 'root:thumbnailImage', 's:homeStep:image', 'stage:s:image', 's:itemImage', 'm:image']) assert.equal(currentLabels.getImageJobTargetLabel({ fieldId }, index), applyFrenchSourceCorrections(originalLabels.getImageJobTargetLabel({ fieldId }, index)));
+    for (const fieldId of ['root:coverImage', 'root:rootImage', 'root:thumbnailImage', 's:homeStep:image', 's:itemImage', 'm:image']) assert.equal(currentLabels.getImageJobTargetLabel({ fieldId }, index), applyFrenchSourceCorrections(originalLabels.getImageJobTargetLabel({ fieldId }, index)));
     const drawing = await current.ssrLoadModule('/src/components/TextImageGenerator/drawTextImage.js');
     const calls = []; const ctx = { fillRect() {}, measureText: text => ({ width: text.length }), fillText: text => calls.push(text) };
     for (const lng of ['fr', 'en', 'it']) { await engine.changeLanguage(lng); calls.length = 0; drawing.drawTextImage(ctx, ''); assert.equal(calls.join(' '), engine.t('ai:textImage.title.fallback')); calls.length = 0; drawing.drawTextImage(ctx, '_AUTHOR_TEXT_'); assert.equal(calls.join(' '), '_AUTHOR_TEXT_'); }

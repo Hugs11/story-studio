@@ -51,7 +51,7 @@
   "generation.folder.title": "Cartella di destinazione dell’audiolibro",
   "save.media.deferred": "I media saranno organizzati al prossimo salvataggio: la generazione è ancora in corso.",
   "save.error.title": "Impossibile salvare",
-  "save.error.message": "Non è stato possibile salvare il progetto: {{reason}}",
+  "save.error.message": "Il salvataggio non è riuscito. Tieni aperto il progetto e scegli un’altra cartella. {{reason}}",
   "save.rollback.message": "{{reason}}; impossibile ripristinare lo stato precedente: {{rollback}}",
   "refusal.readiness.title": "Impossibile creare — ci sono punti da correggere",
   "refusal.empty.title": "Impossibile creare — audiolibro senza media",
@@ -99,8 +99,14 @@
   "work.request.payload": "Questo progetto non è stato creato nell’editor a grafo: non c’è nulla da esportare.",
   "work.request.folder": "Nessuna cartella di destinazione selezionata.",
   "refusal.verification.title": "Verifica impossibile",
-  "refusal.verification.message": "Non è stato possibile verificare la presenza di alcuni file multimediali. Non è stato generato nulla. Riprova.",
+  "refusal.verification.message": "Non è stato possibile verificare alcuni file. Non è stato creato nulla. Controlla che il disco che li contiene sia collegato e riprova.",
   "save.error.noProject": "Salvataggio rifiutato: nessun progetto valido è aperto. Il file esistente è stato conservato.",
   "queue.folder.missing": "La cartella non esiste più: {{folder}}",
-  "queue.folder.failed": "Impossibile aprire la cartella: {{folder}}. Riprova o aprila dal gestore dei file."
+  "queue.folder.failed": "Impossibile aprire la cartella: {{folder}}. Riprova o aprila dal gestore dei file.",
+  "report.ready": "Il tuo audiolibro è pronto",
+  "report.sendHint": "Per inviarlo: collega la tua Lunii, poi fai clic su «Invia alla Lunii» in alto a destra.",
+  "report.preparing": "Preparazione del tuo audiolibro…",
+  "report.readyCount": "{{ready}} su {{total}}",
+  "report.technical": "Dettagli tecnici",
+  "report.retry": "Correggi il problema indicato e genera di nuovo l’audiolibro."
 }

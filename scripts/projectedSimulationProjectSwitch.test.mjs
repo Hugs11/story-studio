@@ -236,6 +236,7 @@ test('le workspace transmet l’avis et Relancer emprunte le lancement racine ex
   await settle();
   assert.equal(workspace.props('FloatingSimulator').documentStale, false);
   assert.equal(workspace.requests[1].dto.globalOptions.autoNext, true);
+  assert.equal(workspace.props('FloatingSimulator').anchorId, 'root');
 });
 
 function selectableProjection(title) {
@@ -272,6 +273,8 @@ for (const [from, to] of [['simple', 'pack'], ['pack', 'simple']]) {
     assert.equal(f.requests[1].dto.name, projectToRustExport(fixture(to, 'Projet B')).name);
     f.requests[1].resolve(selectableProjection('Projet B')); await settle();
     assert.equal(f.props('FloatingSimulator').documentGraph.title, 'Projet B');
+    f.props('FloatingSimulator').onRestart();
+    assert.equal(f.props('FloatingSimulator').anchorId, 'root');
   });
 }
 
@@ -296,4 +299,50 @@ test('App transmet l’époque du store et AppShell la passe au workspace', () =
   });
   const view = elements(shell).find((element) => element.props.project === project);
   assert.equal(view.props.projectEpoch, 42);
+});
+
+async function projectPlayback(f, stage, entry) {
+  f.hook.render(); f.hook.flush(); await settle();
+  const projection = selectableProjection('Projet A');
+  projection.story.stageNodes.push({ uuid: stage, audio: 'lecture.wav' });
+  projection.entryIdByStage[stage] = entry;
+  f.requests.at(-1).resolve(projection);
+  await settle();
+  return f.props('FloatingSimulator');
+}
+
+for (const [mode, entry] of [['pack', 'histoire'], ['pack', 'dossier'], ['simple', 'histoire']]) {
+  test(mode + ' : Relancer retrouve le dernier élément joué (' + entry + ') dans la nouvelle projection', async t => {
+    const f = workspaceHarness(t, mode);
+    f.props('StructurePanel').onSimulateRoot();
+    const player = await projectPlayback(f, 'avant', entry);
+    player.onActiveNodeChange('stage');
+    player.onActiveNodeChange('avant');
+    player.onActiveNodeChange('sans-auteur');
+    f.edit();
+    f.props('FloatingSimulator').onRestart();
+    const next = await projectPlayback(f, 'après', entry);
+    assert.equal(next.documentStartId, 'après');
+    next.onActiveNodeChange('après');
+    f.props('StructurePanel').onSimulateRoot();
+    assert.equal(f.props('FloatingSimulator').documentStartId, null);
+    const fresh = await projectPlayback(f, 'neuf', entry);
+    fresh.onActiveNodeChange('neuf');
+    fresh.onClose();
+    assert.equal(f.props('FloatingSimulator').anchorId, null);
+    f.props('StructurePanel').onSimulateRoot();
+    const reopened = await projectPlayback(f, 'rouvert', entry);
+    reopened.onRestart();
+    assert.equal(f.props('FloatingSimulator').anchorId, 'root');
+  });
+}
+
+test('Relancer revient au début si la nouvelle projection ne contient plus l’entrée', async t => {
+  const f = workspaceHarness(t, 'pack');
+  f.props('StructurePanel').onSimulateRoot();
+  const player = await projectPlayback(f, 'avant', 'supprimée');
+  player.onActiveNodeChange('avant');
+  f.edit();
+  f.props('FloatingSimulator').onRestart();
+  assert.equal((await projectPlayback(f, 'après', 'autre')).documentStartId, null);
 });

@@ -397,7 +397,16 @@ export function consultationFlatGraph(handle, project = null) {
 // elle, la molette n'aurait rien à faire défiler. Sur la Lunii, on n'arrive
 // jamais sur un Écran sans passer par une liste ; seul ce départ artificiel
 // doit la retrouver. La première liste qui le propose, à sa première place.
-function startContext(graph, stageId) {
+function startContext(graph, stageId, origin = null) {
+  // L'auteur a désigné **une occurrence d'une liste** (« Simuler depuis ici »
+  // sur une liste de choix) : c'est elle qu'on reprend, comme la Lunii, qui
+  // arrive sur un Écran par une liste et un rang précis. Un Écran présent deux
+  // fois dans la liste, ou dans deux listes, ne se rabat pas sur la première
+  // place. Une origine qui ne désigne pas cet Écran retombe sur la recherche.
+  const chosen = origin ? graph.actions.get(origin.actionNodeId) : null;
+  if (chosen && Number.isInteger(origin.optionIdx) && chosen.options?.[origin.optionIdx] === stageId) {
+    return { actionNodeId: origin.actionNodeId, optionIdx: origin.optionIdx };
+  }
   for (const [actionNodeId, action] of graph.actions) {
     const optionIdx = (action.options ?? []).indexOf(stageId);
     if (optionIdx >= 0) return { actionNodeId, optionIdx };
@@ -412,7 +421,9 @@ function startContext(graph, stageId) {
  *
  * - `startId` — l'auteur a désigné un Écran (« Simuler depuis ici »). Il
  *   gagne, y compris quand le document n'a aucune entrée désignée, et part
- *   dans la première liste qui le propose (`startContext`).
+ *   dans la liste et au rang de `startOrigin` (`{ actionNodeId, optionIdx }`)
+ *   quand l'auteur les a choisis depuis une liste, sinon dans la première
+ *   liste qui le propose (`startContext`).
  * - `skipEntry` — le retour depuis le simulateur Libre, qui saute la couverture
  *   puis un éventuel Écran autoplay intermédiaire pour arriver sur la liste
  *   d'histoires. Comportement historique, déplacé ici sans être modifié.
@@ -422,10 +433,12 @@ function startContext(graph, stageId) {
  * sélection fixe est sautée, une sélection aléatoire suit le chemin normal
  * d'autoplay, qui tire à l'entrée réelle.
  */
-export function resolveInitialStage(graph, { startId = null, skipEntry = false, drawSource = null } = {}) {
+export function resolveInitialStage(graph, {
+  startId = null, startOrigin = null, skipEntry = false, drawSource = null,
+} = {}) {
   if (!graph) return { stageId: null, context: null };
   if (startId && graph.stages.has(startId)) {
-    return { stageId: startId, context: startContext(graph, startId) };
+    return { stageId: startId, context: startContext(graph, startId, startOrigin) };
   }
 
   let stageId = graph.entryId;

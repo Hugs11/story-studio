@@ -57,6 +57,7 @@ pub(crate) fn reconstruct(
         native_graph: None,
         pack_version: 1,
         pack_description: String::new(),
+        pack_title: None,
         pack_uuid: String::new(),
         official_provenance: Default::default(),
         official_origin_uuid: None,

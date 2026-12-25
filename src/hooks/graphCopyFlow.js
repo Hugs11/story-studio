@@ -29,6 +29,8 @@ const SAVE_ORIGINAL_FIRST_KEY = 'graph:copy.saveYourProjectFirstTheGraphCopyWill
  * @param {Object} deps
  * @param {() => Object}   deps.currentProject   le projet à l'écran
  * @param {() => ?string}  deps.currentSavePath  son fichier, s'il en a un
+ * @param {() => Object}   [deps.currentCatalog]  sa médiathèque à l'écran :
+ *   `{ mediaTags, mediaLibraryPaths, audioRecipes }`
  * @param {() => Promise<?string>} deps.saveOriginal  l'enregistrement habituel
  * @param {(onSave) => Promise<boolean>} deps.confirmLeaveOriginal  la question
  *   « enregistrer les modifications ? » posée pour l'original
@@ -36,7 +38,8 @@ const SAVE_ORIGINAL_FIRST_KEY = 'graph:copy.saveYourProjectFirstTheGraphCopyWill
  * @param {(dialog) => void} deps.showError
  * @param {(path) => Promise<boolean>} deps.fileExists
  * @param {(original) => Promise<Object>} deps.buildCopy  copie complète, garde comprise
- * @param {(project, path) => Promise<void>} deps.writeNewFile  écriture sans écrasement
+ * @param {(project, path, catalog) => Promise<void>} deps.writeNewFile  écriture
+ *   sans écrasement ; la copie reprend tags, sons en réserve et recettes audio
  * @param {(path) => Promise<void>} deps.openCopy  ouverture dans le graphe
  */
 export function createGraphCopyFlow(deps) {
@@ -76,11 +79,11 @@ export function createGraphCopyFlow(deps) {
 
   // Tout ce qui peut refuser — moteur, disposition, garde — passe avant
   // l'écriture. Une copie écrite qui ne s'ouvre pas est signalée comme telle.
-  async function writeAndOpen(original, copyPath) {
+  async function writeAndOpen(original, catalog, copyPath) {
     let written = false;
     try {
       const copy = await deps.buildCopy(original);
-      await deps.writeNewFile(copy, copyPath);
+      await deps.writeNewFile(copy, copyPath, catalog);
       written = true;
       await deps.openCopy(copyPath);
       return true;
@@ -109,7 +112,7 @@ export function createGraphCopyFlow(deps) {
     // La copie reprend ce qui est à l'écran ; l'original reçoit la question
     // habituelle s'il porte des modifications non enregistrées.
     if (!(await deps.confirmLeaveOriginal(deps.saveOriginal))) return false;
-    return writeAndOpen(deps.currentProject(), copyPath);
+    return writeAndOpen(deps.currentProject(), deps.currentCatalog?.() ?? {}, copyPath);
   }
 
   /**
@@ -120,7 +123,10 @@ export function createGraphCopyFlow(deps) {
   async function routeLoadedProject(result) {
     if (!isAdvancedProject(deps.currentProject()) || isAdvancedProject(result?.data)) return false;
     const copyPath = await nextGraphCopyPath(result.path, deps.fileExists);
-    if (await confirmCopy(copyPath)) await writeAndOpen(result.data, copyPath);
+    if (await confirmCopy(copyPath)) {
+      const { mediaTags, mediaLibraryPaths, audioRecipes } = result;
+      await writeAndOpen(result.data, { mediaTags, mediaLibraryPaths, audioRecipes }, copyPath);
+    }
     return true;
   }
 

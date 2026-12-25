@@ -12,18 +12,11 @@ import {
   buildEditedImageFileName,
 } from '../../store/workspaceDirs';
 import { joinPath } from '../../utils/fileUtils';
+import { isAlreadyExistsError } from '../../store/projectImageFiles.js';
 import { renderFrame, CANVAS_W, CANVAS_H } from './useImageEditor';
 import { imageEditMetadataPath, writeImageEditMetadata } from '../../store/imageEditMetadata';
 
 const MAX_FILENAME_ATTEMPTS = 10_000;
-
-function isAlreadyExistsError(error) {
-  const message = String(error?.message ?? error).toLowerCase();
-  return message.includes('already exists')
-    || message.includes('file exists')
-    || message.includes('os error 80')
-    || message.includes('os error 183');
-}
 
 async function writeUniqueImage({ directory, sourcePath, bytes }) {
   for (let collisionIndex = 1; collisionIndex <= MAX_FILENAME_ATTEMPTS; collisionIndex += 1) {
@@ -67,6 +60,12 @@ export async function exportEditedImage({
     offscreen.width = CANVAS_W;
     offscreen.height = CANVAS_H;
     renderFrame(offscreen, image, transform, filters);
+    // Fond noir sous l'image, comme à l'écran : un vide transparent sortirait blanc sur la Lunii.
+    const context = offscreen.getContext('2d');
+    // eslint-disable-next-line i18next/no-literal-string -- mode de fusion du canvas, jamais affiché.
+    context.globalCompositeOperation = 'destination-over';
+    context.fillStyle = '#000';
+    context.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
     const blob = await new Promise((resolve) => offscreen.toBlob(resolve, 'image/png'));
     // eslint-disable-next-line i18next/no-literal-string -- diagnostic technique journalisé ; l'éditeur affiche media:imageEditor.export.failed.

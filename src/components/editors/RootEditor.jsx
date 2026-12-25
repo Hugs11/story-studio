@@ -4,7 +4,6 @@ import { translateTree as t } from "../../i18n/treePresentation.js";
 import { memo, useEffect, useRef, useState } from 'react';
 import { AudioField } from './AudioField';
 import { ImageField } from './ImageField';
-import { NativeGraphEditor } from './NativeGraphEditor';
 import { TextImagePromptModal } from '../TextImageGenerator/TextImagePromptModal';
 import { Info } from '../icons/LucideLocal';
 import { Toggle } from '../common/Toggle';
@@ -14,6 +13,11 @@ import { basename } from '../../utils/fileUtils';
 import './EditorPanel.css';
 import './RootEditor.css';
 import { AUDIO_EXTENSION_SUFFIX } from '../../utils/mediaFormats';
+import { pictogramRootSuggestionContext, rootSuggestionTitle } from '../../pictograms/suggestionContext.js';
+
+// Cible de la bibliothèque de pictogrammes : l'image de présentation, à la racine.
+// eslint-disable-next-line i18next/no-literal-string -- identifiants de cible du modèle, pas des libellés
+const ROOT_PICTOGRAM_TARGET = Object.freeze({ nodeType: 'root', entryId: 'root', field: 'rootImage' });
 
 const AUTO_NEXT_TOOLTIP = "tree:root.autoNext.description";
 
@@ -28,9 +32,6 @@ export const RootEditor = memo(function RootEditor({
   onAutoNextFocusConsumed,
 }) {
   useTreeTranslation();
-  const nativeGraph = node.nativeGraph ?? null;
-  const nativeGraphStageCount = nativeGraph?.stageCount ?? nativeGraph?.document?.stageNodes?.length ?? 0;
-  const nativeGraphActionCount = nativeGraph?.actionCount ?? nativeGraph?.document?.actionNodes?.length ?? 0;
   const isSimple = projectType === 'simple';
   const simpleStoryName = node.packMetadata?.title || node.projectName || '';
   const rootTitle = isSimple ? simpleStoryName : (node.rootName || node.packMetadata?.title || node.projectName || '');
@@ -125,20 +126,6 @@ export const RootEditor = memo(function RootEditor({
 
   return (
     <>
-      {nativeGraph ? (
-        <div className="card">
-          <div className="card-title-row">
-            <div className="card-title">{t("tree:nativeGraph.card.title")}</div>
-            <div className="card-copy card-copy--inline">{t("tree:nativeGraph.counts.summary", { stages: t("tree:count.stages.label", { count: nativeGraphStageCount }), actions: t("tree:count.actions.label", { count: nativeGraphActionCount }) })}</div>
-          </div>
-          <div className="sequence-note" style={{ margin: '0 16px 12px' }}>{t("tree:root.graph.description")}</div>
-          <NativeGraphEditor
-            graph={nativeGraph}
-            onChange={(nextGraph) => onUpdateMedia('nativeGraph', nextGraph)}
-          />
-        </div>
-      ) : null}
-
       {isSimple && !simpleInfoDismissed ? (
         <div className="simple-mode-info" role="note">
           <span className="simple-mode-info-icon" aria-hidden="true">
@@ -234,6 +221,11 @@ export const RootEditor = memo(function RootEditor({
                     title: t("tree:story.image.generateHint"),
                   },
                 ]}
+                // Même mutation que `onPick` (`createRootMediaUpdate` sur le projet vivant) : la
+                // miniature suit encore l'image si elle n'est pas personnalisée (`sameImage`).
+                // La fenêtre nomme la cible par le titre qui sert aux suggestions (« Menu racine » n'en est pas un).
+                pictogramTarget={{ ...ROOT_PICTOGRAM_TARGET, name: rootSuggestionTitle(node) || rootTitle }}
+                pictogramSuggestion={pictogramRootSuggestionContext}
                 onPick={(f) => {
                   onUpdateMedia(createRootMediaUpdate(node, 'rootImage', f));
                 }}
@@ -291,6 +283,8 @@ export const RootEditor = memo(function RootEditor({
             labelRef={{ key: "tree:root.narrative.audio" }}
             description={t("tree:root.narrative.audioDescription")}
             file={node.storyAudio}
+            // Le titre du projet : l'unique histoire porte un nom interne, jamais montré.
+            elementName={simpleStoryName}
             // eslint-disable-next-line i18next/no-literal-string -- repli technique du nom de fichier audio, pas un libellé UI
             ttsFilenameHint={`histoire-complete-${simpleStoryName || 'histoire'}`}
             xttsTarget={{ kind: 'rootStory', field: 'audio' }}

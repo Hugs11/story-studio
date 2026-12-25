@@ -1,0 +1,13 @@
+.import-destination {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 300px;
+  max-width: 360px;
+  margin-inline-end: auto;
+  white-space: nowrap;
+  font-size: var(--text-control);
+}
+
+.import-destination .select-trigger { flex: 1; }

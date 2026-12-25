@@ -1,0 +1,399 @@
+/* Relecture d'un lot de pictogrammes : outils fixes, lignes défilantes, bilan en pied.
+   Les dessins sont blancs sur noir, comme sur la Lunii, quel que soit le thème. */
+.dialog-panel.pictogram-batch {
+  --batch-columns: 18px minmax(0, 1fr) 60px 14px 100px;
+  display: flex;
+  flex-direction: column;
+  width: min(820px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow: hidden;
+}
+
+.pictogram-batch:focus {
+  outline: none;
+}
+
+.pictogram-batch__header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px 10px;
+}
+
+.pictogram-batch__heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.pictogram-batch__heading h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  line-height: 1.25;
+  font-weight: var(--weight-semibold);
+  color: var(--text);
+}
+
+/* Faits juxtaposés (sous-titre, bilan), séparés par un point. */
+.pictogram-batch__facts {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.pictogram-batch__facts > :not(:last-child)::after {
+  content: '·';
+  margin: 0 6px;
+  font-weight: var(--weight-regular, 400);
+  color: var(--muted);
+}
+
+.pictogram-batch__facts strong {
+  font-weight: var(--weight-semibold);
+  color: var(--text);
+}
+
+.pictogram-batch__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.pictogram-batch__close svg {
+  width: 16px;
+  height: 16px;
+}
+
+.pictogram-batch__close:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--control-bg-hover);
+}
+
+.pictogram-batch__close:focus-visible,
+.pictogram-batch__filter:focus-visible,
+.pictogram-batch__proposal:focus-visible,
+.pictogram-batch input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 2px;
+}
+
+.pictogram-batch input[type='checkbox'] {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent-2);
+}
+
+.pictogram-batch__tools {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 16px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.pictogram-batch__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pictogram-batch__filter {
+  min-height: 26px;
+  padding: 3px 10px;
+  border: 1px solid var(--borderLt);
+  border-radius: var(--radius-sm);
+  background: var(--bg2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.pictogram-batch__filter:hover:not(:disabled) {
+  border-color: var(--accent-2-border);
+}
+
+.pictogram-batch__filter.is-active {
+  border-color: var(--accent-2);
+  background: var(--accent-2-dim);
+  font-weight: var(--weight-semibold);
+}
+
+.pictogram-batch__tool-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  min-height: 26px;
+  font-size: 12px;
+}
+
+.pictogram-batch__duplicates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  color: var(--text-secondary);
+}
+
+.pictogram-batch__duplicates small {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.pictogram-batch .is-warning {
+  color: var(--warning-text);
+}
+
+.pictogram-batch__all {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.pictogram-batch__columns,
+.pictogram-batch__row {
+  display: grid;
+  grid-template-columns: var(--batch-columns);
+  align-items: center;
+  gap: 10px;
+}
+
+.pictogram-batch__columns {
+  padding: 6px 17px 6px 16px;
+  font-size: 11px;
+  font-weight: var(--weight-semibold);
+  color: var(--muted);
+}
+
+.pictogram-batch__columns span:nth-child(1) {
+  grid-column: 1 / 3;
+}
+
+.pictogram-batch__columns span:nth-child(2) {
+  grid-column: 3;
+  text-align: center;
+}
+
+.pictogram-batch__columns span:nth-child(3) {
+  grid-column: 5;
+  text-align: center;
+}
+
+.pictogram-batch__list {
+  flex: 1 1 auto;
+  min-height: 90px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.pictogram-batch__list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pictogram-batch__row {
+  padding: 6px 6px 6px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.pictogram-batch__text {
+  min-width: 0;
+}
+
+.pictogram-batch__name {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.pictogram-batch__name > span {
+  min-width: 0;
+}
+
+.pictogram-batch__name svg {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+.pictogram-batch__status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.pictogram-batch__status .is-replace {
+  color: var(--accent-2-text);
+  font-weight: var(--weight-semibold);
+}
+
+.pictogram-batch__status .is-error {
+  flex-basis: 100%;
+  color: var(--danger-text);
+}
+
+.pictogram-batch__screen {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: #000;
+}
+
+.pictogram-batch__screen.is-empty {
+  border: 1px dashed var(--borderLt);
+  background: transparent;
+}
+
+.pictogram-batch__screen img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.pictogram-batch__screen-note {
+  padding: 2px;
+  font-size: 10px;
+  line-height: 1.2;
+  text-align: center;
+  color: #fff;
+}
+
+.pictogram-batch__screen.is-empty .pictogram-batch__screen-note {
+  color: var(--muted);
+}
+
+.pictogram-batch__arrow {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+
+.pictogram-batch__proposal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 51px;
+  padding: 4px;
+  border: 1px solid var(--borderLt);
+  border-radius: var(--radius-md);
+  background: var(--bg2);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.pictogram-batch__proposal .pictogram-batch__screen {
+  flex: 0 1 54px;
+}
+
+.pictogram-batch__proposal svg {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+}
+
+/* Une proposition non retenue s'efface ; son texte d'état le dit aussi. */
+.pictogram-batch__proposal:not(.is-active) img {
+  opacity: 0.45;
+}
+
+.pictogram-batch__proposal.is-active {
+  border-color: var(--accent-2);
+}
+
+.pictogram-batch__proposal:hover:not(:disabled) {
+  border-color: var(--accent-2);
+  color: var(--text);
+}
+
+.pictogram-batch__proposal:disabled {
+  cursor: default;
+}
+
+.pictogram-batch__empty {
+  margin: 0;
+  padding: 28px 16px;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.pictogram-batch__pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 6px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.pictogram-batch__alert {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin: 0;
+  padding: 8px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--danger-text);
+}
+
+.pictogram-batch__actions {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.pictogram-batch__actions .pictogram-batch__facts {
+  flex: 1 1 220px;
+  margin: 0;
+}
+
+@media (max-width: 620px) {
+  .dialog-panel.pictogram-batch {
+    --batch-columns: 16px minmax(0, 1fr) 48px 12px 78px;
+  }
+
+  .pictogram-batch__columns,
+  .pictogram-batch__row {
+    gap: 7px;
+  }
+
+  .pictogram-batch__actions .pictogram-batch__facts {
+    flex-basis: auto;
+  }
+}

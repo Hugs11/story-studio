@@ -8,16 +8,26 @@ import { pickImage } from '../../hooks/useFileDialog';
 import { useLocalFile } from '../../hooks/useLocalFile';
 import { useProjectContext } from '../../store/ProjectContext';
 import { basename, stripWindowsLongPathPrefix } from '../../utils/fileUtils';
-import { readImageEditMetadata, writeImageEditMetadata } from '../../store/imageEditMetadata';
+import { readImageEditMetadata, readReopenableImageEdit, writeImageEditMetadata } from '../../store/imageEditMetadata';
+import { presentStoredError } from '../../i18n/userMessage.js';
 // reason: lazy() pour sortir ImageEditorModal (~3 KB gz) + canvas/PNG export
 // du chunk partage. Charge uniquement quand l'utilisateur edite une image.
 const ImageEditorModal = lazy(() => import('../ImageEditorModal/ImageEditorModal')
   .then((m) => ({ default: m.ImageEditorModal })));
+// reason: la bibliothèque, son catalogue et la voie d'affectation ne se chargent
+// qu'à l'ouverture de la fenêtre (rien au démarrage).
+const PictogramLibrary = lazy(() => import('../Pictograms/PictogramLibrary')
+  .then((m) => ({ default: m.PictogramLibrary })));
+const loadPictogramAssignment = () => Promise.all([
+  import('../../pictograms/pictogramAssignment.js'),
+  import('../../pictograms/appPictograms.js'),
+  import('../../pictograms/preferences.js'),
+]);
 import { Tooltip } from '../common/Tooltip';
 import { ContextMenu } from '../TreePanel/ContextMenu';
 import {
   Copy, Scissors, FolderOpen, ClipboardPaste, Sparkles, ArrowRightLeft, Pencil, Trash2,
-  CaseUpper, Image as ImageIcon,
+  CaseUpper, Image as ImageIcon, PawPrint,
 } from '../icons/LucideLocal';
 import './ImageField.css';
 
@@ -34,6 +44,7 @@ const IMAGE_ACTIONS = Object.freeze({
   // Les actions apportées par un consommateur sont retrouvées **par leur clé**,
   // pour que l'icône vive ici comme les autres plutôt que dans six appels.
   'generate-text': { Icon: CaseUpper, labelKey: "tree:image.title.generate" },
+  pictogram: { Icon: PawPrint, labelKey: "tree:image.pictogram.action" },
   ai: { Icon: Sparkles, labelKey: "tree:image.ai.generate" },
   clear: { Icon: Trash2, labelKey: "tree:image.clear.action" },
 });
@@ -93,6 +104,17 @@ export function ImageField({
   mediaTarget = null,
   formatHint,
   badge = null,
+  // Cible explicite de la bibliothèque de pictogrammes (`{ nodeType, entryId, field, name }`,
+  // plus `scope` et `stepId` pour une étape) : sans elle, pas de patte. Le champ doit être
+  // modifiable (`onPick`). `{ draft: true, name }` : champ d'un brouillon (voir `onPictogramDraft`).
+  pictogramTarget = null,
+  // Contexte des suggestions, lu à l'ouverture sur le projet vivant :
+  // `(project) => ({ title, neighbours, packLanguage })`. Sans lui, le nom de la cible sert
+  // de titre, sans voisins.
+  pictogramSuggestion = null,
+  // Brouillon d'une fenêtre parente : reçoit `{ path, key }` (`preparePictogramDraft`) au lieu
+  // d'une affectation au projet ; la fenêtre parente valide (et alimente les récents).
+  onPictogramDraft = null,
 }) {
   const { t } = useTranslation('tree');
   const { notifyCutPaste } = useMediaTransfer();
@@ -104,6 +126,7 @@ export function ImageField({
     onOpenSDGenerate,
     onRemoveSdResult,
     onImportFile,
+    pictograms,
   } = useProjectContext();
   const aiEnabled = sdSettings?.aiImageGen && !!onOpenSDGenerate;
   const previewUrl = useLocalFile(file);
@@ -114,8 +137,11 @@ export function ImageField({
   const [editorInitialTransform, setEditorInitialTransform] = useState(null);
   const [editorInitialFilters, setEditorInitialFilters] = useState(null);
   const [ctxMenu, setCtxMenu] = useState(null);
+  // Capture de la cible prise à l'ouverture de la bibliothèque (null : fermée).
+  const [pictogramCapture, setPictogramCapture] = useState(null);
   const autoAppliedSdResultsRef = useRef(new Set());
   const editorRequestIdRef = useRef(0);
+  const dropCurrent = useRef(null);
   const fileAvailable = !!file && pathAudit[file] !== false;
   const showFilledState = !!file && fileAvailable;
   const isGeneratingForField = useMemo(
@@ -143,7 +169,11 @@ export function ImageField({
 
   async function handlePick() {
     const picked = await pickImage();
-    if (!picked) return;
+    if (picked) openPicked(picked);
+  }
+
+  function openPicked(picked, isCurrent = null) {
+    dropCurrent.current = isCurrent;
     editorRequestIdRef.current += 1;
     setEditorSource(picked);
     setEditorInitialTransform(null);
@@ -153,7 +183,7 @@ export function ImageField({
 
   async function openEditor(path) {
     const requestId = ++editorRequestIdRef.current;
-    const metadata = await readImageEditMetadata(path);
+    const metadata = await readReopenableImageEdit(path);
     if (requestId !== editorRequestIdRef.current) return;
     setEditorSource(metadata?.sourcePath || path);
     setEditorInitialTransform(metadata?.transform ?? null);
@@ -168,20 +198,23 @@ export function ImageField({
   }
 
   async function handleEditorConfirm(editedPath, editMetadata = null) {
+    const isCurrent = dropCurrent.current;
+    dropCurrent.current = null;
     editorRequestIdRef.current += 1;
     setEditorOpen(false);
     setEditorSource(null);
     setEditorInitialTransform(null);
     setEditorInitialFilters(null);
-    if (!onPick) return;
+    if (!onPick || (isCurrent && !isCurrent())) return;
     const finalPath = await onImportFile?.(editedPath) ?? editedPath;
     if (editMetadata?.sourcePath) {
       await writeImageEditMetadata(finalPath, editMetadata);
     }
-    onPick(finalPath);
+    if (!isCurrent || isCurrent()) onPick(finalPath);
   }
 
   function handleEditorCancel() {
+    dropCurrent.current = null;
     editorRequestIdRef.current += 1;
     setEditorOpen(false);
     setEditorSource(null);
@@ -206,7 +239,60 @@ export function ImageField({
     if (clip.mode === 'cut') imageClipboard.clear();
   }
 
+  const pictogramDraft = !!pictogramTarget?.draft;
+  const pictogramEnabled = !!pictogramTarget && !!onPick && !!pictograms && (!pictogramDraft || !!onPictogramDraft);
+
+  function openPictogramLibrary() {
+    // Nom et image actuelle sont figés avec la cible : la fenêtre montre ce qui sera remplacé.
+    const name = pictogramTarget.name ?? '';
+    setPictogramCapture({
+      capture: pictograms.capture(pictogramTarget, file),
+      name,
+      suggestion: Object.freeze(pictogramSuggestion ? pictogramSuggestion(pictograms.host.readProject()) : { title: name }),
+      file: file || null,
+      missing: !!file && !fileAvailable,
+    });
+  }
+
+  // La validation écrit (ou retrouve) le PNG puis affecte la cible capturée, jamais la sélection.
+  async function confirmPictogram(key) {
+    const [
+      { assignPictogram, preparePictogramDraft, PICTOGRAM_ASSIGNMENT, PICTOGRAM_DRAFT }, { appProjectPictogramFiles }, { recordPictogramUse },
+    ] = await loadPictogramAssignment();
+    if (pictogramDraft) {
+      // Brouillon : le PNG est prêt dans le projet, la fenêtre parente décide (récents compris).
+      const prepared = await preparePictogramDraft({
+        capture: pictogramCapture.capture, key, host: pictograms.host, files: appProjectPictogramFiles(),
+      });
+      if (prepared.status === PICTOGRAM_DRAFT.PREPARED) {
+        onPictogramDraft({ path: prepared.path, key: prepared.key });
+        return { ok: true };
+      }
+      if (prepared.status === PICTOGRAM_DRAFT.UNCHANGED) return { ok: true };
+      if (prepared.status === PICTOGRAM_DRAFT.STALE) return { ok: false, message: t('media:pictograms.error.stale') };
+      return {
+        ok: false,
+        error: prepared.error,
+        message: prepared.error?.presentationRef ? presentStoredError(prepared.error.presentationRef) : t('media:pictograms.error.write'),
+      };
+    }
+    // Récents : seulement une affectation effective du champ.
+    const result = await assignPictogram({
+      capture: pictogramCapture.capture, key, host: pictograms.host, files: appProjectPictogramFiles(), onAssigned: recordPictogramUse,
+    });
+    if (result.status === PICTOGRAM_ASSIGNMENT.ASSIGNED || result.status === PICTOGRAM_ASSIGNMENT.UNCHANGED) return { ok: true };
+    if (result.status === PICTOGRAM_ASSIGNMENT.CONFLICT) return { ok: false, message: t('media:pictograms.error.conflict') };
+    if (result.status === PICTOGRAM_ASSIGNMENT.STALE) return { ok: false, message: t('media:pictograms.error.stale') };
+    // L'erreur suit le refus : la fenêtre (chargée à la demande) la journalise.
+    return {
+      ok: false,
+      error: result.error,
+      message: result.error?.presentationRef ? presentStoredError(result.error.presentationRef) : t('media:pictograms.error.write'),
+    };
+  }
+
   const toolCount = 2
+    + (pictogramEnabled ? 1 : 0)
     + extraActions.length
     + (aiEnabled ? 1 : 0)
     + (onClear ? 1 : 0);
@@ -221,6 +307,7 @@ export function ImageField({
     async function onMediaDrop(e) {
       const path = e.detail?.path;
       if (!path) return;
+      if (e.detail.isCurrent) return openPicked(path, e.detail.isCurrent);
       const requestId = ++editorRequestIdRef.current;
       const metadata = await readImageEditMetadata(path);
       if (requestId !== editorRequestIdRef.current) return;
@@ -260,9 +347,10 @@ export function ImageField({
             <div
               ref={dropRef}
               data-drop-kind="image"
+              aria-disabled={!onPick || undefined}
               data-media-field={mediaTarget?.field}
-              data-media-entry={mediaTarget?.entryId || 'root'}
-              data-media-step={mediaTarget?.stepId}
+              data-media-entry={mediaTarget?.entryId || mediaTarget?.stageId || 'root'}
+              data-media-step={mediaTarget?.stepId ?? pictogramTarget?.stepId}
               data-media-scope={mediaTarget?.kind}
               className={`image-drop ${showFilledState ? 'filled' : file && !fileAvailable ? 'missing' : 'empty'}`}
               onClick={showFilledState ? undefined : handlePick}
@@ -300,6 +388,13 @@ export function ImageField({
                 onClick={action.onClick}
               />
             ))}
+            {pictogramEnabled && (
+              <ToolbarButton
+                // eslint-disable-next-line i18next/no-literal-string -- identifiant de la table fermée IMAGE_ACTIONS
+                action="pictogram"
+                onClick={openPictogramLibrary}
+              />
+            )}
             {aiEnabled && (
               <ToolbarButton
                 // eslint-disable-next-line i18next/no-literal-string -- identifiant de la table fermée IMAGE_ACTIONS
@@ -350,6 +445,18 @@ export function ImageField({
             forceExport
             onConfirm={handleEditorConfirm}
             onCancel={handleEditorCancel}
+          />
+        </Suspense>
+      )}
+      {pictogramCapture && (
+        <Suspense fallback={null}>
+          <PictogramLibrary
+            targetName={pictogramCapture.name}
+            suggestion={pictogramCapture.suggestion}
+            currentFile={pictogramCapture.file}
+            currentMissing={pictogramCapture.missing}
+            onConfirm={confirmPictogram}
+            onClose={() => setPictogramCapture(null)}
           />
         </Suspense>
       )}

@@ -33,7 +33,7 @@ export function AdvancedJobReport({
     if (!onReview) return null;
     return (
       <div className="production-report__actions">
-        <Button size="sm" variant="primary" onClick={() => onReview(job.result)}>
+        <Button size="sm" onClick={() => onReview(job.result)}>
           {t('production:report.preview.action')}
         </Button>
       </div>

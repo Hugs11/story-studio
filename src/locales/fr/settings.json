@@ -85,7 +85,7 @@
   "projects.consolidate.action": "Consolider",
   "save.section.title": "Enregistrement",
   "save.auto.label": "Enregistrement automatique",
-  "save.auto.description": "Activé par défaut : enregistre le projet toutes les 5 minutes si des modifications sont en attente. Un projet jamais enregistré est copié dans le dossier sauvegardes/ de l’emplacement de travail.",
+  "save.auto.description": "Activé par défaut : enregistre le projet toutes les 5 minutes si des modifications sont en attente. Un projet jamais enregistré est gardé dans sa session temporaire, proposée en reprise au lancement suivant ; si l’emplacement de travail est utilisé pour les nouveaux projets, il est copié dans le dossier sauvegardes/.",
   "save.backups.label": "Versions de sécurité",
   "save.backups.description": "Nombre de copies `.mbah` conservées avant chaque enregistrement automatique.",
   "voice.section.title": "Génération de voix locale",

@@ -25,11 +25,12 @@ import { AudioLevelMark } from './AudioLevelMark';
 import { fieldOriginKind } from '../AudioWorkshop/fieldMontage.js';
 import { formatTotalDuration } from '../MediaExplorer/durationLabel.js';
 import { RecordModal } from '../RecordModal/RecordModal';
+import { fieldRecordingName } from '../RecordModal/recordingNames.js';
 // Atelier audio : chargé seulement à l'ouverture (« Éditer l'audio »).
 const AudioWorkshop = lazy(() => import('../AudioWorkshop/AudioWorkshop')
   .then((m) => ({ default: m.AudioWorkshop })));
 import { GenerateVoiceModal } from '../GenerateVoiceModal/GenerateVoiceModal';
-import { Mic, Copy, Scissors, FolderOpen, FolderInput, ClipboardPaste, Play, Speech } from '../icons/LucideLocal';
+import { AudioLines, Mic, Copy, Scissors, FolderOpen, FolderInput, ClipboardPaste, Play, Speech } from '../icons/LucideLocal';
 import { Tooltip } from '../common/Tooltip';
 import { Button } from '../common/Button';
 import { ContextMenu } from '../TreePanel/ContextMenu';
@@ -68,6 +69,7 @@ export function AudioField({
   mediaTarget = xttsTarget,
   emptyBadge = null,
   levelLabel = null,
+  elementName = null,
 }) {
   const { t } = useTranslation('tree');
   // eslint-disable-next-line i18next/no-literal-string -- nom de dossier local stable
@@ -237,10 +239,11 @@ export function AudioField({
     }
   }
 
-  async function handlePicked(path, clip = null) {
+  async function handlePicked(path, clip = null, isCurrent = null) {
     if (!path) return;
     const previous = file;
     const importedPath = await onImportFile?.(path) ?? path;
+    if (isCurrent && !isCurrent()) return;
     if (onPick) {
       await onPick(importedPath);
       if (clip?.mode === 'cut') notifyCutPaste({ path: clip.path, source: clip.source, target: mediaTarget });
@@ -347,7 +350,7 @@ export function AudioField({
     const el = dropWrapRef.current;
     if (!el) return;
     function onMediaDrop(e) {
-      void handlePickedRef.current(e.detail.path);
+      void handlePickedRef.current(e.detail.path, null, e.detail.isCurrent);
     }
     el.addEventListener('media-drop', onMediaDrop);
     return () => el.removeEventListener('media-drop', onMediaDrop);
@@ -401,8 +404,9 @@ export function AudioField({
       <div
         ref={dropWrapRef}
         data-drop-kind="audio"
+        aria-disabled={!onPick || undefined}
         data-media-field={mediaTarget?.field}
-        data-media-entry={mediaTarget?.entryId || 'root'}
+        data-media-entry={mediaTarget?.entryId || mediaTarget?.stageId || 'root'}
         data-media-step={mediaTarget?.stepId}
         data-media-scope={mediaTarget?.kind}
         onContextMenu={handleContextMenu}
@@ -542,7 +546,7 @@ export function AudioField({
                   onClick={() => afterPlaybackStopped(() => setShowWorkshop(true))}
                   aria-label={t("tree:audio.edit.action")}
                 >
-                  <Scissors className="audio-action-icon" strokeWidth={2} absoluteStrokeWidth />
+                  <AudioLines className="audio-action-icon" strokeWidth={2} absoluteStrokeWidth />
                 </Button>
               </Tooltip>
             </div>
@@ -613,6 +617,7 @@ export function AudioField({
         <RecordModal
           workspaceDir={workspaceDir}
           projectName={projectName}
+          defaultName={fieldRecordingName({ elementName, levelLabel, labelRef, fallbackName: ttsTextSuggestion })}
           onSaved={handleRecorded}
           onClose={() => setShowRecord(false)}
         />

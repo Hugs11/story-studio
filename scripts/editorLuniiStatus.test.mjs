@@ -175,6 +175,41 @@ function tooltip(lunii, props = {}) {
   try { return hook.render(); } finally { hook.unmount(); }
 }
 
+test('absent catalogue pill opens and closes connection help in each public language', async () => {
+  const { ContentDialog } = await import('../src/components/common/ContentDialog.jsx');
+  for (const language of ['fr', 'en', 'it']) {
+    await i18next.changeLanguage(language);
+    const app = runner(() => LuniiStatusPill({ lunii: { luniiDevices: [] } }));
+    const button = app.render().props.children;
+    assert.equal(button.props.disabled, false);
+    assert.equal(button.props['aria-haspopup'], 'dialog');
+    assert.equal(button.props['aria-expanded'], undefined);
+    button.props.onClick();
+    const dialog = app.render().props.children[1];
+    assert.equal(dialog.type, ContentDialog);
+    assert.equal(dialog.props.label, i18next.t('catalogue:lunii.connectionTitle'));
+    const [, message, footer] = dialog.props.children;
+    assert.equal(message.props.children, i18next.t('catalogue:lunii.connectionHelp'));
+    assert.match(message.props.children, /USB[\s\S]*Story Studio/);
+    footer.props.children.props.onClick();
+    assert.equal(app.render().props.children.props['aria-haspopup'], 'dialog');
+    app.unmount();
+  }
+});
+
+test('connection help disappears on detection and stays closed after unplugging', () => {
+  const lunii = { luniiDevices: [] };
+  const app = runner(() => LuniiStatusPill({ lunii }));
+  const paint = () => { const result = app.render(); app.flush(); return result; };
+  paint().props.children.props.onClick();
+  assert.ok(paint().props.children[1]);
+  lunii.luniiDevices = [{ id: 'a', state: 'detected' }];
+  assert.match(paint().props.children.props.className, /--mount/);
+  lunii.luniiDevices = [];
+  assert.equal(paint().props.children.props['aria-haspopup'], 'dialog');
+  app.unmount();
+});
+
 test('editor content by state keeps only the useful label in all public languages', async () => {
   const name = 'La Lunii de Joséphine-Alexandrine';
   const dev = { id: 'a', name, state: 'ready' };
@@ -205,7 +240,12 @@ test('Catalogue tooltip has no invented or duplicated device name when absent, o
   for (const language of ['fr', 'en', 'it']) {
     await i18next.changeLanguage(language);
     const absent = tooltip({ luniiDevices: [] });
-    assert.equal(absent.props.text, i18next.t('catalogue:lunii.status.hintNone'));
+    assert.equal(absent.props.text, i18next.t('catalogue:lunii.connectionTitle'));
+    for (const state of ['disconnected', 'ejected']) {
+      const retained = tooltip({ luniiDevices: [{ id: 'a', state }] });
+      assert.equal(retained.props.text, i18next.t('catalogue:lunii.status.hintNone'));
+      assert.equal(retained.props.children.props['aria-controls'], 'lunii-tabpanel');
+    }
     for (const state of ['detected', 'opening']) {
       const result = tooltip({ luniiDevices: [{ id: 'a', name: 'Salon', state }] });
       assert.equal(result.props.text, 'Salon');

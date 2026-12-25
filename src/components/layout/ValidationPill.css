@@ -495,3 +495,8 @@
 .validation-pill-entry:not(.is-issue) .validation-pill-details-actions .btn-xs:not(.btn-danger-outline):not(:disabled):hover {
   background: var(--control-bg-hover);
 }
+
+.validation-pill-action {
+  display: grid;
+  padding: 10px 14px;
+}

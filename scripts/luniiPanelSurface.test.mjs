@@ -30,6 +30,7 @@ test('Lunii surfaces render FR/EN/IT and expanded labels with accessible writing
       assert.match(panel, /aria-disabled="true"/);
       const ejectLabel = engine.t('catalogue:lunii.eject').replaceAll('"', '&quot;');
       const eject = panel.match(new RegExp(`<button[^>]*aria-label="${ejectLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*>`))?.[0];
+      assert.ok(panel.includes(`<span>${ejectLabel}</span>`));
       assert.ok(eject); assert.doesNotMatch(eject, /disabled=/);
       for (const status of ['detected', 'opening', 'ejected', 'disconnected']) {
         assert.doesNotMatch(render(LuniiPanel, { lunii: { ...state, luniiDevices: [{ ...device, state: status }] } }), /catalogue:|\[object Object\]/);

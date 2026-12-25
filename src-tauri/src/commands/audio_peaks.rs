@@ -1,9 +1,8 @@
 //! Pics de forme d'onde d'un fichier audio, calculés hors de la WebView.
 //! Le résultat est un tampon binaire (voir `support::audio_peaks::Peaks::encode`).
 //! Un calcul en cours pour la même empreinte (chemin, taille, date) est
-//! mutualisé ; le résultat est conservé dans un cache disque de l'application,
-//! sauf pour les aperçus temporaires de l'éditeur audio. Un calcul dont plus
-//! aucun appelant n'attend le résultat est abandonné (ffmpeg tué).
+//! mutualisé ; le résultat est conservé dans un cache disque de l'application.
+//! Un calcul dont plus aucun appelant n'attend le résultat est abandonné (ffmpeg tué).
 use crate::services::audio_workshop::render::Reaped;
 use crate::support::source_requests::{self, Request};
 use std::collections::HashMap;
@@ -14,7 +13,6 @@ use tokio::sync::{watch, Semaphore};
 
 use crate::support::audio_peaks::{compute_peaks, Peaks, PeaksCache, SourceStamp};
 use crate::support::ffmpeg::get_ffmpeg_path;
-use crate::support::temp::AUDIO_PREVIEWS_DIR;
 use crate::support::user_message::{codes, transport_param, UserMessage};
 
 /// Dossier du cache, sous `app_cache_dir()`.
@@ -257,17 +255,6 @@ fn run(
     Ok(Arc::new(bytes))
 }
 
-/// Les aperçus temporaires de l'éditeur (nouveau fichier à chaque réglage) ne
-/// sont pas mis en cache : leurs pics ne servent qu'une fois.
-fn is_temporary_preview(path: &Path, cache_root: &Path) -> bool {
-    let previews = cache_root.join(AUDIO_PREVIEWS_DIR);
-    path.starts_with(&previews)
-        || match (path.canonicalize(), previews.canonicalize()) {
-            (Ok(path), Ok(previews)) => path.starts_with(previews),
-            _ => false,
-        }
-}
-
 #[tauri::command]
 pub(crate) async fn audio_waveform_peaks(
     app: tauri::AppHandle,
@@ -281,7 +268,6 @@ pub(crate) async fn audio_waveform_peaks(
         .path()
         .app_cache_dir()
         .ok()
-        .filter(|root| !is_temporary_preview(&path, root))
         .map(|root| Arc::new(PeaksCache::new(root.join(PEAKS_CACHE_DIR))));
     let bytes = SERVICE
         .get_or_init(|| Arc::new(PeaksService::default()))

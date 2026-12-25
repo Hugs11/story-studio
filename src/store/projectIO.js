@@ -57,6 +57,8 @@ import { isAudioExtension } from '../utils/mediaFormats';
 import {
   imageEditMetadataPath,
   readImageEditMetadata,
+  readReopenableImageEdit,
+  refreshImageEditSource,
   supportsImageEditMetadata,
   withImageEditSourcePath,
   writeImageEditMetadata,
@@ -467,6 +469,50 @@ async function uniquePathInDir(dir, fileName) {
   throw importPresentationError('import:project.name.uniqueFailure', { name: fileName }, { code: 'IMPORT_PROJECT_NAME_CONFLICT' });
 }
 
+async function numberedPathInDir(dir, stem, ext) {
+  let candidate = joinPath(dir, `${stem}${ext}`);
+  if (!(await exists(candidate))) return candidate;
+  for (let index = 2; index < 1000; index += 1) {
+    candidate = joinPath(dir, `${stem}-${index}${ext}`);
+    if (!(await exists(candidate))) return candidate;
+  }
+  return uniquePathInDir(dir, `${stem}${ext}`);
+}
+
+// Une version de sécurité vit dans un autre dossier que son projet : un chemin
+// `./…` y désignerait un fichier relatif à ce dossier-là, absent. Chaque chemin
+// relatif que la lecture (`readProjectFromPath`) résoudrait autrement depuis la
+// version que depuis le projet est réécrit en absolu, tel que le projet le
+// résout ; les autres (repli workspace des dossiers gérés) restent relatifs.
+// Seuls les jetons de chaîne concernés changent : le reste du fichier, recettes
+// opaques comprises, garde ses octets. Fichier illisible : `null`, copie brute.
+async function rebaseProjectTextForBackup(text, projectDir, backupDir) {
+  let raw;
+  try { raw = JSON.parse(text); } catch { return null; }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const relative = new Set();
+  const collect = (path) => { if (hasPath(path) && /^\.\.?\//.test(path)) relative.add(path); };
+  for (const ref of walkProjectMediaReferences(structuredClone(raw), { includeRelativeZipCovers: true })) collect(ref.path);
+  if (raw.mediaTags && typeof raw.mediaTags === 'object') Object.keys(raw.mediaTags).forEach(collect);
+  if (Array.isArray(raw.mediaLibraryPaths)) raw.mediaLibraryPaths.forEach(collect);
+  audioRecipePaths(raw.audioRecipes).forEach(collect);
+  if (relative.size === 0) return null;
+  const workspaceDir = await getWorkspaceDir();
+  const cache = new Map();
+  const replacements = new Map();
+  for (const path of relative) {
+    const fromProject = await resolveLoadedProjectPath(path, projectDir, workspaceDir, cache);
+    const fromBackup = await resolveLoadedProjectPath(path, backupDir, workspaceDir, cache);
+    if (pathKey(fromProject) !== pathKey(fromBackup)) replacements.set(path, fromProject);
+  }
+  if (replacements.size === 0) return null;
+  return text.replace(/"(?:[^"\\]|\\.)*"/g, (token) => {
+    if (!token.startsWith('"./') && !token.startsWith('"../')) return token;
+    const value = JSON.parse(token);
+    return replacements.has(value) ? JSON.stringify(replacements.get(value)) : token;
+  });
+}
+
 async function backupProjectFile(path, limit = 0, backupDirOverride = null) {
   const keep = Number(limit) || 0;
   if (keep <= 0 || !path || !(await exists(path))) return;
@@ -483,20 +529,23 @@ async function backupProjectFile(path, limit = 0, backupDirOverride = null) {
   const backupDir = backupDirOverride ?? joinPath(projectDir, BACKUP_DIR_NAME);
   await mkdir(backupDir, { recursive: true });
   const entries = await readDir(backupDir).catch(() => []);
+  const currentText = await readTextFile(path).catch(() => null);
+  const backupText = currentText === null
+    ? null
+    : (await rebaseProjectTextForBackup(currentText, projectDir, backupDir).catch(() => null)) ?? currentText;
   // Une version identique à la plus récente n'apporte rien et chasserait une
   // version utile de la rotation — typiquement quand l'écriture qui suit
   // échoue à chaque échéance (fichier non inscriptible).
   const newest = selectStaleAutosaveBackups(entries, baseName, 0)[0];
   if (newest) {
-    const [currentText, newestText] = await Promise.all([
-      readTextFile(path).catch(() => null),
-      readTextFile(joinPath(backupDir, newest)).catch(() => null),
-    ]);
-    if (currentText !== null && currentText === newestText) return;
+    const newestText = await readTextFile(joinPath(backupDir, newest)).catch(() => null);
+    if (backupText !== null && backupText === newestText) return;
   }
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   // eslint-disable-next-line i18next/no-literal-string -- Format I/O : chemin technique stable, pas un libellé UI.
-  await copyFile(path, joinPath(backupDir, `${baseName}.${stamp}.mbah`));
+  const backupPath = joinPath(backupDir, `${baseName}.${stamp}.mbah`);
+  if (backupText !== null && backupText !== currentText) await writeTextFile(backupPath, backupText);
+  else await copyFile(path, backupPath);
 
   const refreshed = await readDir(backupDir).catch(() => []);
   for (const stale of selectStaleAutosaveBackups(refreshed, baseName, keep)) {
@@ -592,6 +641,16 @@ export async function discardMediaCopies(copies = [], { keepPaths = [] } = {}) {
     skipped.add(key);
     await cleanupIncompleteImageArtifact(copy.to);
   }
+}
+
+// Médiathèque d'un fichier projet : tags par chemin et catalogue (sons gardés en
+// réserve compris), relatifs au dossier du `.mbah`. Une seule forme pour toutes
+// les écritures complètes (enregistrement, copie, consolidation).
+function catalogFileFields(mediaTags, reconciledMediaLibraryPaths, dir) {
+  return {
+    mediaTags: relativizeTagKeys(mediaTags ?? {}, dir),
+    mediaLibraryPaths: reconciledMediaLibraryPaths.map((p) => toProjectRelativeMediaPath(p, dir)),
+  };
 }
 
 function recipeFileField(audioRecipes, dir) {
@@ -694,15 +753,15 @@ async function saveProjectInner(project, existingPath, onProgress, options) {
       ? (options.mediaLibraryPaths ?? []).filter((mediaPath) => !isTempImage(mediaPath))
       : (options.mediaLibraryPaths ?? []);
     reconciledMediaLibraryPaths = reconcileMediaLibraryPaths(projectWithImages, catalogPathsForSave);
+    // Tags are still keyed by media path. Keys are relativized in .mbah files
+    // to survive project-folder moves; content-hash tags would be a future
+    // migration if we need to track renamed files inside the workspace.
+    const { mediaTags: fileMediaTags, mediaLibraryPaths: fileMediaLibraryPaths } = catalogFileFields(options.mediaTags, reconciledMediaLibraryPaths, mbahDir);
     const projectToSave = {
       ...relativizeProjectMediaPaths(projectWithImages, mbahDir),
-      // Tags are still keyed by media path. Keys are relativized in .mbah files
-      // to survive project-folder moves; content-hash tags would be a future
-      // migration if we need to track renamed files inside the workspace.
-      mediaTags: relativizeTagKeys(options.mediaTags ?? {}, mbahDir),
+      mediaTags: fileMediaTags,
       ...recipeFileField(audioRecipes, mbahDir),
-      mediaLibraryPaths: reconciledMediaLibraryPaths
-        .map((p) => toProjectRelativeMediaPath(p, mbahDir)),
+      mediaLibraryPaths: fileMediaLibraryPaths,
     };
     const workspaceBackupDir = resolvedWs
       ? joinPath(resolvedWs, SAUVEGARDES, VERSIONS_SECURITE)
@@ -733,13 +792,27 @@ async function saveProjectInner(project, existingPath, onProgress, options) {
  * fichier déjà présent fait échouer l'écriture. Un échec en cours de route
  * retire le fichier que cette écriture a créé, et lui seul. Aucun média n'est
  * copié : les chemins sont seulement relativisés au dossier du fichier.
+ * La médiathèque (tags, sons en réserve) et les recettes audio s'écrivent sous
+ * la même forme que dans un enregistrement complet.
  */
-export async function writeNewProjectFile(project, path) {
+export async function writeNewProjectFile(project, path, { mediaTags = {}, mediaLibraryPaths = [], audioRecipes = {} } = {}) {
   if (await exists(path)) {
     throw importPresentationError('import:project.file.exists', { name: basename(path) }, { code: 'IMPORT_PROJECT_FILE_EXISTS' });
   }
+  const dir = getProjectDir(path);
+  const body = projectFileBody(project);
+  const catalog = catalogFileFields(
+    mediaTags,
+    reconcileMediaLibraryPaths(body, (mediaLibraryPaths ?? []).filter((mediaPath) => !isTempImage(mediaPath))),
+    dir,
+  );
   const contents = encodeProjectFile(
-    relativizeProjectMediaPaths(projectFileBody(project), getProjectDir(path)),
+    {
+      ...relativizeProjectMediaPaths(body, dir),
+      mediaTags: catalog.mediaTags,
+      ...recipeFileField(audioRecipes, dir),
+      mediaLibraryPaths: catalog.mediaLibraryPaths,
+    },
     { fileName: basename(path) },
   );
   await withDeclaredWrite({ kind: 'projectSave', paths: [path] }, async () => {
@@ -808,12 +881,12 @@ export async function saveProjectAs(project, currentSavePath, onProgress = null,
     // viendraient à manquer (ancien dossier du projet, session temporaire).
     projectWithImages = await persistTempImages(projectForPath, newPath, resolvedWs, createdCopies, options.mediaStorage);
     reconciledMediaLibraryPaths = reconcileMediaLibraryPaths(projectWithImages, catalogPathsForSave);
+    const catalog = catalogFileFields(mediaTags, reconciledMediaLibraryPaths, newProjectDir);
     const projectToSave = {
       ...relativizeProjectMediaPaths(projectWithImages, newProjectDir),
-      mediaTags: relativizeTagKeys(mediaTags ?? {}, newProjectDir),
+      mediaTags: catalog.mediaTags,
       ...recipeFileField(audioRecipes, newProjectDir),
-      mediaLibraryPaths: reconciledMediaLibraryPaths
-        .map((p) => toProjectRelativeMediaPath(p, newProjectDir)),
+      mediaLibraryPaths: catalog.mediaLibraryPaths,
     };
     await writeProjectFileAtomic(newPath, encodeProjectFile(projectToSave, { fileName: basename(newPath) }));
   } catch (error) {
@@ -854,7 +927,11 @@ export async function loadProjectFromPath(path, options = {}) {
   }
 }
 async function readProjectFromPath(path, { preserveEmptyProjectName = false, includeSourceText = false } = {}) {
-  const text = await readTextFile(path);
+  const text = await readTextFile(path).catch((cause) => {
+    throw importPresentationError('import:project.open.unreadable', {}, {
+      cause, detail: presentUserMessage(cause).technicalDetail,
+    });
+  });
   const mbahDir = getProjectDir(path);
   const workspaceDir = await getWorkspaceDir();
   const compatibilityCache = new Map();
@@ -957,57 +1034,115 @@ function mediaKindForPath(path) {
   return 'assets';
 }
 
-export async function consolidateProject(project, savePath, destinationDir, onProgress = null, audioRecipes) {
+export async function consolidateProject(project, savePath, destinationDir, onProgress = null, audioRecipes, { mediaTags = {}, mediaLibraryPaths = [] } = {}) {
   if (!destinationDir) return null;
   // Même vue qu'au transfert : le mode Avancé copie ce que ses liaisons
   // déclarent, jamais ce que le payload d'auteur contient. Un `assetRef` reste
   // une chaîne du dialecte et n'est ni copié, ni réécrit, ni dédoublonné.
   const serializable = projectFileBody(project);
-  const refs = [...walkProjectMediaReferences(serializable), ...recipeMediaReferences(audioRecipes)];
+  // La médiathèque suit la copie comme à l'enregistrement : un son gardé en
+  // réserve est copié avec les autres. Une entrée de réserve dont le fichier a
+  // disparu n'est pas une erreur (l'enregistrement ne la signale pas non plus) :
+  // elle garde son chemin.
+  const libraryRefs = [...libraryMediaReferences(mediaLibraryPaths)].map((ref) => ({ ...ref, library: true }));
+  const refs = [...walkProjectMediaReferences(serializable), ...recipeMediaReferences(audioRecipes), ...libraryRefs];
 
   await mkdir(destinationDir, { recursive: true });
   const assetsRoot = joinPath(destinationDir, 'assets');
   await mkdir(assetsRoot, { recursive: true });
   const copied = new Map();
-  let copiedCount = 0;
+  const images = new Map();
   const errors = [];
+  const failed = new Set();
+  let total = new Set(refs.map(ref => pathKey(ref.path))).size;
+
+  async function copyAsset(path, kind) {
+    const key = pathKey(path);
+    if (failed.has(key)) return null;
+    try {
+      const targetDir = joinPath(assetsRoot, kind);
+      await mkdir(targetDir, { recursive: true });
+      const target = await uniquePathInDir(targetDir, basename(path));
+      await copyFile(path, target);
+      return target;
+    } catch (error) {
+      failed.add(key);
+      errors.push({ path, error: presentUserMessage(error).message });
+      return null;
+    }
+  }
+
+  function recordCopy(from, to) {
+    copied.set(pathKey(from), to);
+    onProgress?.({ key: 'import:project.media.copy', params: { done: copied.size, total } });
+  }
 
   for (const ref of refs) {
-    const key = normalizePath(ref.path);
+    const key = pathKey(ref.path);
     let nextPath = copied.get(key);
     if (!nextPath) {
-      try {
-        const kind = mediaKindForPath(ref.path);
-        const targetDir = joinPath(assetsRoot, kind);
-        await mkdir(targetDir, { recursive: true });
-        nextPath = await uniquePathInDir(targetDir, basename(ref.path));
-        await copyFile(ref.path, nextPath);
-        copied.set(key, nextPath);
-        copiedCount += 1;
-        onProgress?.({ key: 'import:project.media.copy', params: { done: copiedCount, total: refs.length } });
-      } catch (error) {
-        errors.push({ path: ref.path, error: presentUserMessage(error).message });
-        continue;
-      }
+      if (ref.library && !(await exists(ref.path).catch(() => false))) continue;
+      nextPath = await copyAsset(ref.path, mediaKindForPath(ref.path));
+      if (!nextPath) continue;
+      recordCopy(ref.path, nextPath);
+      if (supportsImageEditMetadata(ref.path)) images.set(ref.path, nextPath);
     }
     if (ref.obj) ref.obj[ref.key] = nextPath;
   }
 
+  // Les photos d'origine viennent après les médias : celle que le projet utilise
+  // aussi, ou que plusieurs images partagent, n'est copiée et comptée qu'une fois.
+  for (const [from, to] of images) {
+    // Photo d'origine déjà disparue : rien ne manque au pack, l'image terminée suffit.
+    const metadata = await readReopenableImageEdit(from);
+    if (!metadata) continue;
+    try {
+      await copyImageEdit(from, to, metadata, copied, async (path) => {
+        const target = await copyAsset(path, 'images');
+        if (!target) return null;
+        total += 1;
+        recordCopy(path, target);
+        return target;
+      }, { portable: true });
+    } catch (error) {
+      // Sans ses réglages, l'image terminée reste utilisable : un fichier à moitié
+      // écrit, lui, bloquerait la copie native de l'image.
+      const metadataPath = imageEditMetadataPath(to);
+      await remove(metadataPath).catch(() => {});
+      errors.push({ path: metadataPath, error: presentUserMessage(error).message });
+    }
+  }
+
   const fallbackName = savePath ? basenameNoExt(savePath) : 'projet';
   const projectName = sanitizeProjectFilename(serializable.projectName || fallbackName, 'projet') || 'projet';
+  // Comme les médias, le fichier projet ne remplace jamais un fichier existant :
+  // une copie consolidée puis retravaillée survit à une seconde consolidation.
+  // Le nom reste lisible dans les projets récents : « -consolidee-2 », « -3 »…
   // eslint-disable-next-line i18next/no-literal-string -- Format I/O : chemin technique stable, pas un libellé UI.
-  const projectPath = joinPath(destinationDir, `${projectName.replace(/\.mbah$/i, '')}-consolidee.mbah`);
+  const projectPath = await numberedPathInDir(destinationDir, `${projectName.replace(/\.mbah$/i, '')}-consolidee`, '.mbah');
   // Le `status` d'une liaison est un dernier état connu, jamais un droit de
   // suppression : il est redérivé du disque après les copies, et une liaison
   // sans fichier reste liée, déclarée `missing` avec son dernier chemin connu.
   const consolidated = await auditMediaBindingStatuses(serializable);
-  const relocatedRecipes = mapAudioRecipePaths(audioRecipes, (path) => copied.get(normalizePath(path)) ?? path);
+  const relocate = (path) => copied.get(pathKey(path)) ?? path;
+  const relocatedRecipes = mapAudioRecipePaths(audioRecipes, relocate);
+  const relocatedTags = {};
+  for (const [path, tags] of Object.entries(mediaTags ?? {})) {
+    const target = relocate(path);
+    relocatedTags[target] = Array.isArray(relocatedTags[target]) && Array.isArray(tags)
+      ? [...new Set([...relocatedTags[target], ...tags])]
+      : tags;
+  }
+  const relocatedLibrary = reconcileMediaLibraryPaths(consolidated, mediaLibraryPaths.filter(hasPath).map(relocate));
+  const catalog = catalogFileFields(relocatedTags, relocatedLibrary, destinationDir);
   const projectToSave = {
     ...relativizeProjectMediaPaths(consolidated, destinationDir),
+    mediaTags: catalog.mediaTags,
     ...recipeFileField(relocatedRecipes, destinationDir),
+    mediaLibraryPaths: catalog.mediaLibraryPaths,
   };
   await writeProjectFileAtomic(projectPath, encodeProjectFile(projectToSave, { fileName: basename(projectPath) }));
-  return { path: projectPath, project: consolidated, copiedCount, errors };
+  return { path: projectPath, project: consolidated, copiedCount: copied.size, errors };
 }
 
 // Dépendances du projet qui vivent encore dans le dossier de session **et**
@@ -1096,6 +1231,16 @@ async function cleanupIncompleteImageArtifact(imagePath, dependencyPath = null) 
   if (metadataPath) await remove(dirname(metadataPath)).catch(() => {});
 }
 
+// Réécrit les réglages de l'image `from` à côté de sa copie `to`, en désignant la
+// copie de la photo d'origine. `copySource` copie cette photo si aucune copie n'en
+// est connue ; sans copie possible, `to` reste sans réglages.
+async function copyImageEdit(from, to, metadata, knownCopies, copySource, { portable = false } = {}) {
+  const target = pathKey(metadata.sourcePath) === pathKey(from)
+    ? to
+    : knownCopies?.get(pathKey(metadata.sourcePath)) || await copySource(metadata.sourcePath);
+  if (target) await writeImageEditMetadata(to, withImageEditSourcePath(metadata, target), { strict: true, portable });
+}
+
 // Copie atomiquement le média édité, son sidecar et la source nécessaire à une
 // réédition. Le sidecar est réécrit vers la copie durable de cette source.
 export async function copyMediaToWorkspace(
@@ -1110,6 +1255,9 @@ export async function copyMediaToWorkspace(
   if (capturedCopy) return capturedCopy;
   if (projectName && typeof projectName === 'object') {
     const context = { ...projectName, root: workspaceDir || projectName.root || await getWorkspaceDir() };
+    // La copie native ne suit que `sourcePath` : après le déplacement d'un dossier
+    // consolidé, il est périmé et les réglages seraient abandonnés.
+    await refreshImageEditSource(sourcePath);
     const copy = async (output) => {
       const args = await output.arguments();
       const { invoke } = await import('@tauri-apps/api/core');
@@ -1137,7 +1285,6 @@ export async function copyMediaToWorkspace(
     return imageCopy.path;
   }
   let copiedDependency = null;
-  let dependencyCopyRecord = null;
   try {
     const sourceMetadataPath = imageEditMetadataPath(sourcePath);
     if (!sourceMetadataPath || !(await exists(sourceMetadataPath))) {
@@ -1145,39 +1292,19 @@ export async function copyMediaToWorkspace(
       return imageCopy.path;
     }
     const metadata = await readImageEditMetadata(sourcePath, { strict: true });
-
-    let durableSourcePath;
-    if (pathKey(metadata.sourcePath) === pathKey(sourcePath)) {
-      durableSourcePath = imageCopy.path;
-    } else {
-      durableSourcePath = knownCopies?.get(pathKey(metadata.sourcePath));
-      if (!durableSourcePath) {
-        const dependencyCopy = await copyPlainMediaToWorkspace(
-          metadata.sourcePath,
-          baseDir,
-          FICHIERS_IMPORTES,
-          projectName,
-        );
-        durableSourcePath = dependencyCopy.path;
-        if (dependencyCopy.copied) {
-          copiedDependency = dependencyCopy.path;
-          dependencyCopyRecord = { from: metadata.sourcePath, to: dependencyCopy.path };
-        }
-      }
-    }
-    await writeImageEditMetadata(
-      imageCopy.path,
-      withImageEditSourcePath(metadata, durableSourcePath),
-      { strict: true },
-    );
+    await copyImageEdit(sourcePath, imageCopy.path, metadata, knownCopies, async (path) => {
+      const copy = await copyPlainMediaToWorkspace(path, baseDir, FICHIERS_IMPORTES, projectName);
+      if (copy.copied) copiedDependency = { from: path, to: copy.path };
+      return copy.path;
+    });
     knownCopies?.set(pathKey(sourcePath), imageCopy.path);
-    if (dependencyCopyRecord) {
-      knownCopies?.set(pathKey(dependencyCopyRecord.from), dependencyCopyRecord.to);
-      artifactCopies?.push(dependencyCopyRecord);
+    if (copiedDependency) {
+      knownCopies?.set(pathKey(copiedDependency.from), copiedDependency.to);
+      artifactCopies?.push(copiedDependency);
     }
     return imageCopy.path;
   } catch (error) {
-    await cleanupIncompleteImageArtifact(imageCopy.path, copiedDependency);
+    await cleanupIncompleteImageArtifact(imageCopy.path, copiedDependency?.to);
     throw error;
   }
 }

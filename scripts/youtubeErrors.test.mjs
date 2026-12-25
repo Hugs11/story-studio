@@ -28,7 +28,7 @@ test('un échec total expose la cause reconnue telle quelle, la cause brute en c
   assert.equal(youtubeImportFailure({ firstError: null }, fallback), fallback);
   assert.equal(
     youtubeImportFailure({ firstError: 'Cette vidéo est privée.', firstErrorCode: 'private' }, fallback),
-    `${fallback} Cette vidéo est privée.`,
+    `${fallback} Cette vidéo est privée. Choisis une vidéo publique.`,
   );
   assert.equal(
     youtubeImportFailure({ firstError: 'Téléchargement impossible : ERROR: x', firstErrorCode: 'other' }, fallback),

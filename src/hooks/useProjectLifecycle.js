@@ -10,6 +10,7 @@ import { presentImportWarning } from '../i18n/importWarnings.js';
 import { ensureProjectStorage } from '../store/projectStorage';
 import { logger } from '../utils/logger';
 import { DEFAULT_PROJECT } from '../store/projectStore';
+import { OWN_PACK } from './importedUuidRevision.js';
 
 // Grappe « cycle de vie du projet » extraite d'AppContent : retour à l'accueil
 // (reset vers l'accueil, PAS de session), choix du type (création de
@@ -144,7 +145,7 @@ export function useProjectLifecycle({
       // Le pack d'origine reste sur le disque : tant que l'auteur n'y touche
       // pas, en ressortir ne perd rien.
       store.markPristine();
-      importedPackPendingMetaRef.current = true;
+      importedPackPendingMetaRef.current = transformed.recipeReopened ? OWN_PACK : true;
       if (transformed.advancedTransitionsDetected) {
         const firstWarning = presentImportWarning(transformed.unresolvedTransitions[0]);
         const text = firstWarning ? t('home:project.landing.importNoticeExample', { example: firstWarning }) : t('home:project.landing.importNotice');

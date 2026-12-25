@@ -469,3 +469,65 @@ fn audio_original_available_requires_managed_audio_sidecar_and_existing_original
     assert_eq!(fs::read(&original).unwrap(), b"original");
     fs::remove_dir_all(workspace).unwrap();
 }
+
+/// L'image d'un son est sa pochette, jamais la première image d'une vidéo.
+#[test]
+fn only_an_attached_cover_is_extracted_never_a_video_frame() {
+    use crate::support::media_formats::tests::{make_real_audio, make_silent_video};
+    let workspace = temp_workspace_with_dirs("cover_or_video");
+    let out = workspace.join("images");
+    let run = |args: &[&str], name: &str| {
+        let path = workspace.join(name);
+        let mut command = std::process::Command::new(get_ffmpeg_path().expect("FFmpeg required"));
+        crate::support::ffmpeg::apply_no_window(&mut command);
+        let output = command
+            .args(["-v", "error", "-y"])
+            .args(args)
+            .arg(&path)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{name}: {output:?}");
+        path
+    };
+    let extract = |path: &Path| extract_audio_embedded_image(path.to_str().unwrap(), &out).unwrap();
+    let cover = run(
+        &["-f", "lavfi", "-i", "testsrc=size=64x64", "-frames:v", "1"],
+        "cover.png",
+    );
+    let cover = cover.to_str().unwrap();
+    for (name, codec) in [
+        ("cover.mp3", "libmp3lame"),
+        ("cover.m4b", "aac"),
+        ("cover.flac", "flac"),
+    ] {
+        let sound = run(
+            &[
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=duration=1",
+                "-i",
+                cover,
+                "-map",
+                "0",
+                "-map",
+                "1",
+                "-c:a",
+                codec,
+                "-c:v",
+                "copy",
+                "-disposition:v",
+                "attached_pic",
+            ],
+            name,
+        );
+        let image = extract(&sound).unwrap_or_else(|| panic!("pochette perdue : {name}"));
+        assert!(Path::new(&image).is_file(), "{name}");
+    }
+    for ext in ["mp4", "mov", "3gp", "mp3"] {
+        let file = make_real_audio(&workspace, ext, 0.5).expect("FFmpeg required");
+        assert_eq!(extract(&file), None, "{ext}");
+    }
+    assert_eq!(extract(&make_silent_video(&workspace)), None);
+    let _ = fs::remove_dir_all(workspace);
+}

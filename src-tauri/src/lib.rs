@@ -43,6 +43,12 @@ fn cleanup_application_cache(dir: &std::path::Path) {
         &dir.join(support::temp::AUDIO_PREVIEWS_DIR),
         max_age,
     );
+    // Essais de voix : la synthèse les range dans son sous-dossier habituel.
+    cleanup_old_files_in_dir(
+        &dir.join(support::temp::AUDIO_PREVIEWS_DIR)
+            .join("voix-generees"),
+        max_age,
+    );
     for cache_dir in [
         support::temp::TEMP_IMAGES_DIR,
         support::temp::PODCAST_MEDIA_DIR,
@@ -584,6 +590,7 @@ pub fn run() {
             commands::lunii_device::lunii_device_eject,
             commands::catalogue::catalogue_list_sources,
             commands::catalogue::catalogue_add_source,
+            commands::catalogue::catalogue_add_pack,
             commands::catalogue::catalogue_remove_source,
             commands::catalogue::catalogue_preview_remove_source,
             commands::catalogue::catalogue_get_source_exclusions,
@@ -658,10 +665,12 @@ pub fn run() {
             commands::source_requests::audio_source_request,
             commands::source_requests::audio_source_cancel,
             commands::podcast::fetch_podcast_feed,
+            commands::podcast::search_podcasts,
             commands::podcast::download_podcast_media,
             commands::youtube::fetch_youtube_list,
             commands::youtube::fetch_youtube_audio_languages,
             commands::youtube::download_youtube_audio,
+            commands::youtube::split_youtube_audio,
             commands::youtube::update_ytdlp,
             commands::session::create_session_workspace,
             commands::session::cleanup_session_workspace,
@@ -669,6 +678,7 @@ pub fn run() {
             commands::session::list_session_recoveries,
             commands::microphone::microphone_start,
             commands::microphone::microphone_stop,
+            commands::microphone::microphone_set_paused,
             commands::microphone::microphone_cancel,
             commands::microphone::microphone_commit,
             commands::microphone::microphone_prepare,

@@ -14,8 +14,6 @@ pub(crate) const MAX_JS_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 pub(crate) enum UnitsError {
     /// Fréquence native nulle.
     ZeroRate,
-    /// Borne de fin avant la borne de début.
-    ReversedRange,
     /// Résultat au-delà de `MAX_JS_SAFE_INTEGER` (ou de `u64`).
     Overflow,
 }
@@ -24,7 +22,6 @@ impl fmt::Display for UnitsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ZeroRate => f.write_str("native sample rate is zero"),
-            Self::ReversedRange => f.write_str("range end precedes range start"),
             Self::Overflow => f.write_str("frame count exceeds the exact integer limit"),
         }
     }
@@ -47,19 +44,4 @@ pub(crate) fn native_to_timeline(n: u64, native_rate: u32) -> Result<u64, UnitsE
         Ok(v) if v <= MAX_JS_SAFE_INTEGER => Ok(v),
         _ => Err(UnitsError::Overflow),
     }
-}
-
-/// Durée de `[native_start, native_end)` sur la ligne de temps : différence des
-/// bornes converties, jamais une somme d'arrondis.
-pub(crate) fn native_duration_to_timeline(
-    native_start: u64,
-    native_end: u64,
-    native_rate: u32,
-) -> Result<u64, UnitsError> {
-    if native_end < native_start {
-        return Err(UnitsError::ReversedRange);
-    }
-    let start = native_to_timeline(native_start, native_rate)?;
-    let end = native_to_timeline(native_end, native_rate)?;
-    Ok(end - start)
 }

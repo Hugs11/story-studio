@@ -198,6 +198,53 @@ test('closing the app meanwhile: the ejection counts as Lunii activity, so the c
   assert.equal(describeLuniiActivity(store.getSnapshot().luniiDevices, store.queued()).active, false);
 });
 
+const { LuniiSendBilan } = await import('../src/components/Catalogue/activity/LuniiSendItems.jsx');
+
+function bilan(devices, handlers, overrides = {}) {
+  const report = { deviceId: 'e', done: [{ title: 'A', position: 1 }], refused: [], failed: [], ...overrides };
+  const app = runner(() => LuniiSendBilan({ report, handlers, devices }));
+  try {
+    const lines = app.render().props.children.flat(Infinity).filter(Boolean);
+    const children = lines.at(-1)?.props.children;
+    const [hint, actions] = Array.isArray(children) ? children : [];
+    return { lines, hint: hint?.props.children, button: actions?.props.children };
+  } finally { app.unmount(); }
+}
+
+test('le bilan éjecte uniquement la Lunii destinataire et masque le bouton dès la demande', async () => {
+  const { store, calls, device } = await fixture();
+  const { gestures } = gesturesFor(store);
+  const view = () => bilan(store.getSnapshot().luniiDevices, gestures);
+  assert.equal(view().hint, 'Avant de débrancher la Lunii, éjecte-la.');
+  assert.equal(view().button.props.children, 'Éjecter la Lunii');
+  const pending = view().button.props.onClick();
+  assert.equal(view().button, undefined);
+  await pending;
+  assert.deepEqual(calls, [['eject', 'e']]);
+  assert.equal(view().hint, undefined);
+  for (const devices of [[device()], [device(), { ...detail('e'), state: 'disconnected' }]]) {
+    assert.equal(bilan(devices, gestures).button, undefined);
+  }
+  assert.equal(bilan([detail('e')], gestures, { done: [] }).button, undefined);
+});
+
+test('après une interruption et une annulation, le bilan explique puis propose le geste de file', async () => {
+  const { store, device } = await fixture();
+  const { gate } = blockingSend(store, 'e');
+  void store.mutate('e', 'rename', ['Salon']);
+  await tick();
+  const { gestures, asked } = gesturesFor(store, 'wait');
+  const view = () => bilan([device('e')], gestures, { interrupted: { title: 'B' }, cancelled: 1, notStarted: [{ title: 'C' }] });
+  try {
+    const { lines, button } = view();
+    assert.match(lines.at(-2).props.children, /Les restes de la copie/);
+    await button.props.onClick();
+    assert.deepEqual(asked[0].actions.map(a => a.value), ['wait', 'cancelRest', 'stay']);
+    assert.equal(device('e').ejectPending, true);
+    assert.equal(view().button, undefined);
+  } finally { gate.resolve(); }
+});
+
 test('header: the eject button is never silently refused; a waiting ejection is said and has its cross', () => {
   const elements = node => !node || typeof node !== 'object' ? [] : Array.isArray(node) ? node.flatMap(elements) : [node, ...elements(node.props?.children)];
   const text = node => typeof node === 'string' ? node : Array.isArray(node) ? node.map(text).join(' ') : node && typeof node === 'object' ? text(node.props?.children) : '';

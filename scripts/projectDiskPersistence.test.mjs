@@ -14,6 +14,7 @@ import { createDiskHarness } from './tauriDiskHarness.mjs';
 
 const io = await import('../src/store/projectIO.js');
 const { normalizeProjectData, readProjectEnvelope } = await import('../src/store/projectModel.js');
+const { clearMediaReferences, updateEntry } = await import('../src/store/projectModel/operations.js');
 const { KEYS } = await import('../src/store/persistentSettings.js');
 const { normalizeWindowsPath } = await import('../src/utils/fileUtils.js');
 const { collectMediaLibrary } = await import('../src/store/mediaLibrary.js');
@@ -178,6 +179,59 @@ test('un oracle nativeGraph et ses médias survivent au déplacement du dossier'
   });
 });
 
+// Projet d'une version 0.9.0 à 0.9.2 : le graphe d'origine n'a plus d'éditeur, sa donnée reste intacte.
+test('nativeGraph (racine et Dossier) : ouvert, enregistré et rouvert à l’identique, médias comptés, consolidés et retirés', async () => {
+  await withHarness(async (harness) => {
+    const files = {};
+    for (const name of ['racine.mp3', 'racine.png', 'dossier.mp3', 'dossier.png']) files[name] = await harness.writeFile(`imports/${name}`, name);
+    const nativeGraph = (owner) => ({
+      preserveForRoundTrip: true,
+      projectionStatus: 'lossy',
+      projectionReason: 'convergence',
+      stageCount: 2,
+      actionCount: 1,
+      document: {
+        title: `Graphe ${owner}`,
+        stageNodes: [
+          { uuid: `${owner}-a`, name: 'Départ', squareOne: true, audio: files[`${owner}.mp3`], image: files[`${owner}.png`], position: { x: 1, y: 2 },
+            controlSettings: { wheel: true, ok: true, home: false }, okTransition: { actionNode: `${owner}-act`, optionIndex: 0 }, homeTransition: null },
+          { uuid: `${owner}-b`, name: 'Stage title', audio: null, image: files[`${owner}.png`] },
+        ],
+        actionNodes: [{ id: `${owner}-act`, options: [`${owner}-b`] }],
+      },
+    });
+    const legacy = {
+      schemaVersion: 3, version: 2, authoringMode: 'free', projectType: 'pack', projectName: 'ancien', packMetadata: { title: 'Ancien' },
+      nativeGraph: nativeGraph('racine'),
+      rootEntries: [{ id: 'm1', type: 'menu', name: 'Forêt', children: [{ id: 's1', type: 'story', name: 'Le loup' }], nativeGraph: nativeGraph('dossier') }],
+    };
+    const savePath = await harness.writeFile('projet/ancien.mbah', JSON.stringify(legacy));
+    const intact = (project, label) => {
+      assert.deepEqual(project.nativeGraph, legacy.nativeGraph, `${label} : racine`);
+      assert.deepEqual(project.rootEntries[0].nativeGraph, legacy.rootEntries[0].nativeGraph, `${label} : Dossier`);
+    };
+
+    const opened = (await io.loadProjectFromPath(savePath)).data;
+    intact(opened, 'ouverture');
+    const edited = updateEntry(opened, 'm1', { name: 'Grande forêt' });
+    await io.saveProject(edited, savePath);
+    const reopened = (await io.loadProjectFromPath(savePath)).data;
+    assert.equal(reopened.rootEntries[0].name, 'Grande forêt');
+    intact(reopened, 'réouverture');
+
+    const library = collectMediaLibrary({ project: reopened });
+    const usedCount = (path) => library.find((item) => item.path === path)?.projectUsedCount;
+    assert.deepEqual(Object.values(files).map(usedCount), [1, 2, 1, 2]);
+
+    assert.deepEqual(io.collectTransferableProjectFiles(reopened, savePath).map(({ path }) => path).sort(), Object.values(files).sort());
+
+    const cleared = clearMediaReferences(clearMediaReferences(reopened, files['racine.png']), files['dossier.mp3']);
+    const media = (graph) => graph.document.stageNodes.map(({ audio, image }) => [audio, image]);
+    assert.deepEqual(media(cleared.nativeGraph), [[files['racine.mp3'], null], [null, null]]);
+    assert.deepEqual(media(cleared.rootEntries[0].nativeGraph), [[null, files['dossier.png']], [null, files['dossier.png']]]);
+  });
+});
+
 test('le backup relu porte l’état précédent, pas l’état courant', async () => {
   await withHarness(async (harness) => {
     const projectDir = await harness.mkdirp('backup');
@@ -327,6 +381,130 @@ test('la consolidation avancée copie les liaisons, déclare les manquants et ig
     // copie échouée laisse un répertoire vide. Aucun média n'y entre.
     assert.deepEqual((await fs.readdir(`${destination}/assets`)).sort(), ['audio', 'images']);
     assert.deepEqual(await fs.readdir(`${destination}/assets/images`), []);
+  });
+});
+
+// Le fichier projet consolidé suit la règle des médias : il ne remplace jamais
+// un fichier existant. Une copie retravaillée après une première consolidation
+// survit donc à une seconde consolidation dans le même dossier.
+test('une seconde consolidation dans le même dossier n’écrase pas la copie retravaillée', async () => {
+  await withHarness(async (harness) => {
+    const projectDir = await harness.mkdirp('source');
+    const audio = await harness.writeFile('source/medias/renard.wav', 'audio-renard');
+    const project = normalizeProjectData({
+      projectName: 'Renard',
+      projectType: 'simple',
+      rootEntries: [{ id: 'story-1', type: 'story', name: 'Le renard', audio }],
+    });
+    const destination = await harness.mkdirp('portable');
+
+    const first = await io.consolidateProject(project, `${projectDir}/Renard.mbah`, destination);
+    assert.deepEqual(first.errors, []);
+    const reworked = await readJson(first.path);
+    reworked.rootEntries.push({ id: 'story-2', type: 'story', name: 'Ajoutée dans la copie' });
+    await fs.writeFile(first.path, JSON.stringify(reworked));
+    const reworkedBytes = await fs.readFile(first.path, 'utf8');
+
+    const second = await io.consolidateProject(project, `${projectDir}/Renard.mbah`, destination);
+    assert.deepEqual(second.errors, []);
+    assert.notEqual(second.path, first.path, 'la seconde copie prend un autre nom');
+    assert.equal(await fs.readFile(first.path, 'utf8'), reworkedBytes, 'la copie retravaillée reste intacte');
+    assert.match(second.path.split('/').pop(), /^Renard-consolidee-2\.mbah$/);
+    assert.equal(second.path.slice(0, second.path.lastIndexOf('/')), first.path.slice(0, first.path.lastIndexOf('/')));
+    const written = await readJson(second.path);
+    assert.deepEqual(written.rootEntries.map((entry) => entry.name), ['Le renard']);
+    assert.equal(await harness.readFile(`${destination}/${written.rootEntries[0].audio.replace(/^\.\//, '')}`), 'audio-renard');
+    assert.equal((await fs.readdir(destination)).filter((name) => name.endsWith('.mbah')).length, 2);
+  });
+});
+
+// La copie consolidée garde la médiathèque comme un enregistrement : tags par
+// média et sons gardés en réserve, copiés dans `assets/` sans rien écraser.
+test('la consolidation garde les tags et la réserve de la médiathèque, copiée sans écraser', async () => {
+  await withHarness(async (harness) => {
+    const projectDir = await harness.mkdirp('source');
+    const used = await harness.writeFile('source/medias/renard.wav', 'audio-renard');
+    const reserve = await harness.writeFile('source/reserve/hibou.wav', 'audio-hibou');
+    const vanished = `${projectDir}/reserve/disparu.wav`;
+    const project = normalizeProjectData({
+      projectName: 'Renard',
+      projectType: 'simple',
+      rootEntries: [{ id: 'story-1', type: 'story', name: 'Le renard', audio: used }],
+    });
+    const destination = await harness.mkdirp('portable');
+    await harness.writeFile('portable/assets/audio/hibou.wav', 'deja-la');
+
+    const result = await io.consolidateProject(project, `${projectDir}/Renard.mbah`, destination, null, undefined, {
+      mediaTags: { [used]: ['Papa'], [reserve]: ['Nuit'] },
+      mediaLibraryPaths: [used, reserve, vanished],
+    });
+    assert.deepEqual(result.errors, [], 'une entrée de réserve sans fichier n’est pas une erreur');
+    assert.equal(result.copiedCount, 2);
+    assert.equal(await harness.readFile(`${destination}/assets/audio/hibou.wav`), 'deja-la', 'fichier existant intact');
+
+    const written = await readJson(result.path);
+    const reserveCopy = written.mediaLibraryPaths.find((path) => path.includes('hibou'));
+    assert.match(reserveCopy, /^\.\/assets\/audio\/hibou--\d+-\d+\.wav$/);
+    assert.equal(await harness.readFile(`${destination}/${reserveCopy.replace(/^\.\//, '')}`), 'audio-hibou');
+    assert.ok(written.mediaLibraryPaths.includes('./assets/audio/renard.wav'));
+    assert.ok(written.mediaLibraryPaths.includes(vanished), 'entrée disparue gardée avec son chemin');
+    assert.deepEqual(written.mediaTags, { './assets/audio/renard.wav': ['Papa'], [reserveCopy]: ['Nuit'] });
+
+    const reopened = await io.loadProjectFromPath(result.path);
+    assert.ok(reopened.mediaLibraryPaths.includes(`${destination}/${reserveCopy.replace(/^\.\//, '')}`));
+    assert.deepEqual(reopened.mediaTags[`${destination}/assets/audio/renard.wav`], ['Papa']);
+  });
+});
+
+// Une version de sécurité est rangée hors du dossier de son projet : un chemin
+// `./…` du projet y est réécrit tel que le projet le résolvait, sans toucher au
+// reste du fichier ; un chemin que le repli workspace résout pareillement des
+// deux endroits reste relatif.
+test('une version de sécurité d’un projet aux chemins relatifs retrouve ses médias', async () => {
+  await withHarness(async (harness) => {
+    const projectDir = await harness.mkdirp('portable');
+    const own = await harness.writeFile('portable/assets/audio/renard.wav', 'audio-renard');
+    const savePath = `${projectDir}/Renard.mbah`;
+    const project = normalizeProjectData({
+      projectName: 'Renard',
+      projectType: 'simple',
+      rootEntries: [{ id: 'story-1', type: 'story', name: 'Le renard', audio: own }],
+    });
+    await io.saveProject(project, savePath, null, { backupLimit: 3, mediaTags: { [own]: ['Papa'] }, mediaLibraryPaths: [own] });
+    const firstText = await fs.readFile(savePath, 'utf8');
+    assert.match(firstText, /"\.\/assets\/audio\/renard\.wav"/, 'le projet enregistre un chemin relatif');
+    project.rootName = 'Seconde version';
+    await io.saveProject(project, savePath, null, { backupLimit: 3 });
+
+    const backupDir = `${harness.workspace}/sauvegardes/versions-securite`;
+    const backups = await fs.readdir(backupDir);
+    assert.equal(backups.length, 1);
+    const backupText = await fs.readFile(`${backupDir}/${backups[0]}`, 'utf8');
+    assert.equal(backupText, firstText.split('"./assets/audio/renard.wav"').join(JSON.stringify(own)),
+      'seuls les chemins relatifs changent, le reste garde ses octets');
+
+    const reopened = await io.loadProjectFromPath(`${backupDir}/${backups[0]}`);
+    // Le champ d'une histoire est relu dans la forme canonique de la plateforme.
+    assert.equal(reopened.data.rootEntries[0].audio, normalizeWindowsPath(own));
+    assert.ok(reopened.mediaLibraryPaths.includes(own));
+    assert.deepEqual(reopened.mediaTags[own], ['Papa']);
+
+    // Projet au sommet du workspace : `./fichiers-importes/…` se résout aussi
+    // depuis les versions de sécurité (repli workspace), la version est une copie brute.
+    const managed = await harness.writeFile('workspace/fichiers-importes/hibou.wav', 'audio-hibou');
+    const workspacePath = `${harness.workspace}/Hibou.mbah`;
+    const managedProject = normalizeProjectData({
+      projectName: 'Hibou',
+      projectType: 'simple',
+      rootEntries: [{ id: 'story-1', type: 'story', name: 'Le hibou', audio: managed }],
+    });
+    await io.saveProject(managedProject, workspacePath, null, { backupLimit: 3 });
+    const managedText = await fs.readFile(workspacePath, 'utf8');
+    assert.match(managedText, /"\.\/fichiers-importes\/hibou\.wav"/);
+    managedProject.rootName = 'Seconde version';
+    await io.saveProject(managedProject, workspacePath, null, { backupLimit: 3 });
+    const managedBackup = (await fs.readdir(backupDir)).find((name) => name.startsWith('Hibou--'));
+    assert.equal(await fs.readFile(`${backupDir}/${managedBackup}`, 'utf8'), managedText);
   });
 });
 

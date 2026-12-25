@@ -176,9 +176,33 @@ test('Médias : FR identique à la source BASE indépendante, puis EN/IT/pseudo 
         .replace('<button type="button" class="media-subscriptions-close"', '<button class="notification-toast__close" type="button"')
         .replace('>×</button>', '></button>') + '<div class="notification-toast-region" role="alert"></div>';
     };
+    // Changement volontaire : la fenêtre d'enregistrement reçoit le clavier dès son ouverture.
+    const withKeyboardEntry = (html) => html.replace('modal-box record-modal">', 'modal-box record-modal" tabindex="-1">');
     const currentHtml = current.render();
-    const beforeHtml = before.render().map((html, index) => withCommonToast(withUsageCells(withoutRemovedTrigger(
-      applyShiftLabels(applyFrenchSourceCorrections(html)), index), index), index));
+    const beforeHtml = before.render().map((html, index) => withKeyboardEntry(withCommonToast(withUsageCells(withoutRemovedTrigger(
+      applyShiftLabels(applyFrenchSourceCorrections(html)), index), index), index)));
+    // Deux sons sélectionnés : la coupe précède le bouton principal d’assemblage.
+    beforeHtml[4] = beforeHtml[4].replace('<button type="button" class="btn btn-primary media-selection-btn">Assembler les audios</button>',
+      '<button type="button" class="btn media-selection-btn">Enlever le début ou la fin…</button>$&');
+    // Changement volontaire : une seule question pour tous les médias inutilisés, sans cases.
+    const triageBox = (intro, hint, rows) => '<div class="session-triage-backdrop"><div class="modal-box session-triage-box">'
+      + '<div class="modal-header"><span>Garder les médias inutilisés ?</span></div><div class="session-triage-body">'
+      + `<p class="session-triage-text">${intro}</p><ul class="session-triage-list">`
+      + rows.map(([path, name]) => `<li class="session-triage-name" title="${path}">${name}</li>`).join('')
+      + `</ul><p class="session-triage-text">${hint}</p></div><div class="session-triage-footer">`
+      + '<button type="button" class="btn btn-danger-outline">Supprimer</button><button type="button" class="btn btn-primary">Garder</button></div></div></div>';
+    for (const index of [14, 15]) assert.match(beforeHtml[index], /Tout abandonner/);
+    beforeHtml[14] = triageBox('2 fichiers ne sont utilisés nulle part dans ton projet :',
+      'Si tu les gardes, ils restent disponibles dans « Médias ». Sinon, ils sont supprimés.',
+      [['/_AUTHOR_s/voix-generees/_AUTHOR_1.wav', '_AUTHOR_1.wav'], ['/_AUTHOR_s/enregistrements/_AUTHOR_2.webm', '_AUTHOR_2.webm']]);
+    beforeHtml[15] = triageBox('1 fichier n’est utilisé nulle part dans ton projet :',
+      'Si tu le gardes, il reste disponible dans « Médias ». Sinon, il est supprimé.', [['/_AUTHOR_s/_AUTHOR_1.wav', '_AUTHOR_1.wav']]);
+    // Rotation ajoutée après Centrer, désactivée pendant le chargement. Le reset inclut l’angle.
+    const editor = 16;
+    assert.match(beforeHtml[editor], /Réinitialiser les filtres/);
+    beforeHtml[editor] = beforeHtml[editor]
+      .replace('>Centrer</button></span>', '$&<span title="Tourne l’image d’un quart de tour vers la droite"><button type="button" class="btn-xs" disabled="">Tourner</button></span>')
+      .replace('Réinitialiser les filtres', 'Réinitialiser');
     const currentFr = currentHtml.map(plain), beforeFr = beforeHtml.map(plain);
     assert.equal(currentFr.length, beforeFr.length);
     // Changement UI volontaire : les deux choix restent, l'arrêt passe par Toggle.
@@ -232,10 +256,14 @@ test('chaque texte FR du catalogue provient de la source BASE', () => {
   // Gabarits réassemblés depuis des ternaires/fragments BASE, vérifiés par le rendu SSR ci-dessus
   // ou par les tests ciblés de ce fichier ; libellés neutres de pluriels créés par CLDR.
   const composed = new Set([
+    // Attentes exactes dans le rendu HTML de l’éditeur ci-dessus.
+    'imageEditor.rotate.action', 'imageEditor.rotate.tooltip', 'imageEditor.filters.reset',
     'delete.reason.count_one', 'delete.used.count_one', 'delete.used.message_one',
     'selection.count_one', 'selection.audio.copy_one', 'selection.audio.cut_one', 'tile.audio.assemble_one', 'tile.audio.assemble_many', 'tile.drag.sounds_one',
     'tile.files.remove_one', 'tile.files.remove_many', 'explorer.removal.diskCount_one',
-    'triage.unused.count_many', 'triage.unused.count_other',
+    // Fenêtre réécrite : attentes exactes dans le rendu HTML ci-dessus.
+    'triage.title', 'triage.unused.count_one', 'triage.unused.count_many', 'triage.unused.count_other',
+    'triage.keep.hint_one', 'triage.keep.hint_many', 'triage.keep.hint_other', 'triage.dropAll.action', 'triage.keep.action',
     'relink.row.ambiguous_one', 'relink.remaining.count_one', 'relink.group.resolved_one', 'relink.group.missing_one',
     'relink.group.resolved_many', 'relink.group.resolved_other', 'relink.group.missing_many', 'relink.group.missing_other',
     'subscriptions.newVideos.count_one', 'subscriptions.newVideos.count_many', 'subscriptions.newVideos.count_other',
@@ -269,14 +297,25 @@ test('chaque texte FR du catalogue provient de la source BASE', () => {
     'transfer.copyFailed.title_one': '{{count}} fichier non copié dans le projet',
     'transfer.copyFailed.title_many': '{{count}} fichiers non copiés dans le projet',
     'transfer.copyFailed.title_other': '{{count}} fichiers non copiés dans le projet',
-    'transfer.copyFailed.item': '« {{name}} » reste à son emplacement d’origine : {{reason}}',
+    'transfer.copyFailed.item': '« {{name}} » a été ajouté sans être copié. Laisse le fichier à sa place et son disque branché.',
     'transfer.projectCopyFailed.title': 'Copie des fichiers dans le projet impossible',
   };
   for (const [key, value] of Object.entries(copyFailures)) assert.equal(fr[key], value);
+  // Dépôt de fichiers du bureau sur un champ ou une ligne : avis absents de BASE, attentes explicites.
+  const desktopDrop = {
+    'drop.image.single': 'Ce champ prend une seule image à la fois : PNG, JPG, WebP ou BMP.',
+    'drop.image.heic': 'Les photos HEIC de l’iPhone ne sont pas acceptées : exporte-les en JPEG.',
+    'drop.audio.single': 'Ce champ prend un seul fichier son à la fois (MP3, WAV, M4A…).',
+    'drop.tree.image': 'Dépose une seule image sur une histoire, un dossier ou le menu racine.',
+    'drop.tree.skipped': 'Les images ont été ignorées.',
+    'drop.tree.accepted': 'Dépose un son, un pack ou un dossier ici. Pour une image (PNG, JPG, WebP, BMP), vise une histoire ou un dossier.',
+  };
+  for (const [key, value] of Object.entries(desktopDrop)) assert.equal(fr[key], value);
   assert.equal(fr['subscriptions.section.title'], 'Suivis des médias');
   // Capture micro native : avis de récupération au lancement et avertissements de capture,
   // absents de BASE (le micro passait par la WebView) : attentes explicites.
   const nativeRecording = {
+    'record.paused.hint': 'Enregistrement en pause',
     'record.silent.hint': 'Aucun son ne vient du micro. Vérifie qu’il n’est pas coupé et que Story Studio a le droit de l’utiliser.',
     'record.clipping.hint': 'Le son est saturé : baisse le volume d’entrée du micro dans les réglages du système.',
     'record.recovery.title_one': 'Un enregistrement interrompu a été récupéré',
@@ -295,6 +334,18 @@ test('chaque texte FR du catalogue provient de la source BASE', () => {
     // N5 : « Compris » retiré ; la carte de reprise n'a plus que la croix commune « Fermer la notification ».
   };
   for (const [key, value] of Object.entries(nativeRecording)) assert.equal(fr[key], value);
+  // Enregistrer sa voix : question avant d'effacer, noms proposés, enchaînement ; absents de BASE.
+  const recordingFlow = {
+    'record.discard.title': 'Supprimer cet enregistrement ?',
+    'record.discard.keep': 'Le garder',
+    'record.story.name': 'Nom de l’histoire',
+    'record.story.defaultName': 'Histoire enregistrée {{number}}',
+    'record.story.saved': '« {{name}} » ajoutée',
+    'record.useNext.action': 'Utiliser et enregistrer la suivante',
+    'record.file.titleName': '{{name}}, titre',
+    'record.file.endName': '{{name}}, fin',
+  };
+  for (const [key, value] of Object.entries(recordingFlow)) assert.equal(fr[key], value);
   for (const [key, value] of Object.entries(audioCreationLabels)) assert.equal(fr[key], value);
   // Message d'une ligne dont le fichier choisi n'est pas la source du montage : absent de BASE.
   const recipeRelinkRefusal = { 'relink.row.notTheSource': 'Ce fichier n’est pas la source du montage' };
@@ -338,6 +389,151 @@ test('chaque texte FR du catalogue provient de la source BASE', () => {
     'delete.disk.recipeSource_many': '{{name}} — montages : {{montages}}',
   };
   for (const [key, value] of Object.entries(recipeDeletion)) assert.equal(fr[key], value);
+  // Bibliothèque de pictogrammes : fenêtre nouvelle, absente de BASE ; attentes explicites.
+  const pictogramLibrary = {
+    'pictograms.dialog.title': "Choisir un pictogramme",
+    'pictograms.close.action': "Fermer",
+    'pictograms.search.label': "Rechercher un pictogramme",
+    'pictograms.search.placeholder': "Rechercher parmi les {{total}} pictogrammes…",
+    'pictograms.results.count_one': "{{count}} résultat",
+    'pictograms.results.count_many': "{{count}} résultats",
+    'pictograms.results.count_other': "{{count}} résultats",
+    'pictograms.results.empty': "Aucun résultat pour cette recherche.",
+    'pictograms.results.loading': "Chargement des pictogrammes…",
+    'pictograms.page.previous': "Page précédente",
+    'pictograms.page.next': "Page suivante",
+    'pictograms.page.position': "Page {{page}} / {{total}}",
+    'pictograms.preview.caption': "Aperçu · 320 × 240",
+    'pictograms.preview.current': "Image actuelle",
+    'pictograms.preview.missing': "Image introuvable",
+    'pictograms.preview.empty': "Choisis un dessin dans la grille.",
+    'pictograms.choose.action': "Choisir",
+    'pictograms.replace.action': "Remplacer l’image",
+    'pictograms.cancel.action': "Annuler",
+    'pictograms.busy': "Enregistrement…",
+    'pictograms.error.conflict': "L’image a changé pendant le choix : elle est conservée. Rouvre la bibliothèque pour la remplacer.",
+    'pictograms.error.stale': "Le projet a changé pendant le choix : aucune image n’a été modifiée.",
+    'pictograms.error.write': "Le pictogramme n’a pas pu être enregistré dans le projet.",
+    'pictograms.error.catalog': "Ce pictogramme est illisible dans l’installation de Story Studio.",
+  };
+  for (const [key, value] of Object.entries(pictogramLibrary)) assert.equal(fr[key], value);
+  // Bibliothèque complète : thèmes, onglets, marques des suggestions, favoris
+  // et récents ; ajout voulu, absent de BASE ; attentes explicites.
+  const pictogramLibraryFull = {
+    'pictograms.theme.label': "Thème",
+    'pictograms.theme.all': "Tous les thèmes",
+    'pictograms.theme.animals-nature': "Animaux et nature",
+    'pictograms.theme.people-body': "Personnes et gestes",
+    'pictograms.theme.smileys-emotion': "Émotions",
+    'pictograms.theme.food-drink': "Aliments et boissons",
+    'pictograms.theme.travel-places': "Voyages et lieux",
+    'pictograms.theme.activities': "Activités",
+    'pictograms.theme.objects': "Objets",
+    'pictograms.theme.symbols': "Symboles",
+    'pictograms.theme.flags': "Drapeaux",
+    'pictograms.tab.label': "Afficher",
+    'pictograms.tab.all': "Tous",
+    'pictograms.tab.favorites': "Favoris · {{total}}",
+    'pictograms.tab.recents': "Récents",
+    'pictograms.suggestions.first': "Suggestions en premier",
+    'pictograms.mark.reliable': "Suggéré",
+    'pictograms.mark.weak': "Idée",
+    'pictograms.mark.current': "Actuelle",
+    'pictograms.markDetail.reliable': "Correspond au titre.",
+    'pictograms.markDetail.weak': "Idée tirée du titre, à vérifier.",
+    'pictograms.markDetail.current': "C’est déjà l’image actuelle.",
+    'pictograms.favorite.add': "Ajouter aux favoris",
+    'pictograms.favorite.remove': "Retirer des favoris",
+    'pictograms.favorites.empty': "Ajoute un favori depuis l’aperçu.",
+    'pictograms.recents.empty': "Aucun pictogramme utilisé pour le moment.",
+  };
+  for (const [key, value] of Object.entries(pictogramLibraryFull)) assert.equal(fr[key], value);
+  // Relecture d'un lot : fenêtre nouvelle, absente de BASE ; attentes explicites.
+  const pictogramBatch = {
+    'pictograms.batch.title': "Pictogrammes",
+    'pictograms.batch.selected_one': "{{count}} élément sélectionné",
+    'pictograms.batch.selected_many': "{{count}} éléments sélectionnés",
+    'pictograms.batch.selected_other': "{{count}} éléments sélectionnés",
+    'pictograms.batch.ignored.archives_one': "{{count}} archive ignorée",
+    'pictograms.batch.ignored.archives_many': "{{count}} archives ignorées",
+    'pictograms.batch.ignored.archives_other': "{{count}} archives ignorées",
+    'pictograms.batch.ignored.transparent_one': "{{count}} dossier en écran transparent ignoré",
+    'pictograms.batch.ignored.transparent_many': "{{count}} dossiers en écran transparent ignorés",
+    'pictograms.batch.ignored.transparent_other': "{{count}} dossiers en écran transparent ignorés",
+    'pictograms.batch.ignored.actions_one': "{{count}} liste de choix ignorée",
+    'pictograms.batch.ignored.actions_many': "{{count}} listes de choix ignorées",
+    'pictograms.batch.ignored.actions_other': "{{count}} listes de choix ignorées",
+    'pictograms.batch.ignored.others_one': "{{count}} autre élément ignoré",
+    'pictograms.batch.ignored.others_many': "{{count}} autres éléments ignorés",
+    'pictograms.batch.ignored.others_other': "{{count}} autres éléments ignorés",
+    'pictograms.batch.loading': "Préparation des propositions…",
+    'pictograms.batch.failed': "Les propositions n’ont pas pu être préparées. Ferme la fenêtre et réessaie.",
+    'pictograms.batch.filter.label': "Filtrer les lignes",
+    'pictograms.batch.filter.all': "Toutes · {{total}}",
+    'pictograms.batch.filter.duplicates': "Doublons · {{total}}",
+    'pictograms.batch.filter.noProposal': "Sans proposition · {{total}}",
+    'pictograms.batch.filter.illustrated': "Déjà illustrées · {{total}}",
+    'pictograms.batch.filter.failed': "Non appliquées · {{total}}",
+    'pictograms.batch.filter.empty': "Aucune ligne dans ce filtre.",
+    'pictograms.batch.duplicates.none': "Aucun doublon",
+    'pictograms.batch.duplicates.count_one': "{{count}} élément partage un dessin",
+    'pictograms.batch.duplicates.count_many': "{{count}} éléments partagent un dessin",
+    'pictograms.batch.duplicates.count_other': "{{count}} éléments partagent un dessin",
+    'pictograms.batch.diversify.action': "Diversifier les propositions",
+    'pictograms.batch.diversify.hint': "Tes choix manuels sont conservés.",
+    'pictograms.batch.select.empty': "Cocher les propositions des éléments sans image · {{total}}",
+    'pictograms.batch.replace.add_one': "Remplacer aussi {{count}} image existante",
+    'pictograms.batch.replace.add_many': "Remplacer aussi les {{count}} images existantes",
+    'pictograms.batch.replace.add_other': "Remplacer aussi les {{count}} images existantes",
+    'pictograms.batch.replace.remove_one': "Retirer {{count}} remplacement ajouté",
+    'pictograms.batch.replace.remove_many': "Retirer les {{count}} remplacements ajoutés",
+    'pictograms.batch.replace.remove_other': "Retirer les {{count}} remplacements ajoutés",
+    'pictograms.batch.column.name': "Élément",
+    'pictograms.batch.column.current': "Actuelle",
+    'pictograms.batch.column.proposal': "Proposition",
+    'pictograms.batch.row.unnamed': "Sans nom",
+    'pictograms.batch.row.folder': "Dossier",
+    'pictograms.batch.row.choose': "Choisir…",
+    'pictograms.batch.row.edit': "Modifier",
+    'pictograms.batch.row.chooseFor': "Choisir un pictogramme pour {{name}}",
+    'pictograms.batch.row.editFor': "Modifier la proposition pour {{name}}",
+    'pictograms.batch.row.noImage': "Aucune",
+    'pictograms.batch.row.missing': "Introuvable",
+    'pictograms.batch.status.noProposal': "Sans proposition",
+    'pictograms.batch.status.kept': "Image conservée",
+    'pictograms.batch.status.keptNoProposal': "Image conservée · sans proposition",
+    'pictograms.batch.status.inPlace': "Image conservée · déjà ce dessin",
+    'pictograms.batch.status.skipped': "Laissé sans image",
+    'pictograms.batch.status.manual': "Choix manuel · {{name}}",
+    'pictograms.batch.status.replaces': "Remplace l’image actuelle",
+    'pictograms.batch.status.duplicate': "Même dessin que « {{name}} »",
+    'pictograms.batch.status.keptMatch': "Même dessin que l’image conservée de « {{name}} »",
+    'pictograms.batch.result.applied': "Image appliquée",
+    'pictograms.batch.result.conflict': "L’image a changé entre-temps : elle est conservée.",
+    'pictograms.batch.result.missing': "Cet élément n’existe plus ou n’accepte plus d’image.",
+    'pictograms.batch.summary.kept_one': "{{count}} image conservée",
+    'pictograms.batch.summary.kept_many': "{{count}} images conservées",
+    'pictograms.batch.summary.kept_other': "{{count}} images conservées",
+    'pictograms.batch.summary.empty_one': "{{count}} sans image",
+    'pictograms.batch.summary.empty_many': "{{count}} sans image",
+    'pictograms.batch.summary.empty_other': "{{count}} sans image",
+    'pictograms.batch.summary.replacements_one': "dont {{count}} remplacement",
+    'pictograms.batch.summary.replacements_many': "dont {{count}} remplacements",
+    'pictograms.batch.summary.replacements_other': "dont {{count}} remplacements",
+    'pictograms.batch.summary.hidden_one': "dont {{count}} hors filtre",
+    'pictograms.batch.summary.hidden_many': "dont {{count}} hors filtre",
+    'pictograms.batch.summary.hidden_other': "dont {{count}} hors filtre",
+    'pictograms.batch.apply.action_one': "Appliquer {{count}} image",
+    'pictograms.batch.apply.action_many': "Appliquer {{count}} images",
+    'pictograms.batch.apply.action_other': "Appliquer {{count}} images",
+    'pictograms.batch.alert.applied_one': "{{count}} image appliquée.",
+    'pictograms.batch.alert.applied_many': "{{count}} images appliquées.",
+    'pictograms.batch.alert.applied_other': "{{count}} images appliquées.",
+    'pictograms.batch.alert.failed_one': "{{count}} élément n’a pas été modifié.",
+    'pictograms.batch.alert.failed_many': "{{count}} éléments n’ont pas été modifiés.",
+    'pictograms.batch.alert.failed_other': "{{count}} éléments n’ont pas été modifiés.",
+  };
+  for (const [key, value] of Object.entries(pictogramBatch)) assert.equal(fr[key], value);
   const missing = [];
   const association = {
     'explorer.usage.associate': 'Associer…',
@@ -353,9 +549,10 @@ test('chaque texte FR du catalogue provient de la source BASE', () => {
     if (Object.hasOwn(recipeRelinkRefusal, key) || Object.hasOwn(quickListen, key) || Object.hasOwn(newMontage, key)) continue;
     if (Object.hasOwn(rename, key)) continue;
     if (Object.hasOwn(recipeDeletion, key)) continue;
-    if (Object.hasOwn(copyFailures, key)) continue;
+    if (Object.hasOwn(pictogramLibrary, key) || Object.hasOwn(pictogramLibraryFull, key) || Object.hasOwn(pictogramBatch, key)) continue;
+    if (Object.hasOwn(copyFailures, key) || Object.hasOwn(desktopDrop, key)) continue;
     if (Object.hasOwn(workshopCreated, key)) continue;
-    if (Object.hasOwn(scanWarnings, key) || Object.hasOwn(startupReminder, key) || Object.hasOwn(nativeRecording, key) || key === 'subscriptions.section.title') continue;
+    if (Object.hasOwn(scanWarnings, key) || Object.hasOwn(startupReminder, key) || Object.hasOwn(nativeRecording, key) || Object.hasOwn(recordingFlow, key) || key === 'subscriptions.section.title') continue;
     if (Object.hasOwn(audioCreationLabels, key)) continue;
     if (composed.has(key)) continue;
     const segments = value.split(/{{[^}]+}}|<\/?strong>/).map((part) => part.trim()).filter((part) => /\p{L}/u.test(part));

@@ -31,3 +31,20 @@ for (const dispose of ['close', 'unmount']) {
     assert.deepEqual(released, [fixture.preparationId]);
   });
 }
+
+test('a ready preparation names excluded fiches by the titles given at start', async () => {
+  const api = {
+    prepare: async () => ({ operationId: 'op' }),
+    operation: async () => ({ status: 'success', result: fixture }),
+    cancel: async () => {},
+    release: async () => ({ released: true }),
+  };
+  const app = runner(() => useCatalogueAssembly(api));
+  app.flush();
+  await app.render().start([{ ficheId: 'card-a', expectedFicheRevision: 4 }, { ficheId: 'project-only', expectedFicheRevision: 1 }], { 'card-a': 'Titre corrigé', 'project-only': 'La forêt bleue' });
+  const assembly = app.render();
+  assert.equal(assembly.state.phase, 'ready');
+  assert.deepEqual(assembly.state.preparation.excluded, [{ ficheId: 'project-only', reason: 'generateFirst', title: 'La forêt bleue' }]);
+  assert.equal(assembly.state.preparation.preparationId, fixture.preparationId);
+  app.unmount();
+});

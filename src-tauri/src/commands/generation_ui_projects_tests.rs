@@ -119,6 +119,17 @@ fn materialize_media(value: &mut serde_json::Value, media: &Path, made: &mut Vec
 
 /// Le déroulé de `generate_pack` sur un projet de l'éditeur ; rend le pack relu.
 fn generate_ui_project(tag: &str, fixture: &str) -> serde_json::Value {
+    generate_ui_project_archive(tag, fixture, |_| ()).0
+}
+
+/// Comme `generate_ui_project`, et rend aussi le nom du fichier produit ;
+/// `inspect` reçoit le chemin du ZIP pendant que le dossier de travail existe
+/// encore (relecture par l'import, par exemple).
+pub(crate) fn generate_ui_project_archive<T>(
+    tag: &str,
+    fixture: &str,
+    inspect: impl FnOnce(&str) -> T,
+) -> (serde_json::Value, String, T) {
     let workspace = Workspace::new(tag);
     let mut project: serde_json::Value =
         serde_json::from_str(fixture).expect("fixture JSON de l'éditeur");
@@ -157,7 +168,17 @@ fn generate_ui_project(tag: &str, fixture: &str) -> serde_json::Value {
 
     let reread = crate::services::pack_reader::load_pack_zip(&result.zip_path)
         .unwrap_or_else(|error| panic!("{tag} : archive illisible : {error}"));
-    serde_json::from_str(&reread).expect("relecture JSON")
+    let file_name = Path::new(&result.zip_path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .expect("nom du ZIP")
+        .to_string();
+    let inspected = inspect(&result.zip_path);
+    (
+        serde_json::from_str(&reread).expect("relecture JSON"),
+        file_name,
+        inspected,
+    )
 }
 
 fn stage_names(pack: &serde_json::Value) -> Vec<&str> {
@@ -264,6 +285,62 @@ fn a_menu_editor_project_generates_a_valid_pack() {
         "Fin - histoire-2"
     );
     assert_eq!(ok_target(&pack, "Fin - histoire-2"), "Dossier de test");
+}
+
+/// Fiche du pack, éditeur par menus : « Titre du pack » Les histoires de Léa,
+/// « Nom libre » cadeau_noel, « Appliquer & générer ». Le nom libre nomme le
+/// fichier ; le pack — et le projet rouvert depuis lui — garde son titre, comme
+/// dans l'éditeur graphe.
+#[test]
+fn a_free_name_names_the_archive_and_the_pack_keeps_its_title() {
+    let workspace = Workspace::new("nom-libre-reprise");
+    let (pack, file_name, reopened) = generate_ui_project_archive(
+        "nom-libre",
+        include_str!("../../../scripts/fixtures/ui-built-projects/menus-nom-libre.json"),
+        |zip_path| {
+            crate::services::pack_reader::unpack_zip_to_entries(
+                zip_path,
+                workspace.dir.join("reprise").to_str().expect("UTF-8"),
+            )
+            .expect("archive rouverte par l'import")
+        },
+    );
+    assert_eq!(file_name, "cadeau_noel.zip");
+    assert_eq!(pack["title"], "Les histoires de Léa");
+    assert_eq!(reopened["title"], "Les histoires de Léa");
+}
+
+/// Nom libre sans titre saisi : le pack n'emprunte pas le nom du fichier, il
+/// est « Sans titre », la règle de l'éditeur graphe.
+#[test]
+fn a_free_name_without_title_leaves_the_pack_untitled() {
+    let (pack, file_name, ()) = generate_ui_project_archive(
+        "nom-libre-sans-titre",
+        include_str!("../../../scripts/fixtures/ui-built-projects/menus-nom-libre-sans-titre.json"),
+        |_| (),
+    );
+    assert_eq!(file_name, "cadeau_noel.zip");
+    assert_eq!(pack["title"], "Sans titre");
+}
+
+/// La convention ne change pas : le nom de convention est à la fois le nom du
+/// fichier et le titre du pack.
+#[test]
+fn convention_naming_still_titles_the_pack_with_its_file_name() {
+    let fixture = include_str!("../../../scripts/fixtures/ui-built-projects/menus.json");
+    let sent: serde_json::Value = serde_json::from_str(fixture).expect("fixture");
+    assert_eq!(sent["packMetadata"]["namingMode"], "convention");
+    assert!(
+        sent.get("packTitle").is_none(),
+        "rien ne part en convention"
+    );
+    let name = sent["name"].as_str().expect("nom de convention");
+    let (pack, file_name, ()) = generate_ui_project_archive("convention", fixture, |_| ());
+    assert_eq!(pack["title"], name);
+    assert_eq!(
+        file_name,
+        format!("{}.zip", crate::native_pack::sanitized_project_name(name))
+    );
 }
 
 #[path = "generation_ui_aggregate_tests.rs"]

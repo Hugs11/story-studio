@@ -17,6 +17,7 @@ export function CatalogueEmptyState({ onAddFolder, onPreferences, onRefresh, onC
     {(filtered || noSources) && <span className="catalogue-empty-icon">{filtered ? <SearchX width={20} height={20} /> : <Library width={20} height={20} />}</span>}
     {(filtered || noSources) && <h2>{filtered ? t('catalogue:empty.filtered.title') : t('catalogue:empty.noSources.title')}</h2>}
     <p>{criteria}</p>
+    {(noSources || empty.state === 'noPacks') && <p>{t('catalogue:empty.drop.message')}</p>}
     {filtered && <div className="catalogue-actions">
       {view?.query.trim() && <Button size="sm" onClick={() => view.setQuery('')}>{t('catalogue:empty.filtered.remove', { filter: view.query })}</Button>}
       {empty.filters.map((item, index) => <Button key={`${item.family}-${index}`} size="sm" onClick={() => view.dispatch({ type: 'remove', family: item.family })}>{t('catalogue:empty.filtered.remove', { filter: summaryLabel(item) })}</Button>)}

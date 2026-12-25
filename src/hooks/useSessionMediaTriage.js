@@ -127,6 +127,26 @@ export function useSessionMediaTriage({ store, mediaLibraryPathsRef, setMediaLib
       || JSON.stringify(next.mediaTags) !== JSON.stringify(liveStoreRef.current.mediaTags);
     if (!changed) return { changed: false };
 
+    const originals = new Map([...mediaLibraryPathsRef.current, ...Object.keys(liveStoreRef.current.mediaTags ?? {})]
+      .map((path) => [pathKey(path), path]));
+    // L'écriture du projet peut encore échouer : l'arbre garde alors les fichiers de session, la
+    // bibliothèque et les tags y reviennent aussi, et rien ne désigne plus les copies rendues ici.
+    function undo() {
+      if (isSessionCurrent()) {
+        const live = liveStoreRef.current;
+        const back = applySessionMediaTriage({
+          mediaLibraryPaths: mediaLibraryPathsRef.current,
+          mediaTags: live.readMediaTags?.() ?? live.mediaTags,
+          replacements: new Map([...replacements].filter(([from]) => originals.has(from))
+            .map(([from, to]) => [pathKey(to), originals.get(from)])),
+        });
+        live.setMediaTags(back.mediaTags);
+        setMediaLibraryPaths(back.mediaLibraryPaths);
+        mediaLibraryPathsRef.current = back.mediaLibraryPaths;
+      }
+      return [...replacements].map(([from, to]) => ({ from, to }));
+    }
+
     liveStoreRef.current.setMediaTags(next.mediaTags);
     setMediaLibraryPaths(next.mediaLibraryPaths);
     mediaLibraryPathsRef.current = next.mediaLibraryPaths;
@@ -138,6 +158,7 @@ export function useSessionMediaTriage({ store, mediaLibraryPathsRef, setMediaLib
       mediaTags: next.mediaTags,
       replacements,
       droppedPaths,
+      undo,
     };
   }, [mediaLibraryPathsRef, setMediaLibraryPaths, showChoiceDialog, store]);
 

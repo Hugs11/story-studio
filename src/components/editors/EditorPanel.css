@@ -545,6 +545,12 @@
   flex: 0 0 auto;
 }
 
+.batch-generate-done {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
 .multiselect-mixed-note {
   padding: 11px 15px;
   border: 1px solid var(--border);
@@ -2188,185 +2194,6 @@
   margin-top: 12px;
 }
 
-.native-graph-editor {
-  display: grid;
-  gap: 12px;
-  min-width: 0;
-}
-
-.native-graph-toolbar {
-  display: grid;
-  grid-template-columns: auto auto minmax(180px, 1fr);
-  gap: 8px;
-  align-items: center;
-}
-
-.native-graph-stat {
-  min-height: 34px;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  padding: 7px 10px;
-  border-radius: 8px;
-  border: 1px solid color-mix(in srgb, var(--borderLt) 78%, transparent);
-  background: color-mix(in srgb, var(--bg2) 72%, transparent);
-  white-space: nowrap;
-}
-
-.native-graph-stat strong {
-  color: var(--text);
-  font-size: 13px;
-}
-
-.native-graph-stat span {
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.native-graph-filter {
-  max-width: 360px;
-  justify-self: end;
-}
-
-.native-graph-layout {
-  display: grid;
-  grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.6fr);
-  gap: 12px;
-  min-width: 0;
-  align-items: start;
-}
-
-.native-graph-list {
-  display: grid;
-  gap: 5px;
-  max-height: 520px;
-  overflow: auto;
-  padding-right: 4px;
-}
-
-.native-graph-row {
-  display: grid;
-  grid-template-columns: 58px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  min-height: 34px;
-  padding: 7px 9px;
-  border-radius: 8px;
-  border: 1px solid color-mix(in srgb, var(--border) 68%, transparent);
-  background: color-mix(in srgb, var(--bg2) 58%, transparent);
-  color: var(--text-secondary);
-  cursor: pointer;
-  text-align: left;
-}
-
-.native-graph-row:hover {
-  border-color: var(--borderLt);
-  background: var(--control-bg-hover);
-  color: var(--text);
-}
-
-.native-graph-row.is-selected {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--borderLt));
-  background: color-mix(in srgb, var(--accent) 12%, var(--bg2));
-  color: var(--text);
-}
-
-.native-graph-row:focus-visible {
-  outline: 1px solid var(--focus-ring);
-  outline-offset: 2px;
-  box-shadow: var(--ring);
-}
-
-.native-graph-row-kind {
-  min-width: 0;
-  color: var(--accent);
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
-.native-graph-row-main {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12px;
-}
-
-.native-graph-row-meta,
-.native-graph-id {
-  color: var(--muted);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.native-graph-detail {
-  display: grid;
-  gap: 12px;
-  min-width: 0;
-  padding: 12px;
-  border-radius: var(--border-radius-md);
-  border: 1px solid color-mix(in srgb, var(--borderLt) 76%, transparent);
-  background: color-mix(in srgb, var(--bg2) 52%, transparent);
-}
-
-.native-graph-media {
-  display: grid;
-  grid-template-columns: minmax(180px, 320px) minmax(220px, 1fr);
-  gap: 14px;
-  min-width: 0;
-}
-
-.native-graph-targets {
-  display: grid;
-  gap: 8px;
-}
-
-.native-graph-target-group {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-width: 0;
-}
-
-.native-graph-target-title {
-  width: 44px;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
-.native-graph-target {
-  min-height: 24px;
-  display: inline-flex;
-  align-items: center;
-  max-width: 100%;
-  padding: 4px 8px;
-  border-radius: 7px;
-  border: 1px solid color-mix(in srgb, #2fa05c 36%, var(--borderLt));
-  background: color-mix(in srgb, #2fa05c 10%, var(--bg2));
-  color: var(--text-secondary);
-  font-size: 11px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.native-graph-target.is-empty {
-  border-color: color-mix(in srgb, var(--border) 70%, transparent);
-  background: color-mix(in srgb, var(--bg1) 62%, transparent);
-  color: var(--muted);
-}
-
-/* Image + audio empilés quand le panneau central est trop étroit */
-@media (max-width: 1024px) {
-  .native-graph-layout,
-  .native-graph-media {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* Empilement image/son quand le panneau central lui-meme devient etroit.
    Seuil sur la largeur de la carte : la colonne audio (play + waveform + duree
    + actions) doit garder ~430px. L'aperçu étant passé de 320 à 180, le côte à
@@ -2447,16 +2274,6 @@
   .editor-setting-actions,
   .multiselect-color-dots {
     justify-content: flex-start;
-  }
-
-  .native-graph-toolbar {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .native-graph-filter {
-    grid-column: 1 / -1;
-    max-width: none;
-    justify-self: stretch;
   }
 
 }

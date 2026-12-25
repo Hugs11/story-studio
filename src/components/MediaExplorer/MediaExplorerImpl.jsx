@@ -9,7 +9,7 @@ import { createMediaTagLookup } from '../../store/mediaTags';
 import { audioClipboard } from '../../store/fieldClipboard';
 import { useMediaMetadata } from '../../hooks/useMediaMetadata';
 import { UserMessage } from '../common/UserMessage.jsx';
-import { Copy, Scissors, FolderInput, Trash2, Link2, Download, Search } from '../icons/LucideLocal';
+import { Copy, Scissors, FolderInput, Trash2, ListMusic, Download, Search } from '../icons/LucideLocal';
 import { findShortcutAction, getCurrentShortcuts } from '../../store/keyboardShortcuts';
 import { normalizeSearchText } from '../../utils/frenchText';
 import { isModalSurfaceOpen } from '../../utils/modalSurfaces';
@@ -22,6 +22,7 @@ import { MediaPopover } from './MediaPopover';
 import { quickLookNeighbour, tileDoubleClickAction } from './quickListen';
 import { useAudioWorkshopLauncher } from '../AudioWorkshop/useAudioWorkshopLauncher';
 import { MediaDeleteDialog } from './MediaDeleteDialog';
+import { SoundTrimDialog } from '../AudioWorkshop/SoundTrimDialog.jsx';
 import { MediaSelectionBar } from './MediaSelectionBar';
 import { pathKey } from '../../utils/fileUtils';
 import { tagStyle } from './helpers';
@@ -170,6 +171,7 @@ export function MediaExplorer({
   // Sources des recettes des sons produits encore employés : jamais « non utilisées » (le montage s'en sert).
   const projectContext = useProjectContext();
   const readRecipes = projectContext?.readAudioRecipes;
+  const [trim, setTrim] = useState(null);
   const [association, setAssociation] = useState(null);
   const [associationNotice, setAssociationNotice] = useState(null);
   const [associationFailed, setAssociationFailed] = useState(false);
@@ -681,6 +683,7 @@ export function MediaExplorer({
         />
       </div>
 
+      {trim && <SoundTrimDialog key={trim.key} selection={trim.sounds} onCreated={setPendingSelectPaths} onClose={() => setTrim(null)} />}
       <MediaSelectionBar
         selectedCount={selectedCount}
         graphMediaTarget={selectedGraphMedia ? graphMediaTarget : null}
@@ -688,6 +691,8 @@ export function MediaExplorer({
         selectedAudioItems={selectedAudioItems}
         onCopyAudio={() => copySelectedAudio('copy')}
         onCutAudio={() => copySelectedAudio('cut')}
+        // `source` nomme ici l'origine du média ; la fenêtre y range l'analyse du son.
+        onOpenTrim={() => setTrim({ key: crypto.randomUUID(), sounds: selectedAudioItems.map(item => ({ ...item, source: null })) })}
         onOpenAssembly={openAudioAssembly}
         onAddMediaTag={onAddMediaTag}
         bulkTag={bulkTag}
@@ -832,7 +837,7 @@ export function MediaExplorer({
                 { icon: <Scissors />, label: t('media:selection.audio.cut', { count: selectedAudioItems.length }), fn: () => { setBgCtxMenu(null); copySelectedAudio('cut'); } },
               ] : []),
               ...(selectedAudioItems.length >= 2 ? [
-                { icon: <Link2 />, label: t('media:tile.audio.assemble', { count: selectedAudioItems.length }), fn: () => { setBgCtxMenu(null); openAudioAssembly(); } },
+                { icon: <ListMusic />, label: t('media:tile.audio.assemble', { count: selectedAudioItems.length }), fn: () => { setBgCtxMenu(null); openAudioAssembly(); } },
               ] : []),
               ...(onDeleteMedia ? [{ icon: <Trash2 />, label: t('media:tile.files.remove', { count: selectedCount }), fn: () => { setBgCtxMenu(null); handleDeleteRequest(visibleSelectedItems); }, danger: true }] : []),
             ] : []),

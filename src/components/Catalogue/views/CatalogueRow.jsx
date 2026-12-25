@@ -1,3 +1,4 @@
+import { LuniiIcon } from '../../icons/LuniiIcon.jsx';
 import { MissingValue } from '../MissingValue.jsx';
 import { SearchExplanation } from './SearchExplanation.jsx';
 import { CardTags } from '../tags/CardTags.jsx';
@@ -37,7 +38,7 @@ export function CatalogueRow({ item, index, columns, view, dragSource }) {
   const content = (column) => {
     switch (column.id) {
       case 'cover': return <CardCover card={card} size="small" view={view} star={false} />;
-      case 'title': return <>{!hasCover && <OfflineBadge card={card} />}<span className={row.titleMissing ? 'catalogue-missing' : undefined}>{title}</span><OfficialBadge card={card} /><SearchExplanation item={item} /></>;
+      case 'title': return <>{!hasCover && <OfflineBadge card={card} />}<span className={row.titleMissing ? 'catalogue-missing' : undefined}>{title}</span><OfficialBadge card={card} />{view.luniiFicheIds?.has(card.id) && <Tooltip text={t('catalogue:lunii.already')} asChild wrap><span className="catalogue-row-lunii" role="img" aria-label={t('catalogue:lunii.already')}><LuniiIcon width={14} height={14} /></span></Tooltip>}<SearchExplanation item={item} /></>;
       case 'age': return row.age.kind === 'missing' ? <MissingValue /> : <Tooltip text={line(ageFilterLabel({ min: card.age.min, max: card.age.min }, { summary: true }))} asChild wrap><button type="button" className="catalogue-filter-badge" tabIndex={focusable}
         onClick={event => { event.stopPropagation(); if (event.detail <= 1) view.onFilterAge?.(card.age.min); }}
         onDoubleClick={event => event.stopPropagation()}

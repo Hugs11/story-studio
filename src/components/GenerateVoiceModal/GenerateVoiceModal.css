@@ -1,9 +1,11 @@
 .tts-modal {
   width: 560px;
+  max-height: calc(100vh - 24px);
   max-width: min(92vw, 560px);
 }
 
 .tts-body {
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 12px;

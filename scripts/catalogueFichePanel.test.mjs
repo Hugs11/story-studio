@@ -432,7 +432,7 @@ test('FICHEMENU the fiche has no overflow button; removal shows only when every 
   assert.ok(!render(unplugged).ids.includes('catalogue-fiche-remove'));
   const { tree, ids } = render(gone);
   assert.ok(ids.includes('catalogue-fiche-remove'));
-  assert.ok(elements(tree).some(e => e.props?.children === 'Introuvable au dernier emplacement connu.'));
+  assert.ok(elements(tree).some(e => e.props?.children === 'Pack introuvable. Si tu l’as déplacé, ajoute son nouveau dossier au catalogue. S’il y figure déjà, clique sur « Actualiser » à côté de ce dossier, dans les préférences.'));
   find(tree, e => e.props?.id === 'catalogue-fiche-remove').props.onClick();
   assert.deepEqual(removed, ['removeFromCatalogue']);
 });

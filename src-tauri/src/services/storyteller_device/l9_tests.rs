@@ -2910,6 +2910,8 @@ fn hide_resumed_with_partial_content_keeps_parked_copy() {
     assert!(content.join("ni").is_file());
     assert_eq!(state::story_path(&f.root, B), parked);
 }
+// Only the parking scenarios below use it: they rely on POSIX permission bits.
+#[cfg(unix)]
 fn residue(f: &Fixture) -> Vec<String> {
     fs::read_dir(f.root.join(".content"))
         .unwrap()

@@ -4,7 +4,7 @@
   "file.audio.filterLabel": "Audio",
   "file.archive.filterLabel": "File di audiolibro Lunii",
   "file.archives.filterLabel": "File di audiolibri Lunii",
-  "file.audioArchive.filterLabel": "Audio (mp3, wav, ogg, flac) o file di audiolibro Lunii (.zip, .7z)",
+  "file.audioArchive.filterLabel": "Audio, video (solo suono) o file di audiolibro Lunii (.zip, .7z)",
   "file.media.filterLabel": "Media Story Studio",
   "file.comfyApi.filterLabel": "Workflow ComfyUI in formato API",
   "file.comfyConfig.filterLabel": "Configurazione del workflow",
@@ -41,5 +41,7 @@
   "file.media.title": "Scegli media di Story Studio",
   "file.comfyApi.title": "Scegli un workflow API ComfyUI",
   "file.comfyConfig.title": "Scegli una configurazione del workflow",
-  "file.folder.title": "Scegli una cartella"
+  "file.folder.title": "Scegli una cartella",
+  "file.home.filterLabel": "Suoni, immagini, audiolibri o progetti",
+  "file.home.title": "Scegli dei file"
 }

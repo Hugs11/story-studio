@@ -22,9 +22,12 @@ export function editableFields(card) {
 /**
  * Typing back the value shown from the source (after touching the field) is no
  * correction: the field stays on its source, so no mutation fixes the value.
+ * The text keeps exactly what was typed (a trailing space or line break included):
+ * a source entry is never sent, its value only feeds the editor. Normalization
+ * (trim) belongs to the save, in `draftChanges`.
  */
 export function editFieldValue(value, original = null) {
-  if (original?.state === 'source' && value.trim() === sourceFieldText(original).trim()) return { state: 'source', value: '' };
+  if (original?.state === 'source' && value.trim() === sourceFieldText(original).trim()) return { state: 'source', value };
   return { state: value === '' ? 'cleared' : 'defined', value };
 }
 /** Text the editor starts from for a source value (a description's markup is shown converted). */

@@ -10,6 +10,25 @@ pub(crate) fn sync_file(path: &Path) -> io::Result<()> {
         .sync_all()
 }
 
+/// A copy inherits the read-only attribute of its source, which would refuse
+/// both the durability barrier and a later removal.
+pub(crate) fn make_writable(path: &Path) -> io::Result<()> {
+    let mut permissions = std::fs::metadata(path)?.permissions();
+    if !permissions.readonly() {
+        return Ok(());
+    }
+    // Native constraint: on POSIX, `set_readonly(false)` opens the file to everyone.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        permissions.set_mode(permissions.mode() | 0o200);
+    }
+    #[cfg(not(unix))]
+    #[allow(clippy::permissions_set_readonly_false)]
+    permissions.set_readonly(false);
+    std::fs::set_permissions(path, permissions)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

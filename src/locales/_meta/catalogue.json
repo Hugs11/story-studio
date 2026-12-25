@@ -5934,13 +5934,13 @@
     }
   },
   "offline.missing.notice": {
-    "context": "Catalogue : avis en tête d’une fiche dont tous les exemplaires sont introuvables, au-dessus du bouton « Retirer du catalogue » ; ton neutre, sans rouge ; constate l’absence au dernier emplacement connu sans affirmer une suppression.",
+    "context": "Fiche sans exemplaire retrouvé. Actualiser est la commande du dossier dans les préférences du catalogue.",
     "en": {
-      "sourceHash": "1d0591b6d4c1",
+      "sourceHash": "d738c47a6c1f",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "1d0591b6d4c1",
+      "sourceHash": "d738c47a6c1f",
       "status": "ai-reviewed"
     }
   },
@@ -7173,14 +7173,61 @@
       "sourceHash": "d751815ca226"
     }
   },
-  "status.entries": {
-    "context": "Catalogue : barre d’outils, filtres et états vides (PF-B).",
+  "status.fiches_one": {
+    "context": "Barre d’état du catalogue : première ou seconde partie de « 3 fiches · 4 exemplaires » ; accordée séparément.",
     "en": {
-      "sourceHash": "f063bd13074d",
+      "sourceHash": "371822425a26",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "f063bd13074d",
+      "sourceHash": "371822425a26",
+      "status": "ai-reviewed"
+    }
+  },
+  "status.fiches_many": {
+    "context": "Barre d’état du catalogue : première ou seconde partie de « 3 fiches · 4 exemplaires » ; accordée séparément.",
+    "it": {
+      "sourceHash": "793e33454b83",
+      "status": "ai-reviewed"
+    }
+  },
+  "status.fiches_other": {
+    "context": "Barre d’état du catalogue : première ou seconde partie de « 3 fiches · 4 exemplaires » ; accordée séparément.",
+    "en": {
+      "sourceHash": "793e33454b83",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "793e33454b83",
+      "status": "ai-reviewed"
+    }
+  },
+  "status.exemplaires_one": {
+    "context": "Barre d’état du catalogue : première ou seconde partie de « 3 fiches · 4 exemplaires » ; accordée séparément.",
+    "en": {
+      "sourceHash": "061d22e65cbb",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "061d22e65cbb",
+      "status": "ai-reviewed"
+    }
+  },
+  "status.exemplaires_many": {
+    "context": "Barre d’état du catalogue : première ou seconde partie de « 3 fiches · 4 exemplaires » ; accordée séparément.",
+    "it": {
+      "sourceHash": "1624c4b992d6",
+      "status": "ai-reviewed"
+    }
+  },
+  "status.exemplaires_other": {
+    "context": "Barre d’état du catalogue : première ou seconde partie de « 3 fiches · 4 exemplaires » ; accordée séparément.",
+    "en": {
+      "sourceHash": "1624c4b992d6",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1624c4b992d6",
       "status": "ai-reviewed"
     }
   },
@@ -7900,6 +7947,28 @@
     },
     "it": {
       "sourceHash": "bda050585a00",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.sendBilan.ejectHint": {
+    "context": "Bilan d’envoi, avant de débrancher la Lunii",
+    "en": {
+      "sourceHash": "c3f27d56543d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c3f27d56543d",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.sendBilan.eject": {
+    "context": "Bouton d’éjection de la Lunii du bilan d’envoi",
+    "en": {
+      "sourceHash": "7341b0ef1109",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7341b0ef1109",
       "status": "ai-reviewed"
     }
   },
@@ -9409,14 +9478,76 @@
       "status": "ai-reviewed"
     }
   },
-  "lunii.removeHelp": {
-    "context": "Panneau Lunii : gestes explicites, sélection et confirmations.",
+  "lunii.removeListTitles": {
+    "context": "Panneau Lunii, confirmation d’un retrait : première phrase quand d’autres histoires, hors liste, sont supprimées en même temps.",
     "en": {
-      "sourceHash": "7e253687992d",
+      "sourceHash": "3160dbd7f754",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "7e253687992d",
+      "sourceHash": "3160dbd7f754",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.removeMissing_one": {
+    "context": "Panneau Lunii, confirmation d’un retrait : création absente du catalogue, singulier.",
+    "en": {
+      "sourceHash": "4d2ce0d2455d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4d2ce0d2455d",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.removeMissing_many": {
+    "context": "Panneau Lunii, confirmation d’un retrait : créations absentes du catalogue, grands nombres.",
+    "it": {
+      "sourceHash": "d543e8fbeea2",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.removeMissing_other": {
+    "context": "Panneau Lunii, confirmation d’un retrait : créations absentes du catalogue, pluriel.",
+    "en": {
+      "sourceHash": "d543e8fbeea2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d543e8fbeea2",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.removeOfficial": {
+    "context": "Panneau Lunii, confirmation d’un retrait : histoires officielles de la sélection.",
+    "en": {
+      "sourceHash": "0fc9e32c796e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0fc9e32c796e",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.removeOrphans": {
+    "context": "Panneau Lunii, confirmation d’un retrait : histoires hors liste supprimées en même temps.",
+    "en": {
+      "sourceHash": "4eade8182e5a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4eade8182e5a",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.removeFreed": {
+    "context": "Panneau Lunii, confirmation d’un retrait : place rendue par le retrait, dernière phrase.",
+    "en": {
+      "sourceHash": "cb9068acdfb6",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "cb9068acdfb6",
       "status": "ai-reviewed"
     }
   },
@@ -9574,17 +9705,6 @@
       "status": "ai-reviewed"
     }
   },
-  "lunii.removeMixedHelp": {
-    "context": "Confirmation de retrait explicite, avec noms et conséquences.",
-    "en": {
-      "sourceHash": "e29e05f692bf",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "e29e05f692bf",
-      "status": "ai-reviewed"
-    }
-  },
   "lunii.removeTitle_one": {
     "context": "Titre de confirmation pour une histoire.",
     "en": {
@@ -9692,28 +9812,6 @@
     },
     "it": {
       "sourceHash": "ec1bf6495002",
-      "status": "ai-reviewed"
-    }
-  },
-  "lunii.removeDeleteHelp": {
-    "context": "Confirmation unique d’une sélection mêlant histoires de la liste (retirées) et histoires hors de la liste (supprimées de la Lunii).",
-    "en": {
-      "sourceHash": "44589381332f",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "44589381332f",
-      "status": "ai-reviewed"
-    }
-  },
-  "lunii.removeDeleteMixedHelp": {
-    "context": "Confirmation unique d’une sélection mêlant histoires de la liste (retirées) et histoires hors de la liste (supprimées de la Lunii).",
-    "en": {
-      "sourceHash": "c14ed096ad32",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "c14ed096ad32",
       "status": "ai-reviewed"
     }
   },
@@ -10059,24 +10157,24 @@
     }
   },
   "lunii.sendRefused.noSpace": {
-    "context": "Pastille d’activité : envoi en cours, bilan et refus d’un envoi vers la Lunii.",
+    "context": "Bilan d’envoi refusé. {{size}} est la place supplémentaire nécessaire. Commandes de la fiche d’une autre histoire, sans action directe.",
     "en": {
-      "sourceHash": "f3a1c60826f2",
+      "sourceHash": "679fb5f19535",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "f3a1c60826f2",
+      "sourceHash": "679fb5f19535",
       "status": "ai-reviewed"
     }
   },
   "lunii.sendRefused.noSpaceUnknown": {
-    "context": "Pastille d’activité : envoi en cours, bilan et refus d’un envoi vers la Lunii.",
+    "context": "Bilan d’envoi refusé. Quantité manquante inconnue. Commandes de la fiche d’une autre histoire, sans action directe.",
     "en": {
-      "sourceHash": "78435af5d5dc",
+      "sourceHash": "fc9074e51790",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "78435af5d5dc",
+      "sourceHash": "fc9074e51790",
       "status": "ai-reviewed"
     }
   },
@@ -10752,6 +10850,39 @@
       "status": "ai-reviewed"
     }
   },
+  "lunii.viewCatalogue": {
+    "context": "Fiche et menu d’une histoire sur la Lunii, accès à la fiche chargée.",
+    "en": {
+      "sourceHash": "e8867ebb2713",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e8867ebb2713",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.connectionTitle": {
+    "context": "Titre de l’aide de la pastille sans appareil.",
+    "en": {
+      "sourceHash": "6d43d33e0690",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6d43d33e0690",
+      "status": "ai-reviewed"
+    }
+  },
+  "lunii.connectionHelp": {
+    "context": "Aide de connexion USB dans le catalogue. Quatre vérifications et détection automatique.",
+    "en": {
+      "sourceHash": "aefd8840a8ad",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "aefd8840a8ad",
+      "status": "ai-reviewed"
+    }
+  },
   "lunii.status.hintNone": {
     "context": "Catalogue > barre du haut : info-bulle de la pastille grise.",
     "en": {
@@ -10943,11 +11074,11 @@
   "sources.repatriated.managed": {
     "context": "Dossier technique visible en grisé et non retirable ; ses packs restent au catalogue.",
     "en": {
-      "sourceHash": "665357b2a96a",
+      "sourceHash": "ec3049515089",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "665357b2a96a",
+      "sourceHash": "ec3049515089",
       "status": "ai-reviewed"
     }
   },
@@ -11335,22 +11466,22 @@
   "lunii.replacement.noSpace": {
     "context": "Mise à jour sur la Lunii : bouton, confirmation commune, reprise et bilan.",
     "en": {
-      "sourceHash": "6e30db7d8f2d",
+      "sourceHash": "9b2919ca352e",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "6e30db7d8f2d",
+      "sourceHash": "9b2919ca352e",
       "status": "ai-reviewed"
     }
   },
   "lunii.replacement.noSpaceUnknown": {
     "context": "Mise à jour sur la Lunii : bouton, confirmation commune, reprise et bilan.",
     "en": {
-      "sourceHash": "599a3dc3b6a2",
+      "sourceHash": "4396aef06343",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "599a3dc3b6a2",
+      "sourceHash": "4396aef06343",
       "status": "ai-reviewed"
     }
   },
@@ -11544,6 +11675,149 @@
     },
     "it": {
       "sourceHash": "c294865fca4e",
+      "status": "ai-reviewed"
+    }
+  },
+  "fiche.cover.pictogram": {
+    "context": "Fiche du catalogue (panneau et fenêtre détaillée) > nom accessible et infobulle de la patte posée à côté du crayon sur la jaquette ; ouvre la bibliothèque de pictogrammes. Jaquette du catalogue seulement, aucun projet modifié.",
+    "en": {
+      "sourceHash": "087bd998287a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "087bd998287a",
+      "status": "ai-reviewed"
+    }
+  },
+  "empty.drop.message": {
+    "context": "Catalogue vide, phrase sous le message principal et au-dessus du bouton : un pack peut aussi être déposé à la souris.",
+    "en": {
+      "sourceHash": "215062e2a295",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "215062e2a295",
+      "status": "ai-reviewed"
+    }
+  },
+  "drop.accepted.message": {
+    "context": "Catalogue, réponse au dépôt d’un fichier qui n’est ni un pack ni un dossier (projet .mbah, image, son…) : ce qui est accepté.",
+    "en": {
+      "sourceHash": "49ab124fea59",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "49ab124fea59",
+      "status": "ai-reviewed"
+    }
+  },
+  "drop.adding.message": {
+    "context": "Catalogue, notification pendant la copie d’un pack déposé ; {{name}} est le nom du fichier.",
+    "en": {
+      "sourceHash": "9fa685edc495",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9fa685edc495",
+      "status": "ai-reviewed"
+    }
+  },
+  "drop.added.message_one": {
+    "context": "Catalogue, notification après le dépôt de packs ; {{title}} est le titre de la fiche quand il n’y en a qu’une.",
+    "en": {
+      "sourceHash": "d419c25d1345",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d419c25d1345",
+      "status": "ai-reviewed"
+    }
+  },
+  "drop.added.message_many": {
+    "context": "Catalogue, notification après le dépôt de packs ; {{title}} est le titre de la fiche quand il n’y en a qu’une.",
+    "en": {
+      "sourceHash": "844c076a68f1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "844c076a68f1",
+      "status": "ai-reviewed"
+    }
+  },
+  "drop.added.message_other": {
+    "context": "Catalogue, notification après le dépôt de packs ; {{title}} est le titre de la fiche quand il n’y en a qu’une.",
+    "en": {
+      "sourceHash": "844c076a68f1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "844c076a68f1",
+      "status": "ai-reviewed"
+    }
+  },
+  "drop.present.message_one": {
+    "context": "Catalogue, notification après le dépôt de packs que le catalogue contient déjà : rien n’est copié.",
+    "en": {
+      "sourceHash": "19db7c5734cd",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "19db7c5734cd",
+      "status": "ai-reviewed"
+    }
+  },
+  "drop.present.message_many": {
+    "context": "Catalogue, notification après le dépôt de packs que le catalogue contient déjà : rien n’est copié.",
+    "en": {
+      "sourceHash": "6a725f8aff71",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6a725f8aff71",
+      "status": "ai-reviewed"
+    }
+  },
+  "drop.present.message_other": {
+    "context": "Catalogue, notification après le dépôt de packs que le catalogue contient déjà : rien n’est copié.",
+    "en": {
+      "sourceHash": "6a725f8aff71",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6a725f8aff71",
+      "status": "ai-reviewed"
+    }
+  },
+  "drop.refused.message_one": {
+    "context": "Catalogue, notification après le dépôt de fichiers illisibles ou qui ne sont pas des packs ; {{names}} est la liste des noms de fichiers.",
+    "en": {
+      "sourceHash": "0ada7462e75a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0ada7462e75a",
+      "status": "ai-reviewed"
+    }
+  },
+  "drop.refused.message_many": {
+    "context": "Catalogue, notification après le dépôt de fichiers illisibles ou qui ne sont pas des packs ; {{names}} est la liste des noms de fichiers.",
+    "en": {
+      "sourceHash": "9d4a292b3624",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9d4a292b3624",
+      "status": "ai-reviewed"
+    }
+  },
+  "drop.refused.message_other": {
+    "context": "Catalogue, notification après le dépôt de fichiers illisibles ou qui ne sont pas des packs ; {{names}} est la liste des noms de fichiers.",
+    "en": {
+      "sourceHash": "9d4a292b3624",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9d4a292b3624",
       "status": "ai-reviewed"
     }
   }

@@ -204,6 +204,7 @@ export function Toolbar({
   validationOpen = false,
   onValidationOpenChange,
   onSelectIssue,
+  onRelinkMedia,
 }) {
   const { t } = useCommonTranslation();
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
@@ -344,6 +345,7 @@ export function Toolbar({
               open={validationOpen}
               onOpenChange={onValidationOpenChange}
               onSelectIssue={onSelectIssue}
+              onRelinkMedia={onRelinkMedia}
               shortcutLabel={shortcutLabels.toggleValidation}
             />
             <span className="chrome-toolbar-sep" />

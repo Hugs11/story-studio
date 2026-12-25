@@ -52,12 +52,31 @@ export function useSaveProgress({
   mediaLibraryCountRef = null,
   setSaveToast,
   showErrorDialog = null,
+  saveAsHandlerRef,
   setRecentProjects,
   maybeOfferTransferIntoProject,
   triageSessionMedia = null,
   onProjectSaved = null,
   onMediaPathsRelocated = null,
 }) {
+  const showSaveFailure = useCallback((error, epoch) => {
+    const current = () => store.workEpochRef.current === epoch;
+    if (!current()) return;
+    showErrorDialog?.({
+      get title() { return translateProduction('production:save.error.title'); },
+      get message() {
+        const cause = presentUserMessage(error, { allowLegacyFrench: false });
+        return translateProduction('production:save.error.message', {
+          reason: cause.fallback || cause.message === cause.technicalDetail ? '' : cause.message,
+        }).trim();
+      },
+      technicalDetail: presentUserMessage(error).technicalDetail,
+      get okLabel() { return translateProduction('common:saveFailure.notice.saveAs'); },
+      get cancelLabel() { return translateProduction('common:dialog.close.label'); },
+      onConfirm: () => current() && saveAsHandlerRef?.current?.(),
+    });
+  }, [showErrorDialog, saveAsHandlerRef, store.workEpochRef]);
+
   const [saveProgress, setSaveProgress] = useState(null); // null | { lines: string[], complete: boolean }
   const [saveAsProgress, setSaveAsProgress] = useState(null);
   const liveStoreRef = useRef(store);
@@ -532,17 +551,11 @@ export function useSaveProgress({
     } catch (e) {
       logger.error(`save:error kind=${silent ? 'auto' : 'manual'}`, e);
       if (storageTransaction && !storageWritten) {
-        try { await storageTransaction.rollback(); } catch (rollbackError) { e = productionRef('production:save.rollback.message', { reason: { userMessage: e }, rollback: { userMessage: rollbackError } }); }
+        try { await storageTransaction.rollback(); } catch (rollbackError) { e = productionRef('production:save.rollback.message', { reason: { userMessage: e, codedOnly: true }, rollback: { userMessage: rollbackError, codedOnly: true } }); }
       }
       // La barre de titre garde l'échec et l'autosave l'annonce une fois par
       // épisode. Le projet reste modifié pour la garde de fermeture.
-      if (!silent) {
-        showErrorDialog?.({
-          get title() { return translateProduction('production:save.error.title'); },
-          technicalDetail: presentUserMessage(e).technicalDetail,
-          message: productionRef('production:save.error.message', { reason: { userMessage: e } }),
-        });
-      }
+      if (!silent) showSaveFailure(e, workEpochAtStart);
       setSaveProgress(null);
       reportFailure(workEpochAtStart, silent ? 'auto' : 'manual', e, targetPath ?? null);
       return silent ? { status: 'failed', path: targetPath ?? null } : null;
@@ -564,7 +577,7 @@ export function useSaveProgress({
     setRecentProjects,
     reportSaved,
     reportFailure,
-    showErrorDialog,
+    showSaveFailure,
     onProjectSaved,
   ]);
 
@@ -585,6 +598,7 @@ export function useSaveProgress({
     // désigne. Tant qu'il n'est pas écrit, un abandon ou un échec les retire.
     let transferCopies = [];
     let transferCopiesSaved = false;
+    let undoTriage = null;
     // L'écriture en cours finit d'abord, et aucune ne démarre pendant la
     // copie : terminé après elle, un enregistrement automatique republierait
     // l'ancien chemin par-dessus celui que l'auteur vient de choisir.
@@ -693,6 +707,7 @@ export function useSaveProgress({
             audioRecipes: storedRecipes,
             isSessionCurrent: sessionStillCurrent,
           });
+          undoTriage = triageResult.undo;
         }
         const replacementEntries = [
           ...transferCopies.map(({ from, to }) => [pathKey(from), to]),
@@ -820,11 +835,11 @@ export function useSaveProgress({
     } catch (e) {
       logger.error('save-as:error', e);
       if (storageTransaction && !storageWritten) {
-        try { await storageTransaction.rollback(); } catch (rollbackError) { e = productionRef('production:save.rollback.message', { reason: { userMessage: e }, rollback: { userMessage: rollbackError } }); }
+        try { await storageTransaction.rollback(); } catch (rollbackError) { e = productionRef('production:save.rollback.message', { reason: { userMessage: e, codedOnly: true }, rollback: { userMessage: rollbackError, codedOnly: true } }); }
       }
       if (!transferCopiesSaved) {
-        // Le tri a pu re-pointer catalogue et tags vers ces copies : l'état en
-        // mémoire les désigne alors, elles restent.
+        if (undoTriage) transferCopies.push(...undoTriage());
+        // L'état en mémoire peut encore désigner certaines copies : elles restent.
         const live = liveStoreRef.current;
         await discardMediaCopies(transferCopies, {
           keepPaths: [...(mediaLibraryPathsRef.current ?? []), ...Object.keys(live.mediaTags ?? {}), ...audioRecipePaths(live.readAudioRecipes())],
@@ -832,11 +847,7 @@ export function useSaveProgress({
       }
       setSaveAsProgress(null);
       reportFailure(workEpochAtStart, 'save-as', e, failurePath);
-      showErrorDialog?.({
-        get title() { return translateProduction('production:save.error.title'); },
-          technicalDetail: presentUserMessage(e).technicalDetail,
-        message: productionRef('production:save.error.message', { reason: { userMessage: e } }),
-      });
+      showSaveFailure(e, workEpochAtStart);
       return null;
     } finally {
       storageTransaction?.release();
@@ -855,7 +866,7 @@ export function useSaveProgress({
     setRecentProjects,
     reportSaved,
     reportFailure,
-    showErrorDialog,
+    showSaveFailure,
     triageSessionMedia,
   ]);
 

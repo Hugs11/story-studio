@@ -33,16 +33,19 @@ pub(crate) enum RenderStage {
     Encode,
 }
 
+// Les détails sous `allow` ne sont lus que par `Debug` (détail des erreurs de la sortie audio,
+// journal du cache de travail), une lecture que le compilateur ne compte pas.
 #[derive(Debug)]
 pub(crate) enum RenderError {
-    InvalidRecipe(RecipeError),
+    InvalidRecipe(#[allow(dead_code)] RecipeError),
     EmptyOutput,
     Cancelled,
-    UnresolvedSource(String),
+    UnresolvedSource(#[allow(dead_code)] String),
     SourceCheck {
         path: String,
         status: SourceStatus,
     },
+    #[allow(dead_code)]
     DecodeOrder {
         block_id: String,
         /// Prochaine trame attendue, ou `None` si le bloc a été clôturé.
@@ -50,6 +53,7 @@ pub(crate) enum RenderError {
         actual: u64,
     },
     Io {
+        #[allow(dead_code)]
         stage: RenderStage,
         error: io::Error,
     },

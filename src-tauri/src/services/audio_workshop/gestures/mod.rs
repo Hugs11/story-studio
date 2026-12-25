@@ -130,21 +130,19 @@ fn local_length_floor(recipe: &Recipe) -> u64 {
     }
 }
 
+/// Inscrit la source d'un bloc posé (pose, collage, collage groupé) et rend son identifiant dans la recette.
+///
+/// Un même fichier (chemin + flux) n'a qu'une forme dans un montage : une autre empreinte, longueur ou
+/// fréquence pour ce fichier est refusée (`SourceConflict`). L'identifiant, lui, n'est qu'une étiquette de
+/// la recette : une source retirée (son dernier bloc coupé) libère le sien, que l'interface peut redonner
+/// à un autre son ; un bloc collé ensuite depuis le presse-papiers reçoit alors un identifiant libre.
 fn register_source(recipe: &mut Recipe, source: &Source) -> Result<String> {
     if let Some(existing) = recipe
         .sources
         .iter()
-        .find(|s| s.id == source.id)
-        .or_else(|| {
-            recipe
-                .sources
-                .iter()
-                .find(|s| s.path == source.path && s.stream == source.stream)
-        })
+        .find(|s| s.path == source.path && s.stream == source.stream)
     {
-        if existing.path != source.path
-            || existing.stream != source.stream
-            || existing.native_rate != source.native_rate
+        if existing.native_rate != source.native_rate
             || existing.channels != source.channels
             || existing.native_length != source.native_length
             || existing.length != source.length
@@ -155,8 +153,22 @@ fn register_source(recipe: &mut Recipe, source: &Source) -> Result<String> {
         }
         return Ok(existing.id.clone());
     }
-    recipe.sources.push(source.clone());
-    Ok(source.id.clone())
+    let mut registered = source.clone();
+    if recipe.sources.iter().any(|s| s.id == source.id) {
+        registered.id = free_source_id(recipe);
+    }
+    let id = registered.id.clone();
+    recipe.sources.push(registered);
+    Ok(id)
+}
+
+/// Même forme que les identifiants proposés par l'interface (`source-N`, `workshopTimeline.js`).
+fn free_source_id(recipe: &Recipe) -> String {
+    let used: HashSet<_> = recipe.sources.iter().map(|s| s.id.as_str()).collect();
+    (1..)
+        .map(|n| format!("source-{n}"))
+        .find(|id| !used.contains(id.as_str()))
+        .expect("un identifiant libre existe toujours")
 }
 
 pub(crate) fn add_track(recipe: &Recipe, id: &str) -> Result<Recipe> {

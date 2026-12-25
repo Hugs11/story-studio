@@ -10,6 +10,7 @@
   --focus-ring: var(--accent-2-text);
   --focus-ring-soft: color-mix(in srgb, var(--accent-2) 24%, transparent);
   width: 320px;
+  outline: none;
 }
 
 .record-body {
@@ -43,6 +44,11 @@
   animation: pulse-rec 1s ease-in-out infinite;
 }
 
+.record-pulse.is-paused {
+  animation: none;
+  opacity: 0.5;
+}
+
 @keyframes pulse-rec {
   0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(226,75,74,0.4); }
   50% { transform: scale(1.1); box-shadow: 0 0 0 10px rgba(226,75,74,0); }
@@ -70,6 +76,17 @@
 .record-hint {
   font-size: 13px;
   color: var(--text-secondary);
+}
+
+.record-saved {
+  max-width: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.record-name-label {
+  align-self: flex-start;
+  margin-bottom: -12px;
 }
 
 .record-name-field {

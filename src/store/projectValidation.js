@@ -43,7 +43,7 @@ import { presentImportWarning } from '../i18n/importWarnings.js';
 import { buildProjectIndex, getPlayableDescendantCount, visitProjectEntries } from './projectModel.js';
 import { decodeNavigationMenuId, decodeNavigationStoryId, isCurrentMenuNavigationTarget, isNextStoryNavigationTarget, isRootNavigationTarget, isStoryHomeStepNavigationTarget, isStoryNavigationTarget, normalizeNavigationTarget } from './navigationTargets.js';
 import { VALIDATION_MESSAGES as PRESENTED_MESSAGES, brokenField as presentBrokenField, emptyTarget as presentEmptyTarget, missingField as presentMissingField, missingTarget as presentMissingTarget, validationLabel } from './validationMessages.js';
-import { isStorySelectionAudioRequired } from './storyTitleStage.js';
+import { hasPath, missingTitleMedia } from './storyTitleStage.js';
 import { isEndHomeStepActive, isEndPromptActive, isEndSequenceActive, projectReachesEndNode } from './generatedNavigation.js';
 import { getGeneratedStoryPlayControls } from './generatedPlayback.js';
 
@@ -68,10 +68,6 @@ const VALIDATION_MESSAGES = Object.freeze({
   storyWithoutExit: lazy(PRESENTED_MESSAGES.storyWithoutExit),
   emptyMenu: lazy(PRESENTED_MESSAGES.emptyMenu),
 });
-
-function hasPath(value) {
-  return typeof value === 'string' && value.trim().length > 0;
-}
 
 function isBrokenPath(value, fileAudit = {}) {
   return hasPath(value) && fileAudit[value] === false;
@@ -144,12 +140,12 @@ function validateNavigationTarget(issues, id, label, target, projectIndex, navig
 function validateStorySelectionItem(issues, item, fallbackName, fileAudit, project) {
   const name = labelOrFallback(item?.name, fallbackName);
   const itemId = item?.id ?? null;
-  const selectionAudioRequired = isStorySelectionAudioRequired(item);
+  const missing = missingTitleMedia(item);
   if (!hasPath(item?.audio)) pushWarning(issues, itemId, missingField(name, 'histoire', { feminine: true }));
   else if (isBrokenPath(item?.audio, fileAudit)) pushWarning(issues, itemId, brokenField(name, 'histoire'));
-  if (!hasPath(item?.itemImage)) pushWarning(issues, itemId, missingField(name, 'image', { feminine: true }));
+  if (missing.image) pushWarning(issues, itemId, missingField(name, 'image', { feminine: true }));
   else if (isBrokenPath(item?.itemImage, fileAudit)) pushWarning(issues, itemId, brokenField(name, 'image'));
-  if (!hasPath(item?.itemAudio) && selectionAudioRequired) pushWarning(issues, itemId, missingField(name, 'audio titre'));
+  if (missing.audio) pushWarning(issues, itemId, missingField(name, 'audio titre'));
   else if (isBrokenPath(item?.itemAudio, fileAudit)) pushWarning(issues, itemId, brokenField(name, 'audio titre'));
   // Médias de fin : seuls ceux que le moteur écrit sont vérifiés (miroir des
   // règles d'activité Rust). Une étape ou une réaction sans média reste valide :
@@ -213,9 +209,10 @@ export function getProjectValidationIssues(project, fileAudit = {}, providedProj
     pushError(issues, 'root', VALIDATION_MESSAGES.rootReservedId);
   }
 
-  if (!hasPath(project?.rootAudio)) pushWarning(issues, 'root', missingField(validationLabel('LABEL_PROJECT_ROOT_MENU'), 'audio intro'));
+  const rootMissing = missingTitleMedia(project, 'root');
+  if (rootMissing.audio) pushWarning(issues, 'root', missingField(validationLabel('LABEL_PROJECT_ROOT_MENU'), 'audio intro'));
   else if (isBrokenPath(project?.rootAudio, fileAudit)) pushWarning(issues, 'root', brokenField(validationLabel('LABEL_PROJECT_ROOT_MENU'), 'audio intro'));
-  if (!hasPath(project?.rootImage)) pushWarning(issues, 'root', missingField(validationLabel('LABEL_PROJECT_ROOT_MENU'), 'image de couverture', { feminine: true }));
+  if (rootMissing.image) pushWarning(issues, 'root', missingField(validationLabel('LABEL_PROJECT_ROOT_MENU'), 'image de couverture', { feminine: true }));
   else if (isBrokenPath(project?.rootImage, fileAudit)) pushWarning(issues, 'root', brokenField(validationLabel('LABEL_PROJECT_ROOT_MENU'), 'image de couverture'));
   // Sans vignette propre, le catalogue reprend l'image racine : il ne manque
   // donc jamais de vignette. Une vignette propre se vérifie comme un média.
@@ -261,12 +258,12 @@ export function getProjectValidationIssues(project, fileAudit = {}, providedProj
 
     if (entry?.type === 'menu') {
       const menuId = entry?.id ?? null;
-      const isSilentImportedContinuation = !!entry?.importedContinuation;
-      if (!hasPath(entry?.audio) && !isSilentImportedContinuation) pushWarning(issues, menuId, missingField(pathLabel, 'audio'));
+      const missing = missingTitleMedia(entry);
+      if (missing.audio) pushWarning(issues, menuId, missingField(pathLabel, 'audio'));
       else if (isBrokenPath(entry?.audio, fileAudit)) pushWarning(issues, menuId, brokenField(pathLabel, 'audio'));
       if (entry?.autoBlackImage) {
         // Écran transparent : le moteur n'écrit pas l'image éventuellement conservée.
-      } else if (!hasPath(entry?.image)) {
+      } else if (missing.image) {
         pushWarning(issues, menuId, missingField(pathLabel, 'image', { feminine: true }));
       } else if (isBrokenPath(entry?.image, fileAudit)) {
         pushWarning(issues, menuId, brokenField(pathLabel, 'image'));
@@ -336,8 +333,9 @@ export function getProjectValidationIssues(project, fileAudit = {}, providedProj
       validateStorySelectionItem(issues, entry, pathLabel, fileAudit, project);
       // Les réglages que le générateur écrira réellement (lecture automatique
       // forcée comprise) : sans OK, lecture automatique ni Accueil, l'enfant
-      // reste bloqué à la fin de l'histoire. Une étape de fin active donne une
-      // destination OK à l'écran de lecture, et le générateur y rallume OK.
+      // reste bloqué à la fin de l'histoire. Une étape de fin active force la
+      // lecture automatique de l'écran de lecture (histoire importée comprise) :
+      // elle part seule, OK garde la valeur écrite.
       const parentMenu = ancestors.at(-1)?.type === 'menu' ? ancestors.at(-1) : null;
       const playControls = getGeneratedStoryPlayControls(entry, parentMenu, project);
       const hasEndStep = isEndSequenceActive(entry, project)

@@ -87,7 +87,7 @@ async function missingFile(ctx, page, label, field, bar, tone, roots) {
   const code = shown ? await alert.first().getAttribute('data-error-code') : null;
   const text = shown ? await alert.first().innerText() : '';
   ctx.check(`${label} : AUDIO_OUTPUT_SOURCE_UNREADABLE, une seule fois`,
-    alerts === 1 && (code === 'AUDIO_OUTPUT_SOURCE_UNREADABLE' || /introuvable ou n’est pas un son lisible/.test(text)), { alerts, code, text });
+    alerts === 1 && (code === 'AUDIO_OUTPUT_SOURCE_UNREADABLE' || /Impossible de lire le son .*Vérifie que le fichier est toujours là ou remplace-le/.test(text)), { alerts, code, text });
   ctx.check(`${label} : le champ reste au repos`, await waitPlaying(page, bar, false, 2_000));
   const quiet = await witnessAfter(page, WINDOW_MS);
   ctx.check(`${label} : aucune trame non nulle`, isSilent(quiet), { quiet });

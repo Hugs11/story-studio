@@ -49,7 +49,13 @@ impl<'a> StoryBuilder<'a> {
 
     pub(in crate::native_pack) fn build(&mut self) -> Result<StoryDocument, String> {
         let project = &self.report.project;
-        let project_name = display_label(&project.name, "Story Studio");
+        // `name` nomme l'archive. En nom libre, le titre livré est le titre du
+        // pack, et le même repli que l'éditeur graphe (`preparation.rs`) :
+        // « Sans titre » quand rien n'a été saisi.
+        let project_name = match project.pack_title.as_deref() {
+            Some(title) => display_label(title, "Sans titre"),
+            None => display_label(&project.name, "Story Studio"),
+        };
         let cover_audio = self.asset_name("rootAudio")?;
         let cover_image = self.asset_name("rootImage")?;
         let cover_stage_id = self.entry_stage_id();

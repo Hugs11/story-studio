@@ -4,7 +4,9 @@
 // - bonus optionnel : _(bonus)
 // - auteur optionnel : [by_auteur
 // - version optionnelle : _Vn dans le bloc auteur ou apres le titre
-// - producteur optionnel : Producteur-Titre quand producteur et auteur sont differents
+// - producteur optionnel : Producteur_-_Titre quand producteur et auteur sont differents ;
+//   seul `_-_` separe un producteur, un trait d'union simple appartient au titre
+//   (« Arc-en-ciel », « RTL-Titre » d'un autre outil)
 
 function toUnderscored(value) {
   return String(value || '').trim().replace(/\s+/g, '_');
@@ -13,12 +15,6 @@ function toUnderscored(value) {
 function toIntVersion(value) {
   const number = Number.parseInt(String(value ?? '').replace(/\D/g, ''), 10);
   return Number.isFinite(number) && number > 0 ? number : 1;
-}
-
-function looksLikeProducerCandidate(value) {
-  const parts = String(value || '').split('_').filter(Boolean);
-  if (parts.length < 1) return false;
-  return parts.every((part) => /^[A-Za-zÀ-ž][A-Za-zÀ-ž0-9]*$/.test(part));
 }
 
 export function parseConventionName(raw) {
@@ -57,15 +53,13 @@ export function parseConventionName(raw) {
   if (prodSep !== -1) {
     producer = rest.slice(0, prodSep).replace(/_/g, ' ').trim();
     core = rest.slice(prodSep + 3);
-  } else {
-    const firstDash = rest.indexOf('-');
-    if (firstDash > 0) {
-      const candidate = rest.slice(0, firstDash);
-      if (looksLikeProducerCandidate(candidate)) {
-        producer = candidate.replace(/_/g, ' ').trim();
-        core = rest.slice(firstDash + 1);
-      }
-    }
+  }
+  // Le générateur n'écrit jamais un producteur égal à l'auteur : devant un tel
+  // séparateur, c'est le titre qui commence (« Jean - Le loup » par Jean). Le
+  // lire comme producteur faisait perdre « Jean_-_ » à la génération suivante.
+  if (producer && author && producer.replace(/\s+/g, ' ') === author.replace(/\s+/g, ' ')) {
+    producer = '';
+    core = rest;
   }
 
   let bonus = '';
@@ -147,7 +141,7 @@ export function generateConventionName(metadata = {}) {
   const prefixMin = maxAge && !metadata.minAge && !metadata.age && !leading?.minAge ? '' : minAge;
   const prefix = prefixMin || maxAge ? prefixMin + (maxAge ? '-' + maxAge : '') + '+]' : '';
   const titlePart = producer && (!author || rawProducer !== rawAuthor)
-    ? `${producer}${looksLikeProducerCandidate(producer) ? '-' : '_-_'}${title}${bonusPart}`
+    ? `${producer}_-_${title}${bonusPart}`
     : `${title}${bonusPart}`;
   const versionSuffix = version > 1 ? `_V${version}` : '';
 

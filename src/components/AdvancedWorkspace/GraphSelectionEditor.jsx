@@ -6,6 +6,8 @@ import { graphTranslationEngine, translateGraph as t } from '../../i18n/graphPre
 // - **Générer à partir des noms** : une image-titre et un audio titre par
 //   Écran nommé. Un Écran sans nom est laissé de côté — son identifiant n'est
 //   pas un titre — et le panneau dit combien. Une Action ne porte aucun média.
+//   **Pictogrammes…** vaut pour tous les Écrans, nommés ou non : la fenêtre de
+//   relecture de l'éditeur par menus, une seule étape à annuler.
 // - **Boutons des Écrans** : un bouton basculé pour tous les Écrans, en un
 //   seul geste, rangé comme dans le panneau d'un Écran (suite du parcours,
 //   bouton Accueil, pause, molette). Les destinations, elles, se règlent
@@ -20,17 +22,22 @@ import { graphTranslationEngine, translateGraph as t } from '../../i18n/graphPre
 // l'image, dès qu'elle est produite ; l'audio, quand la file de génération le
 // rend, par la cible `advancedStage` gardée par l'époque du projet.
 
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 
 import { NodeColorPicker } from '../tree/NodeColorPicker.jsx';
 import { Toggle } from '../common/Toggle';
 import { GroupedControls } from './ControlsEditor.jsx';
 import { generateTextImage } from '../TextImageGenerator/generateTextImage';
-import { Sparkles, Speech, Trash2 } from '../icons/LucideLocal';
+import { PawPrint, Sparkles, Speech, Trash2 } from '../icons/LucideLocal';
 import { useProjectContext } from '../../store/ProjectContext';
 import { STAGE_KIND, isEntryStage } from '../../store/advancedGraphView/graphViewModel.js';
 import { batchTitleVoice, isTtsAvailable } from '../../store/xttsSettings';
+import { readAuthoringPayload } from '../../store/projectModel/authoring.js';
+import { advancedStageBatchTargets } from '../../pictograms/batchTargets.js';
 
+// La fenêtre de relecture, le catalogue et le moteur de suggestion ne se chargent qu'à l'ouverture.
+const PictogramBatchDialog = lazy(() => import('../Pictograms/PictogramBatchDialog')
+  .then((m) => ({ default: m.PictogramBatchDialog })));
 
 // L'état d'un bouton sur plusieurs Écrans : allumé partout, éteint partout,
 // ou mixte — y compris quand un Écran le laisse indéfini.
@@ -66,10 +73,16 @@ export function GraphSelectionEditor({
     savePath,
     workspaceDir,
     mediaStorage,
+    pathAudit,
+    pictograms,
   } = useProjectContext();
   const [imagesBusy, setImagesBusy] = useState(false);
   const [audiosBusy, setAudiosBusy] = useState(false);
   const [batchError, setBatchError] = useState([]);
+  // Relecture des pictogrammes : demande figée à l'ouverture (null : fermée), puis confirmation,
+  // montrée tant que ni la sélection ni le graphe n'ont changé (Annuler la retire).
+  const [pictogramRequest, setPictogramRequest] = useState(null);
+  const [pictogramNotice, setPictogramNotice] = useState(null);
 
   const paths = entries.map((entry) => entry.path);
   const stages = entries.filter((entry) => entry.kind === STAGE_KIND);
@@ -80,12 +93,24 @@ export function GraphSelectionEditor({
   const withControls = stages.filter((entry) => entry.node.controls?.presence === 'value');
   const withoutControlsCount = stages.length - withControls.length;
 
+  const canIllustrate = !!pictograms?.writeAdvancedStages && stages.length > 0;
+  const selectionKey = paths.join(' ');
+  const pictogramsApplied = pictogramNotice?.selectionKey === selectionKey
+    && pictogramNotice.payload === readAuthoringPayload(pictograms?.host.readProject()) ? pictogramNotice.count : 0;
+
   const parts = [];
   if (stages.length > 0) parts.push(t('graph:selection.stages.count', { count: stages.length }));
   if (actionCount > 0) parts.push(t('graph:selection.actions.count', { count: actionCount }));
 
   const colors = [...new Set(entries.map((entry) => entry.node?.personalColor ?? null))];
   const currentColor = colors.length === 1 ? colors[0] : '__mixed__';
+
+  function openPictogramBatch() {
+    const live = pictograms.host.readProject();
+    const { targets, unbound, ignored } = advancedStageBatchTargets(live, entries, pictograms.host);
+    if (targets.length === 0) return;
+    setPictogramRequest({ work: pictograms.captureWork(), targets, unbound, ignored });
+  }
 
   async function generateImages() {
     if (batchBusy || disabled) return;
@@ -187,6 +212,17 @@ export function GraphSelectionEditor({
                 <Sparkles className="batch-generate-btn-icon" strokeWidth={2} absoluteStrokeWidth />
                 {imagesBusy ? t('graph:selection.images.busy') : t('graph:selection.images.label')}
               </button>
+              {canIllustrate && (
+                <button
+                  type="button"
+                  className="batch-generate-btn"
+                  onClick={openPictogramBatch}
+                  disabled={disabled || batchBusy}
+                >
+                  <PawPrint className="batch-generate-btn-icon" strokeWidth={2} absoluteStrokeWidth />
+                  {t('graph:selection.pictograms.label')}
+                </button>
+              )}
               {canGenerateAudio && (
                 <button
                   type="button"
@@ -200,10 +236,31 @@ export function GraphSelectionEditor({
               )}
             </div>
           </div>
+          {pictogramsApplied > 0 && (
+            <div role="status" className="batch-generate-done">
+              {t('graph:selection.pictograms.applied', { count: pictogramsApplied })}
+            </div>
+          )}
           {batchError.length > 0 && (
             <div className="advanced-selection-editor__error" role="alert">{batchError.map((message) => t(message.key, message.params)).join(' · ')}</div>
           )}
         </div>
+      )}
+
+      {pictogramRequest && (
+        <Suspense fallback={null}>
+          <PictogramBatchDialog
+            request={pictogramRequest}
+            host={pictograms.host}
+            write={(items) => pictograms.writeAdvancedStages(items, pictogramRequest.work)}
+            // Une référence sans fichier connu n'est pas dans l'audit : elle est introuvable elle aussi.
+            isMissing={(path) => pathAudit?.[path] === false || pictogramRequest.unbound.has(path)}
+            onClose={(applied) => {
+              setPictogramRequest(null);
+              setPictogramNotice({ count: applied, selectionKey, payload: readAuthoringPayload(pictograms.host.readProject()) });
+            }}
+          />
+        </Suspense>
       )}
 
       {stages.length > 0 && (

@@ -41,7 +41,7 @@ import {
   Package,
   Pause,
   Play,
-  Scissors,
+  AudioLines,
   Sparkles,
   Speech,
   Trash2,
@@ -52,6 +52,7 @@ import { pickAudio, pickFolder, pickImage, pickMultipleZip, getLastExportDir, sa
 import { copyMediaToWorkspace, projectToRustExport } from '../../store/projectIO';
 import { buildAggregateProject, defaultMetadataForPacks } from './aggregateProject.js';
 import { sanitizeImportedName } from '../../store/projectStore';
+import { titleRecordingName } from '../RecordModal/recordingNames.js';
 import { ProjectContext, useProjectContext } from '../../store/ProjectContext';
 import { isTtsAvailable } from '../../store/xttsSettings';
 import { parseConventionName, generateConventionName } from '../../utils/packConvention';
@@ -210,16 +211,19 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
   async function addPackPaths(paths) {
     // Un dossier de pack vaut une archive : converti par le lecteur unique du moteur,
     // puis traité comme un .zip. Le type réel vient du moteur, pas de l'extension.
-    const kinds = await readPathKinds(paths || []);
-    const isFolder = (path) => kinds?.get(path) === 'folder';
-    const candidates = (paths || [])
-      .filter((path) => isFolder(path) || (/\.(zip|7z)$/i.test(path) && kinds?.get(path) !== 'folder'))
-      .filter((path) => !packs.some((pack) => (pack.sourcePath ?? pack.path) === path));
-    if (candidates.length === 0) return;
+    // Le verrou des étapes est posé avant la première attente : la lecture des
+    // types interroge déjà le moteur, et peut traîner sur un support lent.
+    if (!paths?.length) return;
     setLoadingPacks(true);
-    setError('');
-    setTechnicalDetail('');
     try {
+      const kinds = await readPathKinds(paths);
+      const isFolder = (path) => kinds?.get(path) === 'folder';
+      const candidates = paths
+        .filter((path) => isFolder(path) || (/\.(zip|7z)$/i.test(path) && kinds?.get(path) !== 'folder'))
+        .filter((path) => !packs.some((pack) => (pack.sourcePath ?? pack.path) === path));
+      if (candidates.length === 0) return;
+      setError('');
+      setTechnicalDetail('');
       const nextPacks = [];
       for (const sourcePath of candidates) {
         let path = sourcePath;
@@ -490,7 +494,8 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
           steps={steps.map((step) => ({ ...step, label: t(step.labelKey) }))}
           current={step}
           onStepClick={(index) => { if (canGoTo(index)) setStep(index); }}
-          disabled={phase !== 'collect'}
+          // Une lecture de packs en cours bloque aussi le saut direct vers une autre étape.
+          disabled={phase !== 'collect' || loadingPacks}
         />
       )}
       footer={phase !== 'collect' || stepKey === 'metadata' ? null : (
@@ -644,7 +649,7 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
             {ttsAvailable && (
               <FunnelToolButton icon={<Speech />} accent="violet" variant="solid" block onClick={handleGenerateVoice}>{t('home:aggregate.audio.voice')}</FunnelToolButton>
             )}
-            <FunnelToolButton icon={<Scissors />} accent="neutral" block onClick={async () => {
+            <FunnelToolButton icon={<AudioLines />} accent="neutral" block onClick={async () => {
               if (!rootAudio) return;
               await ensureSessionDir();
               await releaseAudioPreview();
@@ -768,6 +773,7 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
           <RecordModal
             workspaceDir={sessionDirRef.current || null}
             projectName={metadata.title || 'agregation'}
+            defaultName={titleRecordingName(metadata.title)}
             onSaved={(path) => {
               if (path) setRootAudio(path);
               setRecordOpen(false);

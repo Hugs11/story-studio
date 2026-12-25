@@ -2123,6 +2123,83 @@ fn seed_reference(f: &Fixture) {
         Ok(())
     }).unwrap();
 }
+fn seed_file_reference(f: &Fixture) {
+    f.local();
+    f.store.write(|tx| {
+        tx.execute_batch("INSERT INTO exemplar(id,fiche_id,anchor_json,proof_json,content_revision,created_at) VALUES ('ex','local','{}','{}',1,1);
+            INSERT INTO reference_source VALUES ('local','ex',1,1);
+            INSERT INTO provenance(id,kind,exemplar_id,retrieved_at) VALUES ('file-provenance','file','ex',1);
+            INSERT INTO reference_value VALUES ('local','title','','\"Pack title\"','file-provenance',NULL);
+            INSERT INTO reference_value VALUES ('local','cover','','{\"kind\":\"file\",\"path\":\"/home/origine/packs/cover.png\"}','file-provenance',NULL);").map_err(error)?;
+        Ok(())
+    }).unwrap();
+}
+/// Regression: a cover chosen from a pack file has no image asset; its backup
+/// was refused as a whole (`CATALOG_IMPORT_INVALID`) although export verified it.
+#[test]
+fn file_reference_cover_without_image_roundtrips_without_refusal_or_conflict() {
+    let f = Fixture::new();
+    seed_file_reference(&f);
+    let snapshot = f.store.backup_snapshot(0).unwrap();
+    let doc: Value = serde_json::from_slice(&snapshot.catalogue).unwrap();
+    let path = f.archive(&doc);
+    let p = f.prepare(&path).unwrap();
+    assert!(!p
+        .plan
+        .preview
+        .conflicts
+        .iter()
+        .any(|c| c.target["kind"] == "referenceBundle"));
+    f.apply(&p, BTreeMap::new()).unwrap();
+    assert_eq!(f.count("reference_source"), 1);
+    let other = Fixture::new();
+    let p = other.prepare(&path).unwrap();
+    other.apply(&p, BTreeMap::new()).unwrap();
+    let fields: Vec<String> = other
+        .store
+        .read(|c| {
+            c.prepare("SELECT field FROM reference_value ORDER BY field")?
+                .query_map([], |r| r.get(0))?
+                .collect()
+        })
+        .unwrap();
+    assert_eq!(fields, vec!["title".to_string()]);
+}
+/// Backups already written by earlier versions carry the unusable cover (and
+/// possibly an out-of-bounds file value): only those rows are left out.
+#[test]
+fn earlier_backup_with_unportable_file_values_is_imported_without_them() {
+    let f = Fixture::new();
+    seed_file_reference(&f);
+    let snapshot = f.store.backup_snapshot(0).unwrap();
+    let mut doc: Value = serde_json::from_slice(&snapshot.catalogue).unwrap();
+    let values = doc["referenceValues"].as_array_mut().unwrap();
+    values.retain(|r| r["field"] != "cover");
+    values.push(json!({"ficheId":"local","field":"cover","language":"","value":{"kind":"file","path":"/home/origine/packs/cover.png"},"provenanceId":"file-provenance","imageSha256":null}));
+    values.push(json!({"ficheId":"local","field":"storyCount","language":"","value":0,"provenanceId":"file-provenance","imageSha256":null}));
+    values.push(json!({"ficheId":"local","field":"title","language":"fr-FR","value":"Titre","provenanceId":"file-provenance","imageSha256":null}));
+    let other = Fixture::new();
+    let p = other.prepare(&other.archive(&doc)).unwrap();
+    assert_eq!(p.staged.omitted, 3);
+    let kept = p.staged.document["referenceValues"].as_array().unwrap();
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0]["field"], "title");
+    other.apply(&p, BTreeMap::new()).unwrap();
+    assert_eq!(other.count("reference_value"), 1);
+    // Structural damage is still refused as a whole.
+    let mut broken = doc.clone();
+    broken["referenceValues"][0]["field"] = json!("unknownField");
+    assert_eq!(
+        other.prepare(&other.archive(&broken)).err().unwrap().code,
+        codes::CATALOG_IMPORT_INVALID
+    );
+    let mut broken = doc.clone();
+    broken["referenceValues"][0]["provenanceId"] = json!("missing");
+    assert_eq!(
+        other.prepare(&other.archive(&broken)).err().unwrap().code,
+        codes::CATALOG_IMPORT_INVALID
+    );
+}
 #[test]
 fn unchanged_reference_roundtrips_without_conflicts_and_stays_active() {
     let f = Fixture::new();
@@ -4152,6 +4229,24 @@ fn compl3_imported_cover_without_exemplar_survives_rescan_assembly_and_cache() {
         .backup_snapshot(f.store.list_sources().unwrap().catalogue_revision)
         .unwrap();
     let mut doc: Value = serde_json::from_slice(&snapshot.catalogue).unwrap();
+    // A file cover without image asset is no longer exported (it only points at
+    // this machine's pack): restore that row as it was, before giving it an image.
+    let (card, cover, provenance): (String, String, String) = f
+        .store
+        .read(|c| {
+            c.query_row(
+                "SELECT fiche_id,value_json,provenance_id FROM reference_value WHERE field='cover'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+        })
+        .unwrap();
+    assert!(!doc["referenceValues"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|v| v["field"] == "cover"));
+    doc["referenceValues"].as_array_mut().unwrap().push(json!({"ficheId":card,"field":"cover","language":"","value":serde_json::from_str::<Value>(&cover).unwrap(),"provenanceId":provenance,"imageSha256":null}));
     // Force replacement of the accepted bundle through the portable importer.
     for value in doc["referenceValues"].as_array_mut().unwrap() {
         if value["field"] == "title" {

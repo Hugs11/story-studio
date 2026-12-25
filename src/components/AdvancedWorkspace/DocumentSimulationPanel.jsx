@@ -13,6 +13,7 @@ export function DocumentSimulationPanel({ simulation, onActiveNodeChange = null,
     <FloatingSimulator
       documentGraph={simulation.graph}
       documentStartId={simulation.startId}
+      documentStartOrigin={simulation.startOrigin ?? null}
       onActiveNodeChange={onActiveNodeChange}
       hostSelector=".workspace"
       layoutScope={EDITOR_LAYOUT_SCOPE.ADVANCED}

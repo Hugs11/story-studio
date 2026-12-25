@@ -5,6 +5,8 @@
 //! E/S) -> fil d'écriture (`RecordingJournal::append`) -> à l'arrêt, finalisation du
 //! journal (FLAC vérifié, publié sans écrasement) -> la prise attend son nom.
 //!
+//! « Pause » garde le flux ouvert et jette ce qui arrive jusqu'à la reprise (`pause.rs`).
+//!
 //! Sort d'une prise (machine à états de `MicrophoneRecorder`) :
 //! - pendant l'enregistrement, seul le journal existe ; « annuler » le supprime ;
 //! - à l'arrêt, le FLAC est publié sous un nom provisoire dans `enregistrements/` : c'est
@@ -15,6 +17,7 @@
 //!   récupération au lancement finalise.
 pub(crate) mod failure;
 mod mono;
+mod pause;
 mod permission;
 pub(crate) mod recovery;
 mod ring;
@@ -28,6 +31,7 @@ use crate::services::project_files::{
 use crate::support::user_message::codes;
 use crate::support::user_message::UserMessage;
 use failure::Failure;
+use pause::PauseGate;
 use serde::Serialize;
 use source::{CaptureSource, OpenedCapture, RunningCapture};
 use std::path::PathBuf;
@@ -82,6 +86,7 @@ struct Active {
     capture: RunningCapture,
     writer: JoinHandle<WriterOutcome>,
     stop: Arc<AtomicBool>,
+    gate: Arc<PauseGate>,
 }
 
 struct Pending {
@@ -102,6 +107,12 @@ pub(crate) struct MicrophoneRecorder {
 
 fn failure_message(failure: Failure) -> String {
     failure.into_transport()
+}
+
+fn not_recording() -> String {
+    UserMessage::new(codes::AUDIO_MICROPHONE_NOT_RECORDING)
+        .with_detail("Aucun enregistrement en cours.")
+        .into_transport()
 }
 
 impl MicrophoneRecorder {
@@ -154,9 +165,10 @@ impl MicrophoneRecorder {
         };
 
         let stop = Arc::new(AtomicBool::new(false));
+        let gate = PauseGate::new(sink.ring);
         let input = WriterInput {
             journal,
-            ring: sink.ring,
+            gate: gate.clone(),
             stream: sink.state,
             stop: stop.clone(),
             sample_rate,
@@ -192,6 +204,7 @@ impl MicrophoneRecorder {
             capture,
             writer,
             stop,
+            gate,
         });
         Ok(Started { sample_rate })
     }
@@ -202,15 +215,13 @@ impl MicrophoneRecorder {
     pub(crate) fn stop(&self) -> Result<StoppedTake, String> {
         let mut state = self.lock();
         let State::Recording(active) = std::mem::replace(&mut *state, State::Idle) else {
-            let message = UserMessage::new(codes::AUDIO_MICROPHONE_NOT_RECORDING)
-                .with_detail("Aucun enregistrement en cours.")
-                .into_transport();
-            return Err(message);
+            return Err(not_recording());
         };
         let Active {
             capture,
             writer,
             stop,
+            ..
         } = active;
         // D'abord le flux (plus aucun son ne sera ajouté), puis le fil d'écriture.
         capture.stop();
@@ -227,6 +238,16 @@ impl MicrophoneRecorder {
             sample_rate: take.sample_rate,
             interruption: outcome.interruption,
         })
+    }
+
+    /// Met la prise en pause ou la reprend. Refusé sans rien changer si aucune prise n'est
+    /// en cours (déjà arrêtée, abandonnée).
+    pub(crate) fn set_paused(&self, paused: bool) -> Result<(), String> {
+        let State::Recording(active) = &*self.lock() else {
+            return Err(not_recording());
+        };
+        active.gate.set_paused(paused);
+        Ok(())
     }
 
     /// Annule : une prise en cours perd son journal, une prise en attente son FLAC.

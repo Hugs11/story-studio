@@ -102,10 +102,10 @@ const cases = [
 ];
 
 // Attente changée volontairement : le geste « Découper l’audio dans Médias… » ouvre désormais
-// l'atelier audio et porte le libellé `workshop:entry.extracts`. La source BASE garde l'ancien texte.
+// l'atelier audio et porte le libellé `workshop:entry.open`. La source BASE garde l'ancien texte.
 // C2 : sans callback de fusion, l'assemblage ne promet plus un remplacement.
 const WORKSHOP_ENTRY_REPLACEMENT = [
-  ['Découper l’audio dans Médias…', 'Créer des extraits…'],
+  ['Découper l’audio dans Médias…', 'Ouvrir dans l’atelier audio…'],
   ['Assembler et remplacer les histoires…', 'Assembler 2 audios…'],
 ];
 
@@ -185,6 +185,7 @@ test('FR des surfaces arbre/diagramme contre git show BASE ; pseudo réellement 
 test('FR catalogue ancien intact ; métadonnées nouvelles et mutation de fuite FR dans chaque traduction', () => {
   // valeurs FR corrigées volontairement (typographie, pluriels, vocabulaire), énumérées ci-dessous.
   const frenchCorrections = {
+    "image.file.chooseImage": "Cliquer ou déposer une image",
     "audio.record.action": "Enregistrer l’audio",
     "audio.play.seek": "Se déplacer dans l’audio",
     "audio.field.removeAudio": "Retirer l’audio de ce champ",
@@ -209,8 +210,8 @@ test('FR catalogue ancien intact ; métadonnées nouvelles et mutation de fuite 
     "multi.titlePause.description": "Autorise la pause pendant l’audio de présentation",
     "multi.root.label": "Menu racine",
     "story.during.title": "Pendant l’histoire",
-    "multi.generation.description": "Crée d’un coup une image-titre pour chaque histoire ou dossier avec image sélectionné, ou un audio (le nom prononcé) pour les éléments sélectionnés compatibles. Les packs ZIP importés sont ignorés.",
-    "multi.generation.audioDescription": "Crée d’un coup un audio (le nom prononcé) pour les éléments sélectionnés compatibles. Les images-titres ne sont proposées que pour les histoires et les dossiers avec image.",
+    "multi.generation.description": "Choisis des pictogrammes, ou crée d’un coup des images-titres et des audios (le nom prononcé) pour les éléments sélectionnés compatibles. Les packs ZIP importés sont ignorés.",
+    "multi.generation.audioDescription": "Crée d’un coup un audio (le nom prononcé) pour les éléments sélectionnés compatibles. Les images-titres et les pictogrammes sont réservés au Menu racine, aux histoires et aux dossiers avec image.",
     "story.during.description": "Choisis les boutons utilisables pendant la lecture de l’histoire.",
     "story.pause.enabled": "L’enfant peut utiliser le bouton pause pendant l’histoire.",
     "story.pause.disabled": "L’enfant ne peut pas utiliser le bouton pause pendant l’histoire.",
@@ -229,13 +230,7 @@ test('FR catalogue ancien intact ; métadonnées nouvelles et mutation de fuite 
     "multi.destination.title": "Destination de fin d’histoire",
     "multi.destination.description": "Destination à la fin de l’histoire — suit le dossier parent si rien n’est choisi ici.",
     "multi.selection.mixed": "Sélection mixte (histoires et dossiers) — seuls les contrôles de lecture peuvent être modifiés en groupe ici. Pour le reste, sélectionne un seul type d’élément à la fois.",
-    "nativeGraph.kind.stage": "Écran",
-    "nativeGraph.filter.placeholder": "Filtrer les Écrans",
-    "nativeGraph.list.aria": "Écrans du graphe importé",
-    "nativeGraph.image.label": "Image de l’Écran",
-    "nativeGraph.audio.label": "Audio de l’Écran",
     "root.autoNext.description": "Enchaîne automatiquement les histoires et ignore les messages, scénarios et retours de fin tant que l’option est active.",
-    "root.graph.description": "Ce pack utilise une structure interactive, avec des parcours qui se rejoignent et des retours Accueil explicites. Les Écrans ci-dessous seront conservés à l’identique lors d’un nouvel export.",
     "root.simple.description": "Tu crées un pack contenant une seule histoire. Pour des menus, plusieurs histoires ou une navigation personnalisée, utilise plutôt l’« Éditeur par menus ».",
     "root.pack.identity": "Menu racine",
     "root.simple.mediaDescription": "Image et audio utilisés quand l’enfant choisit cette histoire.",
@@ -285,7 +280,6 @@ test('FR catalogue ancien intact ; métadonnées nouvelles et mutation de fuite 
     "metadata.save.notApplied": "La modification n’a pas été appliquée. La saisie est conservée.",
     "story.sequence.confirmDelete": "Supprimer l’étape « {{name}} » ?",
     "menu.continuation.description": "Suite du parcours importée depuis {{name}}{{step}}.",
-    "menu.graph.description": "Graphe interactif d’origine inclus dans ce pack extrait : {{stages}}, {{actions}}.",
     "multi.audio.failed": "{{name}} : impossible d’ajouter la synthèse vocale XTTS à la file",
     "story.sequence.continuation": "Cette étape mène vers la continuation importée « {{name}} »{{source}}.",
     "image.reference.use": "Utiliser l’image déjà présente dans {{label}}",
@@ -303,12 +297,6 @@ test('FR catalogue ancien intact ; métadonnées nouvelles et mutation de fuite 
     "media.sequence.image": "Image fin histoire {{number}} : {{name}}",
     "media.home.audio": "Audio fin histoire home : {{name}}",
     "media.home.image": "Image fin histoire home : {{name}}",
-    "count.stages.label_one": "{{count}} Écran",
-    "count.stages.label_many": "{{count}} Écrans",
-    "count.stages.label_other": "{{count}} Écrans",
-    "count.actions.label_one": "{{count}} liste de choix",
-    "count.actions.label_many": "{{count}} listes de choix",
-    "count.actions.label_other": "{{count}} listes de choix",
     "menu.delete.contents_one": "Le dossier sera retiré du projet avec {{count}} élément qu’il contient. Les médias resteront dans l’onglet Médias.",
     "menu.delete.contents_many": "Le dossier sera retiré du projet avec les {{count}} éléments qu’il contient. Les médias resteront dans l’onglet Médias.",
     "menu.delete.contents_other": "Le dossier sera retiré du projet avec les {{count}} éléments qu’il contient. Les médias resteront dans l’onglet Médias.",
@@ -322,24 +310,31 @@ test('FR catalogue ancien intact ; métadonnées nouvelles et mutation de fuite 
     "endPlayback.mixed.auto_one": "{{count}} continue automatiquement",
     "endPlayback.mixed.stays_one": " · {{count}} reste sur le message",
     "navigation.root.short": "Menu racine",
-    "nativeGraph.count.stages_one": "<strong>{{count}}</strong><unit>Écran</unit>",
-    "nativeGraph.count.stages_many": "<strong>{{count}}</strong><unit>Écrans</unit>",
-    "nativeGraph.count.stages_other": "<strong>{{count}}</strong><unit>Écrans</unit>",
-    "nativeGraph.count.actions_one": "<strong>{{count}}</strong><unit>liste de choix</unit>",
-    "nativeGraph.count.actions_many": "<strong>{{count}}</strong><unit>listes de choix</unit>",
-    "nativeGraph.count.actions_other": "<strong>{{count}}</strong><unit>listes de choix</unit>",
-    "nativeGraph.control.wheel": "Molette",
-    "nativeGraph.control.autoplay": "Lecture automatique",
-    "nativeGraph.control.pause": "Pause",
-    "nativeGraph.control.ok": "OK",
-    "nativeGraph.control.home": "Accueil",
     "media.stage.fallback": "Écran",
   };
   // Retirées volontairement avec l'ancien nœud Lien (type `ref`) : absentes, pas modifiées.
   const removedWithLegacyLink = new Set(Object.keys(baseCatalogue).filter(key => key.startsWith('ref.')));
   assert.equal(removedWithLegacyLink.size, 11);
   for (const key of [...removedWithLegacyLink, 'ref.target.unknown', 'diagram.route.reference', 'diagram.legend.links']) assert.equal(Object.hasOwn(resources.fr.tree, key), false, key);
-  for (const [key, text] of Object.entries(baseCatalogue)) if (!removedWithLegacyLink.has(key)) assert.equal(resources.fr.tree[key], frenchCorrections[key] ?? text, key);
+  // Retirées volontairement avec la carte d'édition du graphe importé (`nativeGraph`).
+  const removedWithNativeGraphCard = new Set([
+    ...Object.keys(baseCatalogue).filter(key => key.startsWith('nativeGraph.')),
+    'control.home.short',
+    'control.ok.short',
+    'count.actions.label_many',
+    'count.actions.label_one',
+    'count.actions.label_other',
+    'count.stages.label_many',
+    'count.stages.label_one',
+    'count.stages.label_other',
+    'menu.graph.description',
+    'navigation.destination.none',
+    'root.graph.description',
+  ]);
+  assert.equal(removedWithNativeGraphCard.size, 34);
+  for (const key of removedWithNativeGraphCard) assert.equal(Object.hasOwn(resources.fr.tree, key), false, key);
+  const removed = new Set([...removedWithLegacyLink, ...removedWithNativeGraphCard]);
+  for (const [key, text] of Object.entries(baseCatalogue)) if (!removed.has(key)) assert.equal(resources.fr.tree[key], frenchCorrections[key] ?? text, key);
   const catalogue = Object.fromEntries(['fr', 'en', 'it'].map(l => [l, { tree: resources[l].tree }]));
   const neutral = new Set(['nodeType.zip', 'display.option.aria', 'context.disabled.aria']);
   assert.ok(addedKeys.length > 150);
@@ -354,7 +349,7 @@ test('FR catalogue ancien intact ; métadonnées nouvelles et mutation de fuite 
       // Traductions identiques : mots identiques dans la langue cible, déclarés aussi dans TREE_NEUTRAL_KEYS.
       if (['color.orange.label', 'diagram.focus.short'].includes(key)) continue;
       // neutres d’une seule langue (TREE_LANGUAGE_NEUTRAL_KEYS).
-      if ({ en: ['nativeGraph.control.pause', 'nativeGraph.control.ok'], it: ['context.file.audio', 'nativeGraph.control.ok'] }[language].includes(key)) continue;
+      if (language === 'it' && key === 'context.file.audio') continue;
       if (neutral.has(key)) { assert.ok(!/\p{L}/u.test(resources.fr.tree[key].replace(/{{.*?}}/g, '')) || resources.fr.tree[key] === 'ZIP'); continue; }
       assert.notEqual(resources[language].tree[key], resources.fr.tree[key]);
       const mutated = structuredClone(catalogue); mutated[language].tree[key] = resources.fr.tree[key];
@@ -369,7 +364,7 @@ test('pluriels du graphe : 0, 1, 2, un million ; catégories, codes/paramètres 
   for (const language of ['fr', 'en', 'it']) {
     await engine.changeLanguage(language);
     for (const base of addedKeys.filter(k => k.endsWith('_one')).map(k => k.slice(0, -4))) for (const count of [0, 1, 2, 1_000_000]) {
-      const params = { count, label: '_AUTHOR_COLOR_' }, category = new Intl.PluralRules(language).select(count);
+      const params = { count, total: count + 1, label: '_AUTHOR_COLOR_' }, category = new Intl.PluralRules(language).select(count);
       assert.ok(Object.hasOwn(resources[language].tree, `${base}_${category}`));
       const value = engine.t('tree:' + base, params); assert.ok(value.includes(String(count))); assert.doesNotMatch(value, /{{|tree:/);
     }

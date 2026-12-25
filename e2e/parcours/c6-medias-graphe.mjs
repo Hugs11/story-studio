@@ -4,7 +4,7 @@
 // deux de ses médias de session déplacés pendant que l'app est tuée, reprise,
 // remise en place, puis premier enregistrement. Relève la proposition de
 // relier (aucun chemin d'enregistrement : rien n'est attendu) et le tri
-// « Médias non utilisés », qui ne doit lister aucun média lié au graphe.
+// « Garder les médias inutilisés ? », qui ne doit lister aucun média lié au graphe.
 //
 // Phase B — projet enregistré : deux médias liés déplacés hors du projet,
 // réouverture, « Médias introuvables », « Choisir le dossier » vers le
@@ -164,10 +164,10 @@ export async function run(args = []) {
       ? await triage.locator('.session-triage-name').evaluateAll((nodes) => nodes.map((node) => node.title))
       : [];
     await ctx.shot(page, 'a02-tri-medias-session');
-    if (triageShown) await triage.getByRole('button', { name: /Conserver la sélection/ }).click();
+    if (triageShown) await triage.getByRole('button', { name: 'Garder', exact: true }).click();
     await page.waitForTimeout(5000);
     ctx.check('[A] enregistrement écrit le .mbah', existsSync(projectPath));
-    ctx.check('[A] « Médias non utilisés » ne propose aucun média de session', !triageShown, { triageItems, triageTitles, moved });
+    ctx.check('[A] « Garder les médias inutilisés ? » ne propose aucun média de session', !triageShown, { triageItems, triageTitles, moved });
     if (existsSync(projectPath)) {
       const { bindings, library } = readBindings(projectPath);
       const missing = bindings.filter((binding) => !binding.path || !existsSync(bindingFile(projectDir, binding.path)));

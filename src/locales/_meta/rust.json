@@ -1679,14 +1679,14 @@
     }
   },
   "IMPORT_INVALID_ARCHIVE": {
-    "context": "Message Rust IMPORT_INVALID_ARCHIVE ; gabarit source enregistré avant conversion des producteurs.",
+    "context": "Import d’une archive illisible ou abîmée.",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "397745cf246d"
+      "sourceHash": "72a81c10d80f"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "397745cf246d"
+      "sourceHash": "72a81c10d80f"
     }
   },
   "IMPORT_MISSING_MEDIA": {
@@ -2419,13 +2419,13 @@
     }
   },
   "EXPORT_CANONICAL_GRAPH_DIVERGENCE_DETAIL": {
-    "context": "Production Libre / export avancé : erreur, avertissement ou détail média ; native_pack/mod.rs:154 ; sens : Génération bloquée : le modèle canonique n'est pas fidèle au graphe natif d'origine ({{detail}}).",
+    "context": "Production Libre / export avancé : erreur, avertissement ou détail média ; native_pack/mod.rs, juge de fidélité d’un projet créé par une version 0.9.0 à 0.9.2 ; les noms de menu et d’éditeur reprennent project.menu.title, project.openPack.label et edit.graphEditor.action ; sens : Génération impossible : ce projet a été créé par une ancienne version de Story Studio à partir d’un pack à embranchements, et le pack généré ne serait pas fidèle à l’original. Rouvre le pack d’origine dans l’éditeur graphe : Projet → Ouvrir un pack, puis « Éditeur graphe » si Story Studio te demande de choisir un éditeur. Détail technique : {{detail}}",
     "en": {
-      "sourceHash": "ce4cbbeccbbb",
+      "sourceHash": "d48a555bf7a5",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "ce4cbbeccbbb",
+      "sourceHash": "d48a555bf7a5",
       "status": "ai-reviewed"
     }
   },
@@ -2733,13 +2733,13 @@
     }
   },
   "GENERATION_CANONICAL_GRAPH_UNFAITHFUL": {
-    "context": "Production Libre / export avancé : erreur, avertissement ou détail média ; native_pack/mod.rs:152 ; sens : Génération bloquée : le modèle canonique n'est pas fidèle au graphe natif d'origine.",
+    "context": "Production Libre / export avancé : erreur, avertissement ou détail média ; native_pack/mod.rs, juge de fidélité d’un projet créé par une version 0.9.0 à 0.9.2 ; les noms de menu et d’éditeur reprennent project.menu.title, project.openPack.label et edit.graphEditor.action ; sens : Génération impossible : ce projet a été créé par une ancienne version de Story Studio à partir d’un pack à embranchements, et le pack généré ne serait pas fidèle à l’original. Rouvre le pack d’origine dans l’éditeur graphe : Projet → Ouvrir un pack, puis « Éditeur graphe » si Story Studio te demande de choisir un éditeur.",
     "en": {
-      "sourceHash": "342600ae0843",
+      "sourceHash": "c61d213548ce",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "342600ae0843",
+      "sourceHash": "c61d213548ce",
       "status": "ai-reviewed"
     }
   },
@@ -5816,13 +5816,13 @@
     }
   },
   "VALIDATION_PROJECT_UI_BROKEN_FIELD": {
-    "context": "Validation du projet Libre avant génération ; store/validationMessages.js ; sens : {{label}} — Fichier {{field}} introuvable",
+    "context": "Validation, fichier absent du disque, avec nom de l’élément et média concerné.",
     "en": {
-      "sourceHash": "398da8f0a6d1",
+      "sourceHash": "77f13637c287",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "398da8f0a6d1",
+      "sourceHash": "77f13637c287",
       "status": "ai-reviewed"
     }
   },
@@ -6614,14 +6614,14 @@
     }
   },
   "geo_blocked": {
-    "context": "Message Rust geo_blocked ; gabarit source enregistré avant conversion des producteurs.",
+    "context": "YouTube, refus de téléchargement (geo_blocked).",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "d2cb2b5cf09a"
+      "sourceHash": "7b53da02c729"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "d2cb2b5cf09a"
+      "sourceHash": "7b53da02c729"
     }
   },
   "live": {
@@ -6694,14 +6694,14 @@
     }
   },
   "members_only": {
-    "context": "Message Rust members_only ; gabarit source enregistré avant conversion des producteurs.",
+    "context": "YouTube, refus de téléchargement (members_only).",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "96e2b05cc5b7"
+      "sourceHash": "7731e969d910"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "96e2b05cc5b7"
+      "sourceHash": "7731e969d910"
     }
   },
   "VALIDATION_MENU_DEPTH_LIMIT_one": {
@@ -6789,14 +6789,14 @@
     }
   },
   "private": {
-    "context": "Message Rust private ; gabarit source enregistré avant conversion des producteurs.",
+    "context": "YouTube, refus de téléchargement (private).",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "5fd2eb6f0ed5"
+      "sourceHash": "ee1e732bb38c"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "5fd2eb6f0ed5"
+      "sourceHash": "ee1e732bb38c"
     }
   },
   "story-document-invalid": {
@@ -6888,14 +6888,14 @@
     }
   },
   "unavailable": {
-    "context": "Message Rust unavailable ; gabarit source enregistré avant conversion des producteurs.",
+    "context": "YouTube, refus de téléchargement (unavailable).",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "e460533bbf47"
+      "sourceHash": "a3ac8796a30d"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "e460533bbf47"
+      "sourceHash": "a3ac8796a30d"
     }
   },
   "FILES_LOG_LEVEL_UNKNOWN": {
@@ -11042,36 +11042,36 @@
     }
   },
   "PODCAST_INVALID_URL": {
-    "context": "PODCAST > erreur ou journal utilisateur ; src-tauri/src/services/podcast.rs:47 ; URL invalide : {{error}}",
+    "context": "Podcast, PODCAST_INVALID_URL dans services/podcast.rs. La cause brute reste dans le détail.",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "c4cdaa7fea46"
+      "sourceHash": "f4a0050c842e"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "c4cdaa7fea46"
+      "sourceHash": "f4a0050c842e"
     }
   },
   "PODCAST_URL_SCHEME_REFUSED": {
-    "context": "PODCAST > erreur ou journal utilisateur ; src-tauri/src/services/podcast.rs:51 ; Schéma d'URL non autorisé : {{scheme}} (seuls http et https le sont).",
+    "context": "Podcast, PODCAST_URL_SCHEME_REFUSED dans services/podcast.rs. La cause brute reste dans le détail.",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "2d9337b63414"
+      "sourceHash": "101f63910e4b"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "2d9337b63414"
+      "sourceHash": "101f63910e4b"
     }
   },
   "PODCAST_CONTENT_READ_FAILED": {
-    "context": "PODCAST > erreur ou journal utilisateur ; src-tauri/src/services/podcast.rs:64 ; Lecture du contenu impossible : {{error}}",
+    "context": "Podcast, PODCAST_CONTENT_READ_FAILED dans services/podcast.rs. La cause brute reste dans le détail.",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "d2864177dd5c"
+      "sourceHash": "ff9cf035ae04"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "d2864177dd5c"
+      "sourceHash": "ff9cf035ae04"
     }
   },
   "PODCAST_CONTENT_TOO_LARGE_BYTES_one": {
@@ -11104,80 +11104,80 @@
     }
   },
   "PODCAST_FEED_FETCH_FAILED": {
-    "context": "PODCAST > erreur ou journal utilisateur ; src-tauri/src/services/podcast.rs:78 ; Impossible de récupérer le flux : {{error}}",
+    "context": "Podcast, PODCAST_FEED_FETCH_FAILED dans services/podcast.rs. La cause brute reste dans le détail.",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "533c8b3d3017"
+      "sourceHash": "4f3a403eacdd"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "533c8b3d3017"
+      "sourceHash": "4f3a403eacdd"
     }
   },
   "PODCAST_FEED_HTTP_ERROR": {
-    "context": "PODCAST > erreur ou journal utilisateur ; src-tauri/src/services/podcast.rs:80 ; Le flux a répondu HTTP {{response}}.",
+    "context": "Podcast, PODCAST_FEED_HTTP_ERROR dans services/podcast.rs. La cause brute reste dans le détail.",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "bd3a81334117"
+      "sourceHash": "d1a04a6791a2"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "bd3a81334117"
+      "sourceHash": "d1a04a6791a2"
     }
   },
   "PODCAST_DOWNLOAD_IMPOSSIBLE": {
-    "context": "PODCAST > erreur ou journal utilisateur ; src-tauri/src/services/podcast.rs:96 ; Téléchargement impossible : {{error}}",
+    "context": "Podcast, PODCAST_DOWNLOAD_IMPOSSIBLE dans services/podcast.rs. La cause brute reste dans le détail.",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "8ee3a5bba9b0"
+      "sourceHash": "95aa04b4c228"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "8ee3a5bba9b0"
+      "sourceHash": "95aa04b4c228"
     }
   },
   "PODCAST_DOWNLOAD_HTTP_ERROR": {
-    "context": "PODCAST > erreur ou journal utilisateur ; src-tauri/src/services/podcast.rs:98 ; Le serveur a répondu HTTP {{response}}.",
+    "context": "Podcast, PODCAST_DOWNLOAD_HTTP_ERROR dans services/podcast.rs. La cause brute reste dans le détail.",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "d83874fc8bba"
+      "sourceHash": "2a2df68888d5"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "d83874fc8bba"
+      "sourceHash": "2a2df68888d5"
     }
   },
   "PODCAST_TEMP_FOLDER_CREATE_FAILED": {
-    "context": "PODCAST > erreur ou journal utilisateur ; src-tauri/src/services/podcast.rs:111 ; Création du dossier temporaire impossible : {{error}}",
+    "context": "Podcast, PODCAST_TEMP_FOLDER_CREATE_FAILED dans services/podcast.rs. La cause brute reste dans le détail.",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "a65a799ff398"
+      "sourceHash": "2f786d8dc928"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "a65a799ff398"
+      "sourceHash": "2f786d8dc928"
     }
   },
   "PODCAST_DOWNLOADED_FILE_EMPTY": {
-    "context": "PODCAST > erreur ou journal utilisateur ; src-tauri/src/services/podcast.rs:116 ; Fichier téléchargé vide.",
+    "context": "Podcast, PODCAST_DOWNLOADED_FILE_EMPTY dans services/podcast.rs. La cause brute reste dans le détail.",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "6052ecc72103"
+      "sourceHash": "2f037cf3b70c"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "6052ecc72103"
+      "sourceHash": "2f037cf3b70c"
     }
   },
   "PODCAST_FILE_WRITE_FAILED": {
-    "context": "PODCAST > erreur ou journal utilisateur ; src-tauri/src/services/podcast.rs:118 ; Écriture du fichier impossible : {{error}}",
+    "context": "Podcast, PODCAST_FILE_WRITE_FAILED dans services/podcast.rs. La cause brute reste dans le détail.",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "64066733d4f8"
+      "sourceHash": "45ed451eb1d6"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "64066733d4f8"
+      "sourceHash": "45ed451eb1d6"
     }
   },
   "PODCAST_UNREADABLE_RSS_FEED": {
@@ -11302,14 +11302,14 @@
     }
   },
   "AUDIO_OUTPUT_SOURCE_UNREADABLE": {
-    "context": "AUDIO > erreur utilisateur ; src-tauri/src/services/audio_output/session.rs ; Écoute impossible : le fichier est absent ou n’est pas un son lisible : {{path}}",
+    "context": "Lecture audio, nom du fichier seul. Le chemin reste dans le détail.",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "c354894bc0f6"
+      "sourceHash": "967c35a2b3da"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "c354894bc0f6"
+      "sourceHash": "967c35a2b3da"
     }
   },
   "AUDIO_OUTPUT_SOURCE_CHANGED": {
@@ -13212,6 +13212,17 @@
     "it": {
       "status": "ai-reviewed",
       "sourceHash": "7355a3cc6054"
+    }
+  },
+  "YOUTUBE_TOOL_DOWNLOAD_PROGRESS": {
+    "context": "YOUTUBE > progression ; premier import ou mise à jour : avancée du téléchargement de yt-dlp ou de Deno ; done et total en mégaoctets entiers.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "90c28c4b8e97"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "90c28c4b8e97"
     }
   },
   "YOUTUBE_DENO_ENGINE_LABEL": {
@@ -17161,11 +17172,11 @@
     "context": "Catalogue : application explicite des métadonnées aux fichiers, aperçu et publication contrôlée.",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "ad73f63a409a"
+      "sourceHash": "f83db8529a8f"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "ad73f63a409a"
+      "sourceHash": "f83db8529a8f"
     }
   },
   "CATALOG_FILE_RECOVERY_REQUIRED": {
@@ -17632,13 +17643,13 @@
     }
   },
   "PODCAST_APPLE_LOOKUP_FAILED": {
-    "context": "Podcast > résolution du lien Apple Podcasts ; services/podcast/apple.rs",
+    "context": "Podcast, échec de la recherche à partir d’un lien Apple Podcasts.",
     "en": {
-      "sourceHash": "4908a77de314",
+      "sourceHash": "5da503795832",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "4908a77de314",
+      "sourceHash": "5da503795832",
       "status": "ai-reviewed"
     }
   },
@@ -18148,6 +18159,17 @@
       "status": "ai-reviewed"
     }
   },
+  "STORYTELLER_STORY_SHOW_UNCONFIRMED": {
+    "context": "Connexion Lunii : « Afficher » a remis l’histoire dans la liste, mais la synchronisation finale du volume a échoué ; l’histoire est visible, l’issue est de la réafficher seulement si elle réapparaît masquée.",
+    "en": {
+      "sourceHash": "ff6e20f6e205",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ff6e20f6e205",
+      "status": "ai-reviewed"
+    }
+  },
   "STORYTELLER_ALREADY_IN_CATALOGUE": {
     "context": "Rapatriement Lunii : doublon ou verdict du classifieur commun.",
     "en": {
@@ -18182,13 +18204,13 @@
     }
   },
   "STORYTELLER_WORKSPACE_UNAVAILABLE": {
-    "context": "Rapatriement refusé avant reconstruction : chemin de travail absent, relatif, non accessible ou enfant redirigé.",
+    "context": "Rapatriement ou ajout d’un pack déposé, refusé avant toute copie : chemin de travail absent, relatif, non accessible ou enfant redirigé.",
     "en": {
-      "sourceHash": "1e41cbe04e1c",
+      "sourceHash": "1b8ef35a2055",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "1e41cbe04e1c",
+      "sourceHash": "1b8ef35a2055",
       "status": "ai-reviewed"
     }
   },
@@ -18520,6 +18542,28 @@
     "it": {
       "sourceHash": "b398eea94fe3",
       "status": "ai-reviewed"
+    }
+  },
+  "PODCAST_APPLE_SEARCH_FAILED": {
+    "context": "Podcast > échec de la recherche par nom dans l’annuaire Apple Podcasts, services/podcast/search.rs",
+    "en": {
+      "sourceHash": "ca07100d7001",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ca07100d7001",
+      "status": "ai-reviewed"
+    }
+  },
+  "YOUTUBE_CHAPTER_SPLIT_FAILED": {
+    "context": "YouTube, échec de la découpe locale du son dans chapters.rs.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "22bf70d6a5c7"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "22bf70d6a5c7"
     }
   }
 }

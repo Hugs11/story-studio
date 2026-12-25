@@ -23,8 +23,9 @@ export function FieldEditor({ field, entry, original = null, onChange, error, co
   const id = `metadata-${encodeURIComponent(field.id)}`;
   const change = value => onChange(editFieldValue(value, original));
   const age = entry.field === 'ageMin';
-  // A source description keeps the pack's markup; the editor starts from the displayed text.
-  const value = entry.state === 'source' ? sourceFieldText(entry) : shownFieldValue(entry);
+  // A source description keeps the pack's markup; the editor starts from the displayed text,
+  // then shows what was typed as is while it only differs from the source by spaces or line breaks.
+  const value = entry.state === 'source' ? (entry.value || sourceFieldText(entry)) : shownFieldValue(entry);
   return <div className={`catalogue-field-editor${entry.field === 'language' ? ' catalogue-field-editor--compact' : ''}`}>
     <label className="catalogue-visually-hidden" htmlFor={id}>{t(field.labelKey)}</label>
     <div className="catalogue-inline-input">

@@ -1649,7 +1649,7 @@
   {
     "code": "GENERATION_CANONICAL_GRAPH_UNFAITHFUL",
     "params": {},
-    "expected": "Génération bloquée : le modèle canonique n'est pas fidèle au graphe natif d'origine.",
+    "expected": "Génération impossible : ce projet a été créé par une ancienne version de Story Studio à partir d’un pack à embranchements, et le pack généré ne serait pas fidèle à l’original. Rouvre le pack d’origine dans l’éditeur graphe : Projet → Ouvrir un pack, puis « Éditeur graphe » si Story Studio te demande de choisir un éditeur.",
     "source": "native_pack/mod.rs:152"
   },
   {
@@ -1657,7 +1657,7 @@
     "params": {
       "detail": "Exemple detail"
     },
-    "expected": "Génération bloquée : le modèle canonique n'est pas fidèle au graphe natif d'origine (Exemple detail).",
+    "expected": "Génération impossible : ce projet a été créé par une ancienne version de Story Studio à partir d’un pack à embranchements, et le pack généré ne serait pas fidèle à l’original. Rouvre le pack d’origine dans l’éditeur graphe : Projet → Ouvrir un pack, puis « Éditeur graphe » si Story Studio te demande de choisir un éditeur. Détail technique : Exemple detail",
     "source": "native_pack/mod.rs:154"
   },
   {
@@ -2590,7 +2590,7 @@
       "field": "Exemple field",
       "label": "Exemple label"
     },
-    "expected": "Exemple label — Fichier Exemple field introuvable",
+    "expected": "Exemple label — Exemple field introuvable",
     "source": "store/validationMessages.js"
   },
   {

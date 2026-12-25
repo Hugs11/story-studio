@@ -225,6 +225,36 @@ function shellProps(workspaceMode, { titleBar: titleBarOverrides = {}, toolbar: 
   };
 }
 
+test('Retrouver les fichiers rouvre la proposition fermée dans un projet par menus enregistré', async () => {
+  const { shouldProposeMissingMediaRelink } = await import('../src/store/missingMediaRelink.js');
+  const state = {
+    projectOpen: true, savePath: '/a.mbah', missingMedia: [{ path: '/son.wav' }],
+    missingMediaSignature: '/son.wav', dismissedMissingMediaSignature: '/son.wav',
+  };
+  function render(mode, missingMedia, hasSavePath = true) {
+    const { props } = shellProps(mode, {
+      titleBar: { hasSavePath },
+      toolbar: { validationOpen: true, advancedIssues: issuesContext([], { readiness: { status: 'ready' } }) },
+    });
+    props.projectContextValue = {
+      pictograms: { host: { readProject: () => ({ projectType: 'pack', rootEntries: [] }), readWorkEpoch: () => 1 } },
+    };
+    props.appModalsProps.missingMedia = missingMedia;
+    props.appModalsProps.setDismissedMissingMediaSignature = value => { state.dismissedMissingMediaSignature = value; };
+    return mountSurface(createElement(AppShell, props));
+  }
+  assert.equal(shouldProposeMissingMediaRelink(state), false);
+  for (const surface of [
+    render(WORKSPACE_MODE_ADVANCED, state.missingMedia),
+    render(WORKSPACE_MODE_HIERARCHICAL, []),
+    render(WORKSPACE_MODE_HIERARCHICAL, state.missingMedia, false),
+  ]) assert.doesNotMatch(surface.html, /Retrouver les fichiers/);
+  const { elements, html } = render(WORKSPACE_MODE_HIERARCHICAL, state.missingMedia);
+  assert.match(html, /Retrouver les fichiers…/);
+  elements.find(el => el.props.children === 'Retrouver les fichiers…').props.onClick();
+  assert.equal(shouldProposeMissingMediaRelink(state), true);
+});
+
 test('la liste Libre réunit tous les blocages sans filtre de gravité', () => {
   const { html } = mountSurface(createElement(ValidationPill, {
     validationIssues: [

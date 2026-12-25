@@ -39,6 +39,18 @@ const automaticMenuNames = new Set([
   ...[frTree, enTree, itTree].map(catalogue => catalogue['menu.creation.name']),
 ]);
 
+// Nom donné par l'application à la racine ou à un Dossier créé, dans l'une des langues.
+export function isAutomaticMenuName(name) {
+  return automaticMenuNames.has(String(name ?? '').trim());
+}
+
+// Titre à dire ou à dessiner pour le Menu racine : un nom d'auteur, puis le titre du pack ; le nom
+// donné par l'application (« Menu racine ») ne passe pas devant.
+export function rootTitle(project) {
+  const names = [project?.rootName, project?.packMetadata?.title, project?.projectName].map(name => String(name ?? '').trim());
+  return names.find(name => name && !isAutomaticMenuName(name)) ?? '';
+}
+
 // Proposition de formulaire uniquement, jamais une écriture dans le document.
 export function suggestedPackTitle(project, view = null) {
   const advanced = project?.authoringMode === 'advanced';

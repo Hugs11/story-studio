@@ -44,10 +44,10 @@ async function generateWithFicheInspection(page, outDir, { uuid = 'keep', timeou
   const result = { panelAppeared, uuidFieldValue };
   if (!panelAppeared) return { ...result, zip: null, refusal: 'fiche du pack non affichée après Ctrl+G' };
   await clickButton(page, /Appliquer\s*&\s*générer/, { timeout: 15_000 });
-  const revision = page.locator(MODALS).filter({ hasText: 'Nouvelle révision' });
+  const revision = page.locator(MODALS).filter({ hasText: 'Garder les deux versions' });
   await revision.waitFor({ timeout: 5_000 }).catch(() => {});
   if (await revision.count()) {
-    await clickButton(revision, uuid === 'new' ? /Générer un nouvel UUID/ : /Garder l.UUID d.origine/);
+    await clickButton(revision, uuid === 'new' ? /Garder les deux/ : /Remplacer sur la Lunii/);
   }
   const { readdirSync } = await import('node:fs');
   const started = Date.now();

@@ -86,3 +86,28 @@ for (const scenario of ['missing', 'other', 'unverifiable', 'success']) {
     }
   });
 }
+
+test('la carte ouverte reste celle qui vient de finir, ou celle que l’on relit', (t) => {
+  const { window: previousWindow, document: previousDocument } = globalThis;
+  globalThis.window = new EventTarget();
+  globalThis.document = { body: { classList: { remove() {} } } };
+  let jobs = [{ id: 'a', status: 'running', outputFolder: 'C:\\Sorties', logs: [], createdAt: 1 }];
+  const panel = runner(() => RenderQueuePanel({ jobs }));
+  t.after(() => { panel.unmount(); Object.assign(globalThis, { window: previousWindow, document: previousDocument }); });
+  const open = (next) => {
+    jobs = next;
+    let tree;
+    for (let pass = 0; pass < 3; pass += 1) { tree = panel.render(); panel.flush(); }
+    return elements(tree).filter(el => el.props.expanded).map(el => el.props.job.id);
+  };
+  const [a] = jobs;
+  const b = { ...a, id: 'b', status: 'pending', createdAt: 2 };
+  assert.deepEqual(open([a]), ['a']);
+  assert.deepEqual(open([a, b]), ['a']);
+  assert.deepEqual(open([a, { ...b, status: 'canceled' }]), ['a']);
+  const done = { ...a, status: 'done', resultPath: 'C:\\Sorties\\a.zip' };
+  assert.deepEqual(open([done, { ...b, status: 'canceled' }]), ['a'], 'le résultat de A ne cède pas la place à B annulée');
+  assert.deepEqual(open([done, { ...b, status: 'running' }]), ['b'], 'la tâche qui démarre s’ouvre');
+  elements(panel.render()).find(el => el.props.job?.id === 'a').props.onToggle();
+  assert.deepEqual(open([done, { ...b, status: 'done' }]), ['a'], 'la carte rouverte à la main reste ouverte');
+});

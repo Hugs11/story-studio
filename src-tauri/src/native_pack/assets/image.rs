@@ -10,18 +10,64 @@ use super::audio::hashed_asset_name;
 use crate::services::project_files::validate_existing_file_path;
 use crate::support::ffmpeg::file_ext;
 
+/// Décode une image dans le sens où l'interface la montre : l'orientation notée par le téléphone
+/// (EXIF) est appliquée, comme le fait la WebView. Sans elle, une photo droite à l'écran part couchée.
+/// Rend aussi `true` si l'image a été tournée : ses octets d'origine ne conviennent alors pas tels quels.
+fn decode_oriented(bytes: &[u8]) -> image::ImageResult<(image::DynamicImage, bool)> {
+    use image::{metadata::Orientation, ImageDecoder};
+    let mut decoder = image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()?
+        .into_decoder()?;
+    let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
+    let mut image = image::DynamicImage::from_decoder(decoder)?;
+    image.apply_orientation(orientation);
+    Ok((image, orientation != Orientation::NoTransforms))
+}
+
+pub(crate) fn decode_upright(bytes: &[u8]) -> image::ImageResult<image::DynamicImage> {
+    decode_oriented(bytes).map(|(image, _)| image)
+}
+
+/// Met une image à la taille de la Lunii **sans la déformer** : entière et centrée, sur fond noir,
+/// comme le simulateur et « Image entière » de l'éditeur. Les pochettes de podcasts (carrées), les
+/// miniatures YouTube (16:9) et les photos déposées n'ont pas toutes été recadrées en 4:3 avant.
+/// Partagée avec le vérificateur de packs.
+pub(crate) fn fit_320x240(img: image::DynamicImage) -> image::DynamicImage {
+    use image::imageops::{replace, FilterType};
+    if img.width() == 320 && img.height() == 240 {
+        return img;
+    }
+    if u64::from(img.width()) * 3 == u64::from(img.height()) * 4 {
+        return img.resize_exact(320, 240, FilterType::Lanczos3);
+    }
+    let fitted = img.resize(320, 240, FilterType::Lanczos3).to_rgba8();
+    // Un dessin à fond transparent garde un fond uni : l'envoi peint tout le transparent d'une couleur.
+    let see_through = fitted.pixels().any(|pixel| pixel[3] < 255);
+    let bars = image::Rgba([0, 0, 0, if see_through { 0 } else { 255 }]);
+    let mut canvas = image::RgbaImage::from_pixel(320, 240, bars);
+    let left = i64::from((320 - fitted.width()) / 2);
+    let top = i64::from((240 - fitted.height()) / 2);
+    replace(&mut canvas, &fitted, left, top);
+    let canvas = image::DynamicImage::ImageRgba8(canvas);
+    if see_through {
+        canvas
+    } else {
+        canvas.to_rgb8().into()
+    }
+}
+
 pub(crate) fn ensure_image_320x240(bytes: &[u8], role: &str) -> Result<Option<Vec<u8>>, String> {
-    let img = image::load_from_memory(bytes).map_err(|e| {
+    let (img, turned) = decode_oriented(bytes).map_err(|e| {
         UserMessage::new(codes::GENERATION_IMAGE_ROLE_UNREADABLE)
             .param("role", (role).to_string())
             .param("reason", (e).to_string())
             .with_detail((e).to_string())
             .into_transport()
     })?;
-    if img.width() == 320 && img.height() == 240 {
+    if !turned && img.width() == 320 && img.height() == 240 {
         return Ok(None);
     }
-    let resized = img.resize_exact(320, 240, image::imageops::FilterType::Lanczos3);
+    let resized = fit_320x240(img);
     let mut out = Vec::new();
     resized
         .write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png)
@@ -81,18 +127,14 @@ pub(crate) fn plan_image_from_bytes(bytes: &[u8], role: &str) -> Result<ImagePla
 /// c'est ce qui laissait passer un format hors liste. Ici le réencodage est
 /// inconditionnel, parce que c'est précisément ce qu'on veut de ce cas.
 pub(crate) fn reencode_png_320x240(bytes: &[u8], role: &str) -> Result<Vec<u8>, String> {
-    let img = image::load_from_memory(bytes).map_err(|e| {
+    let img = decode_upright(bytes).map_err(|e| {
         UserMessage::new(codes::GENERATION_IMAGE_ROLE_UNREADABLE)
             .param("role", (role).to_string())
             .param("reason", (e).to_string())
             .with_detail((e).to_string())
             .into_transport()
     })?;
-    let sized = if img.width() == 320 && img.height() == 240 {
-        img
-    } else {
-        img.resize_exact(320, 240, image::imageops::FilterType::Lanczos3)
-    };
+    let sized = fit_320x240(img);
     let mut out = Vec::new();
     sized
         .write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png)
@@ -334,5 +376,122 @@ mod tests {
         let png = reencode_png_320x240(&gif, "root/image").expect("réencodage");
         let decoded = image::load_from_memory(&png).expect("image relue");
         assert_eq!((decoded.width(), decoded.height()), (320, 240));
+    }
+
+    /// Largeur et hauteur du motif clair, mesurées par le centre de l'image rendue.
+    fn bright_size(png: &[u8]) -> (usize, usize) {
+        let out = image::load_from_memory(png).unwrap().to_rgb8();
+        assert_eq!(out.dimensions(), (320, 240));
+        (
+            (0..320).filter(|x| out.get_pixel(*x, 120)[0] > 128).count(),
+            (0..240).filter(|y| out.get_pixel(160, *y)[0] > 128).count(),
+        )
+    }
+
+    /// Un carré reste un carré, quelle que soit la forme de l'image : pochette carrée, miniature
+    /// 16:9, photo verticale. Les bords ajoutés sont noirs.
+    #[test]
+    fn an_image_that_is_not_4_3_keeps_its_proportions() {
+        for (width, height) in [(600u32, 600u32), (1280, 720), (600, 800)] {
+            let side = width.min(height) / 3;
+            let (left, top) = ((width - side) / 2, (height - side) / 2);
+            let source = image::RgbImage::from_fn(width, height, |x, y| {
+                let inside = (left..left + side).contains(&x) && (top..top + side).contains(&y);
+                image::Rgb(if inside { [255; 3] } else { [60; 3] })
+            });
+            for format in [image::ImageFormat::Png, image::ImageFormat::WebP] {
+                let mut bytes = Vec::new();
+                image::DynamicImage::ImageRgb8(source.clone())
+                    .write_to(&mut std::io::Cursor::new(&mut bytes), format)
+                    .unwrap();
+                for out in [
+                    ensure_image_320x240(&bytes, "r").unwrap().unwrap(),
+                    reencode_png_320x240(&bytes, "r").unwrap(),
+                ] {
+                    let (w, h) = bright_size(&out);
+                    assert!(w.abs_diff(h) <= 2, "{width}x{height} : carré {w}x{h}");
+                    let corner = *image::load_from_memory(&out)
+                        .unwrap()
+                        .to_rgb8()
+                        .get_pixel(0, 0);
+                    assert_eq!(corner, image::Rgb([0, 0, 0]), "{width}x{height}");
+                }
+            }
+        }
+    }
+
+    /// Une image déjà en 4:3 sort comme avant, au pixel près.
+    #[test]
+    fn a_4_3_image_is_resized_exactly_as_before() {
+        let source = image::DynamicImage::ImageRgb8(image::RgbImage::from_fn(800, 600, |x, y| {
+            image::Rgb([(x % 256) as u8, (y % 256) as u8, ((x * y) % 256) as u8])
+        }));
+        let mut bytes = Vec::new();
+        source
+            .write_to(
+                &mut std::io::Cursor::new(&mut bytes),
+                image::ImageFormat::Png,
+            )
+            .unwrap();
+        let out = ensure_image_320x240(&bytes, "r").unwrap().unwrap();
+        let before = source.resize_exact(320, 240, image::imageops::FilterType::Lanczos3);
+        assert_eq!(
+            image::load_from_memory(&out).unwrap().to_rgb8(),
+            before.to_rgb8()
+        );
+    }
+
+    /// Photo verticale de téléphone : le capteur est couché, l'EXIF dit de la redresser.
+    #[test]
+    fn a_phone_photo_is_turned_upright() {
+        let sensor = image::RgbImage::from_fn(800, 600, |x, _| {
+            image::Rgb(if x < 400 {
+                [220, 20, 20]
+            } else {
+                [20, 20, 220]
+            })
+        });
+        let mut jpeg = Vec::new();
+        image::DynamicImage::ImageRgb8(sensor)
+            .write_to(
+                &mut std::io::Cursor::new(&mut jpeg),
+                image::ImageFormat::Jpeg,
+            )
+            .unwrap();
+        // Segment APP1 minimal : une seule étiquette, orientation 6 (quart de tour à droite).
+        let mut exif = vec![0xFF, 0xE1, 0x00, 0x22];
+        exif.extend_from_slice(
+            b"Exif\0\0MM\0\x2a\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0",
+        );
+        jpeg.splice(2..2, exif);
+        let out = ensure_image_320x240(&jpeg, "r").unwrap().unwrap();
+        let out = image::load_from_memory(&out).unwrap().to_rgb8();
+        assert!(out.get_pixel(160, 30)[0] > 150, "rouge en haut");
+        assert!(out.get_pixel(160, 210)[2] > 150, "bleu en bas");
+        assert_eq!(
+            *out.get_pixel(5, 120),
+            image::Rgb([0, 0, 0]),
+            "bande à gauche"
+        );
+    }
+
+    /// Un dessin à fond transparent garde un fond uni, sans bandes d'une autre couleur.
+    #[test]
+    fn a_transparent_drawing_keeps_a_single_background() {
+        let source = image::RgbaImage::from_fn(300, 300, |x, _| {
+            image::Rgba([200, 0, 0, if x < 150 { 255 } else { 0 }])
+        });
+        let mut bytes = Vec::new();
+        image::DynamicImage::ImageRgba8(source)
+            .write_to(
+                &mut std::io::Cursor::new(&mut bytes),
+                image::ImageFormat::Png,
+            )
+            .unwrap();
+        let out = ensure_image_320x240(&bytes, "r").unwrap().unwrap();
+        let out = image::load_from_memory(&out).unwrap().to_rgba8();
+        assert_eq!(out.get_pixel(2, 120)[3], 0, "bande");
+        assert_eq!(out.get_pixel(260, 120)[3], 0, "fond du dessin");
+        assert_eq!(out.get_pixel(80, 120)[3], 255, "dessin");
     }
 }

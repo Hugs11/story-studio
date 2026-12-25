@@ -1,5 +1,5 @@
 //! Message de fin personnel (invite ou séquence) d'une histoire à la racine : il enchaîne
-//! sans OK, comme le message global ; une histoire importée garde ses réglages d'origine.
+//! sans OK, comme le message global, histoire importée (`nativeStageId`) comprise.
 
 use serde_json::{json, Value};
 
@@ -124,9 +124,39 @@ fn c1_sequence_de_fin_a_la_racine_enchaine_sans_ok() {
     );
 }
 
-/// Témoin : une histoire importée (`nativeStageId`) avec invite qui attendait OK l'attend toujours.
+/// Une histoire importée (`nativeStageId`) réglée pour attendre OK, à laquelle l'auteur ajoute
+/// une invite de fin : le message part seul comme pour toute histoire ; OK reste tel qu'écrit.
 #[test]
-fn c1_histoire_importee_avec_invite_attend_toujours_ok() {
+fn c1_histoire_importee_avec_invite_enchaine_sans_ok() {
+    let dto = project_dto(vec![
+        story_dto(
+            "a",
+            json!({
+                "nativeStageId": "native-a",
+                "afterPlaybackPromptAudio": "C:/message-fin/a-fin.mp3",
+                "controlSettings": {"autoplay": false, "wheel": false, "pause": true, "ok": true, "home": true},
+            }),
+        ),
+        story_dto("b", json!({})),
+    ]);
+    let document = build(dto).expect("pack généré");
+    let play = stage(&document, "Histoire - a");
+    assert_eq!(
+        target(&document, play.ok_transition.value()).map(StageNode::label),
+        Some("Fin - a"),
+        "OK de l'histoire mène au message de fin"
+    );
+    assert!(
+        play.control_settings.autoplay(),
+        "histoire importée : le message de fin doit enchaîner sans OK"
+    );
+    assert!(play.control_settings.ok());
+}
+
+/// Même histoire importée, sans OK ni lecture automatique écrits : la fin personnelle force la
+/// lecture automatique, et OK n'est plus rallumé par la normalisation (plus nécessaire).
+#[test]
+fn c1_histoire_importee_sans_ok_avec_invite_enchaine_et_garde_ok_eteint() {
     let dto = project_dto(vec![
         story_dto(
             "a",
@@ -136,11 +166,8 @@ fn c1_histoire_importee_avec_invite_attend_toujours_ok() {
     ]);
     let document = build(dto).expect("pack généré");
     let play = stage(&document, "Histoire - a");
-    assert!(
-        !play.control_settings.autoplay(),
-        "histoire importée : lecture automatique non forcée"
-    );
-    assert!(play.control_settings.ok());
+    assert!(play.control_settings.autoplay());
+    assert!(!play.control_settings.ok());
 }
 
 fn imported_direct_project(global_message: bool) -> Value {

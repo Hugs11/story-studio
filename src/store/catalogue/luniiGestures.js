@@ -7,6 +7,10 @@ import { repatriableStory } from './luniiRepatriate.js';
 /** Names the user sees for these keys, handed to the queue so it names what the list shows. */
 const shown = (device, keys, stories = []) => Object.fromEntries([...luniiRows(device), ...stories].filter(row => keys.includes(row.key)).map(row => [row.key, row.title ?? '']));
 
+export function canEject(device) {
+  return !!device && !['disconnected', 'ejected', 'opening'].includes(device.state) && !device.ejectPending && !device.ejecting;
+}
+
 export function createLuniiGestures(lunii, t, confirm, setAnnouncement, choose = async () => 'stay') {
   async function commitOrder(device, keys, order, intent) {
     if (order.every((key, i) => key === device.stories[i].key)) return;
@@ -29,8 +33,9 @@ export function createLuniiGestures(lunii, t, confirm, setAnnouncement, choose =
         const named = list => list.map(s => s.title || t('catalogue:lunii.untitled')).join(', ');
         const official = listed.filter(s => s.kind === 'official');
         const count = listed.filter(s => s.kind !== 'official' && !s.catalogueFicheId).length;
-        const size = presentCatalogueCell(bytesCell(orphans.some(s => s.sizeBytes == null) ? null : orphans.reduce((sum, s) => sum + s.sizeBytes, 0)));
-        const params = { titles: named(listed), count, officialTitles: named(official), orphanTitles: named(orphans), size };
+        // A story of unknown size only makes the announced room smaller than the real one.
+        const freed = stories.reduce((sum, s) => sum + (s.sizeBytes ?? 0), 0);
+        const size = presentCatalogueCell(bytesCell(freed || null));
         let title, message;
         if (!listed.length && orphans.length === 1) {
           title = t('catalogue:lunii.deleteTitle', { title: named(orphans) });
@@ -41,11 +46,17 @@ export function createLuniiGestures(lunii, t, confirm, setAnnouncement, choose =
         } else if (orphans.length) {
           // One confirmation for both effects: off the child's list, and off the Lunii.
           title = t('catalogue:lunii.removeDeleteTitle', { count: stories.length });
-          message = official.length ? t('catalogue:lunii.removeDeleteMixedHelp', params) : t('catalogue:lunii.removeDeleteHelp', params);
         } else {
           title = t('catalogue:lunii.removeTitle', { count: stories.length });
-          message = official.length ? t('catalogue:lunii.removeMixedHelp', params) : t('catalogue:lunii.removeHelp', params);
         }
+        // Whole sentences, each only when it says something.
+        message ??= [
+          orphans.length ? t('catalogue:lunii.removeListTitles', { titles: named(listed) }) : `${named(listed)}.`,
+          count > 0 && t('catalogue:lunii.removeMissing', { count }),
+          official.length > 0 && t('catalogue:lunii.removeOfficial', { titles: named(official) }),
+          orphans.length > 0 && t('catalogue:lunii.removeOrphans', { titles: named(orphans) }),
+          freed > 0 && t('catalogue:lunii.removeFreed', { size }),
+        ].filter(Boolean).join(' ');
         if (await confirm(title, message, listed.length ? t('catalogue:lunii.remove') : t('catalogue:lunii.delete')) !== true) return;
       }
       // The whole gesture is queued at once, so that every story shows its waiting removal:
@@ -62,7 +73,7 @@ export function createLuniiGestures(lunii, t, confirm, setAnnouncement, choose =
      * running write end (never cut) and then ejects; « Ne pas éjecter » changes nothing.
      */
     async eject(device) {
-      if (!device || ['disconnected', 'ejected'].includes(device.state) || device.state === 'opening' || device.ejectPending) return;
+      if (!canEject(device)) return;
       if (!device.busy) return lunii.store.eject(device.id);
       const waiting = (lunii.store.getSnapshot?.().luniiQueue?.[device.id] ?? []).filter(entry => entry.state === 'queued').length;
       const choice = await choose({

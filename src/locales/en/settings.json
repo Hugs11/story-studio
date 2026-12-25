@@ -84,7 +84,7 @@
   "projects.consolidate.action": "Consolidate",
   "save.section.title": "Saving",
   "save.auto.label": "Autosave",
-  "save.auto.description": "On by default: saves the project every 5 minutes if there are unsaved changes. A project that has never been saved is copied to the sauvegardes/ folder inside the workspace folder.",
+  "save.auto.description": "On by default: saves the project every 5 minutes if there are unsaved changes. A project that has never been saved is kept in its temporary session, offered for recovery at the next launch. If the workspace folder is used for new projects, it is copied to the sauvegardes/ folder.",
   "save.backups.label": "Backup versions",
   "save.backups.description": "Number of `.mbah` backup copies to keep before each autosave.",
   "voice.section.title": "Local speech generation",

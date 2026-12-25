@@ -7,7 +7,6 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createWriteStream, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { chromium } from 'playwright-core';
 import { APP_IDENTIFIER, CDP_URL, DEV_ORIGIN, REPO_DIR, appDataDirs } from './config.mjs';
 import { attachCollectors } from './collect.mjs';
 import { registerCampaignProcess, captureAppProcesses, trackAppProcesses, cleanupOwnedAppProcesses } from './campaign-processes.mjs';
@@ -176,6 +175,8 @@ export async function launchApp({ waitReady = true, onNoticeReading, ...options 
 }
 
 async function launchWindows({ runDir, fresh = false, workspaceDir = null, timeoutMs = 15 * 60_000, exePath = null, env = null, step = null } = {}) {
+  // Paquet propre à `e2e/` : chargé ici, pour que les tests du lanceur tournent sans lui (CI).
+  const { chromium } = await import('playwright-core');
   const startedAt = Date.now();
   if (await cdpReady() || await devServerUp()) {
     throw new Error('Une instance (port 9222 ou 1420) tourne déjà : la fermer avant de lancer.');

@@ -463,7 +463,13 @@ fn download_latest(home: &Path, emit: &dyn Fn(&str)) -> Result<PathBuf, String> 
             ))
             .into_transport()
     });
-    let bytes = download_bytes(&binary_url, MAX_BINARY_BYTES, DOWNLOAD_TIMEOUT, "de yt-dlp")?;
+    let bytes = download_bytes_with(
+        &binary_url,
+        MAX_BINARY_BYTES,
+        DOWNLOAD_TIMEOUT,
+        "de yt-dlp",
+        emit,
+    )?;
     if (bytes.len() as u64) < MIN_BINARY_BYTES {
         return Err(
             user_message::UserMessage::new(codes::YOUTUBE_YTDLP_BINARY_INCOMPLETE)
@@ -604,6 +610,53 @@ pub(super) fn download_bytes(
     timeout: Duration,
     service: &str,
 ) -> Result<Vec<u8>, String> {
+    download_bytes_with(url, max_bytes, timeout, service, &|_| {})
+}
+
+/// Lit `source` jusqu'à `max_bytes` et annonce l'avancée à chaque mégaoctet.
+/// Sans taille annoncée par le serveur, rien n'est affiché : un total inventé
+/// tromperait.
+fn read_announced(
+    source: &mut impl Read,
+    max_bytes: u64,
+    total: Option<u64>,
+    emit: &dyn Fn(&str),
+) -> std::io::Result<Vec<u8>> {
+    const MEGABYTE: u64 = 1_000_000;
+    let total = total.map(|bytes| bytes.div_ceil(MEGABYTE));
+    let mut announced = 0;
+    let mut bytes = Vec::new();
+    loop {
+        let read = source
+            .by_ref()
+            .take(MEGABYTE.min(max_bytes.saturating_sub(bytes.len() as u64)))
+            .read_to_end(&mut bytes)?;
+        if read == 0 {
+            return Ok(bytes);
+        }
+        let done = bytes.len() as u64 / MEGABYTE;
+        if let Some(total) = total.filter(|total| *total > 1 && done > announced) {
+            announced = done;
+            emit(
+                &user_message::UserMessage::new(codes::YOUTUBE_TOOL_DOWNLOAD_PROGRESS)
+                    .param("done", user_message::transport_param(done.to_string()))
+                    .param("total", user_message::transport_param(total.to_string()))
+                    .with_detail(format!(
+                        "Téléchargement d'un outil nécessaire à l'import : {done} Mo sur {total}…"
+                    ))
+                    .into_transport(),
+            );
+        }
+    }
+}
+
+pub(super) fn download_bytes_with(
+    url: &str,
+    max_bytes: u64,
+    timeout: Duration,
+    service: &str,
+    emit: &dyn Fn(&str),
+) -> Result<Vec<u8>, String> {
     require_public_download_url(url, service)?;
     let client = public_download_client(timeout, service)?;
     let mut response = client
@@ -665,12 +718,9 @@ pub(super) fn download_bytes(
                 .into_transport()
         });
     }
-    let mut bytes = Vec::new();
-    response
-        .by_ref()
-        .take(max_bytes.saturating_add(1))
-        .read_to_end(&mut bytes)
-        .map_err(|error| {
+    let total = response.content_length();
+    let bytes = read_announced(&mut response, max_bytes.saturating_add(1), total, emit).map_err(
+        |error| {
             let _msg_service = (service).to_string();
             let _msg_error = (error).to_string();
             user_message::UserMessage::new(codes::YOUTUBE_DOWNLOAD_STREAM_UNREADABLE)
@@ -685,7 +735,8 @@ pub(super) fn download_bytes(
                     _msg_service = user_message::transport_detail(&_msg_service)
                 ))
                 .into_transport()
-        })?;
+        },
+    )?;
     if bytes.is_empty() {
         return Err({
             let _msg_service = (service).to_string();
@@ -839,6 +890,37 @@ mod tests {
             "yt-dlp_macos"
         );
         assert!(target_for_pair("macos", "x86_64").is_none());
+    }
+
+    #[test]
+    fn tool_download_announces_each_megabyte_and_keeps_every_byte() {
+        let source: Vec<u8> = (0..2_500_000u32).map(|i| i as u8).collect();
+        let lines = std::cell::RefCell::new(Vec::new());
+        let emit = |line: &str| lines.borrow_mut().push(line.to_string());
+
+        let bytes = read_announced(&mut &source[..], 9_000_000, Some(2_500_000), &emit).unwrap();
+        assert!(bytes == source);
+        let sent: Vec<_> = lines
+            .take()
+            .into_iter()
+            .map(|line| {
+                let value = serde_json::to_value(user_message::UserMessage::from(line)).unwrap();
+                assert_eq!(value["code"], codes::YOUTUBE_TOOL_DOWNLOAD_PROGRESS);
+                (
+                    value["params"]["done"].clone(),
+                    value["params"]["total"].clone(),
+                )
+            })
+            .collect();
+        assert_eq!(sent, [("1".into(), "3".into()), ("2".into(), "3".into())]);
+
+        // Taille inconnue ou petit fichier (sommes de contrôle) : rien à annoncer.
+        read_announced(&mut &source[..], 9_000_000, None, &emit).unwrap();
+        read_announced(&mut &source[..900_000], 9_000_000, Some(900_000), &emit).unwrap();
+        assert!(lines.borrow().is_empty());
+        // La limite de taille reste celle de l'appelant.
+        let capped = read_announced(&mut &source[..], 1_200_001, None, &emit).unwrap();
+        assert_eq!(capped.len(), 1_200_001);
     }
 
     #[test]

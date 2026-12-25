@@ -452,6 +452,7 @@ function ProblemGroupCard({
   countLabel = null,
   selectedOptionalSilences = new Set(),
   onToggleOptionalSilence,
+  readOnly = false,
 }) {
   const { t } = useCheckerTranslation();
   const [openFile, setOpenFile] = useState(null);
@@ -479,7 +480,7 @@ function ProblemGroupCard({
           <div className="checker-mini-list">
             {group.records.map((record) => (
               <div key={record.id} className="checker-optional-record">
-                {group.bucket === 'optional' ? (
+                {group.bucket === 'optional' && !readOnly ? (
                   <label className="checker-optional-choice">
                     <input
                       type="checkbox"
@@ -553,6 +554,7 @@ export function ReportView({
   onFixPack,
   onStartFix,
   showFixButton = true,
+  readOnly = false,
   selectedOptionalSilences,
   onToggleOptionalSilence,
 }) {
@@ -617,6 +619,7 @@ export function ReportView({
               group={group}
               expanded={expanded === group.id}
               onToggle={() => setExpanded(expanded === group.id ? null : group.id)}
+              readOnly={readOnly}
               selectedOptionalSilences={selectedOptionalSilences}
               onToggleOptionalSilence={onToggleOptionalSilence}
             />
@@ -636,7 +639,7 @@ export function ReportView({
           <Download className="checker-button-icon" aria-hidden="true" />
           {t('checker:report.export.action')}
         </Button>
-        {showFixButton ? (
+        {showFixButton && !readOnly ? (
           <button
             type="button"
             className="chrome-toolbar-cta checker-correction-cta"

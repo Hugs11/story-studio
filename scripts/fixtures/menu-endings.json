@@ -690,6 +690,92 @@
         "autoplay": true,
         "home": true
       }
+    },
+    {
+      "name": "histoire importée, audio de fin, Rester sur l'écran : message joué seul, OK gardé",
+      "project": {
+        "name": "Essai",
+        "projectType": "pack",
+        "rootAudio": "r.mp3",
+        "rootImage": "r.png",
+        "rootEntries": [
+          {
+            "type": "story",
+            "id": "a",
+            "name": "a",
+            "audio": "s.mp3",
+            "itemAudio": "i.mp3",
+            "itemImage": "i.png",
+            "afterPlaybackPromptAudio": "p.mp3",
+            "nativeStageId": "stage-a",
+            "controlSettings": {
+              "ok": true,
+              "autoplay": false
+            }
+          },
+          {
+            "type": "story",
+            "id": "b",
+            "name": "b",
+            "audio": "s.mp3",
+            "itemAudio": "i.mp3",
+            "itemImage": "i.png"
+          }
+        ],
+        "globalOptions": {
+          "autoNext": false,
+          "nightMode": false
+        }
+      },
+      "refused": false,
+      "play": {
+        "ok": true,
+        "autoplay": true,
+        "home": true
+      }
+    },
+    {
+      "name": "histoire importée, audio de fin, Enchaîner : message joué seul",
+      "project": {
+        "name": "Essai",
+        "projectType": "pack",
+        "rootAudio": "r.mp3",
+        "rootImage": "r.png",
+        "rootEntries": [
+          {
+            "type": "story",
+            "id": "a",
+            "name": "a",
+            "audio": "s.mp3",
+            "itemAudio": "i.mp3",
+            "itemImage": "i.png",
+            "afterPlaybackPromptAudio": "p.mp3",
+            "nativeStageId": "stage-a",
+            "controlSettings": {
+              "ok": false,
+              "autoplay": true
+            }
+          },
+          {
+            "type": "story",
+            "id": "b",
+            "name": "b",
+            "audio": "s.mp3",
+            "itemAudio": "i.mp3",
+            "itemImage": "i.png"
+          }
+        ],
+        "globalOptions": {
+          "autoNext": false,
+          "nightMode": false
+        }
+      },
+      "refused": false,
+      "play": {
+        "ok": false,
+        "autoplay": true,
+        "home": true
+      }
     }
   ]
 }

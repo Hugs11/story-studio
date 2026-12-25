@@ -1,4 +1,264 @@
 {
+  "entry.trim": {
+    "context": "Coupe groupée dans Médias. Enlever le début ou la fin…",
+    "maxLength": 38,
+    "en": {
+      "sourceHash": "c3847a952b16",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c3847a952b16",
+      "status": "ai-reviewed"
+    }
+  },
+  "trim.start": {
+    "context": "Coupe groupée dans Médias. Au début",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "736c3f7101b6",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "736c3f7101b6",
+      "status": "ai-reviewed"
+    }
+  },
+  "trim.end": {
+    "context": "Coupe groupée dans Médias. À la fin",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "4c14e33b0806",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4c14e33b0806",
+      "status": "ai-reviewed"
+    }
+  },
+  "trim.sample": {
+    "context": "Coupe groupée dans Médias. Son témoin",
+    "maxLength": 27,
+    "en": {
+      "sourceHash": "18bdf35ea2e6",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "18bdf35ea2e6",
+      "status": "ai-reviewed"
+    }
+  },
+  "trim.stop": {
+    "context": "Coupe groupée dans Médias. Arrêter",
+    "maxLength": 19,
+    "en": {
+      "sourceHash": "5130281b4441",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5130281b4441",
+      "status": "ai-reviewed"
+    }
+  },
+  "trim.listenStart": {
+    "context": "Coupe groupée dans Médias. Écouter le début",
+    "maxLength": 28,
+    "en": {
+      "sourceHash": "28e51d22e26d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "28e51d22e26d",
+      "status": "ai-reviewed"
+    }
+  },
+  "trim.listenEnd": {
+    "context": "Coupe groupée dans Médias. Écouter la fin",
+    "maxLength": 27,
+    "en": {
+      "sourceHash": "a84cd9efbeca",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a84cd9efbeca",
+      "status": "ai-reviewed"
+    }
+  },
+  "trim.before": {
+    "context": "Coupe groupée dans Médias. Avant",
+    "maxLength": 18,
+    "en": {
+      "sourceHash": "a6594f80458a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a6594f80458a",
+      "status": "ai-reviewed"
+    }
+  },
+  "trim.after": {
+    "context": "Coupe groupée dans Médias. Après",
+    "maxLength": 17,
+    "en": {
+      "sourceHash": "6f0f4bbdb64a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6f0f4bbdb64a",
+      "status": "ai-reviewed"
+    }
+  },
+  "trim.short": {
+    "context": "Coupe groupée dans Médias. Inchangé (moins de 5 s resteraient)",
+    "maxLength": 48,
+    "en": {
+      "sourceHash": "2b0f59ce226d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2b0f59ce226d",
+      "status": "ai-reviewed"
+    }
+  },
+  "trim.changed": {
+    "context": "Coupe groupée dans Médias. Le projet ou le son a changé.",
+    "maxLength": 56,
+    "en": {
+      "sourceHash": "5784469d2b5b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5784469d2b5b",
+      "status": "ai-reviewed"
+    }
+  },
+  "trim.failed": {
+    "context": "Coupe groupée dans Médias. Certains sons n’ont pas pu être traités.",
+    "maxLength": 50,
+    "en": {
+      "sourceHash": "2def34701968",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2def34701968",
+      "status": "ai-reviewed"
+    }
+  },
+  "trim.retry": {
+    "context": "Coupe groupée dans Médias. Réessayer",
+    "maxLength": 21,
+    "en": {
+      "sourceHash": "af273d956b5b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "af273d956b5b",
+      "status": "ai-reviewed"
+    }
+  },
+  "trim.apply": {
+    "context": "Coupe groupée dans Médias. Appliquer",
+    "maxLength": 18,
+    "en": {
+      "sourceHash": "b4c8b1dd7acd",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b4c8b1dd7acd",
+      "status": "ai-reviewed"
+    }
+  },
+  "trim.progress": {
+    "context": "Coupe groupée dans Médias. Découpe {{current}} sur {{total}}…",
+    "maxLength": 48,
+    "en": {
+      "sourceHash": "4b7142b91fad",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4b7142b91fad",
+      "status": "ai-reviewed"
+    }
+  },
+  "trim.loading": {
+    "context": "Coupe groupée dans Médias. Durées lues · {{current}} sur {{total}}",
+    "maxLength": 56,
+    "en": {
+      "sourceHash": "58d915a6d3b8",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "58d915a6d3b8",
+      "status": "ai-reviewed"
+    }
+  },
+  "trim.stopping": {
+    "context": "Coupe groupée dans Médias. Annulation en cours…",
+    "maxLength": 34,
+    "en": {
+      "sourceHash": "3e26ddafdcd3",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3e26ddafdcd3",
+      "status": "ai-reviewed"
+    }
+  },
+  "trim.title": {
+    "context": "Coupe groupée dans Médias. Enlever le début ou la fin",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "932712a38c90",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "932712a38c90",
+      "status": "ai-reviewed"
+    }
+  },
+  "trim.done_one": {
+    "context": "Coupe groupée dans Médias. {{count}} son raccourci",
+    "maxLength": 50,
+    "en": {
+      "sourceHash": "fbd365438151",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fbd365438151",
+      "status": "ai-reviewed"
+    }
+  },
+  "trim.done_many": {
+    "context": "Coupe groupée dans Médias. {{count}} sons raccourcis",
+    "maxLength": 50,
+    "it": {
+      "sourceHash": "8adfb07bd587",
+      "status": "ai-reviewed"
+    }
+  },
+  "trim.done_other": {
+    "context": "Coupe groupée dans Médias. {{count}} sons raccourcis",
+    "maxLength": 50,
+    "en": {
+      "sourceHash": "8adfb07bd587",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "8adfb07bd587",
+      "status": "ai-reviewed"
+    }
+  },
+  "trim.done.detail": {
+    "context": "Coupe groupée dans Médias, détail de l’avis de réussite, « Médias » est le nom du panneau.",
+    "maxLength": 90,
+    "en": {
+      "sourceHash": "046f2e672e5a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "046f2e672e5a",
+      "status": "ai-reviewed"
+    }
+  },
   "foot.name.newMontage": {
     "context": "Atelier ouvert sans source > nom de fichier propose dans le champ modifiable du pied. date est une date ISO compatible avec les noms de fichiers.",
     "maxLength": 70,
@@ -11,15 +271,15 @@
       "status": "ai-reviewed"
     }
   },
-  "entry.extracts": {
-    "context": "Menus contextuels (tuile Médias, popover, arbre, graphe) > ouvre l’atelier audio sur un son pour en tirer des extraits.",
+  "entry.open": {
+    "context": "Menus contextuels (tuile Médias, popover, arbre, graphe) > ouvre l’atelier audio sur un son. Reprend le nom de la fenêtre (window.title).",
     "maxLength": 30,
     "en": {
-      "sourceHash": "8e46d28ef127",
+      "sourceHash": "029c05997f09",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "8e46d28ef127",
+      "sourceHash": "029c05997f09",
       "status": "ai-reviewed"
     }
   },
@@ -3009,6 +3269,42 @@
     },
     "it": {
       "sourceHash": "a2715f4aeec9",
+      "status": "ai-reviewed"
+    }
+  },
+  "trim.sound": {
+    "context": "Coupe groupée dans Médias. Son",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "4e850716074e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4e850716074e",
+      "status": "ai-reviewed"
+    }
+  },
+  "trim.refused": {
+    "context": "Coupe groupée dans Médias. Le graphe n’a pas pu remplacer ce son partout.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "6cd347788515",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6cd347788515",
+      "status": "ai-reviewed"
+    }
+  },
+  "trim.effect": {
+    "context": "Coupe groupée dans Médias. Les nouveaux sons remplaceront les anciens partout dans ton projet. Les originaux resteront dans « Médias ».",
+    "maxLength": 113,
+    "en": {
+      "sourceHash": "9e9578da4d5e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9e9578da4d5e",
       "status": "ai-reviewed"
     }
   }

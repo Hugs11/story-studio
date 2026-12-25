@@ -10,15 +10,23 @@ import { isAdvancedProject } from '../store/projectModel/envelope.js';
 import { audioFieldTargets, audioPlacesOf } from '../store/audioProjectActions.js';
 import {
   advancedAudioFieldTargets, advancedAudioPlacesOf, commitAdvancedAssignAudio, commitAdvancedReplaceEverywhere,
+  runStageMediaAssignment, replaceAdvancedTrimmedSounds,
 } from '../store/advancedAuthoring/advancedAudioActions.js';
+import { GESTURE_APPLIED } from '../store/advancedAuthoring/authoringSession.js';
+import { mediaBindingsByAssetRef } from '../store/projectModel/mediaBindings.js';
+import { importPresentationError } from '../i18n/importPresentation.js';
 import { dropAudioRecipes } from '../store/audioRecipes.js';
 import { readPathExistence } from '../store/fileMetadataCache.js';
 import { mediaFieldTargets, suggestMediaTarget, assignMediaTarget } from '../store/mediaFieldTargets.js';
+import { capturePictogramTarget, capturePictogramWork } from '../pictograms/pictogramAssignment.js';
+import { writeAdvancedStagePictograms } from '../pictograms/advancedStageBatch.js';
 
 export function useProjectContextValue({
   onImportMedia,
   onImportMediaFolder,
   mediaStorage,
+  // Contexte des médias vivant (réf. de l'application), relu après une attente.
+  readMediaStorage = null,
   savePath,
   projectName,
   workspaceDir,
@@ -27,6 +35,9 @@ export function useProjectContextValue({
   // Projet graphe : session d'édition (gestes et historique du graphe) et Écrans de la vue (`{ uuid, label, audioRef }`).
   advancedAuthoring = null,
   advancedStages = null,
+  // Écrans de la vue vivante (réf. de l'application), relus au moment d'un geste qui a attendu le repos.
+  readAdvancedStages = null,
+  readAdvancedMediaUsages,
   xttsSettings,
   sdStore,
   xttsStore,
@@ -43,6 +54,7 @@ export function useProjectContextValue({
   audioRecipes,
   setAudioRecipes,
   replaceAudioEverywhere,
+  replaceTrimmedSounds,
   assignAudioToField,
   mediaMutations,
   selectedId,
@@ -62,6 +74,50 @@ export function useProjectContextValue({
       : workshop ? !!assignAudioToField?.(target, imported) : await assignMediaTarget({ ...mediaMutations, extractAudioEmbeddedImage }, target, imported);
     if (!workshop && ok && target.current && pathKey(target.current) !== pathKey(imported)) handleMediaCreated?.(target.current);
     return ok;
+  };
+  // Image vivante d'un Écran du graphe : sa référence vient de la vue, son chemin des liaisons du projet donné.
+  // `null` si l'Écran n'est plus dans la vue (supprimé, autre projet, vue pas encore lue).
+  const readAdvancedStageImage = (stageId, source = mediaMutations?.readProject?.() ?? project) => {
+    const stage = pictogramHost.readAdvancedStages().find((item) => item?.uuid === stageId);
+    if (!stage) return null;
+    const value = stage.imageRef ? mediaBindingsByAssetRef(source).get(stage.imageRef)?.path ?? null : null;
+    // `unboundRef` : l'Écran désigne une image dont le fichier n'est pas connu (pack incomplet).
+    return { value, name: stage.name ?? '', ...(stage.imageRef && !value ? { unboundRef: stage.imageRef } : {}) };
+  };
+  // Pictogramme sur un Écran du graphe : `set-stage-media` (une étape d'annulation, référence partagée sans
+  // chemin si le PNG est déjà lié, jamais re-pointée). Le geste part au repos, de façon asynchrone : l'image
+  // observée est donc recontrôlée au moment où il est assemblé, contre le dernier projet accepté.
+  const assignAdvancedStageImage = async (target, path, observed) => {
+    const epoch = workEpochRef?.current;
+    const guard = (current) => {
+      const live = readAdvancedStageImage(target.stageId, current);
+      const unchanged = live && pathKey(live.value ?? '') === pathKey(observed ?? '')
+        && (target.stageName === undefined || live.name === target.stageName);
+      if (epoch !== workEpochRef?.current || !unchanged) {
+        throw importPresentationError('media:pictograms.error.conflict', {}, { code: 'PICTOGRAM_TARGET_CHANGED' });
+      }
+    };
+    const outcome = await runStageMediaAssignment(advancedAuthoring, { stageUuid: target.stageId, kind: 'image', path, guard });
+    return outcome?.status === GESTURE_APPLIED;
+  };
+  const readMediaPaths = () => collectMediaLibrary({
+    project: mediaMutations?.readProject?.() ?? project, extraPaths: mediaLibraryPaths, advancedUsages: advancedMediaUsages,
+  }).map((item) => item.path);
+  const pictogramHost = {
+    readWorkEpoch: () => workEpochRef?.current ?? null,
+    readProject: mediaMutations?.readProject,
+    readMediaStorage: () => readMediaStorage?.() ?? mediaStorage,
+    readMediaPaths,
+    readAdvancedStageImage,
+    // Écrans de la vue du graphe, dans l'ordre du document.
+    readAdvancedStages: () => (readAdvancedStages ? readAdvancedStages() : advancedStages) ?? [],
+    // Voie des champs (`onPick`) : pour une image, la mutation a lieu pendant l'appel ; la
+    // promesse rendue dit si elle a abouti (un rejet devient un échec, journalisé par la fiche).
+    assign: (target, path, { observed = null } = {}) => {
+      if (target.scope === 'advancedStage') return advanced ? assignAdvancedStageImage(target, path, observed) : false;
+      if (advanced) return false;
+      return assignMediaTarget(mediaMutations, target, path);
+    },
   };
   return {
     onImportMedia,
@@ -108,6 +164,12 @@ export function useProjectContextValue({
     // Actions de projet de l'atelier (une étape d'historique chacune : arbre, ou graphe par ses gestes) et champs où
     // affecter un son. Asynchrones : rendent le nombre d'endroits mis à jour / vrai si le champ a été affecté.
     // `options.onPartial` : graphe seulement (plusieurs gestes) ; l'arbre remplace tout en une étape ou rien.
+    replaceTrimmedSounds: (products, isLive) => {
+      if (advanced) return replaceAdvancedTrimmedSounds(advancedAuthoring, mediaMutations.readProject,
+        readAdvancedMediaUsages(), products, isLive);
+      replaceTrimmedSounds(products);
+      return new Set();
+    },
     replaceAudioEverywhere: async (fromPath, toPath, options) => (advanced
       ? commitAdvancedReplaceEverywhere(advancedAuthoring, { project, advancedUsages: advancedMediaUsages }, fromPath, toPath, options)
       : (replaceAudioEverywhere?.(fromPath, toPath) ?? 0)),
@@ -128,6 +190,23 @@ export function useProjectContextValue({
       ? suggestMediaTarget(advancedAudioFieldTargets(project, advancedStages, options), options.selectedId)
       : mediaFieldTargets(project, { selectedId, ...options })),
     assignMediaToField: assignToField,
+    // Pictogrammes : cible capturée à l'ouverture de la bibliothèque, puis hôte de l'affectation
+    // (`pictograms/pictogramAssignment.js`), qui relit le projet vivant au moment d'écrire.
+    // Projet graphe : seuls les Écrans (`scope: 'advancedStage'`) passent par cette voie.
+    pictograms: !mediaMutations?.readProject || (advanced && !advancedAuthoring?.runGestureFor) ? null : {
+      capture: (target, observed) => capturePictogramTarget({
+        target, observed, workEpoch: workEpochRef?.current ?? null, mediaStorage: readMediaStorage?.() ?? mediaStorage,
+      }),
+      captureWork: () => capturePictogramWork({
+        workEpoch: workEpochRef?.current ?? null, mediaStorage: readMediaStorage?.() ?? mediaStorage,
+      }),
+      // Lot de l'éditeur par menus : entrées revalidées et écrites en une étape. Absent du graphe.
+      updateValidItems: advanced ? null : mediaMutations.updateValidItems ?? null,
+      // Lot de l'éditeur graphe : un geste par Écran, une seule étape d'annulation (`work` : `captureWork`).
+      writeAdvancedStages: advanced
+        ? (items, work) => writeAdvancedStagePictograms(items, { work, host: pictogramHost, authoring: advancedAuthoring }) : null,
+      host: pictogramHost,
+    },
     // Recette du fichier produit par l'atelier, hors historique (jamais retirée par Annuler).
     addAudioRecipe: (productPath, recipe) => {
       const others = dropAudioRecipes(readAudioRecipes(), new Set([pathKey(productPath)]));

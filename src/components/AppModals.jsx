@@ -7,6 +7,7 @@ import { AppImportNotice } from './common/AppImportNotice.jsx';
 import { CreditsModal } from './common/CreditsModal';
 import { SessionMediaTriageModal } from './SessionMediaTriage/SessionMediaTriageModal';
 import { isAdvancedProject } from '../store/projectModel/envelope';
+import { nextRecordedStoryName } from './RecordModal/recordingNames.js';
 import { ReleaseNotesModal } from './common/ReleaseNotesModal';
 
 const OptionsTab = lazy(() => import('../tabs/OptionsTab').then((module) => ({ default: module.OptionsTab })));
@@ -49,6 +50,8 @@ export function AppModals({
   toolbarTtsTarget,
   // contexte
   project,
+  projectIndex,
+  defaultMenuId,
   savePath,
   workspaceDir,
   projectName,
@@ -77,6 +80,8 @@ export function AppModals({
   onLandAggregate,
   onLandEditablePack,
   onLandAdvancedPack,
+  editPackSource,
+  onCloseEditPack,
   onBeforeReplacePack,
   onSimulatePackReady,
   // import média
@@ -125,6 +130,7 @@ export function AppModals({
         <RecordModal
           workspaceDir={workspaceDir}
           projectName={projectName}
+          defaultStoryName={!graphProject && project?.projectType !== 'simple' ? nextRecordedStoryName(project) : undefined}
           onSaved={onToolbarRecordSaved}
           onClose={() => modals.close('record')}
         />
@@ -150,17 +156,21 @@ export function AppModals({
 
       {modals.isOpen('podcastImport') && renderDeferred(
         <PodcastImportModal
+          projectIndex={projectIndex} defaultMenuId={defaultMenuId}
           onManageSubscriptions={() => { modals.close('podcastImport'); onSubscriptionImportClosed?.(); openMediaSubscriptions(); }}
           onImport={onPodcastEditorImport}
           initialSource={subscriptionImportSource?.source === 'podcast' ? subscriptionImportSource : null}
           onClose={() => { modals.close('podcastImport'); onSubscriptionImportClosed?.(); }}
           toLibrary={graphProject}
+          storyImages={!graphProject && project?.projectType !== 'simple'}
+          packLanguage={project?.packMetadata?.language}
         />,
       )}
 
       {modals.isOpen('editPack') && renderDeferred(
         <EditPackFunnel
-          onClose={() => modals.close('editPack')}
+          initialSource={editPackSource}
+          onClose={onCloseEditPack}
           onLand={onLandEditablePack}
           onSimulate={onSimulatePackReady}
           onLandAdvanced={onLandAdvancedPack}
@@ -179,9 +189,12 @@ export function AppModals({
 
       {youtubeFunnelMode && renderDeferred(
         <YoutubeImportFunnel
+          projectIndex={projectIndex} defaultMenuId={defaultMenuId}
           onManageSubscriptions={() => { setYoutubeFunnelMode(null); onSubscriptionImportClosed?.(); openMediaSubscriptions(); }}
           mode={youtubeFunnelMode}
           toLibrary={youtubeFunnelMode === 'editor' && graphProject}
+          storyImages={youtubeFunnelMode !== 'editor' || (!graphProject && project?.projectType !== 'simple')}
+          packLanguage={youtubeFunnelMode === 'editor' ? project?.packMetadata?.language : ''}
           initialSource={subscriptionImportSource?.source === 'youtube' ? subscriptionImportSource : null}
           onClose={() => { setYoutubeFunnelMode(null); onSubscriptionImportClosed?.(); }}
           onImport={youtubeFunnelMode === 'editor' ? onYoutubeEditorImport : onYoutubeFunnelImport}

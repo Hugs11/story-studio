@@ -173,6 +173,54 @@ test('a send launched before any Catalogue visit gives one notification and one 
   app.unmount();
 });
 
+test('a successful send offers to eject, then says the Lunii can be unplugged; a refused eject is explained', async () => {
+  const savedInterval = globalThis.setInterval;
+  globalThis.setInterval = () => 1;
+  try {
+  for (const refused of [false, true]) {
+    const lunii = engine();
+    const ejected = [];
+    Object.assign(lunii.api, { onDevicesChanged: async () => () => {}, onCatalogueChanged: async () => () => {},
+      eject: async id => { ejected.push(id); if (refused) throw { code: 'STORYTELLER_EJECT_FAILED', params: {} }; } });
+    const screen = runner(() => useLuniiDevices(lunii.api, { catalogue: false }));
+    const { store } = screen.render(); screen.flush(); screen.replayEffects(); await settle();
+    const notices = runner(() => LuniiTransferNotices({ api: lunii.api }));
+    notices.render(); notices.flush(); notices.replayEffects();
+    const { hook } = editorHook({ api: lunii.api, store });
+    for (let copy = 0; copy < 2; copy++) { await hook.render().send(store.getSnapshot().luniiDevices[0]); await settle(); }
+    const shown = notices.render(); notices.flush();
+    assert.equal(shown.length, 1, 'one offer per Lunii');
+    const [toast] = shown;
+    assert.equal(toast.props.severity, 'success');
+    assert.equal(toast.props.autoCloseMs, null, 'the offer waits for the user');
+    assert.equal(toast.props.detail, i18next.t('catalogue:lunii.sendBilan.ejectHint'));
+    assert.equal(toast.props.actionLabel, i18next.t('catalogue:lunii.sendBilan.eject'));
+    await toast.props.onAction();
+    assert.deepEqual(ejected, ['d']);
+    const after = notices.render();
+    assert.equal(after.length, 1, 'one message at a time');
+    assert.equal(after[0].props.severity, refused ? 'warning' : 'success');
+    if (!refused) assert.equal(after[0].props.title, i18next.t('catalogue:lunii.ejectedTitle'));
+    hook.unmount(); notices.unmount(); screen.unmount();
+  }
+  } finally { globalThis.setInterval = savedInterval; }
+});
+
+test('a failed send removes the eject offer of the previous one', async () => {
+  let outcome = { step: 'done' };
+  const lunii = engine(() => outcome);
+  await ready(lunii.store);
+  const notices = runner(() => LuniiTransferNotices({ api: lunii.api }));
+  notices.render(); notices.flush(); notices.replayEffects();
+  const { hook } = editorHook(lunii);
+  for (const next of [outcome, { step: 'refused', reason: { code: 'STORYTELLER_STORY_DUPLICATE', params: { position: 1 } } }]) {
+    outcome = next;
+    await hook.render().send(lunii.store.getSnapshot().luniiDevices[0]); await settle();
+  }
+  assert.deepEqual(notices.render().map(toast => toast.props.severity), ['warning']);
+  hook.unmount(); notices.unmount();
+});
+
 test('the Catalogue in front: no second message, its journal tells the failure', async () => {
   const lunii = engine(() => ({ step: 'failed', reason: { code: 'STORYTELLER_WRITE_FAILED', params: {} } }));
   await ready(lunii.store);

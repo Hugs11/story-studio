@@ -887,15 +887,17 @@ test('la bascule Enchaîner/Rester est masquée avec une fin personnelle, prése
   assert.equal(hasGeneratedLocalEndMessage({}, false), false);
   assert.equal(hasGeneratedLocalEndMessage({ afterPlaybackPromptAudio: '  ' }, false), false);
   assert.equal(hasGeneratedLocalEndMessage(prompt, true), false);
-  assert.equal(hasGeneratedLocalEndMessage({ ...prompt, nativeStageId: 'n1' }, false), false);
+  assert.equal(hasGeneratedLocalEndMessage({ ...prompt, nativeStageId: 'n1' }, false), true);
+  assert.equal(hasGeneratedLocalEndMessage({ ...sequence, nativeStageId: 'n1' }, false), true);
 });
 
-test('une fin personnelle force la lecture automatique, sauf histoire importée', () => {
+test('une fin personnelle force la lecture automatique, histoire importée comprise', () => {
   const project = { globalOptions: {} };
   const entry = { afterPlaybackPromptAudio: 'fin.mp3', controlSettings: { autoplay: false, ok: true } };
   assert.equal(getGeneratedStoryPlayControls(entry, null, project).forceAutoplay, true);
   const imported = { ...entry, nativeStageId: 'n1' };
-  assert.equal(getGeneratedStoryPlayControls(imported, null, project).autoplay, false);
+  assert.equal(getGeneratedStoryPlayControls(imported, null, project).forceAutoplay, true);
+  assert.equal(getGeneratedStoryPlayControls(imported, null, project).autoplay, true);
 });
 
 test('menu endings fixture shared with Rust: play controls and exit verdict', () => {
@@ -932,5 +934,20 @@ test('menu endings fixture shared with Rust: play controls and exit verdict', ()
     if (fixture.play) {
       assert.deepEqual({ ok: controls.ok, autoplay: controls.autoplay, home: controls.home }, fixture.play, fixture.name);
     }
+  }
+});
+
+test('histoire importée avec audio de fin : « À la fin » annonce ce que fait la Lunii', () => {
+  // La bascule « Rester sur l'Écran / Enchaîner » est masquée avec une fin personnelle ; le résumé
+  // « À la fin » (`autoContinuation`) doit dire ce que fait l'écran de lecture généré (fixture
+  // partagée avec Rust) : le message part seul, quel que soit le réglage d'origine.
+  const fixtures = JSON.parse(readFileSync(new URL('./fixtures/menu-endings.json', import.meta.url), 'utf8'));
+  const cases = fixtures.cases.filter((fixture) => fixture.name.startsWith('histoire importée, audio de fin'));
+  assert.equal(cases.length, 2);
+  for (const fixture of cases) {
+    const project = normalizeProjectData(fixture.project);
+    const entry = project.rootEntries.find((candidate) => candidate.id === 'a');
+    const behavior = getEffectiveEndBehavior(entry, null, project, project.rootEntries);
+    assert.equal(behavior.autoContinuation, fixture.play.autoplay, fixture.name);
   }
 });

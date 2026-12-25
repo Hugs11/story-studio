@@ -27,7 +27,7 @@ export function FicheOverview({ card, age, reload, beforeAction, onClose, onFavo
       <Button variant="icon" size="sm" aria-label={t('catalogue:fiche.close.label')} onClick={onClose}><X width={16} height={16} /></Button>
     </header>
     <section className="catalogue-fiche-overview">
-      <div className="catalogue-fiche-cover"><CoverImage ficheId={card.id} coverSignature={card.coverSignature} /><CoverPencil reload={reload} onBeforeAction={beforeAction} /></div>
+      <div className="catalogue-fiche-cover"><CoverImage ficheId={card.id} coverSignature={card.coverSignature} /><CoverPencil card={card} reload={reload} onBeforeAction={beforeAction} /></div>
       <div className="catalogue-fiche-intro">
         <div className="catalogue-fiche-heading catalogue-fiche-editable" id="catalogue-fiche-title" tabIndex={-1}>
           {editable('title', <h2>{card.displayTitle ?? card.title ?? t('catalogue:card.untitled')}</h2>, t('catalogue:fiche.edit.field.title'))}

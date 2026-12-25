@@ -72,3 +72,35 @@ test('backup-folder autosaves and session snapshots never announce subscriptions
     assert.deepEqual(events, []);
   });
 });
+
+test('image mode of a follow survives save and reopening; other values and older projects mean original', async () => {
+  await withAnnouncements(async (harness) => {
+    const { mediaSubscriptions: [config] } = followedProject();
+    const project = normalizeProjectData({
+      ...followedProject(),
+      mediaSubscriptions: [
+        { ...config, imageMode: 'pictograms' },
+        { ...config, id: 'follow-2', url: 'https://example.com/deux.xml', imageMode: 'inconnu' },
+        { ...config, id: 'follow-3', url: 'https://example.com/trois.xml' },
+      ],
+    });
+    const savePath = harness.dir('documents', 'images.mbah');
+    await io.saveProject(project, savePath);
+    const { data } = await io.loadProjectFromPath(savePath);
+    assert.deepEqual(data.mediaSubscriptions.map((item) => item.imageMode), ['pictograms', undefined, undefined]);
+    assert.deepEqual(data.mediaSubscriptions.map((item) => item.baselineIds), [['ep-1'], ['ep-1'], ['ep-1']]);
+  });
+});
+
+test('Destination de suivi après réouverture, y compris les projets anciens et les valeurs invalides', async () => {
+  await withAnnouncements(async harness => {
+    const { mediaSubscriptions: [config] } = followedProject();
+    const mediaSubscriptions = [config, ...['soir', null, '', '  ', 42, false, {}].map((targetMenuId, i) =>
+      ({ ...config, id: 'other-' + i, targetMenuId }))];
+    const path = harness.dir('documents', 'destinations.mbah');
+    await io.saveProject(normalizeProjectData({ ...followedProject(), mediaSubscriptions }), path);
+    const { data } = await io.loadProjectFromPath(path);
+    assert.deepEqual(data.mediaSubscriptions.map(item => Object.hasOwn(item, 'targetMenuId') ? item.targetMenuId : 'absent'),
+      ['absent', 'soir', null, 'absent', 'absent', 'absent', 'absent', 'absent']);
+  });
+});

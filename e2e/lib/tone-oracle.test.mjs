@@ -47,10 +47,25 @@ before(() => {
   ffmpeg([...inputs, '-filter_complex', '[0:a][2:a][1:a]concat=n=3:v=0:a=1', ...flac, file('inverse.flac')]);
   // Courbes logarithmiques : deux tons au-dessus de 20 % de l'énergie
   // dominante sur presque tout le chevauchement de 300 ms.
-  ffmpeg([...inputs, '-filter_complex', '[0:a][1:a]acrossfade=d=0.3:c1=log:c2=log[ab];[ab][2:a]concat=n=2:v=0:a=1',
-    ...flac, file('crossfade.flac')]);
-  ffmpeg([...inputs, '-filter_complex', '[0:a][1:a]acrossfade=d=0.3[ab];[ab][2:a]concat=n=2:v=0:a=1',
-    ...flac, file('linear-crossfade.flac')]);
+  // Mélange fait ici : `acrossfade` et `amix` de FFmpeg 7 (Linux, macOS) perdent parfois une de leurs sources.
+  for (const [name, curve] of [['crossfade', 'log'], ['linear-crossfade', 'tri']]) {
+    const faded = [[a, `afade=t=out:st=0.7:d=0.3:curve=${curve}`], [b, `afade=t=in:st=0:d=0.3:curve=${curve}`], [c, 'anull']]
+      .map(([path, filter], index) => {
+        const pcm = file(`${name}-${index}.pcm`);
+        ffmpeg(['-i', path, '-af', filter, '-f', 's16le', '-ar', '44100', '-ac', '1', pcm]);
+        return readFileSync(pcm);
+      });
+    const starts = [0, 0.7, 1.7].map(seconds => Math.round(seconds * 44100) * 2);
+    const mixed = Buffer.alloc(starts[2] + faded[2].length);
+    faded.forEach((source, index) => {
+      for (let at = 0; at < source.length; at += 2) {
+        const target = starts[index] + at;
+        mixed.writeInt16LE(mixed.readInt16LE(target) + source.readInt16LE(at), target);
+      }
+    });
+    writeFileSync(file(`${name}.pcm`), mixed);
+    ffmpeg(['-f', 's16le', '-ar', '44100', '-ac', '1', '-i', file(`${name}.pcm`), ...flac, file(`${name}.flac`)]);
+  }
   ffmpeg(['-i', file('suite.flac'), '-c:a', 'libmp3lame', '-q:a', '5', file('suite.mp3')]);
   ffmpeg([...inputs, '-filter_complex', '[0:a]aloop=loop=1:size=44100,atrim=duration=1.1[a];[1:a]atrim=duration=0.9[b];[a][b][2:a]concat=n=3:v=0:a=1',
     ...flac, file('decale.flac')]);

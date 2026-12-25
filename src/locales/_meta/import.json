@@ -338,11 +338,22 @@
   "edit.editorChoice.message": {
     "context": "Import > edit > editorChoice ; message affiché pendant ce parcours ; explique l’état ou la prochaine étape sans modifier le pack. Surface : src/components/EditPack/EditPackFunnel.jsx.",
     "en": {
-      "sourceHash": "7f97e5e0e6dc",
+      "sourceHash": "245e40d262de",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "7f97e5e0e6dc",
+      "sourceHash": "245e40d262de",
+      "status": "ai-reviewed"
+    }
+  },
+  "edit.editorChoice.simpleMessage": {
+    "context": "Import > edit > editorChoice ; message affiché, pack d’une seule histoire, pendant ce parcours ; explique l’état ou la prochaine étape sans modifier le pack. Surface : src/components/EditPack/EditPackFunnel.jsx.",
+    "en": {
+      "sourceHash": "496a4333794f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "496a4333794f",
       "status": "ai-reviewed"
     }
   },
@@ -554,22 +565,22 @@
   "revision.dialog.title": {
     "context": "Import > revision > dialog ; title affiché pendant ce parcours ; explique l’état ou la prochaine étape sans modifier le pack. Surface : src/hooks/importedUuidRevision.js.",
     "en": {
-      "sourceHash": "3df81dcf88f3",
+      "sourceHash": "86ffcb3ca456",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "3df81dcf88f3",
+      "sourceHash": "86ffcb3ca456",
       "status": "ai-reviewed"
     }
   },
   "revision.dialog.message": {
     "context": "Import > revision > dialog ; message affiché pendant ce parcours ; explique l’état ou la prochaine étape sans modifier le pack. Surface : src/hooks/importedUuidRevision.js.",
     "en": {
-      "sourceHash": "adf715e05064",
+      "sourceHash": "b5e0c3c4edab",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "adf715e05064",
+      "sourceHash": "b5e0c3c4edab",
       "status": "ai-reviewed"
     }
   },
@@ -577,11 +588,11 @@
     "context": "Import > revision > keep ; action affiché pendant ce parcours ; déclenche l’action indiquée, libellé court. Surface : src/hooks/importedUuidRevision.js.",
     "maxLength": 48,
     "en": {
-      "sourceHash": "c6c9a104a6f7",
+      "sourceHash": "67193131606f",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "c6c9a104a6f7",
+      "sourceHash": "67193131606f",
       "status": "ai-reviewed"
     }
   },
@@ -589,11 +600,11 @@
     "context": "Import > revision > renew ; action affiché pendant ce parcours ; déclenche l’action indiquée, libellé court. Surface : src/hooks/importedUuidRevision.js.",
     "maxLength": 48,
     "en": {
-      "sourceHash": "f2e9bd454796",
+      "sourceHash": "2141b5879379",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "f2e9bd454796",
+      "sourceHash": "2141b5879379",
       "status": "ai-reviewed"
     }
   },
@@ -627,14 +638,14 @@
     }
   },
   "podcast.feed.step": {
-    "context": "Import podcast > feed ; step du parcours de sélection et téléchargement ; présente cette étape sans modifier les titres auteur. Surface : src/components/PodcastImport/PodcastImportFunnel.jsx.",
+    "context": "Import podcast > recherche par nom ou adresse, feed.step (assistant et fenêtre d’import).",
     "maxLength": 40,
     "en": {
-      "sourceHash": "79e5cf20de0b",
+      "sourceHash": "27a723d62938",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "79e5cf20de0b",
+      "sourceHash": "27a723d62938",
       "status": "ai-reviewed"
     }
   },
@@ -718,13 +729,13 @@
     }
   },
   "podcast.funnel.subtitle": {
-    "context": "Import podcast > funnel ; subtitle du parcours de sélection et téléchargement ; présente cette étape sans modifier les titres auteur. Surface : src/components/PodcastImport/PodcastImportFunnel.jsx.",
+    "context": "Import podcast > recherche par nom ou adresse, funnel.subtitle (assistant et fenêtre d’import).",
     "en": {
-      "sourceHash": "37c220df9ce1",
+      "sourceHash": "515c1aed586b",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "37c220df9ce1",
+      "sourceHash": "515c1aed586b",
       "status": "ai-reviewed"
     }
   },
@@ -761,6 +772,17 @@
       "status": "ai-reviewed"
     }
   },
+  "media.selection.back": {
+    "context": "Podcast et YouTube, retour à la sélection après un échec total",
+    "en": {
+      "sourceHash": "371b4f11b91a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "371b4f11b91a",
+      "status": "ai-reviewed"
+    }
+  },
   "media.import.failure": {
     "context": "Import media > import ; failure du parcours de sélection et téléchargement ; présente cette étape sans modifier les titres auteur. Surface : src/components/PodcastImport/PodcastImportFunnel.jsx, src/components/YoutubeImport/YoutubeImportFunnel.jsx.",
     "en": {
@@ -785,24 +807,24 @@
     }
   },
   "podcast.address.title": {
-    "context": "Import podcast > address ; title du parcours de sélection et téléchargement ; présente cette étape sans modifier les titres auteur. Surface : src/components/PodcastImport/PodcastImportFunnel.jsx.",
+    "context": "Import podcast > recherche par nom ou adresse, address.title (assistant et fenêtre d’import).",
     "en": {
-      "sourceHash": "6be8b55e6398",
+      "sourceHash": "cbc94217bf1d",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "6be8b55e6398",
+      "sourceHash": "cbc94217bf1d",
       "status": "ai-reviewed"
     }
   },
   "podcast.address.description": {
-    "context": "Import podcast > address ; description du parcours de sélection et téléchargement ; présente cette étape sans modifier les titres auteur. Surface : src/components/PodcastImport/PodcastImportFunnel.jsx.",
+    "context": "Import podcast > recherche par nom ou adresse, address.description (assistant et fenêtre d’import).",
     "en": {
-      "sourceHash": "02122db0e807",
+      "sourceHash": "5a41677be542",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "02122db0e807",
+      "sourceHash": "5a41677be542",
       "status": "ai-reviewed"
     }
   },
@@ -920,24 +942,24 @@
     }
   },
   "podcast.feedAddress.label": {
-    "context": "Import podcast > feedAddress ; label du parcours de sélection et téléchargement ; présente cette étape sans modifier les titres auteur. Surface : src/components/PodcastImport/PodcastImportModal.jsx.",
+    "context": "Import podcast > recherche par nom ou adresse, feedAddress.label (assistant et fenêtre d’import).",
     "en": {
-      "sourceHash": "e6128656e766",
+      "sourceHash": "ba25e6c0692a",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "e6128656e766",
+      "sourceHash": "ba25e6c0692a",
       "status": "ai-reviewed"
     }
   },
   "podcast.url.placeholder": {
-    "context": "Import podcast > url ; placeholder du parcours de sélection et téléchargement ; présente cette étape sans modifier les titres auteur. Surface : src/components/PodcastImport/PodcastImportFunnel.jsx, src/components/PodcastImport/PodcastImportModal.jsx.",
+    "context": "Import podcast > recherche par nom ou adresse, url.placeholder (assistant et fenêtre d’import).",
     "en": {
-      "sourceHash": "dd8a6c580f76",
+      "sourceHash": "ba25e6c0692a",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "dd8a6c580f76",
+      "sourceHash": "ba25e6c0692a",
       "status": "ai-reviewed"
     }
   },
@@ -1424,6 +1446,28 @@
       "status": "ai-reviewed"
     }
   },
+  "media.destination.label": {
+    "context": "Liste des dossiers près du bouton d’import de podcast ou de vidéo dans l’éditeur par menus.",
+    "en": {
+      "sourceHash": "be508a3aba23",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "be508a3aba23",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.destination.unnamed": {
+    "context": "Nom de remplacement dans le chemin d’un dossier sans titre dans la liste des destinations d’import.",
+    "en": {
+      "sourceHash": "ce8fbae40ee0",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ce8fbae40ee0",
+      "status": "ai-reviewed"
+    }
+  },
   "media.step.caption": {
     "context": "Import > media.step.caption ; phrase complète rendue dans le parcours correspondant ; count est le compteur CLDR, page le numéro affiché, language le nom Intl ; strong conserve l’emphase du rendu auteur. Surface : src/components/PodcastImport/PodcastImportFunnel.jsx, src/components/YoutubeImport/YoutubeImportFunnel.jsx.",
     "en": {
@@ -1436,24 +1480,24 @@
     }
   },
   "podcast.modal.libraryHint": {
-    "context": "Import > podcast.modal.libraryHint ; phrase complète rendue dans le parcours correspondant ; count est le compteur CLDR, page le numéro affiché, language le nom Intl ; strong conserve l’emphase du rendu auteur. Surface : src/components/PodcastImport/PodcastImportModal.jsx.",
+    "context": "Import podcast > recherche par nom ou adresse, modal.libraryHint (assistant et fenêtre d’import).",
     "en": {
-      "sourceHash": "fdb65a8deb3d",
+      "sourceHash": "2af5793cd450",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "fdb65a8deb3d",
+      "sourceHash": "2af5793cd450",
       "status": "ai-reviewed"
     }
   },
   "podcast.modal.storyHint": {
-    "context": "Import > podcast.modal.storyHint ; phrase complète rendue dans le parcours correspondant ; count est le compteur CLDR, page le numéro affiché, language le nom Intl ; strong conserve l’emphase du rendu auteur. Surface : src/components/PodcastImport/PodcastImportModal.jsx.",
+    "context": "Import podcast > recherche par nom ou adresse, modal.storyHint (assistant et fenêtre d’import).",
     "en": {
-      "sourceHash": "87ddeaaed1b5",
+      "sourceHash": "0c8f6b010d92",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "87ddeaaed1b5",
+      "sourceHash": "0c8f6b010d92",
       "status": "ai-reviewed"
     }
   },
@@ -1722,13 +1766,13 @@
     }
   },
   "pack.invalid.title": {
-    "context": "Import > pack.invalid.title ; message public du traitement, les chemins et détails techniques restent séparés ; le nom fallback est proposé à la création seulement. Surface : src/hooks/useImportSession.js.",
+    "context": "Titre du refus d’ajout d’un pack.",
     "en": {
-      "sourceHash": "74cbc17af7e6",
+      "sourceHash": "c760dedfdcf5",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "74cbc17af7e6",
+      "sourceHash": "c760dedfdcf5",
       "status": "ai-reviewed"
     }
   },
@@ -1773,6 +1817,35 @@
     },
     "it": {
       "sourceHash": "e117e11c437a",
+      "status": "ai-reviewed"
+    }
+  },
+  "folder.import.videosSkipped_one": {
+    "context": "Import d’un dossier : nombre de vidéos trouvées dans le dossier et non ajoutées ; déposées une à une dans l’arbre du projet, elles sont acceptées et seul leur son est gardé.",
+    "en": {
+      "sourceHash": "bb3114f2ad6f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "bb3114f2ad6f",
+      "status": "ai-reviewed"
+    }
+  },
+  "folder.import.videosSkipped_many": {
+    "context": "Import d’un dossier : nombre de vidéos trouvées dans le dossier et non ajoutées ; déposées une à une dans l’arbre du projet, elles sont acceptées et seul leur son est gardé.",
+    "it": {
+      "sourceHash": "38381a943c0c",
+      "status": "ai-reviewed"
+    }
+  },
+  "folder.import.videosSkipped_other": {
+    "context": "Import d’un dossier : nombre de vidéos trouvées dans le dossier et non ajoutées ; déposées une à une dans l’arbre du projet, elles sont acceptées et seul leur son est gardé.",
+    "en": {
+      "sourceHash": "38381a943c0c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "38381a943c0c",
       "status": "ai-reviewed"
     }
   },
@@ -1909,13 +1982,13 @@
     }
   },
   "podcast.import.failure": {
-    "context": "Import > podcast.import.failure ; message public du traitement, les chemins et détails techniques restent séparés ; le nom fallback est proposé à la création seulement. Surface : src/hooks/useMediaImport.js.",
+    "context": "Échec de tous les épisodes, suivi de la première cause connue.",
     "en": {
-      "sourceHash": "5d369e6832fa",
+      "sourceHash": "cb22d29a7d68",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "5d369e6832fa",
+      "sourceHash": "cb22d29a7d68",
       "status": "ai-reviewed"
     }
   },
@@ -2008,13 +2081,13 @@
     }
   },
   "pack.invalid.message": {
-    "context": "Import > pack.invalid.message ; message composé du hook, path est un chemin utilisateur, reason une cause présentée par code, count le nombre en échec et total la taille du lot ; conserver exactement la source FR historique, même ses accords résiduels. Surface : src/hooks/useImportSession.js.",
+    "context": "Ajout d’un pack, cause inconnue. Le chemin reste dans le détail.",
     "en": {
-      "sourceHash": "9f03cbbe6233",
+      "sourceHash": "f6a457fbcfb3",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "9f03cbbe6233",
+      "sourceHash": "f6a457fbcfb3",
       "status": "ai-reviewed"
     }
   },
@@ -2037,6 +2110,17 @@
     },
     "it": {
       "sourceHash": "5cbdb481bd98",
+      "status": "ai-reviewed"
+    }
+  },
+  "project.recent.missing": {
+    "context": "Import > project.recent.missing ; projet récent dont le fichier n’existe plus à son emplacement ; path est un chemin utilisateur ; « Ouvrir un projet » reprend le libellé de l’accueil. Surface : src/hooks/useProjectLoading.js.",
+    "en": {
+      "sourceHash": "9b5d01571a0d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9b5d01571a0d",
       "status": "ai-reviewed"
     }
   },
@@ -3083,6 +3167,513 @@
     "it": {
       "sourceHash": "c27e2cc2eff9",
       "status": "ai-reviewed"
+    }
+  },
+  "images.field.label": {
+    "context": "Import podcast/YouTube vers des histoires > sélection des épisodes > « Images des histoires » (ImportPictograms.jsx) > libellé du choix.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "f79812364da1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f79812364da1",
+      "status": "ai-reviewed"
+    }
+  },
+  "images.mode.original": {
+    "context": "Import podcast/YouTube vers des histoires > sélection des épisodes > « Images des histoires » (ImportPictograms.jsx) > choix par défaut : images fournies par le podcast ou YouTube.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "63d13643adae",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "63d13643adae",
+      "status": "ai-reviewed"
+    }
+  },
+  "images.mode.pictograms": {
+    "context": "Import podcast/YouTube vers des histoires > sélection des épisodes > « Images des histoires » (ImportPictograms.jsx) > choix : un dessin trouvé d’après le titre de chaque épisode.",
+    "maxLength": 45,
+    "en": {
+      "sourceHash": "66a7a7328ffd",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "66a7a7328ffd",
+      "status": "ai-reviewed"
+    }
+  },
+  "images.review.action": {
+    "context": "Import podcast/YouTube vers des histoires > sélection des épisodes > « Images des histoires » (ImportPictograms.jsx) > bouton qui ouvre la relecture des dessins des épisodes choisis.",
+    "maxLength": 20,
+    "en": {
+      "sourceHash": "49d6288c28af",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "49d6288c28af",
+      "status": "ai-reviewed"
+    }
+  },
+  "images.field.hint": {
+    "context": "Import podcast/YouTube vers des histoires > sélection des épisodes > « Images des histoires » (ImportPictograms.jsx) > aide sous le choix, en mode pictogrammes.",
+    "maxLength": 110,
+    "en": {
+      "sourceHash": "1eea275d86d4",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1eea275d86d4",
+      "status": "ai-reviewed"
+    }
+  },
+  "images.field.loading": {
+    "context": "Import podcast/YouTube vers des histoires > sélection des épisodes > « Images des histoires » (ImportPictograms.jsx) > attente pendant le calcul des propositions.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "df7f12006b93",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "df7f12006b93",
+      "status": "ai-reviewed"
+    }
+  },
+  "images.field.failed": {
+    "context": "Import podcast/YouTube vers des histoires > sélection des épisodes > « Images des histoires » (ImportPictograms.jsx) > propositions impossibles à calculer ; l’import reste possible.",
+    "maxLength": 130,
+    "en": {
+      "sourceHash": "df6d6435a645",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "df6d6435a645",
+      "status": "ai-reviewed"
+    }
+  },
+  "images.origin.episode": {
+    "context": "Import podcast/YouTube vers des histoires > sélection des épisodes > « Images des histoires » (ImportPictograms.jsx) > ligne sans dessin : l’image prévue est celle de l’épisode ou de la vidéo. Aussi dans la relecture (60 px de large).",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "582d252ca34f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "582d252ca34f",
+      "status": "ai-reviewed"
+    }
+  },
+  "images.origin.source": {
+    "context": "Import podcast/YouTube vers des histoires > sélection des épisodes > « Images des histoires » (ImportPictograms.jsx) > ligne sans dessin : l’épisode n’a pas d’image propre, celle du podcast ou de la playlist sera utilisée. Aussi dans la relecture (60 px de large).",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "ddddc6ccd23a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ddddc6ccd23a",
+      "status": "ai-reviewed"
+    }
+  },
+  "images.origin.embedded": {
+    "context": "Import podcast/YouTube vers des histoires > sélection des épisodes > « Images des histoires » (ImportPictograms.jsx) > ligne sans dessin ni image en ligne : seule une image intégrée au fichier audio, inconnue avant le téléchargement, pourra servir. Aussi dans la relecture (60 px de large).",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "4b5c0b0e97bb",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4b5c0b0e97bb",
+      "status": "ai-reviewed"
+    }
+  },
+  "images.row.pictogram": {
+    "context": "Import podcast/YouTube vers des histoires > sélection des épisodes > « Images des histoires » (ImportPictograms.jsx) > texte de remplacement du dessin prévu pour une ligne ; name : nom du dessin.",
+    "en": {
+      "sourceHash": "3069369e480b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3069369e480b",
+      "status": "ai-reviewed"
+    }
+  },
+  "images.review.column": {
+    "context": "Import podcast/YouTube > « Vérifier… » (fenêtre « Pictogrammes », relecture des dessins avant l’import) > titre de la colonne de l’image d’origine (60 px de large).",
+    "maxLength": 14,
+    "en": {
+      "sourceHash": "14722dfbb52e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "14722dfbb52e",
+      "status": "ai-reviewed"
+    }
+  },
+  "images.review.selectAll": {
+    "context": "Import podcast/YouTube > « Vérifier… » (fenêtre « Pictogrammes », relecture des dessins avant l’import) > case qui coche ou décoche toutes les propositions ; total : leur nombre.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "4b6affc5604b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4b6affc5604b",
+      "status": "ai-reviewed"
+    }
+  },
+  "images.review.skipped": {
+    "context": "Import podcast/YouTube > « Vérifier… » (fenêtre « Pictogrammes », relecture des dessins avant l’import) > état d’une ligne dont la proposition est décochée.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "77a3e3cf96d8",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "77a3e3cf96d8",
+      "status": "ai-reviewed"
+    }
+  },
+  "images.review.left_one": {
+    "context": "Import podcast/YouTube > « Vérifier… » (fenêtre « Pictogrammes », relecture des dessins avant l’import) > bilan en pied : lignes sans pictogramme retenu (image d’origine, si elle existe). Forme plurielle « one » (count transmis). Clé images.review.left_one.",
+    "maxLength": 50,
+    "en": {
+      "sourceHash": "3f4a408f577b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3f4a408f577b",
+      "status": "ai-reviewed"
+    }
+  },
+  "images.review.left_many": {
+    "context": "Import podcast/YouTube > « Vérifier… » (fenêtre « Pictogrammes », relecture des dessins avant l’import) > bilan en pied : lignes sans pictogramme retenu (image d’origine, si elle existe). Forme plurielle « many » (count transmis). Clé images.review.left_many.",
+    "maxLength": 50,
+    "it": {
+      "sourceHash": "3f4a408f577b",
+      "status": "ai-reviewed"
+    }
+  },
+  "images.review.left_other": {
+    "context": "Import podcast/YouTube > « Vérifier… » (fenêtre « Pictogrammes », relecture des dessins avant l’import) > bilan en pied : lignes sans pictogramme retenu (image d’origine, si elle existe). Forme plurielle « other » (count transmis). Clé images.review.left_other.",
+    "maxLength": 50,
+    "en": {
+      "sourceHash": "3f4a408f577b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3f4a408f577b",
+      "status": "ai-reviewed"
+    }
+  },
+  "images.review.confirm": {
+    "context": "Import podcast/YouTube > « Vérifier… » (fenêtre « Pictogrammes », relecture des dessins avant l’import) > bouton qui garde les choix et revient à la liste, sans rien importer.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "089ae79da72f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "089ae79da72f",
+      "status": "ai-reviewed"
+    }
+  },
+  "images.review.unidentified_one": {
+    "context": "Import podcast/YouTube > « Vérifier… » (fenêtre « Pictogrammes », relecture des dessins avant l’import) > sous-titre : lignes que la source ne permet pas de distinguer (identifiant absent ou en double), donc sans pictogramme possible. Forme plurielle « one » (count transmis). Clé images.review.unidentified_one.",
+    "maxLength": 90,
+    "en": {
+      "sourceHash": "6314053afafa",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6314053afafa",
+      "status": "ai-reviewed"
+    }
+  },
+  "images.review.unidentified_many": {
+    "context": "Import podcast/YouTube > « Vérifier… » (fenêtre « Pictogrammes », relecture des dessins avant l’import) > sous-titre : lignes que la source ne permet pas de distinguer (identifiant absent ou en double), donc sans pictogramme possible. Forme plurielle « many » (count transmis). Clé images.review.unidentified_many.",
+    "maxLength": 90,
+    "it": {
+      "sourceHash": "fa1962170022",
+      "status": "ai-reviewed"
+    }
+  },
+  "images.review.unidentified_other": {
+    "context": "Import podcast/YouTube > « Vérifier… » (fenêtre « Pictogrammes », relecture des dessins avant l’import) > sous-titre : lignes que la source ne permet pas de distinguer (identifiant absent ou en double), donc sans pictogramme possible. Forme plurielle « other » (count transmis). Clé images.review.unidentified_other.",
+    "maxLength": 90,
+    "en": {
+      "sourceHash": "fa1962170022",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fa1962170022",
+      "status": "ai-reviewed"
+    }
+  },
+  "images.pictogram.progress": {
+    "context": "Import podcast/YouTube > progression d’un épisode : écriture de son pictogramme dans le projet.",
+    "maxLength": 50,
+    "en": {
+      "sourceHash": "0b15292d16d8",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0b15292d16d8",
+      "status": "ai-reviewed"
+    }
+  },
+  "media.batch.retry": {
+    "context": "Bilan partiel d’un import de podcast ou de YouTube, bouton qui relance seulement les éléments manquants.",
+    "maxLength": 18,
+    "en": {
+      "sourceHash": "af273d956b5b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "af273d956b5b",
+      "status": "ai-reviewed"
+    }
+  },
+  "images.batch.fallback_one": {
+    "context": "Import podcast/YouTube > bilan (AppImportNotice) : pictogrammes qui n’ont pas pu être écrits ; l’épisode est importé avec son image d’origine s’il en a une. Forme plurielle « one » (count transmis). Clé images.batch.fallback_one.",
+    "maxLength": 80,
+    "en": {
+      "sourceHash": "9cf537135209",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9cf537135209",
+      "status": "ai-reviewed"
+    }
+  },
+  "images.batch.fallback_many": {
+    "context": "Import podcast/YouTube > bilan (AppImportNotice) : pictogrammes qui n’ont pas pu être écrits ; l’épisode est importé avec son image d’origine s’il en a une. Forme plurielle « many » (count transmis). Clé images.batch.fallback_many.",
+    "maxLength": 80,
+    "it": {
+      "sourceHash": "46793f4943dd",
+      "status": "ai-reviewed"
+    }
+  },
+  "images.batch.fallback_other": {
+    "context": "Import podcast/YouTube > bilan (AppImportNotice) : pictogrammes qui n’ont pas pu être écrits ; l’épisode est importé avec son image d’origine s’il en a une. Forme plurielle « other » (count transmis). Clé images.batch.fallback_other.",
+    "maxLength": 80,
+    "en": {
+      "sourceHash": "46793f4943dd",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "46793f4943dd",
+      "status": "ai-reviewed"
+    }
+  },
+  "podcast.search.action": {
+    "context": "Import podcast > recherche par nom ou adresse, search.action (assistant et fenêtre d’import).",
+    "en": {
+      "sourceHash": "d4f41e93b837",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d4f41e93b837",
+      "status": "ai-reviewed"
+    }
+  },
+  "podcast.search.directory": {
+    "context": "Import podcast > recherche par nom ou adresse, search.directory (assistant et fenêtre d’import).",
+    "en": {
+      "sourceHash": "61dd0b78a270",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "61dd0b78a270",
+      "status": "ai-reviewed"
+    }
+  },
+  "podcast.search.results": {
+    "context": "Import podcast > recherche par nom ou adresse, search.results (assistant et fenêtre d’import).",
+    "en": {
+      "sourceHash": "844e4e91e9be",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "844e4e91e9be",
+      "status": "ai-reviewed"
+    }
+  },
+  "podcast.search.found": {
+    "context": "Import podcast > recherche par nom ou adresse, search.found (assistant et fenêtre d’import).",
+    "en": {
+      "sourceHash": "c716bdc1fc4d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c716bdc1fc4d",
+      "status": "ai-reviewed"
+    }
+  },
+  "podcast.search.empty": {
+    "context": "Import podcast > recherche par nom ou adresse, search.empty (assistant et fenêtre d’import).",
+    "en": {
+      "sourceHash": "ab1951ecbc02",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ab1951ecbc02",
+      "status": "ai-reviewed"
+    }
+  },
+  "podcast.search.unavailable": {
+    "context": "Import podcast > recherche par nom ou adresse, search.unavailable (assistant et fenêtre d’import).",
+    "en": {
+      "sourceHash": "34e8e7ab50fd",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "34e8e7ab50fd",
+      "status": "ai-reviewed"
+    }
+  },
+  "youtube.chapters.step": {
+    "context": "Assistant YouTube, choix des chapitres par vidéo. Chapitres",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "2392716d05d2"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "2392716d05d2"
+    }
+  },
+  "youtube.chapters.title": {
+    "context": "Assistant YouTube, choix des chapitres par vidéo. Titre : découper la vidéo en plusieurs histoires.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "9d11b1de876d"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "9d11b1de876d"
+    }
+  },
+  "youtube.chapters.plural": {
+    "context": "Assistant YouTube, choix des chapitres par vidéo. Ces vidéos contiennent plusieurs histoires",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "a5387c8afb61"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "a5387c8afb61"
+    }
+  },
+  "youtube.chapters.hint": {
+    "context": "Assistant YouTube, choix des chapitres par vidéo. Chaque chapitre coché devient une histoire. Décoche tout pour garder la vidéo en une seule histoire.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "24dc4235ae02"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "24dc4235ae02"
+    }
+  },
+  "youtube.chapters.media": {
+    "context": "Assistant YouTube, choix des chapitres par vidéo. Chaque chapitre coché devient un fichier audio. Décoche tout pour garder le son complet de la vidéo.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "fbc7c1c6622b"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "fbc7c1c6622b"
+    }
+  },
+  "youtube.chapters.beginning": {
+    "context": "Assistant YouTube, choix des chapitres par vidéo. Début",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "3c48aa2bdf76"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "3c48aa2bdf76"
+    }
+  },
+  "youtube.chapters.untitled": {
+    "context": "Assistant YouTube, choix des chapitres par vidéo. Sans titre",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "2c847c1c25d5"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "2c847c1c25d5"
+    }
+  },
+  "youtube.chapters.none": {
+    "context": "Assistant YouTube, choix des chapitres par vidéo. Tout décocher",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "e517c7a4949a"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "e517c7a4949a"
+    }
+  },
+  "youtube.chapters.all": {
+    "context": "Assistant YouTube, choix des chapitres par vidéo. Tout cocher",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "ecfd2e6d72b8"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "ecfd2e6d72b8"
+    }
+  },
+  "youtube.chapters.import_one": {
+    "context": "Import YouTube, étape Chapitres : bouton principal ; count = histoires qui seront créées (chapitres cochés, plus une par vidéo gardée entière).",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "b857fcdff601",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b857fcdff601",
+      "status": "ai-reviewed"
+    }
+  },
+  "youtube.chapters.import_many": {
+    "context": "Import YouTube, étape Chapitres : bouton principal ; count = histoires qui seront créées (chapitres cochés, plus une par vidéo gardée entière).",
+    "maxLength": 40,
+    "it": {
+      "sourceHash": "a279f4e96211",
+      "status": "ai-reviewed"
+    }
+  },
+  "youtube.chapters.import_other": {
+    "context": "Import YouTube, étape Chapitres : bouton principal ; count = histoires qui seront créées (chapitres cochés, plus une par vidéo gardée entière).",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "a279f4e96211",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a279f4e96211",
+      "status": "ai-reviewed"
+    }
+  },
+  "project.open.unreadable": {
+    "context": "Ouverture d’un projet, échec de lecture sur le disque.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "a68003e12808"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "a68003e12808"
     }
   }
 }

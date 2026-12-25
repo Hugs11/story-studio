@@ -4,6 +4,8 @@
 // Écrans d'une référence. JavaScript n'ouvre pas le payload : les Écrans viennent de la vue (liste remontée par
 // l'espace graphe), les chemins des liaisons du projet.
 
+import { createExampleHistory } from '../advancedExamples/exampleHistory.js';
+import { HISTORY_TYPE } from '../historyActions.js';
 import { pathKey } from '../../utils/fileUtils.js';
 import { advancedGestures } from '../projectModel/advancedGestures.js';
 import { readMediaBindings } from '../projectModel/mediaBindings.js';
@@ -41,9 +43,13 @@ async function runUntilIdle(authoring, run) {
 /**
  * Affecte un média à un Écran par `set-stage-media`, la demande étant assemblée au moment de l'envoi contre le
  * projet courant (une référence libre choisie au rendu pourrait avoir été liée entre-temps). `guard(current)` peut
- * lever pour refuser (projet changé). Une étape d'annulation du graphe, sauf `history` contraire.
+ * lever pour refuser (projet changé). Une étape d'annulation du graphe, sauf `history` contraire. `onCommitted`
+ * (facultatif) reçoit le repère du commit (`runGestureFor`) : un lot s'y ancre pour n'ouvrir qu'une étape,
+ * que `historyType` (facultatif) nomme.
  */
-export function runStageMediaAssignment(authoring, { stageUuid, kind, path, guard = null, history = true }) {
+export function runStageMediaAssignment(authoring, {
+  stageUuid, kind, path, guard = null, history = true, onCommitted = null, historyType = null,
+}) {
   const build = (current) => {
     guard?.(current);
     const plan = planStageMediaAssignment({ project: current, stageUuid, kind, path });
@@ -51,7 +57,9 @@ export function runStageMediaAssignment(authoring, { stageUuid, kind, path, guar
     if (!plan.ok) throw Object.assign(new Error(plan.reason), { code: plan.code });
     return plan.gesture;
   };
-  return runUntilIdle(authoring, () => authoring.runGestureFor('set-stage-media', build, { history }));
+  return runUntilIdle(authoring, () => authoring.runGestureFor('set-stage-media', build, {
+    history, ...(onCommitted ? { onCommitted } : {}), ...(historyType ? { historyType } : {}),
+  }));
 }
 
 /**
@@ -129,4 +137,44 @@ export async function commitAdvancedReplaceEverywhere(authoring, { project, adva
   }
   if (count > 0 && count < total) onPartial?.({ updated: count, total });
   return count;
+}
+
+// Même regroupement que les pictogrammes : une étape tant qu'aucune autre ne s'intercale.
+export async function replaceAdvancedTrimmedSounds(authoring, readProject, advancedUsages, products, isLive) {
+  const group = createExampleHistory();
+  let anchor = null;
+  const failed = new Set();
+  for (const [from, to] of products) {
+    if (!isLive()) {
+      failed.add(from);
+      continue;
+    }
+    const project = readProject();
+    // Sans vue, seul un son sans liaison est certainement inutilisé.
+    if (!advancedUsages) {
+      if (assetRefsBoundTo(project, from).length) failed.add(from);
+      continue;
+    }
+    const expected = advancedAudioPlacesOf(project, advancedUsages, from).length;
+    const session = {
+      whenIdle: authoring.whenIdle,
+      runGesture: gesture => authoring.runGestureFor('repoint-media', current => {
+        if (!isLive() || !assetRefsBoundTo(current, from).includes(gesture.assetRef)) {
+          throw { key: 'workshop:trim.changed' };
+        }
+        return gesture;
+      }, {
+        history: group.historyFor(anchor), historyType: HISTORY_TYPE.AUDIO_TRIM,
+        onCommitted: commit => { anchor = group.claim(commit); },
+      }),
+    };
+    try {
+      const updated = await commitAdvancedReplaceEverywhere(session, { project, advancedUsages }, from, to);
+      if (updated !== expected) failed.add(from);
+    } catch {
+      failed.add(from);
+    }
+  }
+  group.release();
+  return failed;
 }

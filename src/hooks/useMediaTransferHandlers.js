@@ -115,7 +115,7 @@ export function useMediaTransferHandlers({
     if (!path || !source) return;
     if (target && source.kind === target.kind && source.entryId === target.entryId
       && source.field === target.field && source.stepId === target.stepId
-      && source.stageId === target.stageId && source.workId === target.workId
+      && source.stageId === target.stageId
       && source.projectEpoch === target.projectEpoch) return;
     // Le graphe avancé applique son geste au document courant.
     if (source.clear) source.clear();

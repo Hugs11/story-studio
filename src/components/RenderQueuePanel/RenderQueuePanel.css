@@ -243,6 +243,10 @@
   flex-shrink: 0;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .rq-spinner { animation: none; }
+}
+
 @keyframes rq-spin {
   to { transform: rotate(360deg); }
 }
@@ -266,6 +270,7 @@
 }
 
 .rq-job-actions {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -277,7 +282,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 260px;
+  max-width: 100%;
 }
 
 .rq-remove-btn {

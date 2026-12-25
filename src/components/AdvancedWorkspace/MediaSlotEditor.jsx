@@ -18,6 +18,7 @@ import { ImageField } from '../editors/ImageField.jsx';
 import { TextImagePromptModal } from '../TextImageGenerator/TextImagePromptModal.jsx';
 import { assignSlotMedia } from './mediaSlotAssign.js';
 import { advancedGestures, presence } from '../../store/projectModel/advancedGestures.js';
+import { advancedStagePictogramSuggestion } from '../../pictograms/suggestionContext.js';
 
 export function MediaSlotEditor({
   stage, field, usage, disabled, onGesture, onAssignMedia = null, projectEpoch = null,
@@ -40,7 +41,7 @@ export function MediaSlotEditor({
   const mediaTarget = { kind: 'advancedStage', projectEpoch, stageId: stage.uuid, field, clear };
 
   return (
-    <div className={`advanced-media-field advanced-media-field--${field}`}>
+    <div className={`advanced-media-field advanced-media-field--${field}`} data-locked={disabled || !onAssignMedia}>
       {field === 'image' ? (
         <ImageField
           mediaTarget={mediaTarget}
@@ -53,6 +54,12 @@ export function MediaSlotEditor({
             onClick: () => setTextImageOpen(true),
             title: t("graph:media.title.help"),
           }]}
+          // Pictogramme : la cible est cet Écran, revalidée au moment du geste ; seule son image change.
+          // Un geste en vol : l'affectation attend le repos ; un export en cours la refuse (image conservée).
+          pictogramTarget={!onAssignMedia ? null : {
+            scope: 'advancedStage', entryId: stage.uuid, stageId: stage.uuid, field: 'image', stageName: stageName ?? '', name: stageName,
+          }}
+          pictogramSuggestion={(project) => advancedStagePictogramSuggestion(project, stage)}
           onPick={assign}
           onClear={clear}
         />

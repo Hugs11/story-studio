@@ -2,7 +2,9 @@
 //! avec en plus la mise à jour du binaire yt-dlp. Les téléchargements lourds
 //! tournent sur `spawn_blocking` et émettent leur progression via `youtube-log`.
 
-use crate::services::youtube::{self, ToolMode, YoutubeAudioLanguages, YoutubeError, YoutubeList};
+use crate::services::youtube::{
+    self, ListLanguage, ToolMode, YoutubeAudioLanguages, YoutubeError, YoutubeList,
+};
 use crate::support::user_message;
 use crate::support::user_message::codes;
 use crate::support::user_message::UserMessage;
@@ -46,6 +48,7 @@ async fn run_blocking<T: Send + 'static>(
 /// `installed_tools_only` (vérification de fond des suivis) n'utilise que les
 /// outils déjà présents, ne télécharge jamais et joint leur état au résultat.
 /// Absent ou faux : comportement des imports manuels, inchangé.
+/// `language` : langue de l'interface, pour les titres d'une chaîne ou d'une playlist.
 #[tauri::command]
 pub async fn fetch_youtube_list(
     app: AppHandle,
@@ -54,6 +57,7 @@ pub async fn fetch_youtube_list(
     page: Option<usize>,
     installed_tools_only: Option<bool>,
     proposed_video_name: Option<String>,
+    language: Option<String>,
 ) -> Result<YoutubeList, YoutubeError> {
     let mode = ToolMode::from_installed_only(installed_tools_only);
     let home = youtube_home(&app)?;
@@ -64,31 +68,30 @@ pub async fn fetch_youtube_list(
         let emit = |msg: &str| {
             let _ = emit_app.emit("youtube-log", UserMessage::from(msg.to_string()));
         };
-        let result = match proposed_video_name.as_deref() {
-            Some(name) => youtube::fetch_list_named(
-                &home,
-                &output_dir,
-                custom.as_deref(),
-                &url,
-                page.unwrap_or(1),
-                mode,
-                &emit,
-                Some(name),
-            ),
-            None => youtube::fetch_list(
-                &home,
-                &output_dir,
-                custom.as_deref(),
-                &url,
-                page.unwrap_or(1),
-                mode,
-                &emit,
-            ),
-        };
-        result
-            .inspect_err(|err| log::error!(target: "youtube", "fetch_youtube_list failed: {}", err))
+        youtube::fetch_list_named(
+            &home,
+            &output_dir,
+            custom.as_deref(),
+            &url,
+            page.unwrap_or(1),
+            mode,
+            &emit,
+            proposed_video_name.as_deref(),
+            language.as_deref().and_then(ListLanguage::from_code),
+        )
+        .inspect_err(|err| log::error!(target: "youtube", "fetch_youtube_list failed: {}", err))
     })
     .await
+}
+
+#[tauri::command]
+pub async fn split_youtube_audio(
+    app: AppHandle,
+    path: PathBuf,
+    chapters: Vec<youtube::YoutubeChapter>,
+) -> Result<Vec<String>, YoutubeError> {
+    let dir = youtube_output_dir(&app)?;
+    run_blocking(move || youtube::split_audio(&dir, &path, &chapters)).await
 }
 
 #[tauri::command]

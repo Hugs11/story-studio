@@ -248,6 +248,12 @@ pub(crate) struct Project {
     pub(crate) pack_version: i32,
     #[serde(rename = "packDescription", default)]
     pub(crate) pack_description: String,
+    // Titre livré en nom libre, distinct du nom de l'archive (`name`). Présent
+    // seulement quand la fiche nomme le fichier librement : le pack garde alors
+    // son titre, comme dans l'éditeur graphe. Absent (convention, anciens
+    // appelants), `name` sert de titre comme avant.
+    #[serde(rename = "packTitle", default, skip_serializing_if = "Option::is_none")]
+    pub(crate) pack_title: Option<String>,
     #[serde(rename = "packUuid", default)]
     pub(crate) pack_uuid: String,
     #[serde(rename = "officialProvenance", default)]

@@ -2769,7 +2769,7 @@
     "params": {
       "error": "sample-error"
     },
-    "expected": "URL invalide : sample-error",
+    "expected": "Ce lien est incomplet ou incorrect. Copie à nouveau le lien du podcast.",
     "source": "src-tauri/src/services/podcast.rs:47"
   },
   {
@@ -2777,7 +2777,7 @@
     "params": {
       "scheme": "sample-other"
     },
-    "expected": "Schéma d'URL non autorisé : sample-other (seuls http et https le sont).",
+    "expected": "Ce lien ne mène pas à une page web. Utilise un lien qui commence par https:// ou http://.",
     "source": "src-tauri/src/services/podcast.rs:51"
   },
   {
@@ -2785,7 +2785,7 @@
     "params": {
       "error": "sample-error"
     },
-    "expected": "Lecture du contenu impossible : sample-error",
+    "expected": "Le téléchargement a été interrompu. Réessaie dans un instant.",
     "source": "src-tauri/src/services/podcast.rs:64"
   },
   {
@@ -2801,7 +2801,7 @@
     "params": {
       "error": "sample-error"
     },
-    "expected": "Impossible de récupérer le flux : sample-error",
+    "expected": "Impossible de charger les épisodes. Vérifie ta connexion Internet et le lien du podcast.",
     "source": "src-tauri/src/services/podcast.rs:78"
   },
   {
@@ -2809,7 +2809,7 @@
     "params": {
       "response": "sample-response"
     },
-    "expected": "Le flux a répondu HTTP sample-response.",
+    "expected": "Le site n’a pas fourni la liste des épisodes. Vérifie le lien du podcast ou réessaie plus tard.",
     "source": "src-tauri/src/services/podcast.rs:80"
   },
   {
@@ -2817,7 +2817,7 @@
     "params": {
       "error": "sample-error"
     },
-    "expected": "Téléchargement impossible : sample-error",
+    "expected": "Le téléchargement a échoué. Vérifie ta connexion Internet, puis réessaie.",
     "source": "src-tauri/src/services/podcast.rs:96"
   },
   {
@@ -2825,7 +2825,7 @@
     "params": {
       "response": "sample-response"
     },
-    "expected": "Le serveur a répondu HTTP sample-response.",
+    "expected": "Le site n’a pas fourni le fichier. Réessaie plus tard.",
     "source": "src-tauri/src/services/podcast.rs:98"
   },
   {
@@ -2833,13 +2833,13 @@
     "params": {
       "error": "sample-error"
     },
-    "expected": "Création du dossier temporaire impossible : sample-error",
+    "expected": "Impossible de créer le dossier de téléchargement. Vérifie que tu peux créer des dossiers sur ce disque.",
     "source": "src-tauri/src/services/podcast.rs:111"
   },
   {
     "code": "PODCAST_DOWNLOADED_FILE_EMPTY",
     "params": {},
-    "expected": "Fichier téléchargé vide.",
+    "expected": "Le fichier téléchargé est vide. Réessaie plus tard.",
     "source": "src-tauri/src/services/podcast.rs:116"
   },
   {
@@ -2847,7 +2847,7 @@
     "params": {
       "error": "sample-error"
     },
-    "expected": "Écriture du fichier impossible : sample-error",
+    "expected": "Impossible d’enregistrer le fichier. Vérifie la place disponible et l’accès au dossier.",
     "source": "src-tauri/src/services/podcast.rs:118"
   },
   {
@@ -3969,6 +3969,15 @@
     },
     "expected": "Téléchargement du moteur JavaScript (Deno sample-DENO_VERSION, ~40 Mo)…",
     "source": "src-tauri/src/services/youtube/js_runtime.rs:144"
+  },
+  {
+    "code": "YOUTUBE_TOOL_DOWNLOAD_PROGRESS",
+    "params": {
+      "done": "12",
+      "total": "43"
+    },
+    "expected": "Téléchargement d’un outil nécessaire à l’import : 12 Mo sur 43…",
+    "source": "src-tauri/src/services/youtube/provision.rs:641"
   },
   {
     "code": "YOUTUBE_DENO_ENGINE_LABEL",
@@ -5751,19 +5760,19 @@
   {
     "code": "members_only",
     "params": {},
-    "expected": "Cette vidéo est réservée aux membres de la chaîne.",
+    "expected": "Cette vidéo est réservée aux membres de la chaîne. Choisis une vidéo publique.",
     "source": "services/youtube/error.rs / tool.rs ; code existant conservé"
   },
   {
     "code": "private",
     "params": {},
-    "expected": "Cette vidéo est privée.",
+    "expected": "Cette vidéo est privée. Choisis une vidéo publique.",
     "source": "services/youtube/error.rs / tool.rs ; code existant conservé"
   },
   {
     "code": "geo_blocked",
     "params": {},
-    "expected": "Cette vidéo n'est pas disponible dans ton pays.",
+    "expected": "Cette vidéo n’est pas disponible dans ton pays. Choisis une vidéo publique que tu peux regarder ici.",
     "source": "services/youtube/error.rs / tool.rs ; code existant conservé"
   },
   {
@@ -5781,7 +5790,7 @@
   {
     "code": "unavailable",
     "params": {},
-    "expected": "YouTube ne rend pas cette vidéo disponible au téléchargement (vidéo supprimée, restreinte ou réservée à la lecture sur YouTube).",
+    "expected": "YouTube ne permet pas de télécharger cette vidéo. Choisis une autre vidéo publique.",
     "source": "services/youtube/error.rs / tool.rs ; code existant conservé"
   },
   {

@@ -425,7 +425,6 @@ pub(crate) struct PublishArgs {
     pub kind: PublishKindArg,
     pub output_stem: String,
     pub project: String,
-    pub previews: Vec<String>,
     pub workspace_dir: Option<String>,
     pub project_destination: Option<ProjectMediaDestination>,
 }
@@ -501,11 +500,10 @@ pub(crate) fn run_publish(
     state: &AudioWorkshopState,
     args: PublishArgs,
     ffmpeg: PathBuf,
-    preview_root: PathBuf,
     emit: &dyn Fn(PublishEvent),
 ) -> Result<PublishOutcome, UserMessage> {
     register(state, &args.request_id)?;
-    run_registered(state, args, ffmpeg, preview_root, emit)
+    run_registered(state, args, ffmpeg, emit)
 }
 
 /// Exécute une publication déjà inscrite (`register`) et la désinscrit.
@@ -513,7 +511,6 @@ pub(crate) fn run_registered(
     state: &AudioWorkshopState,
     args: PublishArgs,
     ffmpeg: PathBuf,
-    preview_root: PathBuf,
     emit: &dyn Fn(PublishEvent),
 ) -> Result<PublishOutcome, UserMessage> {
     let request_id = args.request_id.clone();
@@ -525,7 +522,7 @@ pub(crate) fn run_registered(
         });
     };
     event("started");
-    let result = publish_resolved(state, args, ffmpeg, preview_root);
+    let result = publish_resolved(state, args, ffmpeg);
     match result {
         Ok(outcome) => {
             event("done");
@@ -544,7 +541,6 @@ fn publish_resolved(
     state: &AudioWorkshopState,
     args: PublishArgs,
     ffmpeg: PathBuf,
-    preview_root: PathBuf,
 ) -> Result<PublishOutcome, Failure> {
     let failed = |message: UserMessage| (message, "failed");
     let recipe = Recipe::from_value(&args.recipe).map_err(|error| {
@@ -581,8 +577,6 @@ fn publish_resolved(
         output,
         kind,
         project: args.project,
-        previews: args.previews.into_iter().map(PathBuf::from).collect(),
-        preview_root,
         work_cache: None,
     })
     .map_err(publish_failure)?;
@@ -653,25 +647,17 @@ pub async fn audio_workshop_publish(
     kind: PublishKindArg,
     output_stem: String,
     project: String,
-    previews: Option<Vec<String>>,
     workspace_dir: Option<String>,
     project_destination: Option<ProjectMediaDestination>,
 ) -> Result<PublishOutcome, UserMessage> {
     use tauri::Manager;
     // Réserve le requestId avant la recherche de ffmpeg.
     register(&app.state::<AudioWorkshopState>(), &request_id)?;
-    let prepared = crate::support::ffmpeg::get_ffmpeg_path()
-        .map_err(UserMessage::from)
-        .and_then(|ffmpeg| {
-            crate::support::temp::app_cache_subdir(&app, crate::support::temp::AUDIO_PREVIEWS_DIR)
-                .map(|root| (ffmpeg, root))
-                .map_err(UserMessage::from)
-        });
-    let (ffmpeg, preview_root) = match prepared {
-        Ok(prepared) => prepared,
+    let ffmpeg = match crate::support::ffmpeg::get_ffmpeg_path() {
+        Ok(ffmpeg) => ffmpeg,
         Err(error) => {
             unregister(&app.state::<AudioWorkshopState>(), &request_id);
-            return Err(error);
+            return Err(UserMessage::from(error));
         }
     };
     let args = PublishArgs {
@@ -681,14 +667,13 @@ pub async fn audio_workshop_publish(
         kind,
         output_stem,
         project,
-        previews: previews.unwrap_or_default(),
         workspace_dir,
         project_destination,
     };
     let worker = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let state = worker.state::<AudioWorkshopState>();
-        run_registered(&state, args, ffmpeg, preview_root, &|_| {})
+        run_registered(&state, args, ffmpeg, &|_| {})
     })
     .await
     .map_err(|error| UserMessage::from(error.to_string()))?

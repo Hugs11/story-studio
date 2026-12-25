@@ -703,7 +703,7 @@ pub(super) fn encode_thumbnail_png(thumbnail: &Path) -> Result<Vec<u8>, String> 
             .with_detail((e).to_string())
             .into_transport()
     })?;
-    let image = image::load_from_memory(&bytes).map_err(|e| {
+    let image = super::assets::image::decode_upright(&bytes).map_err(|e| {
         UserMessage::new(codes::GENERATION_THUMBNAIL_IMAGE_UNREADABLE)
             .param("reason", (e).to_string())
             .with_detail((e).to_string())

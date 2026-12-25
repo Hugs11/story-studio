@@ -232,11 +232,12 @@ export async function run() {
     await modal4.locator('#youtube-funnel-url').fill(VIDEO_URL);
     await clickButton(modal4, 'Charger les vidéos');
     await modal4.locator('.youtube-funnel-row').first().waitFor({ timeout: 60_000 });
-    await modal4.locator('.youtube-funnel-row').first().click();
+    const video = modal4.locator('.youtube-funnel-row').first();
+    if (await video.getAttribute('aria-pressed') !== 'true') await video.click();
     await clickButton(modal4, 'Importer');
     // Import en cours (phase 'importing') : tentative de fermeture immédiate.
     await page.waitForTimeout(300);
-    const closeBtnDuringImport = modal4.getByRole('button', { name: 'Fermer' }).first();
+    const closeBtnDuringImport = modal4.getByRole('button', { name: 'Fermer', exact: true }).first();
     const disabledDuringImport = await closeBtnDuringImport.isDisabled().catch(() => null);
     if (disabledDuringImport === false) await closeBtnDuringImport.click().catch(() => {});
     await page.keyboard.press('Escape');

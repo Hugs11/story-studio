@@ -198,21 +198,26 @@ impl RepatriationTarget {
 // Keep room for collision suffixes and the extension, including on UTF-8 filesystems.
 fn repatriated_stem(title: &str, id: Uuid) -> String {
     let cleaned = crate::native_pack::sanitized_project_name(title);
-    let mut stem = String::new();
-    if title.chars().any(char::is_alphanumeric) {
-        for ch in cleaned.chars().take(100) {
-            if stem.len() + ch.len_utf8() > 200 {
-                break;
-            }
-            stem.push(ch);
-        }
-    }
-    let stem = stem.trim_end_matches(['.', ' ']);
+    let stem = if title.chars().any(char::is_alphanumeric) {
+        bounded_stem(&cleaned)
+    } else {
+        String::new()
+    };
     if stem.chars().any(char::is_alphanumeric) {
-        stem.to_owned()
+        stem
     } else {
         format!("Pack-rapatrie-{}", &id.to_string()[..8])
     }
+}
+pub(super) fn bounded_stem(name: &str) -> String {
+    let mut stem = String::new();
+    for ch in name.chars().take(100) {
+        if stem.len() + ch.len_utf8() > 200 {
+            break;
+        }
+        stem.push(ch);
+    }
+    stem.trim_end_matches(['.', ' ']).to_owned()
 }
 
 impl Store {
@@ -231,6 +236,49 @@ impl Store {
                 crate::support::user_message::codes::STORYTELLER_ALREADY_IN_CATALOGUE,
             ));
         }
+        let (_, revision) = self.store_in_managed_folder(
+            zip,
+            workspace,
+            &repatriated_stem(archive_name, id),
+            "zip",
+            |source, path| {
+                let cancel = std::sync::atomic::AtomicBool::new(false);
+                let items = super::scan::observe(
+                    source,
+                    path,
+                    &super::scan::token(path),
+                    &cancel,
+                    &self.activity,
+                    true,
+                );
+                if items.len() != 1 || items[0].observation.state != "available" {
+                    return Err(super::store::error(
+                        "repatriated archive observation refused",
+                    ));
+                }
+                Ok(items)
+            },
+        )?;
+        let fiche = self
+            .device_card_link(id)?
+            .ok_or_else(|| super::store::error("missing repatriated identity"))?
+            .0;
+        Ok((fiche, revision))
+    }
+
+    /// Copies one archive into the application's own folder (`packs-rapatries`)
+    /// under a free name, then observes and publishes it. `observe` refuses a
+    /// file that must not enter the catalogue.
+    /// A failure before indexing leaves neither file nor folder. The caller
+    /// holds `scans.heavy`: no scan may see the file before its publication.
+    pub(super) fn store_in_managed_folder(
+        &self,
+        input: &std::path::Path,
+        workspace: &std::path::Path,
+        stem: &str,
+        extension: &str,
+        observe: impl FnOnce(&str, &std::path::Path) -> super::Result<Vec<super::grouping::Scanned>>,
+    ) -> super::Result<(std::path::PathBuf, i64)> {
         let target = RepatriationTarget::prepare(workspace)?;
         (|| {
             let directory =
@@ -238,14 +286,17 @@ impl Store {
             // Copy and sync on the destination volume before exclusive publication.
             let scratch = crate::services::storyteller::Scratch::new(&directory)?;
             let temporary = scratch.0.join("pack.tmp");
-            std::fs::copy(zip, &temporary).map_err(super::store::error)?;
+            std::fs::copy(input, &temporary).map_err(|error| match error.kind() {
+                std::io::ErrorKind::StorageFull => super::files::io_error(error),
+                _ => super::store::error(error),
+            })?;
+            crate::support::file_sync::make_writable(&temporary).map_err(super::store::error)?;
             crate::support::file_sync::sync_file(&temporary).map_err(super::store::error)?;
             use sha2::{Digest, Sha256};
             let source = format!(
                 "repatriated-{:x}",
                 Sha256::digest(super::path_identity::key(&directory))
             );
-            let stem = repatriated_stem(archive_name, id);
             let temporary_id = super::writes::file_id(&temporary);
             let mut index = 1u64;
             let (path, publication) = loop {
@@ -259,7 +310,7 @@ impl Store {
                 } else {
                     format!(" ({index})")
                 };
-                let path = directory.join(format!("{stem}{suffix}.zip"));
+                let path = directory.join(format!("{stem}{suffix}.{extension}"));
                 if path.symlink_metadata().is_ok() {
                     index += 1;
                     continue;
@@ -283,34 +334,15 @@ impl Store {
                 }
                 return Err(error);
             }
-            let mut indexed = false;
-            let result = (|| {
-                let cancel = std::sync::atomic::AtomicBool::new(false);
-                let items = super::scan::observe(
-                    &source,
-                    &path,
-                    &super::scan::token(&path),
-                    &cancel,
-                    &self.activity,
-                    true,
-                );
-                if items.len() != 1 || items[0].observation.state != "available" {
-                    return Err(super::store::error(
-                        "repatriated archive observation refused",
-                    ));
+            let published = observe(&source, &path)
+                .and_then(|items| self.publish_repatriated_items(&directory, &source, &items));
+            match published {
+                Ok(published) => Ok((path, published.revision)),
+                Err(error) => {
+                    let _ = std::fs::remove_file(path);
+                    Err(error)
                 }
-                let published = self.publish_repatriated_items(&directory, &source, &items)?;
-                indexed = true;
-                let fiche = self
-                    .device_card_link(id)?
-                    .ok_or_else(|| super::store::error("missing repatriated identity"))?
-                    .0;
-                Ok((fiche, published.revision))
-            })();
-            if result.is_err() && !indexed {
-                let _ = std::fs::remove_file(path);
             }
-            result
         })()
     }
     pub(crate) fn device_card_link(

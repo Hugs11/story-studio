@@ -727,3 +727,26 @@ fn m1_portable_export_keeps_offline_cards_and_excludes_confirmed_erasures_and_re
         assert!(doc[key].as_array().unwrap().is_empty(), "{key}");
     }
 }
+
+/// A file reference cover only points at a pack file on this machine (no image
+/// asset): the published backup must still pass the complete import check.
+#[test]
+fn file_reference_cover_without_image_exports_a_reimportable_backup() {
+    let f = Fixture::new();
+    f.seed();
+    f.store.write(|tx| {
+        tx.execute_batch("INSERT INTO exemplar(id,fiche_id,anchor_json,proof_json,content_revision,created_at) VALUES ('ex','card','{}','{}',1,1);
+            INSERT INTO reference_source VALUES ('card','ex',1,1);
+            INSERT INTO provenance(id,kind,exemplar_id,retrieved_at) VALUES ('file-provenance','file','ex',1);
+            INSERT INTO reference_value VALUES ('card','title','','\"Titre du pack\"','file-provenance',NULL);
+            INSERT INTO reference_value VALUES ('card','cover','','{\"kind\":\"file\",\"path\":\"/home/origine/packs/cover.png\"}','file-provenance',NULL);
+            INSERT INTO reference_value VALUES ('card','storyCount','','0','file-provenance',NULL);").map_err(error)?;
+        Ok(())
+    }).unwrap();
+    let plan = f.plan();
+    f.publish(&plan, &AtomicBool::new(false)).unwrap();
+    let staged = staging::prepare(&f.store, &f.path(), &AtomicBool::new(false)).unwrap();
+    let values = staged.document["referenceValues"].as_array().unwrap();
+    assert_eq!(values.len(), 1, "only the portable title travels");
+    assert_eq!(values[0]["field"], "title");
+}

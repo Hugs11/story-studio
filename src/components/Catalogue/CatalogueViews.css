@@ -225,6 +225,7 @@ button.catalogue-format-tag:focus-visible { outline: 1px solid var(--focus-ring)
 :is(.catalogue-official-tag, .catalogue-offline-badge--missing):hover { border-color: color-mix(in srgb, currentColor 70%, transparent); }
 .catalogue-official-tag svg { flex-shrink: 0; width: 11px; height: 11px; }
 .catalogue-cell--title .catalogue-cell-content > .catalogue-official-tag { overflow: visible; }
+.catalogue-cell--title .catalogue-cell-content > .catalogue-row-lunii { flex-shrink: 0; display: inline-flex; overflow: visible; color: var(--text-secondary); }
 .catalogue-format-tag-mention { flex-basis: 100%; font-family: var(--font-sans); font-weight: var(--weight-regular); white-space: normal; overflow-wrap: anywhere; text-align: start; }
 .catalogue-generation-dot { color: var(--accent-2); }
 /* « ! » of a copy whose picture is damaged: same place as the generation dot, in the danger colour. */
@@ -409,7 +410,7 @@ button.catalogue-format-tag:focus-visible { outline: 1px solid var(--focus-ring)
 /* L'action reste dans le flux près de sa valeur, sans déplacement au survol.
    Opacity conserve l'accès par Tab ; focus-within la révèle immédiatement. */
 .catalogue-fiche-field-action { margin-inline-start: var(--space-1); vertical-align: middle; opacity: 0; pointer-events: none; }
-.catalogue-fiche-cover-actions { opacity: 0; pointer-events: none; position: absolute; inset-inline-end: 6px; inset-block-start: 6px; z-index: 1; }
+.catalogue-fiche-cover-actions { display: flex; gap: 4px; opacity: 0; pointer-events: none; position: absolute; inset-inline-end: 6px; inset-block-start: 6px; z-index: 1; }
 .catalogue-fiche-editable:hover .catalogue-fiche-field-action,
 .catalogue-fiche-editable:focus-within .catalogue-fiche-field-action,
 .catalogue-fiche-cover:hover .catalogue-fiche-cover-actions,

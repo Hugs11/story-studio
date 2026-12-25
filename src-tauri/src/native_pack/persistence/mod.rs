@@ -11,15 +11,14 @@ use super::{
 
 // Acquisition d'un document avancé. La production des liaisons médias vit ici
 // parce qu'elle dérive du même document acquis.
-#[allow(dead_code)]
 mod acquisition;
 
-#[allow(unused_imports)]
+#[cfg(test)]
+pub(crate) use acquisition::{create_advanced_document, initialize_advanced_payload};
 pub(crate) use acquisition::{
-    create_advanced_document, create_advanced_document_named, initialize_advanced_document,
-    initialize_advanced_payload, media_bindings_for_document, referenced_asset_refs,
-    system_pack_identity, AdvancedAcquisition, AdvancedMediaBinding, AssetLocation,
-    MediaBindingStatus, PackIdentitySource,
+    create_advanced_document_named, initialize_advanced_document, media_bindings_for_document,
+    referenced_asset_refs, system_pack_identity, AdvancedAcquisition, AdvancedMediaBinding,
+    AssetLocation, MediaBindingStatus, PackIdentitySource,
 };
 
 pub(crate) const AUTHORING_PAYLOAD_VERSION: u64 = 1;

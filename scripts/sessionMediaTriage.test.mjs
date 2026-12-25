@@ -239,7 +239,7 @@ test('collectSessionBoundReferences: sans dossier de session ni projet, aucune d
   assert.deepEqual(collectSessionBoundReferences({ project: null, sessionDir: SESSION_DIR }), []);
 });
 
-// Le tri « Médias non utilisés » d'un projet graphe : un média lié par le
+// Le tri « Garder les médias inutilisés ? » d'un projet graphe : un média lié par le
 // document n'est jamais proposé à l'abandon, qu'il soit encore dans la session
 // ou déjà copié par le transfert. Seul un média du catalogue qu'aucune liaison
 // ne désigne l'est.

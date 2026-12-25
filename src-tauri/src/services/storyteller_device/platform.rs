@@ -69,6 +69,8 @@ pub(super) fn sync_volume(path: &Path) -> Result<()> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Barrier {
     Done,
+    /// Built by the Windows adapter only (`root_open_refused`): Linux and macOS report an error.
+    #[cfg_attr(not(windows), allow(dead_code))]
     Unavailable,
 }
 pub(super) fn sync_volume_status(path: &Path) -> Result<Barrier> {

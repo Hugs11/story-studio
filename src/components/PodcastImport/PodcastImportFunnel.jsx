@@ -2,7 +2,9 @@ import { TechnicalDetail } from '../common/UserMessage';
 import { translateImport as t, importFollowStatusText as followStatusText } from '../../i18n/importPresentation.js';
 import { useMessageLanguage } from '../../i18n/useMessageLanguage.js';
 import {presentUserMessage, presentStoredError } from '../../i18n/userMessage.js';
-import { getIntlLocale } from '../../i18n/language.js';
+import { episodeMeta } from './episodeMeta.js';
+import { usePodcastSearch } from './usePodcastSearch.js';
+import { PodcastResults } from './PodcastResults.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import {
@@ -15,33 +17,15 @@ import {
 } from '../funnels';
 import { Check, Loader2, Rss, Search, TriangleAlert } from '../icons/LucideLocal';
 import { useSubscriptionFollow } from '../MediaSubscriptions/useSubscriptionFollow';
+import { ImportImagePreview, ImportImagesField } from '../Pictograms/ImportPictograms';
+import { useImportPictograms } from '../../pictograms/useImportPictograms.js';
 import './PodcastImportFunnel.css';
 
+const NO_PAGES = [];
 const STEPS = [
   { key: 'feed', labelKey: 'import:podcast.feed.step' },
   { key: 'episodes', labelKey: 'import:podcast.episodes.step' },
 ];
-
-function formatBytes(bytes) {
-  if (!bytes || bytes <= 0) return '';
-  const mb = bytes / (1024 * 1024);
-  if (mb >= 1) return t('import:bundle.size.megabytes', { size: mb.toFixed(mb >= 10 ? 0 : 1) });
-  return t('import:bundle.size.kilobytes', { size: Math.max(1, Math.round(bytes / 1024)) });
-}
-
-function formatDate(pubDate) {
-  if (!pubDate) return '';
-  const date = new Date(pubDate);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleDateString(getIntlLocale(), { year: 'numeric', month: 'short', day: 'numeric' });
-}
-
-function episodeMeta(ep) {
-  return [formatDate(ep.pubDate), ep.duration, formatBytes(ep.sizeBytes)]
-    .map((value) => (value || '').trim())
-    .filter(Boolean)
-    .join(' · ');
-}
 
 /**
  * Funnel accueil « Pack depuis un podcast ».
@@ -68,7 +52,6 @@ export function PodcastImportFunnel({ onClose, onImport, initialSource = null })
   const subscriptionId = follow.subscriptionId;
   const feedLoadRequestRef = useRef(0);
   const importRequestRef = useRef(0);
-  const loadingFeedRef = useRef(false);
   const loadedUrlRef = useRef('');
   loadedUrlRef.current = loadedUrl;
 
@@ -77,7 +60,6 @@ export function PodcastImportFunnel({ onClose, onImport, initialSource = null })
   useEffect(() => () => {
     feedLoadRequestRef.current += 1;
     importRequestRef.current += 1;
-    loadingFeedRef.current = false;
   }, []);
 
   const loadFeed = useCallback(async (sourceUrl) => {
@@ -85,7 +67,6 @@ export function PodcastImportFunnel({ onClose, onImport, initialSource = null })
     if (!trimmed) return;
     importRequestRef.current += 1;
     const requestId = ++feedLoadRequestRef.current;
-    loadingFeedRef.current = true;
     setLoadingFeed(true);
     setError('');
     try {
@@ -100,10 +81,7 @@ export function PodcastImportFunnel({ onClose, onImport, initialSource = null })
     } catch (err) {
       if (requestId === feedLoadRequestRef.current) setError(err);
     } finally {
-      if (requestId === feedLoadRequestRef.current) {
-        loadingFeedRef.current = false;
-        setLoadingFeed(false);
-      }
+      if (requestId === feedLoadRequestRef.current) setLoadingFeed(false);
     }
   }, [followSourceLoaded]);
 
@@ -129,12 +107,13 @@ export function PodcastImportFunnel({ onClose, onImport, initialSource = null })
     [episodes, normalizedQuery, pendingIds],
   );
 
-  async function handleLoadFeed(event) {
-    event?.preventDefault();
-    const trimmed = url.trim();
-    if (!trimmed || loadingFeedRef.current) return;
-    await loadFeed(trimmed);
-  }
+  const pages = useMemo(() => (feed?.episodes ? [feed.episodes] : NO_PAGES), [feed]);
+  const images = useImportPictograms({ source: 'podcast', url: loadedUrl, pages, sourceImageUrl: feed?.imageUrl ?? null });
+  const chosenEpisodes = useMemo(() => episodes.filter((ep) => selected.has(ep.id)), [episodes, selected]);
+
+  const search = usePodcastSearch({
+    url, setUrl, loadFeed, loading: loadingFeed, setError, resetFollow, loadedUrl,
+  });
 
   function toggleEpisode(id) {
     setSelected((current) => {
@@ -158,9 +137,9 @@ export function PodcastImportFunnel({ onClose, onImport, initialSource = null })
   }
 
   async function handleImport() {
-    if ((selected.size === 0 && !subscriptionFollow.canSubmitAlone) || importing) return;
+    if ((selected.size === 0 && !subscriptionFollow.canSubmitAlone) || importing || (selected.size > 0 && images.pending)) return;
     const requestId = ++importRequestRef.current;
-    const chosen = episodes.filter((ep) => selected.has(ep.id));
+    const chosen = chosenEpisodes;
     setError('');
     setImportError('');
     setProgress({
@@ -176,12 +155,12 @@ export function PodcastImportFunnel({ onClose, onImport, initialSource = null })
       const subscriptionRequest = {
         ...subscriptionFollow.requestFields(),
         source: 'podcast',
-        url: loadedUrl || url.trim(),
+        url: loadedUrl,
         title: feed?.title || t('import:podcast.default.title'),
         baselineIds: [...new Set(episodes.map((episode) => episode.id).filter(Boolean))],
         baselineComplete: true,
       };
-      await onImport(chosen, feed, setProgress, subscriptionRequest);
+      await onImport(chosen, feed, { onProgress: setProgress, subscriptionRequest, images: images.importRequest(chosen) });
       if (requestId !== importRequestRef.current) return;
       onClose();
     } catch (err) {
@@ -191,14 +170,14 @@ export function PodcastImportFunnel({ onClose, onImport, initialSource = null })
     }
   }
 
-  const canOpenEpisodes = !!feed;
-  const canUseStepper = !loadingFeed && !importing;
+  const canOpenEpisodes = !!feed && loadedUrl === url.trim();
+  const canUseStepper = !search.busy && !importing;
   const canSubmitWithoutEpisodes = subscriptionFollow.canSubmitAlone;
   const primaryDisabled = step === 0
-    ? loadingFeed || !url.trim()
-    : (selected.size === 0 && !canSubmitWithoutEpisodes) || importing;
+    ? search.busy || !search.value.trim()
+    : (selected.size === 0 && !canSubmitWithoutEpisodes) || importing || (selected.size > 0 && images.pending);
   const primaryLabel = step === 0
-    ? (loadingFeed ? t('import:podcast.loading.progress') : t('import:podcast.load.action'))
+    ? search.label
     : (selected.size > 0
       ? t('import:podcast.import.action', { count: selected.size })
       : (canSubmitWithoutEpisodes ? (follow.subscriptionId ? t('import:media.follow.save') : t('import:media.follow.enable')) : t('import:media.import.action')));
@@ -227,9 +206,9 @@ export function PodcastImportFunnel({ onClose, onImport, initialSource = null })
           onBack={() => setStep(0)}
           backDisabled={step === 0 || !canUseStepper}
           stepLabel={t('import:media.step.caption', { step: step + 1, total: STEPS.length })}
-          onPrimary={step === 0 ? handleLoadFeed : handleImport}
+          onPrimary={step === 0 ? search.submit : handleImport}
           primaryLabel={primaryLabel}
-          primaryIcon={loadingFeed ? <Loader2 className="podcast-funnel-spin" /> : null}
+          primaryIcon={search.busy ? <Loader2 className="podcast-funnel-spin" /> : null}
           primaryDisabled={primaryDisabled}
         />
       )}
@@ -252,7 +231,8 @@ export function PodcastImportFunnel({ onClose, onImport, initialSource = null })
           meta={presentStoredError(importError)}
         >
           <TechnicalDetail value={presentUserMessage(importError).technicalDetail} />
-          <button type="button" className="funnel-btn funnel-btn-primary" onClick={onClose}>{t('import:podcast.home.action')}</button>
+          <button type="button" className="funnel-btn funnel-btn-primary" onClick={() => { setStep(1); setImportPhase('collect'); }}>{t('import:media.selection.back')}</button>
+          <button type="button" className="funnel-btn funnel-btn-back" onClick={onClose}>{t('import:podcast.home.action')}</button>
         </FunnelDoneState>
       ) : step === 0 ? (
         <div className="funnel-step-content podcast-funnel-step">
@@ -261,25 +241,23 @@ export function PodcastImportFunnel({ onClose, onImport, initialSource = null })
             title={t('import:podcast.address.title')}
             description={t('import:podcast.address.description')}
           />
-          <form className="podcast-funnel-form" onSubmit={handleLoadFeed}>
+          <form className="podcast-funnel-form" onSubmit={search.submit}>
             <label className="podcast-funnel-field" htmlFor="podcast-funnel-url">
               <Rss />
               <input
                 id="podcast-funnel-url"
-                type="url"
-                inputMode="url"
+                type="text"
+                aria-label={t('import:podcast.feedAddress.label')}
                 placeholder={t('import:podcast.url.placeholder')}
-                value={url}
-                onChange={(event) => {
-                  const nextUrl = event.target.value;
-                  if (loadedUrlRef.current && nextUrl.trim() !== loadedUrlRef.current) resetFollow();
-                  setUrl(nextUrl);
-                }}
+                value={search.value}
+                onChange={(event) => search.change(event.target.value)}
                 disabled={loadingFeed}
                 autoFocus
               />
             </label>
           </form>
+          <PodcastResults search={search} />
+          {error && <div className="funnel-error" role="alert">{presentStoredError(error)}<TechnicalDetail value={presentUserMessage(error).technicalDetail} /></div>}
           <p className="podcast-funnel-hint">{t('import:podcast.selection.hint')}</p>
           <label className="podcast-follow-toggle">
             <input
@@ -294,7 +272,6 @@ export function PodcastImportFunnel({ onClose, onImport, initialSource = null })
               <small>{followStatusText(follow)}</small>
             </span>
           </label>
-          {error && <div className="funnel-error" role="alert">{presentStoredError(error)}<TechnicalDetail value={presentUserMessage(error).technicalDetail} /></div>}
         </div>
       ) : (
         <div className="funnel-step-content podcast-funnel-step podcast-funnel-step--episodes">
@@ -359,11 +336,13 @@ export function PodcastImportFunnel({ onClose, onImport, initialSource = null })
                       </span>
                       {meta && <span className="podcast-funnel-row-meta">{meta}</span>}
                     </span>
+                    <ImportImagePreview images={images} item={ep} />
                   </button>
                 );
               })
             )}
           </div>
+          <ImportImagesField images={images} selected={chosenEpisodes} />
           {error && <div className="funnel-error" role="alert">{presentStoredError(error)}<TechnicalDetail value={presentUserMessage(error).technicalDetail} /></div>}
         </div>
       )}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { readImageEditMetadata } from '../../store/imageEditMetadata';
+import { readReopenableImageEdit } from '../../store/imageEditMetadata';
 import { getEditedImageTags } from '../../store/mediaLibrary';
 import { pathKey } from '../../utils/fileUtils';
 import { logger } from '../../utils/logger';
@@ -43,7 +43,7 @@ export function useMediaImageEdit({
     }
 
     const requestId = ++requestIdRef.current;
-    const metadata = await readImageEditMetadata(item.path);
+    const metadata = await readReopenableImageEdit(item.path);
     if (!mountedRef.current || requestId !== requestIdRef.current) return;
 
     const session = {

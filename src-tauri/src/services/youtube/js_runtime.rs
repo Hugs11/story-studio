@@ -18,7 +18,7 @@ use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use super::process::run_command_with_timeout;
-use super::provision::{download_bytes, replace_file, set_executable_permissions};
+use super::provision::{download_bytes_with, replace_file, set_executable_permissions};
 use crate::support::executable::{target_for, validate_executable_bytes};
 use crate::support::ffmpeg::apply_no_window;
 
@@ -155,11 +155,12 @@ fn install(home: &Path, target: &DenoTarget, emit: &dyn Fn(&str)) -> Result<Path
             ))
             .into_transport()
     });
-    let archive = download_bytes(
+    let archive = download_bytes_with(
         &asset_url(target),
         MAX_ARCHIVE_BYTES,
         DOWNLOAD_TIMEOUT,
         codes::YOUTUBE_DENO_ENGINE_LABEL_TRANSPORT,
+        emit,
     )?;
     emit(codes::YOUTUBE_DENO_INTEGRITY_CHECK_TRANSPORT);
     verify_archive_sha256(&archive, target.archive_sha256)?;

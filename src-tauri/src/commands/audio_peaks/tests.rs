@@ -234,19 +234,6 @@ fn a_cached_file_is_served_while_the_decoders_are_all_busy() {
 }
 
 #[test]
-fn temporary_editor_previews_are_not_cached() {
-    let root = PathBuf::from("/cache-root");
-    let preview = root
-        .join(AUDIO_PREVIEWS_DIR)
-        .join("story_studio_audio_preview_x.wav");
-    assert!(is_temporary_preview(&preview, &root));
-    assert!(!is_temporary_preview(
-        &PathBuf::from("/projects/a/voice.wav"),
-        &root
-    ));
-}
-
-#[test]
 fn abandoning_a_request_cancels_queued_peaks_without_starting_a_decoder() {
     tauri::async_runtime::block_on(async {
         let scratch = Scratch::new();

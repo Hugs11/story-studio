@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { deepCloneEntry, findEntryById, findParentMenuId } from '../../../store/projectModel';
+import { deepCloneEntries, findEntryById, findParentMenuId } from '../../../store/projectModel';
 import { audioClipboard, imageClipboard } from '../../../store/fieldClipboard';
 import { useSharedClipboard } from '../../../hooks/useSharedClipboard';
 import { useMediaTransfer } from '../../../store/MediaTransferContext';
@@ -41,7 +41,9 @@ export function useDiagramClipboard({
     const topLevel = getTopLevelSelected(nodeId);
     if (!topLevel.length) return;
     clipboardRef.current = {
-      entries: topLevel.map((id) => deepCloneEntry(findEntryById(project, id, projectIndex))).filter(Boolean),
+      // Une seule correspondance d'identifiants pour toute la sélection : un
+      // renvoi entre deux entrées copiées ensemble suit leurs copies.
+      entries: deepCloneEntries(topLevel.map((id) => findEntryById(project, id, projectIndex))),
       isCut: false,
       sourceIds: topLevel,
     };
@@ -71,7 +73,7 @@ export function useDiagramClipboard({
       clipboardRef.current = null;
       setCutIds(new Set());
     } else {
-      onPasteEntries?.(targetId, entries.map((entry) => deepCloneEntry(entry)));
+      onPasteEntries?.(targetId, deepCloneEntries(entries));
     }
   }, [clipboardRef, getPasteTargetId, onCutPasteEntries, onPasteEntries, selectedId, selectedIds]);
 

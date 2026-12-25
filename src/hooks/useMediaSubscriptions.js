@@ -2,6 +2,7 @@ import { presentStoredError, userMessageTransport } from '../i18n/userMessage.js
 import { translateMedia } from '../i18n/mediaPresentation.js';
 import { useMediaTranslation } from '../i18n/useMediaTranslation.js';
 import { importPresentationError } from '../i18n/importPresentation.js';
+import { getBaseLanguage } from '../i18n/language.js';
 import { useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { exists } from '@tauri-apps/plugin-fs';
@@ -9,7 +10,7 @@ import { open } from '@tauri-apps/plugin-dialog';
 import {
   loadRegistryState, persistRegistry, syncProjectSubscriptions, beginCheck, recordCheckResult,
   getNotifications, dismissNotification, removeSubscription, setSubscriptionPaused, acknowledgeEpisodes,
-  markSubscriptionMissing, relocateSubscription, REGISTRY_WRITE_ERROR, REGISTRY_UNREADABLE_ERROR,
+  markSubscriptionMissing, relocateSubscription, withImportImageMode, REGISTRY_WRITE_ERROR, REGISTRY_UNREADABLE_ERROR,
 } from '../store/mediaSubscriptions.js';
 import {
   fetchSubscriptionSnapshot, SUBSCRIPTIONS_SAVED_EVENT, sameSubscriptionSource,
@@ -137,6 +138,7 @@ export function useMediaSubscriptions({ store, openProject, onShowImport, showEr
             ytdlpPath: read(KEYS.YTDLP_CUSTOM_PATH) || null, isCurrent,
             knownIds: new Set([...item.baselineIds, ...item.seenIds, ...item.pendingIds]),
             installedToolsOnly: item.source === 'youtube',
+            language: getBaseLanguage(),
           });
           if (snapshot.tools && mounted.current) setToolStatus(snapshot.tools);
           if (!isCurrent()) continue;
@@ -206,7 +208,11 @@ export function useMediaSubscriptions({ store, openProject, onShowImport, showEr
       const state = entry
         ? (entry.paused ? 'paused' : 'active')
         : (authorized.current.has(config.id) && config.enabled ? 'pending' : 'inactive');
-      return { subscriptionId: config.id, state };
+      return {
+        subscriptionId: config.id, state,
+        ...(config.imageMode ? { imageMode: config.imageMode } : {}),
+        ...(config.targetMenuId !== undefined ? { targetMenuId: config.targetMenuId } : {}),
+      };
     }, (source) => {
       if (!live.current.store.savePath) return [];
       return (live.current.store.project?.mediaSubscriptions ?? [])
@@ -236,7 +242,7 @@ export function useMediaSubscriptions({ store, openProject, onShowImport, showEr
     // de ce projet, la référence connue reste celle du suivi : aucune relecture.
     const existing = findConfig(request);
     if (existing && (request.enabledTouched !== true || registeredHere(existing.id))) return request;
-    const snapshot = await fetchSubscriptionSnapshot(request, invoke, { ytdlpPath: read(KEYS.YTDLP_CUSTOM_PATH) || null });
+    const snapshot = await fetchSubscriptionSnapshot(request, invoke, { ytdlpPath: read(KEYS.YTDLP_CUSTOM_PATH) || null, language: getBaseLanguage() });
     if (epoch !== live.current.store.workEpochRef.current) throw importPresentationError('import:media.follow.projectChanged', {}, { code: 'IMPORT_PROJECT_CHANGED' });
     return { ...request, baselineIds: snapshot.episodeIds, baselineComplete: true };
   }
@@ -247,24 +253,41 @@ export function useMediaSubscriptions({ store, openProject, onShowImport, showEr
     ] }), { action: historyAction(HISTORY_TYPE.MEDIA_FOLLOW) });
   }
 
+  function updateConfig(currentStore, config) {
+    currentStore.setProject((project) => ({
+      ...project, mediaSubscriptions: project.mediaSubscriptions.map((item) => (item.id === config.id ? config : item)),
+    }), { action: historyAction(HISTORY_TYPE.MEDIA_FOLLOW) });
+  }
+
+  // À la création du suivi, on retient les choix d'images et de dossier même sans épisode.
+  // Ensuite, seul un import réussi les change. Une option absente conserve le réglage précédent.
   function applyRequest(request, importedEpisodeIds = []) {
     if (!request) return;
     const currentStore = live.current.store;
     const followable = request.source !== 'youtube' || !!youtubeSubscriptionKind(request.url);
-    const existing = findConfig(request);
+    const found = findConfig(request);
+    function withImportSettings(config) {
+      const updated = request.imageMode === undefined ? config : withImportImageMode(config, request.imageMode);
+      return request.targetMenuId === undefined ? updated : { ...updated, targetMenuId: request.targetMenuId };
+    }
+    const existing = found && importedEpisodeIds.length ? withImportSettings(found) : found;
     if (!existing) {
       if (!request.enabled || !followable) return;
       const id = generateUuid();
       authorized.current.add(id);
-      replaceConfig(currentStore, id, {
+      replaceConfig(currentStore, id, withImportSettings({
         id, source: request.source, url: request.url, title: request.title, baselineIds: request.baselineIds, enabled: true,
-      });
+      }));
       return;
     }
     if (registeredHere(existing.id)) update((current) => acknowledgeEpisodes(current, existing.id, importedEpisodeIds));
     // Seul un changement explicite de la case modifie le suivi : un import
-    // fait sans y toucher ne peut ni l'activer ni le suspendre.
-    if (request.enabledTouched !== true) return;
+    // fait sans y toucher ne peut ni l'activer ni le suspendre. Les choix d'import sont
+    // enregistrés à part : l'entrée garde son identifiant, sa référence et son état.
+    if (request.enabledTouched !== true) {
+      if (existing.imageMode !== found.imageMode || existing.targetMenuId !== found.targetMenuId) updateConfig(currentStore, existing);
+      return;
+    }
     const entry = registryRef.current.subscriptions.find((item) => item.id === existing.id);
     if (entry && !samePath(entry.projectPath, currentStore.savePath)) {
       // Copie de fichier d'un projet suivi : l'identifiant appartient à

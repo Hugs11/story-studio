@@ -43,7 +43,7 @@ test('les quatre gestes ouvrent l\'atelier : un seul libellé de catalogue, plus
   ];
   for (const file of sources) {
     const text = readFileSync(join(ROOT, file), 'utf8');
-    assert.match(text, /workshop:entry\.extracts/, file);
+    assert.match(text, /workshop:entry\.open/, file);
     assert.doesNotMatch(text, /audio\.split/, file);
   }
   // Le circuit de demande d'outil garde son identifiant interne.

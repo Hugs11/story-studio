@@ -12,6 +12,8 @@ pub(crate) struct CanonicalProject {
     pub(crate) project_type: String,
     pub(crate) pack_version: i32,
     pub(crate) pack_description: String,
+    /// Titre livré en nom libre ; `None` : `name` sert de titre.
+    pub(crate) pack_title: Option<String>,
     pub(crate) root_audio: Option<String>,
     pub(crate) root_image: Option<String>,
     pub(crate) thumbnail_image: Option<String>,
@@ -323,6 +325,7 @@ pub(crate) fn canonicalize_project(project: &Project) -> CanonicalProject {
         project_type,
         pack_version: project.pack_version,
         pack_description: project.pack_description.clone(),
+        pack_title: project.pack_title.clone(),
         root_audio: project.root_audio.clone(),
         root_image: project.root_image.clone(),
         thumbnail_image: project.thumbnail_image.clone(),

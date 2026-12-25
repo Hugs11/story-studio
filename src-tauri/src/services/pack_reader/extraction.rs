@@ -1245,6 +1245,7 @@ fn project_from_imported_entries(
             .and_then(|value| value.as_str())
             .unwrap_or("")
             .to_string(),
+        pack_title: None,
         official_origin_uuid: imported
             .get("officialOriginUuid")
             .and_then(|v| v.as_str())

@@ -97,15 +97,33 @@ export function createStoryEntry(fields = {}) {
   return normalizeStoryEntry(fields);
 }
 
+// Lecture d'une histoire créée depuis un son importé ; à la racine, sa fin y revient.
+export function importedStoryPlayback(atRoot) {
+  return {
+    controlSettings: { autoplay: true, wheel: false, pause: true, ok: false, home: true },
+    ...(atRoot ? { returnAfterPlay: 'root' } : {}),
+  };
+}
+
 export function createZipEntry(fields = {}) {
   return normalizeZipEntry(fields);
 }
 
 export function deepCloneEntry(entry) {
   if (!entry || typeof entry !== 'object') return entry;
+  return deepCloneEntries([entry])[0];
+}
+
+// Clone une sélection d'entrées en une seule opération : une seule
+// correspondance d'identifiants (ancien → nouveau) pour toutes, comme pour un
+// dossier. Un renvoi d'une entrée copiée vers une autre de la même sélection
+// (A enchaîne sur B, copiés ensemble) suit la copie ; un renvoi vers une entrée
+// hors sélection garde sa cible.
+export function deepCloneEntries(entries) {
+  const list = (entries ?? []).filter((entry) => entry && typeof entry === 'object');
   const idMap = new Map();
-  walkEntries([entry], (child) => idMap.set(child.id, makeId()));
-  return remapEntryIds(entry, idMap);
+  walkEntries(list, (child) => idMap.set(child.id, makeId()));
+  return list.map((entry) => remapEntryIds(entry, idMap));
 }
 
 export function findEntryById(project, entryId, projectIndex = null) {

@@ -1,6 +1,10 @@
 // Accueil : nouveau projet dans les 3 modes, retour à l'accueil par
 // l'interface (menu Projet… → Retour à l'accueil). Aucune donnée personnelle :
-// projets vierges, aucun import.
+// projets vierges et deux copies d'un son de test.
+import { copyFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { dropFiles } from '../lib/drop.mjs';
+import { extractFixtureMedia } from '../lib/fixtures.mjs';
 import { launchApp } from '../lib/launch.mjs';
 import { createRun } from '../lib/run-context.mjs';
 import { goHome, newProject, returnHome } from '../lib/actions.mjs';
@@ -39,6 +43,22 @@ export async function run() {
         faults: events.faults(),
       });
     }
+
+    events.setStep('depot-sons-accueil');
+    const dir = ctx.dir('sons');
+    const { audio } = extractFixtureMedia(dir);
+    const paths = ['Bravo.wav', 'Alpha.wav'].map(name => join(dir, name));
+    for (const path of paths) copyFileSync(audio, path);
+    await dropFiles(page, '.mode-selector', paths);
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Éditeur par menus', exact: true }).click();
+    const stories = page.locator('.tree-item--story .ti-label');
+    await stories.nth(1).waitFor({ state: 'visible', timeout: 30_000 });
+    const titles = await stories.allInnerTexts();
+    ctx.check('les deux histoires suivent l’ordre du dépôt', titles.length === 2
+      && titles[0].includes('Bravo') && titles[1].includes('Alpha'), { titles });
+    await ctx.shot(page, 'depot-sons');
+    await returnHome(page);
+    ctx.check('dépôt et retour sans erreur', events.faults().length === 0, { faults: events.faults() });
   } catch (error) {
     ctx.check(`parcours interrompu : ${error.message}`, false);
   } finally {

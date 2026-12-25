@@ -48,7 +48,8 @@ async function importFromHome(ctx, page, events, expectedNetworkFaults, { tile, 
   if (result.outcome === 'listed') {
     sourceTitle = (await modal.locator('.funnel-section-title').innerText()).trim();
     itemTitle = (await row.locator(`.${source}-funnel-row-name`).innerText()).trim();
-    await row.click();
+    // Une vidéo seule arrive déjà cochée : un clic la décocherait.
+    if (await row.getAttribute('aria-pressed') !== 'true') await row.click();
     await ctx.shot(page, `${source}-selection-import`);
     await modal.getByRole('button', { name: /^Importer/ }).click();
     result = await waitForFunnel(modal, null, 600_000);
@@ -71,8 +72,8 @@ async function importFromHome(ctx, page, events, expectedNetworkFaults, { tile, 
       }
     }
     if (result.outcome === 'error') {
-      const home = modal.getByRole('button', { name: 'Retour à l’accueil', exact: true });
-      if (await home.count()) await home.click();
+      const exit = modal.locator('.funnel-done-actions').getByRole('button', { name: /^(Retour à l’accueil|Fermer)$/ });
+      if (await exit.count()) await exit.click();
       else await closeFunnel(page);
     }
   } else {

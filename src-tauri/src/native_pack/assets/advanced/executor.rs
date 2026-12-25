@@ -74,6 +74,7 @@ pub(crate) struct ExecutionReceipt {
 impl ExecutionReceipt {
     /// Réservé aux comptes rendus et aux contre-épreuves ; le registre ne
     /// l'appelle pas.
+    #[cfg(test)]
     pub(crate) fn task_key(&self) -> &str {
         &self.task_key
     }

@@ -581,15 +581,33 @@ impl RecordingJournal {
             Err(error) => {
                 // On revient au dernier bloc complet pour que le préfixe reste net.
                 let _ = file.set_len(self.good_len);
-                let message = if error.kind() == io::ErrorKind::StorageFull {
-                    no_space_during()
-                } else {
-                    failure(codes::AUDIO_RECORDING_JOURNAL_FAILED, error)
-                };
-                self.stopped = Some(message.clone());
-                Err(message)
+                Err(self.stop_on(error))
             }
         }
+    }
+
+    fn stop_on(&mut self, error: io::Error) -> String {
+        let message = if error.kind() == io::ErrorKind::StorageFull {
+            no_space_during()
+        } else {
+            failure(codes::AUDIO_RECORDING_JOURNAL_FAILED, error)
+        };
+        self.stopped = Some(message.clone());
+        message
+    }
+
+    /// Barrière disque sans attendre la prochaine seconde de son : la prise se met en
+    /// pause, une coupure du système ne doit rien prendre de ce qui précède.
+    pub(crate) fn sync(&mut self) -> Result<(), String> {
+        if let Some(message) = &self.stopped {
+            return Err(message.clone());
+        }
+        if self.since_sync > 0 {
+            let file = self.file.as_mut().expect("journal ouvert");
+            file.sync_data().map_err(|error| self.stop_on(error))?;
+            self.since_sync = 0;
+        }
+        Ok(())
     }
 
     /// Termine la prise : traitement, FLAC vérifié, publication sans

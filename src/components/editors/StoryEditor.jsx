@@ -6,6 +6,7 @@ import { ImageField } from './ImageField';
 import { TextImagePromptModal } from '../TextImageGenerator/TextImagePromptModal';
 import { useProjectContext } from '../../store/ProjectContext';
 import { createStoryAudioUpdate, createEntryMediaUpdate } from '../../store/mediaFieldUpdates.js';
+import { entryPictogramSuggestion } from '../../pictograms/suggestionContext.js';
 import {
   NAV_TARGET_NEXT_STORY,
   decodeNavigationMenuId,
@@ -174,6 +175,9 @@ export const StoryEditor = memo(function StoryEditor({
                   title: t("tree:story.image.generateHint"),
                 },
               ]}
+              // eslint-disable-next-line i18next/no-literal-string -- identifiants de cible du modèle, pas des libellés
+              pictogramTarget={{ nodeType: 'story', entryId: node.id, field: 'itemImage', name: node.name || '' }}
+              pictogramSuggestion={() => entryPictogramSuggestion(project, { nodeType: 'story', entryId: node.id })}
               onPick={(f) => onUpdate(createEntryMediaUpdate('itemImage', f))}
               onClear={() => onUpdate({ itemImage: null, autoGenerateImage: false })}
             />

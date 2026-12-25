@@ -135,3 +135,5 @@
 .catalogue-operation-issues li { margin-block: 10px; }
 .catalogue-operation-issues p { margin-block: 4px; overflow-wrap: anywhere; }
 .catalogue-activity-summary summary { cursor: pointer; color: var(--text); margin-block: 8px; }
+
+.catalogue-drop-line { display: block; }

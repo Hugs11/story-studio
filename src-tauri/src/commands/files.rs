@@ -112,12 +112,22 @@ pub struct ScanEntry {
     pub path: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub children: Vec<ScanEntry>,
+    /// Vidéos laissées de côté dans tout le dossier ; renseigné sur la racine seulement.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub skipped_videos: usize,
+}
+
+fn is_zero(count: &usize) -> bool {
+    *count == 0
 }
 
 const ARCHIVE_EXTENSIONS: &[&str] = &["zip", "7z"];
 const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp", "bmp", "gif"];
 
-fn scan_dir_recursive(dir: &std::path::Path) -> Result<Vec<ScanEntry>, String> {
+fn scan_dir_recursive(
+    dir: &std::path::Path,
+    skipped_videos: &mut usize,
+) -> Result<Vec<ScanEntry>, String> {
     let read_dir = std::fs::read_dir(dir).map_err(|e| {
         let _msg_dir = (dir.display()).to_string();
         let _msg_error = (e).to_string();
@@ -141,13 +151,14 @@ fn scan_dir_recursive(dir: &std::path::Path) -> Result<Vec<ScanEntry>, String> {
     let mut entries = Vec::new();
     for (name, path) in raw {
         if path.is_dir() {
-            let children = scan_dir_recursive(&path)?;
+            let children = scan_dir_recursive(&path, skipped_videos)?;
             if !children.is_empty() {
                 entries.push(ScanEntry {
                     entry_type: "folder",
                     name,
                     path: None,
                     children,
+                    skipped_videos: 0,
                 });
             }
         } else {
@@ -160,11 +171,14 @@ fn scan_dir_recursive(dir: &std::path::Path) -> Result<Vec<ScanEntry>, String> {
                 .and_then(|e| e.to_str())
                 .unwrap_or("")
                 .to_lowercase();
-            let entry_type = if crate::support::media_formats::is_audio_extension(&ext) {
+            let entry_type = if crate::support::media_formats::is_folder_audio_extension(&ext) {
                 "audio"
             } else if ARCHIVE_EXTENSIONS.contains(&ext.as_str()) {
                 "zip"
             } else {
+                if crate::support::media_formats::is_video_container_path(&path) {
+                    *skipped_videos += 1;
+                }
                 continue;
             };
             entries.push(ScanEntry {
@@ -172,6 +186,7 @@ fn scan_dir_recursive(dir: &std::path::Path) -> Result<Vec<ScanEntry>, String> {
                 name,
                 path: Some(crate::support::paths::path_for_frontend(&path)),
                 children: Vec::new(),
+                skipped_videos: 0,
             });
         }
     }
@@ -203,13 +218,15 @@ pub fn scan_import_folder(
             });
         }
         let name = proposed_import_folder_name(&root, proposed_folder_name.as_deref());
-        let children = scan_dir_recursive(&root)
+        let mut skipped_videos = 0;
+        let children = scan_dir_recursive(&root, &mut skipped_videos)
         .inspect_err(|err| log::error!(target: "files", "scan_import_folder failed for '{}': {}", folder_path, err))?;
         Ok(ScanEntry {
             entry_type: "folder",
             name,
             path: None,
             children,
+            skipped_videos,
         })
     })
 }
@@ -249,7 +266,7 @@ fn collect_media_files_recursive(dir: &std::path::Path, out: &mut Vec<String>) {
                 .and_then(|e| e.to_str())
                 .unwrap_or("")
                 .to_lowercase();
-            if crate::support::media_formats::is_audio_extension(&ext)
+            if crate::support::media_formats::is_folder_audio_extension(&ext)
                 || IMAGE_EXTENSIONS.contains(&ext.as_str())
                 || ARCHIVE_EXTENSIONS.contains(&ext.as_str())
             {
@@ -592,6 +609,37 @@ fn proposed_import_folder_name(root: &std::path::Path, proposed: Option<&str>) -
 
 #[cfg(test)]
 mod proposed_names_tests {
+    #[test]
+    fn a_folder_gives_its_sounds_but_not_the_videos_next_to_them() {
+        let dir = std::env::temp_dir().join(format!("dossier-sons-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&dir).unwrap();
+        for name in [
+            "a.mp3",
+            "b.WMA",
+            "c.3gp",
+            "photo.MOV",
+            "vacances.mp4",
+            "d.jpg",
+        ] {
+            std::fs::write(dir.join(name), b"x").unwrap();
+        }
+        // Un sous-dossier de vidéos seules n'entre pas dans l'arbre, mais ses vidéos comptent.
+        std::fs::create_dir(dir.join("films")).unwrap();
+        std::fs::write(dir.join("films").join("ete.mp4"), b"x").unwrap();
+        let path = dir.to_string_lossy().into_owned();
+        let tree = super::scan_import_folder(path.clone(), None).unwrap();
+        assert_eq!(tree.skipped_videos, 3, "sous-dossier compris");
+        assert_eq!(serde_json::to_value(&tree).unwrap()["skippedVideos"], 3);
+        let scanned: Vec<_> = tree.children.into_iter().map(|entry| entry.name).collect();
+        let listed = super::list_folder_media_files(path).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(scanned, ["a.mp3", "b.WMA", "c.3gp"]);
+        assert_eq!(listed.len(), 4);
+        assert!(listed
+            .iter()
+            .all(|p| !p.ends_with(".MOV") && !p.ends_with(".mp4")));
+    }
+
     #[test]
     fn proposed_folder_names_preserve_authored_names_and_default_french() {
         let unnamed = std::path::Path::new(std::path::MAIN_SEPARATOR_STR);

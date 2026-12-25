@@ -7,7 +7,7 @@ import { exists } from '@tauri-apps/plugin-fs';
 import { logger } from '../../utils/logger';
 import { basename } from '../../utils/fileUtils';
 import { Button } from '../common/Button';
-import { ProductionReport } from '../production/ProductionReport.jsx';
+import { ProductionReport, mediaProgress, resultFolder } from '../production/ProductionReport.jsx';
 import { AdvancedJobReport } from '../production/AdvancedJobReport.jsx';
 import { renderJobReport } from '../../store/production/productionReport.js';
 import { WORK_NATURE } from '../../store/production/renderQueueWork.js';
@@ -59,6 +59,7 @@ function JobCard({ job, expanded, onToggle, onRemove, onCancel, advanced = null 
     };
   }, [openFolderError]);
 
+  const folder = resultFolder(job.resultPath, job.outputFolder);
   const folderName = basename(job.outputFolder);
   const production = renderJobReport(job);
   const isAdvanced = job.nature === WORK_NATURE.ADVANCED;
@@ -87,9 +88,6 @@ function JobCard({ job, expanded, onToggle, onRemove, onCancel, advanced = null 
   }
 
   async function handleOpenFolder() {
-    const folder = job.resultPath
-      ? job.resultPath.replace(/[\\/][^\\/]+$/, '')
-      : job.outputFolder;
     try {
       await openPath(folder);
     } catch (error) {
@@ -103,7 +101,7 @@ function JobCard({ job, expanded, onToggle, onRemove, onCancel, advanced = null 
     <div className={`rq-job rq-job-${job.status}${hasWarnings ? ' rq-job-has-warnings' : ''}`}>
       <div className="rq-job-header" onClick={onToggle} role="button">
         <div className="rq-job-meta">
-          <span className="rq-job-name">{job.projectName || t('common:status.node.fallback')}</span>
+          <span className="rq-job-name">{job.projectName?.trim() || basename(job.resultPath) || t('common:status.node.fallback')}</span>
           <span className="rq-job-folder" title={job.outputFolder}>{folderName}</span>
           <span className="rq-job-time">{formatTime(job.createdAt)}</span>
         </div>
@@ -143,7 +141,17 @@ function JobCard({ job, expanded, onToggle, onRemove, onCancel, advanced = null 
           <ProductionReport
             report={production}
             showHeading={false}
-            details={isAdvanced ? (
+            media={job.status === 'running' ? mediaProgress(job.logs) : null}
+            copyLogs={job.logs.length > 0 ? (
+              <Button size="sm" onClick={handleCopyLogs}>
+                {copyStatus === 'copied' ? t('production:queue.logs.copied') : copyStatus === 'error' ? t('production:queue.status.error') : t('production:queue.logs.copy')}
+              </Button>
+            ) : null}
+          >
+            {job.status === 'pending' && !job.logs.length && (
+              <div className="rq-log-empty">{t('production:queue.start.waiting')}</div>
+            )}
+            {job.status !== 'done' && isAdvanced && (
               <AdvancedJobReport
                 job={job}
                 stagePaths={advanced?.stagePaths ?? null}
@@ -151,35 +159,25 @@ function JobCard({ job, expanded, onToggle, onRemove, onCancel, advanced = null 
                 onOpenDiagnostics={advanced?.onOpenDiagnostics ?? null}
                 onReview={advanced?.onReview ?? null}
               />
-            ) : null}
-          />
-          {job.logs.length === 0 && job.status === 'pending' && (
-            <div className="rq-log-empty">{t('production:queue.start.waiting')}</div>
-          )}
-          <div className="rq-job-actions">
-            {job.logs.length > 0 && (
-              <Button size="sm" onClick={handleCopyLogs}>
-                {copyStatus === 'copied' ? t('production:queue.logs.copied') : copyStatus === 'error' ? t('production:queue.status.error') : t('production:queue.logs.copy')}
-              </Button>
             )}
-            {(job.status === 'done' || job.status === 'error' || job.status === 'canceled') && (
-              <Button size="sm" onClick={handleOpenFolder}>
-                {t('production:queue.folder.open')}
-              </Button>
+            {['done', 'error', 'canceled'].includes(job.status) && (
+              <div className="rq-job-actions">
+                <Button size="sm" variant={job.status === 'done' ? 'primary' : 'secondary'} onClick={handleOpenFolder}>
+                  {t('production:queue.folder.open')}
+                </Button>
+                {job.status === 'done' && isAdvanced && (
+                  <AdvancedJobReport job={job} onReview={advanced?.onReview ?? null} />
+                )}
+              </div>
             )}
-            {job.status === 'done' && job.resultPath && (
-              <span className="rq-result-path" title={job.resultPath}>
-                → {basename(job.resultPath)}
-              </span>
+            {openFolderError && (
+              <p className="rq-folder-error" role="status">
+                {openFolderError.missing
+                  ? t('production:queue.folder.missing', { folder: openFolderError.folder })
+                  : t('production:queue.folder.failed', { folder: openFolderError.folder })}
+              </p>
             )}
-          </div>
-          {openFolderError && (
-            <p className="rq-folder-error" role="status">
-              {openFolderError.missing
-                ? t('production:queue.folder.missing', { folder: openFolderError.folder })
-                : t('production:queue.folder.failed', { folder: openFolderError.folder })}
-            </p>
-          )}
+          </ProductionReport>
         </div>
       )}
     </div>
@@ -201,6 +199,9 @@ export function RenderQueuePanel({
 }) {
   const { t } = useTranslation('production');
   const [expandedId, setExpandedId] = useState(null);
+  const runningId = jobs.find(job => job.status === 'running')?.id;
+  const lastId = jobs.at(-1)?.id;
+  const expandedStatus = jobs.find(job => job.id === expandedId)?.status;
   const [panelHeight, setPanelHeight] = useState(PANEL_DEFAULT_HEIGHT);
   const resizingRef = useRef(false);
   const panelHeightRef = useRef(panelHeight);
@@ -209,11 +210,19 @@ export function RenderQueuePanel({
     panelHeightRef.current = panelHeight;
   }, [panelHeight]);
 
-  // Auto-expand le job en cours
+  const bodyRef = useRef(null);
+  // La tâche qui démarre s'ouvre ; à défaut la dernière, car une petite archive
+  // peut déjà être prête au montage. Une carte ouverte le reste.
   useEffect(() => {
-    const running = jobs.find(j => j.status === 'running');
-    if (running && expandedId === null) setExpandedId(running.id);
-  }, [jobs, expandedId]);
+    setExpandedId(current => runningId ?? current ?? lastId ?? null);
+  }, [runningId, lastId]);
+
+  useEffect(() => {
+    const body = bodyRef.current;
+    const card = body?.querySelector('.rq-job-detail')?.parentElement;
+    if (card) body.scrollTop += card.getBoundingClientRect().top - body.getBoundingClientRect().top;
+    // La carte grandit quand sa tâche se termine : recaler aussi à ce moment-là.
+  }, [expandedId, expandedStatus]);
 
   useEffect(() => {
     function handlePointerMove(event) {
@@ -282,7 +291,7 @@ export function RenderQueuePanel({
         </div>
       </div>
 
-      <div className="rq-panel-body">
+      <div ref={bodyRef} className="rq-panel-body">
         {jobs.length === 0 ? (
           <div className="rq-empty">{t('production:queue.panel.empty')}</div>
         ) : (

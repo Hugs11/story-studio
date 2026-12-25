@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, VecDeque};
 // Independent test prototype: two inverse maps for BOTH kinds, all option edges,
 // including options not selected by a fixed transition; no name/array-order oracle.
-fn pair(a: &Value, b: &Value) -> Result<(usize, usize), String> {
+pub(super) fn pair(a: &Value, b: &Value) -> Result<(usize, usize), String> {
     if a["nightModeAvailable"] != b["nightModeAvailable"] {
         return Err("night flag".into());
     }
@@ -317,7 +317,7 @@ fn colours(entries: &[ProjectEntry]) -> Vec<(String, Option<String>)> {
         })
         .collect()
 }
-fn zip_bytes(path: &Path, entry: &str) -> Vec<u8> {
+pub(super) fn zip_bytes(path: &Path, entry: &str) -> Vec<u8> {
     use std::io::Read;
     let mut zip = zip::ZipArchive::new(fs::File::open(path).unwrap()).unwrap();
     let mut bytes = vec![];
@@ -1128,7 +1128,7 @@ fn recipe_production_silent_title_and_transparent_menu() {
     compare_reopened(&project, &reopened, &reference);
 }
 
-fn reopening_wav(frequency: f64) -> Vec<u8> {
+pub(super) fn reopening_wav(frequency: f64) -> Vec<u8> {
     let samples: Vec<u8> = (0..22050)
         .flat_map(|i| {
             (((i as f64 * frequency * std::f64::consts::TAU / 22050.0).sin() * 8000.0) as i16)
@@ -1409,14 +1409,14 @@ fn recipe_production_without_recipe_matrix() {
     assert_eq!((generated, menus), (1420, 645));
 }
 
-struct TestDir(std::path::PathBuf);
+pub(super) struct TestDir(std::path::PathBuf);
 impl TestDir {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let p = std::env::temp_dir().join(format!("recipe-test-{}", uuid::Uuid::new_v4()));
         fs::create_dir_all(&p).unwrap();
         Self(p)
     }
-    fn path(&self) -> &Path {
+    pub(super) fn path(&self) -> &Path {
         &self.0
     }
 }

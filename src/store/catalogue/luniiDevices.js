@@ -1,5 +1,6 @@
 import { createLuniiQueue, luniiQueueSession } from './luniiQueue.js';
 import { queueSendInterruption, sendReport, sendTerminal } from './luniiSend.js';
+import { managedWorkspace } from './managedWorkspace.js';
 import { verifiedTransferCount } from './luniiTransferOutcome.js';
 import { KEYS, read, write } from '../persistentSettings.js';
 import { generateConventionName } from '../../utils/packConvention.js';
@@ -38,14 +39,7 @@ export function luniiRows(device) {
 export function sideSelection(side, ids) { return { side, ids: [...new Set(ids)] }; }
 
 /** IPC stays injectable; one session queue owns each device until it drains. */
-export function createLuniiDevices(api, settings = { read, write }, timers = globalThis, resolveWorkspace = async () => {
-  const configuredWorkspaceDir = settings.read(KEYS.WORKSPACE_DIR);
-  try {
-    return configuredWorkspaceDir || await (await import('../projectIO.js')).ensureWorkspaceDir();
-  } catch {
-    throw { code: 'STORYTELLER_WORKSPACE_UNAVAILABLE', params: {} };
-  }
-}) {
+export function createLuniiDevices(api, settings = { read, write }, timers = globalThis, resolveWorkspace = () => managedWorkspace(settings.read)) {
   let state = {
     luniiQueue: {}, luniiDevices: [], activeLuniiId: settings.read(KEYS.ACTIVE_LUNII_ID),
     luniiPanelCollapsed: settings.read(KEYS.LUNII_PANEL_COLLAPSED) === 'true',
@@ -354,7 +348,10 @@ export function createLuniiDevices(api, settings = { read, write }, timers = glo
         // The queue report already carries the write error for this partial repair.
         if (result?.outcomes?.some(o => o.status === 'repairedNotDurable')) reportOnly = true;
         const warning = result?.outcomes?.some(o => !['complete', 'repaired', 'quarantinesReleased'].includes(o.status));
-        if (warning) throw { code: method.startsWith('hide') ? 'STORYTELLER_STORY_PARKING_FAILED' : 'STORYTELLER_DEVICE_WRITE_FAILED', params: {} };
+        // A show whose final sync failed left the story visible: re-showing is not the advice.
+        const warningCode = showingKey !== null ? 'STORYTELLER_STORY_SHOW_UNCONFIRMED'
+          : method.startsWith('hide') ? 'STORYTELLER_STORY_PARKING_FAILED' : 'STORYTELLER_DEVICE_WRITE_FAILED';
+        if (warning) throw { code: warningCode, params: {} };
       } catch (error) { failure = error; }
       // Even a rejected command can have committed part of its write.
       let released = false;
@@ -389,10 +386,10 @@ export function createLuniiDevices(api, settings = { read, write }, timers = glo
     if (state.luniiDevices.find(d => d.id === id)?.busy || writing.has(id) || requests.has(id)) return;
     ejecting.add(id);
     supersede(id);
-    update(id, { busy: true });
+    update(id, { busy: true, ejecting: true });
     rereads.delete(id);
-    try { await drainQuietRead(id); if (stopped) return; await api.eject(id); update(id, { state: 'ejected', busy: false }); publish({ ...(state.selection.side === 'lunii' ? { selection: sideSelection('lunii', []) } : {}), error: null }); }
-    catch (error) { update(id, { busy: false }); publish({ error }); }
+    try { await drainQuietRead(id); if (stopped) return; await api.eject(id); update(id, { state: 'ejected', busy: false, ejecting: false }); publish({ ...(state.selection.side === 'lunii' ? { selection: sideSelection('lunii', []) } : {}), error: null }); }
+    catch (error) { update(id, { busy: false, ejecting: false }); publish({ error }); }
     finally { ejecting.delete(id); flushReread(id); }
   }
   /**

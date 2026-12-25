@@ -352,6 +352,80 @@ test('selection panel deletes stories to tidy and removes mixed selections throu
 });
 
 const engineT = createTestI18n().getFixedT('fr');
+
+test('a linked story opens the catalogue from both controls, even read-only, busy, official or orphaned', async () => {
+  const { LuniiStoryMenu, storyMenuEntries } = await import('../src/components/Catalogue/lunii/LuniiStoryMenu.jsx');
+  for (const [kind, orphan, state, busy] of [['creation', false, 'ready', true], ['official', false, 'readOnly', false], ['creation', true, 'readOnly', false]]) {
+    let calls = 0;
+    const story = { key: 'a', title: 'A', catalogueFicheId: 'f', kind, orphan };
+    const props = { device: { ...device, state, busy }, story, rows: [story], onViewCatalogue: () => calls++ };
+    const tree = render(LuniiFiche, props);
+    const button = elements(tree).find(e => e.type === Button && text(e).trim() === 'Voir dans le catalogue');
+    assert.ok(button && !button.props.disabled);
+    button.props.onClick();
+    const menu = elements(tree).find(e => e.type === LuniiStoryMenu);
+    const entries = storyMenuEntries({ ...menu.props, t: engineT });
+    const entry = entries.find(e => e.key === 'viewCatalogue');
+    assert.equal(entry.label, text(button).trim());
+    assert.equal(entry.enabled, true);
+    entry.run();
+    assert.equal(calls, 2);
+    assert.ok(!entries.some(e => e.key === 'repatriate'));
+  }
+});
+
+test('no catalogue shortcut for a stale link or a multiple selection', async () => {
+  const { storyMenuEntries } = await import('../src/components/Catalogue/lunii/LuniiStoryMenu.jsx');
+  const story = { key: 'a', catalogueFicheId: 'gone', kind: 'creation' };
+  const props = { device, story, rows: [story] };
+  assert.doesNotMatch(text(render(LuniiFiche, props)), /Voir dans le catalogue/);
+  assert.ok(!storyMenuEntries({ ...props, t: engineT }).some(e => e.key === 'viewCatalogue'));
+  const multi = render(LuniiFiche, { ...props, onViewCatalogue() {}, selected: [story, { key: 'b' }] });
+  assert.equal(multi.type.name, 'LuniiSelectionPanel');
+  assert.equal(multi.props.onViewCatalogue, undefined);
+});
+
+test('Lunii navigation checks loaded cards, asks once before resetting and transfers selection, panel and focus', async () => {
+  const { useCatalogueLanding } = await import('../src/hooks/useCatalogueLanding.js');
+  const cards = [{ id: 'a' }, { id: 'b' }];
+  const log = [];
+  let order = ['b'], allow = false;
+  const view = { filtered: true, fichePanelVisible: false, toggleFichePanel: () => log.push('panel'),
+    setQuery: q => log.push(['query', q]), dispatch: action => log.push(action.type) };
+  const lunii = { selection: { side: 'lunii', ids: ['story'] }, store: {
+    getSnapshot: () => lunii, select: (side, ids) => { lunii.selection = { side, ids }; },
+  } };
+  const cardsById = new Map(cards.map(card => [card.id, card]));
+  const app = runner(() => {
+    const selection = useCatalogueSelection(order, cards, true, lunii);
+    const action = useCatalogueLanding(null, { cardsById, order, view, selection,
+      openFiche: id => log.push(['open', id]), abandonGuard: { current: async () => { log.push('ask'); return allow; } } });
+    return { action, selection };
+  });
+  const paint = () => { const result = app.render(); app.flush(); return result; };
+  const { document, requestAnimationFrame } = globalThis;
+  try {
+    globalThis.requestAnimationFrame = fn => fn();
+    globalThis.document = { getElementById: id => id === 'catalogue-fiche-open-large'
+      ? { focus: () => log.push('focus') } : { scrollIntoView: () => log.push('scroll') } };
+    const { action } = paint();
+    assert.equal(action('gone'), undefined);
+    assert.equal(action(null), undefined);
+    await action('a')();
+    paint();
+    assert.deepEqual(log.splice(0), ['ask']);
+    assert.equal(lunii.selection.side, 'lunii');
+    allow = true;
+    await action('a')();
+    paint();
+    assert.deepEqual(log.splice(0), ['ask', ['query', ''], 'reset']);
+    order = ['a', 'b']; view.filtered = false;
+    paint();
+    assert.deepEqual(paint().selection.ids, ['a']);
+    assert.deepEqual(lunii.selection, { side: 'catalogue', ids: ['a'] });
+    assert.deepEqual(log, ['panel', ['open', 'a'], 'scroll', 'focus']);
+  } finally { app.unmount(); globalThis.document = document; globalThis.requestAnimationFrame = requestAnimationFrame; }
+});
 // D40: the row has no "…" nor context menu; the eye and the bin are direct.
 test('row: eye and bin only, the bin runs the same removal as the menu entry, orphans get put-back and delete', async () => {
   const { storyMenuEntries } = await import('../src/components/Catalogue/lunii/LuniiStoryMenu.jsx');

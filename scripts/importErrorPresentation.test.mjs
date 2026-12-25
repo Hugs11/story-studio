@@ -79,5 +79,5 @@ test('les refus d’extraction du moteur restent traduits en phrases lisibles', 
   const lzma = presentImportError({ code: "IMPORT_UNSUPPORTED_COMPRESSION", params: {}, detail: "L'archive « quiz.zip » utilise une compression (LZMA) que Story Studio ne sait pas lire. Recompressez-la en ZIP standard avant de l'ouvrir. (Détail : a/li : LzmaError)" });
   assert.equal(lzma.message, 'Cette archive utilise une méthode de compression que Story Studio ne sait pas lire.');
   const damaged = presentImportError({ code: "IMPORT_INVALID_ARCHIVE", params: {}, detail: "L'archive « pack.zip » est endommagée : le fichier a/li ne peut pas être extrait. (Détail : invalid)" });
-  assert.equal(damaged.message, 'Cette archive est invalide ou endommagée.');
+  assert.equal(damaged.message, 'Ce fichier semble abîmé. Télécharge-le à nouveau ou essaie une autre copie.');
 });

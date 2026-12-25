@@ -17,8 +17,17 @@ function trimAssemblyPartSuffix(value) {
     .trim()
     .replace(/[\s._–—-]+(?:pt\.?|part(?:ie)?)\s*(?:n[°º]?\s*)?\d+\s*$/iu, '')
     .replace(/\s*[([]\s*\d+\s*[\])]\s*$/u, '')
-    .replace(/[\s._–—-]+$/u, '')
+    .replace(/[\s._,;:–—-]+$/u, '')
     .trim();
+}
+
+// « 1. Titre », « 02) Titre » : numéro de piste retiré seulement si tous les noms en portent un.
+const TRACK_NUMBER_PREFIX = /^\d{1,3}\s*[.)–—-]\s+/u;
+
+function stripSharedTrackNumbers(names) {
+  return names.length > 1 && names.every((name) => TRACK_NUMBER_PREFIX.test(name))
+    ? names.map((name) => name.replace(TRACK_NUMBER_PREFIX, '').trim()).filter(Boolean)
+    : names;
 }
 
 function commonAssemblyPrefix(names) {
@@ -32,7 +41,7 @@ function commonAssemblyPrefix(names) {
     ) index += 1;
     return current.slice(0, index);
   }, names[0]);
-  return prefix.replace(/[\s._–—-]+$/u, '').trim();
+  return prefix.replace(/[\s._,;:–—-]+$/u, '').trim();
 }
 
 function stripAssemblyProjectPrefix(value, projectPrefix) {
@@ -45,9 +54,9 @@ function stripAssemblyProjectPrefix(value, projectPrefix) {
 }
 
 export function getAudioAssemblyLogicalFileName({ items = [], storyNames = [], projectPrefix = '' } = {}) {
-  const contextualNames = storyNames
+  const contextualNames = stripSharedTrackNumbers(storyNames
     .map(trimAssemblyPartSuffix)
-    .filter(Boolean);
+    .filter(Boolean));
   if (contextualNames.length > 0) {
     const firstKey = contextualNames[0].toLocaleLowerCase();
     const sharedName = contextualNames.every((name) => name.toLocaleLowerCase() === firstKey)
@@ -288,6 +297,20 @@ export function getAssemblyReplacementEligibility(project, entryIds) {
     if (behavior.usesEndStep || hasAmbiguousReturn || hasStoryHomeOverride) {
       return mediaRefusal({ valid: false, code: 'ambiguous-navigation' }, 'media:tool.refusal.ambiguousNavigation');
     }
+  }
+
+  // L'histoire fusionnée garde l'identité de la première et la fin de la dernière : une dernière qui relance
+  // directement la première (fin de lecture ou Accueil) donnerait une histoire qui se relance elle-même,
+  // refusée à la génération (`port_rules.rs`, `OkLoopsToSelf` / `HomeLoopsToSelf`).
+  const firstPlayTarget = `story_play:${resolved.stories[0].id}`;
+  const lastStory = resolved.stories.at(-1);
+  const lastParent = parentId == null ? null : resolved.projectIndex.entryById.get(parentId);
+  const lastBehavior = getEffectiveEndBehavior(lastStory, lastParent, project, project?.rootEntries ?? []);
+  if (
+    (!lastBehavior.usesEndStep && lastBehavior.finalTargetId === firstPlayTarget)
+    || lastBehavior.navigation.storyHome.effectiveTargetId === firstPlayTarget
+  ) {
+    return mediaRefusal({ valid: false, code: 'ambiguous-navigation' }, 'media:tool.refusal.ambiguousNavigation');
   }
 
   const removedIds = new Set(resolved.entryIds.slice(1));

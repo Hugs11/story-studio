@@ -26,6 +26,7 @@ const ref = current => ({ current });
 for (const source of ['youtube', 'podcast']) {
   for (const [cover, count, failure = false, changedAt = null] of [
     [false, 1], [true, 1], [false, 2], [true, 2], [true, 1, true],
+    ...(source === 'podcast' ? [[false, 1, 'écriture']] : []),
     [true, 1, false, 'cover'], [false, 1, false, 'audio'],
   ]) {
     test(`Accueil ${source}, ${count} épisode(s), couverture=${cover}, échec=${failure}, changement=${changedAt}: ${changedAt ? 'abandon signalé sans toucher au nouveau projet' : failure ? 'erreur propagée et retour accueil' : 'téléchargement et histoires dans les menus'}`, async () => {
@@ -33,6 +34,7 @@ for (const source of ['youtube', 'podcast']) {
       let app;
       let store; let session; let media;
       const render = () => { app.render(); app.flush(); };
+      let retry = false;
       const downloads = [];
       const cleanups = [];
       const copies = [];
@@ -43,20 +45,23 @@ for (const source of ['youtube', 'podcast']) {
         'plugin:event|listen': async () => 1,
         'plugin:event|unlisten': async () => {},
         create_session_workspace: async () => {
-          const dir = await disk.mkdirp('session');
+          const dir = await disk.mkdirp(retry ? 'retry' : 'session');
           render();
           return dir;
         },
         download_youtube_audio: async args => {
           downloads.push(args.videoUrl);
           render();
-          if (failure) throw new Error('download failed');
+          if (failure && !retry) throw new Error('download failed');
           return disk.dir('cache/audio.mp3');
         },
         download_podcast_media: async args => {
           downloads.push(args.url);
           render();
-          if (failure && args.url.endsWith('.mp3')) throw new Error('download failed');
+          if (failure === 'écriture' && !retry) {
+            throw JSON.stringify({ code: 'PODCAST_FILE_WRITE_FAILED', params: {}, detail: 'RAW_DISK' });
+          }
+          if (failure && !retry && args.url.endsWith('.mp3')) throw new Error('download failed');
           return disk.dir(args.url.endsWith('.jpg') ? 'cache/cover.jpg' : 'cache/audio.mp3');
         },
       } });
@@ -130,11 +135,28 @@ for (const source of ['youtube', 'podcast']) {
           return;
         }
         if (failure) {
-          await assert.rejects(importing, { code: 'IMPORT_MEDIA_BATCH_FAILED' });
+          if (failure === 'écriture') {
+            await assert.rejects(importing, {
+              code: 'IMPORT_MEDIA_BATCH_FAILED',
+              message: 'Aucun épisode n’a pu être importé. Impossible d’enregistrer le fichier. Vérifie la place disponible et l’accès au dossier.',
+              detail: 'RAW_DISK',
+            });
+          } else {
+            await assert.rejects(importing, { code: 'IMPORT_MEDIA_BATCH_FAILED' });
+          }
           render();
           await session.ephemeralSnapshotSeedStateRef.current.writeChain;
           assert.equal(authoringWorkspaceMode(store.project), null);
           assert.equal(session.sessionModeRef.current, null);
+          assert.deepEqual(cleanups, [disk.dir('session')]);
+          retry = true;
+          await media[source === 'youtube' ? 'handleYoutubeFunnelImport' : 'handlePodcastFunnelImport'](items, list);
+          render();
+          await session.ephemeralSnapshotSeedStateRef.current.writeChain;
+          assert.equal(session.sessionModeRef.current, 'ephemeral');
+          assert.equal(workspaceDirRef.current, disk.dir('retry'));
+          assert.deepEqual(store.project.rootEntries.map(story => story.name), items.map(item => item.title));
+          assert.equal(await fs.readFile(store.project.rootEntries[0].audio, 'utf8'), 'audio');
           assert.deepEqual(cleanups, [disk.dir('session')]);
           return;
         }

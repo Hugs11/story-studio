@@ -112,6 +112,16 @@ test('parking warning in any item of a hide batch is displayed at the gesture', 
   assert.equal(store.getQueueReport().d[0].reason.code, 'STORYTELLER_STORY_PARKING_FAILED');
 });
 
+test('an unconfirmed show warning advises about showing, not about re-showing a hidden story', async () => {
+  // Show whose final volume sync fails (writes.rs: `!durable && visibility.is_some()`): the story is visible again.
+  const { store } = await setup({ hide: async () => ({ device: detail(), outcomes: [{ status: 'stateWarning' }] }) });
+  await store.mutate('d', 'hide', ['c', false], ['c']);
+  assert.equal(store.getSnapshot().error.code, 'STORYTELLER_STORY_SHOW_UNCONFIRMED');
+  assert.equal(store.getQueueReport().d[0].reason.code, 'STORYTELLER_STORY_SHOW_UNCONFIRMED');
+  await store.mutate('d', 'hide', ['a', true], ['a']);
+  assert.equal(store.getSnapshot().error.code, 'STORYTELLER_STORY_PARKING_FAILED');
+});
+
 test('repatriation holds the device reservation until every receipt releases it', async () => {
   const calls = [], callbacks = [];
   let inventories = 0;

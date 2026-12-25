@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { buildProfile, zipBytes } from '../../scripts/advanced-export-fixtures.mjs';
-import { mediaTool } from './media-tools.mjs';
+import { bundledToolCandidates, mediaTool } from './media-tools.mjs';
 import { packVerdict } from './pack-verdict.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -19,11 +19,12 @@ function fixture(t) {
   return { dir, zip, profile };
 }
 
-test('packVerdict : vraie archive, vrai 7z suivi, chaque écran et son partagé', async t => {
+test('packVerdict : vraie archive, vrai 7z du dépôt, chaque écran et son partagé', async t => {
   const { dir, zip, profile } = fixture(t);
-  const bundled = resolve(here, '../../src-tauri/tools', process.platform === 'win32' ? '7z.exe' : '7z');
+  // Suivi par Git sous Windows ; ailleurs, préparé dans le dossier de la plateforme.
+  const bundled = bundledToolCandidates('7z').find(path => existsSync(path));
+  assert.ok(bundled, '7-Zip du dépôt absent : lancer node scripts/prepare-platform-tools.mjs');
   assert.equal(mediaTool('7z'), bundled);
-  assert.equal(existsSync(bundled), true);
   const page = {};
   const out = join(dir, 'verdict');
   const readbackResult = { ok: true, validation: { valid: true } };

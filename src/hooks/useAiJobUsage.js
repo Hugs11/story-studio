@@ -140,7 +140,8 @@ export function useAiJobUsage({ project, projectIndex, advancedMediaUsages = nul
       }
       case 'storyHomeStep': {
         const entry = projectIndex.entryById.get(target.entryId);
-        targetExists = !!entry && !!entry.afterPlaybackHomeStep;
+        targetExists = !!entry?.afterPlaybackHomeStep
+          && (!target.stepId || entry.afterPlaybackHomeStep.id === target.stepId);
         currentPath = entry?.afterPlaybackHomeStep?.[target.field] ?? null;
         nodeName = t("ai:usage.node.homeStep", { name: entry?.name || t("ai:usage.node.story") });
         fieldLabel = audioFieldLabel('afterPlaybackHomeStep');

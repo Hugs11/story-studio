@@ -20,7 +20,9 @@ test('missingField keeps the feminine option accepted for callers', () => {
 });
 
 test('brokenField formats a concise missing file message', () => {
-  assert.equal(brokenField('X', 'audio'), `X ${EM_DASH} Fichier audio introuvable`);
+  assert.equal(brokenField('X', 'histoire'), 'X — Son introuvable');
+  assert.equal(brokenField('X', 'image'), 'X — Image introuvable');
+  assert.equal(brokenField('X', 'audio'), `X ${EM_DASH} Son introuvable`);
 });
 
 test('missingTarget renders the target kind after "destination"', () => {

@@ -23,15 +23,20 @@ export function AppImportNotice({ notice, onClose }) {
   ].filter(Boolean).join('\n\n') : operation
     ? [presentStoredError(operation.message), operation.technicalDetail].filter(Boolean).join('\n\n')
     : presentStoredError(notice);
+  // Le graphe ouvert d'office : simple explication, elle se ferme seule. Le reste attend l'auteur.
+  const info = notice?.severity === 'info';
   return (
     <NotificationToast
       // Un pack importé partiellement (transitions, enchaînement non repris) est un résultat partiel.
-      severity={operation?.severity ?? 'warning'}
-      autoCloseMs={null}
-      visible={Boolean(notice)}
+      severity={operation?.severity ?? (info ? 'info' : 'warning')}
+      autoCloseMs={info ? undefined : null}
+      // Un autre projet ouvert sans passer par l'accueil : ses manquants ne sont plus ceux de l'avis.
+      visible={Boolean(notice) && batch?.action?.isCurrent() !== false}
       longDetail
       title={operation ? presentStoredError(operation.title) : batch ? presentStoredError(batch.title) : t('common:appModals.importNotice.title')}
       detail={detail}
+      actionLabel={batch?.action && presentStoredError(batch.action.label)}
+      onAction={batch?.action && (() => { void batch.action.run(); })}
       onClose={onClose}
     />
   );

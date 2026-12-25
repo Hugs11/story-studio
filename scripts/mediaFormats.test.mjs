@@ -17,7 +17,10 @@ import { mediaKindFromPath } from '../src/store/missingMediaRelink.js';
 import { classifyOsDroppedFiles } from '../src/store/projectHelpers.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const REQUIRED = ['mp3', 'wav', 'flac', 'ogg', 'opus', 'm4a', 'aac', 'webm'];
+const REQUIRED = [
+  'mp3', 'wav', 'flac', 'ogg', 'opus', 'm4a', 'aac', 'webm',
+  'wma', 'm4b', 'mp4', 'mov', '3gp', 'amr', 'aiff', 'aif', 'oga',
+];
 
 function rustAudioExtensions() {
   const source = readFileSync(join(ROOT, 'src-tauri/src/support/media_formats.rs'), 'utf8');
@@ -98,8 +101,8 @@ test('aucun fichier de src/ ne redéfinit sa propre liste d’extensions audio',
   ]);
   // Une liste locale = au moins trois extensions audio citées entre guillemets sur une même ligne
   // ou dans une même alternation d'expression régulière.
-  const quoted = /['"](?:mp3|wav|flac|ogg|opus|m4a|aac|webm)['"]/g;
-  const alternation = /\((?:mp3|wav|flac|ogg|opus|m4a|aac|webm)(?:\|(?:mp3|wav|flac|ogg|opus|m4a|aac|webm))+\)/;
+  const quoted = /['"](?:mp3|wav|flac|ogg|opus|m4a|aac|webm|wma|m4b|mp4|mov|3gp|amr|aiff|aif|oga)['"]/g;
+  const alternation = /\((?:mp3|wav|flac|ogg|opus|m4a|aac|webm|wma|m4b|mp4|mov|3gp|amr|aiff|aif|oga)(?:\|(?:mp3|wav|flac|ogg|opus|m4a|aac|webm|wma|m4b|mp4|mov|3gp|amr|aiff|aif|oga))+\)/;
   const offenders = [];
   for (const file of walk(join(ROOT, 'src'))) {
     const rel = relative(ROOT, file).split(sep).join(sep);
@@ -120,7 +123,7 @@ test('aucun fichier Rust (hors liste commune) ne redéfinit une liste d’extens
     // Sélecteur d'encodeurs : formats ÉCRITS, pas lus.
     join('src-tauri', 'src', 'services', 'project_files', 'audio', 'edit', 'ffmpeg.rs'),
   ]);
-  const quoted = /"(?:mp3|wav|flac|ogg|opus|m4a|aac|webm)"/g;
+  const quoted = /"(?:mp3|wav|flac|ogg|opus|m4a|aac|webm|wma|m4b|mp4|mov|3gp|amr|aiff|aif|oga)"/g;
   const offenders = [];
   const walkRs = (dir) => {
     for (const name of readdirSync(dir)) {

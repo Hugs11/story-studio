@@ -23,6 +23,8 @@ function assertSurface(html) {
   for (const value of values) if (/\p{L}{2}/u.test(value) && !technical.has(value) && !value.includes('_AUTHOR_')) assert.ok(value.includes('[') || /[ëïüôà]/.test(value), `hors catalogue : ${value}`);
 }
 const plain = html => html.replace(/<[^>]+>/g, '').replace(/\s+/g, '');
+// Aide de l’enregistrement automatique avant sa correction (elle ne décrivait que le cas « emplacement de travail » activé).
+const AUTOSAVE_HELP_BEFORE = 'Activé par défaut : enregistre le projet toutes les 5 minutes si des modifications sont en attente. Un projet jamais enregistré est copié dans le dossier sauvegardes/ de l’emplacement de travail.';
 async function server(original = false) {
   return createServer({ configFile: false, plugins: [{ name: 'settings-source-fixture', enforce: 'pre', transform(code, id) {
     const file = id.slice(id.indexOf('/src/') + 1);
@@ -77,7 +79,7 @@ test('réglages : parité, hashes, statuts préservés et mutation de fuite FR',
     "diagnostic.verbose.description": "Enregistre les événements normaux (chargements, enregistrements, générations) dans le fichier de log, en plus des erreurs. Utile pour partager le contexte d’un bug dans une issue GitHub. Désactivé : seuls les avertissements et erreurs sont enregistrés.",
     "projects.workspace.label": "Utiliser l’emplacement de travail pour les nouveaux projets",
     "projects.location.progress": "Emplacement de travail en cours de résolution…",
-    "save.auto.description": "Activé par défaut : enregistre le projet toutes les 5 minutes si des modifications sont en attente. Un projet jamais enregistré est copié dans le dossier sauvegardes/ de l’emplacement de travail.",
+    "save.auto.description": "Activé par défaut : enregistre le projet toutes les 5 minutes si des modifications sont en attente. Un projet jamais enregistré est gardé dans sa session temporaire, proposée en reprise au lancement suivant ; si l’emplacement de travail est utilisé pour les nouveaux projets, il est copié dans le dossier sauvegardes/.",
     "xtts.cpu.description": "XTTS s’exécute sur CPU — plus lent (~3×) mais libère le GPU pour ComfyUI.",
     "youtube.help.description": "Le parcours guidé « Pack depuis YouTube » télécharge automatiquement yt-dlp au premier usage et le garde à jour, ainsi que le moteur JavaScript Deno (environ 40 Mo) dont yt-dlp a besoin pour lire YouTube de façon fiable. Comme YouTube bloque les versions périmées, ces réglages ne servent qu’en cas de problème.",
     "youtube.update.description": "Force le téléchargement de la dernière version de yt-dlp et installe le moteur JavaScript s’il manque. Utile si un import échoue avec un message de version obsolète.",
@@ -130,8 +132,12 @@ test('réglages : rendu FR comparé à BASE et surface pseudo, attributs inclus'
       const old = (await original.ssrLoadModule(`/src/tabs/OptionsTab/${name}.jsx`))[name];
       const render = component => renderToStaticMarkup(React.createElement(I18nextProvider, { i18n: engine }, React.createElement(component, component === old && name === 'XttsVoiceSettings' ? { ...props, xttsLogs: ['_RAW_TOOL_'] } : props)));
       await engine.changeLanguage('fr');
+      // Évolution volontaire (aide de l'enregistrement automatique, filet réel selon l'emplacement de travail) : l'ancienne phrase corrigée est remplacée côté BASE par la valeur attendue plus haut.
       // Évolution volontaire (signalement des sons à l'ajout) : la ligne ajoutée aux Projets et médias est retirée du rendu courant avant comparaison à BASE.
-      assert.equal(plain(render(now)).replace(name === 'XttsVoiceSettings' ? 'Détailtechnique' : '\u0000', '').replace(plain(fr['projects.levelAlerts.label'] + fr['projects.levelAlerts.description']), ''), plain(applyFrenchSourceCorrections(render(old)).replaceAll('Ctrl+Shift+S', `${commandKeyLabel()}+Maj+S`).replaceAll('Ctrl+S', `${commandKeyLabel()}+S`)).replaceAll('Workspaceencoursderésolution…', 'Emplacementdetravailencoursderésolution…'), name);
+      // Le bouton d'écoute suit la préparation de Piper, y compris pendant le téléchargement.
+      const withPreview = name === 'PiperVoiceSettings' || props.xttsSettings?.backend === 'piper';
+      assert.equal(plain(render(now)).replace(name === 'XttsVoiceSettings' ? 'Détailtechnique' : '\u0000', '').replace(plain(fr['projects.levelAlerts.label'] + fr['projects.levelAlerts.description']), ''), plain(applyFrenchSourceCorrections(render(old)).replaceAll('Ctrl+Shift+S', `${commandKeyLabel()}+Maj+S`).replaceAll('Ctrl+S', `${commandKeyLabel()}+S`)).replaceAll('Workspaceencoursderésolution…', 'Emplacementdetravailencoursderésolution…').replace(plain(AUTOSAVE_HELP_BEFORE), plain(fr['save.auto.description']))
+        .replace('Optionnel:', withPreview ? 'ÉcouterOptionnel:' : 'Optionnel:'), name);
       for (const language of ['en', 'it', 'pseudo']) { await engine.changeLanguage(language); const html = render(now); assert.doesNotMatch(html, /\[object Object\]|settings:[a-z]+\./); if (language === 'pseudo') assertSurface(html); }
     }
     const { SettingsPanelHeader } = await current.ssrLoadModule('/src/workspace/SettingsPanelHeader.jsx');

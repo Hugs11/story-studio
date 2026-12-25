@@ -35,16 +35,12 @@ impl<'a> StoryBuilder<'a> {
         // force_autoplay garantit que le firmware déclenche okTransition automatiquement.
         // Requis avec returnAfterPlay, et aussi quand l'histoire est dans un menu imbriqué
         // sans contrôles de navigation explicites ; sinon l'audio boucle.
-        // Une histoire importée (`native_stage_id`) garde ses réglages d'origine : un pack
-        // importé non retouché est regénéré à l'identique (fidélité d'import).
-        let imported_native_story = story
-            .native_stage_id
-            .as_deref()
-            .is_some_and(|stage_id| !stage_id.trim().is_empty());
-        // Le message de fin personnel (invite ou séquence) part seul, comme le message global.
-        let has_local_end_message = !imported_native_story
-            && (!story.after_playback_sequence.is_empty()
-                || story.after_playback_prompt_audio.is_some());
+        // Le message de fin personnel (invite ou séquence) part seul, comme le message global,
+        // y compris pour une histoire importée (`native_stage_id`) : une fin ajoutée par
+        // l'auteur n'est pas un réglage d'origine à préserver. Miroir JS :
+        // `hasGeneratedLocalEndMessage` (`generatedPlayback.js`).
+        let has_local_end_message = !story.after_playback_sequence.is_empty()
+            || story.after_playback_prompt_audio.is_some();
         let force_autoplay = auto_next_active
             || story
                 .return_after_play

@@ -22,6 +22,11 @@ export function stopTake() {
   return invoke('microphone_stop');
 }
 
+/** Met la prise en pause ou la reprend : le son qui arrive en pause n'est pas gardé. */
+export function setTakePaused(paused) {
+  return invoke('microphone_set_paused', { paused });
+}
+
 /** Abandonne la prise en cours ou en attente de nom ; ne lève jamais (fermeture, démontage). */
 export function cancelTake() {
   return invoke('microphone_cancel').catch(() => {});

@@ -12,9 +12,8 @@ import { createMediaToolSourceSignature, getAssemblyReplacementEligibility } fro
 import { mediaRefusal, translateMedia } from '../i18n/mediaPresentation.js';
 import { emptyWorkshopRecipe, WORKSHOP_TRACK_ID } from '../components/AudioWorkshop/workshopRecipe.js';
 import { workshopProjectKey } from '../components/AudioWorkshop/workshopProject.js';
+import { LEADING_TRACK_NUMBER } from './titleText.js';
 
-// Numéro de piste en tête (« 1. », « 01 - », « 3) ») ; un point suivi d'un chiffre reste dans le nom.
-const LEADING_TRACK_NUMBER = /^\s*\d{1,3}\s*(?:[-–—_:)]|\.(?!\d))\s*/u;
 // Suffixe de partie (« , Pt.1 », « Partie 2 », « (3) »), séparé par une virgule, un point, un tiret…
 const TRAILING_PART = /[\s,;._–—-]+(?:pt\.?|part(?:ie)?)\s*(?:n[°º]?\s*)?\d+\s*$|\s*[([]\s*\d+\s*[\])]\s*$/iu;
 

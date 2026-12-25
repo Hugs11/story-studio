@@ -51,7 +51,7 @@
   "generation.folder.title": "Audiobook output folder",
   "save.media.deferred": "Media will be organized on the next save: generation is still in progress.",
   "save.error.title": "Unable to save",
-  "save.error.message": "The project could not be saved: {{reason}}",
+  "save.error.message": "The project wasn’t saved. Keep it open and choose another folder. {{reason}}",
   "save.rollback.message": "{{reason}}; unable to restore the previous state: {{rollback}}",
   "refusal.readiness.title": "Unable to create — some issues need fixing",
   "refusal.empty.title": "Unable to create — audiobook has no media",
@@ -94,8 +94,14 @@
   "work.request.payload": "This project wasn’t created in the graph editor: there is nothing to export.",
   "work.request.folder": "No output folder selected.",
   "refusal.verification.title": "Unable to verify media",
-  "refusal.verification.message": "Some media files could not be checked for existence. Nothing has been generated. Please try again.",
+  "refusal.verification.message": "Some files couldn’t be checked. Nothing was created. Make sure the drive containing those files is connected, then try again.",
   "save.error.noProject": "Save refused: no valid project is open. The existing file has been preserved.",
   "queue.folder.missing": "The folder no longer exists: {{folder}}",
-  "queue.folder.failed": "Unable to open the folder: {{folder}}. Try again or open it from your file manager."
+  "queue.folder.failed": "Unable to open the folder: {{folder}}. Try again or open it from your file manager.",
+  "report.ready": "Your audiobook is ready",
+  "report.sendHint": "To send it: plug in your Lunii, then click “Send to Lunii” at the top right.",
+  "report.preparing": "Preparing your audiobook…",
+  "report.readyCount": "{{ready}} of {{total}}",
+  "report.technical": "Technical details",
+  "report.retry": "Fix the issue above, then generate the audiobook again."
 }

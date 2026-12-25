@@ -50,6 +50,7 @@ test('search and filtered counts use N/total and the status counts copies separa
   assert.match(toolbar.html, /<span class="catalogue-result-number">12<\/span> sur 78/); // seul le nombre est en mono
   const status = mountSurface(React.createElement(CatalogueStatusBar, { view, cards })); assert.match(status.html, /12 sur 78/);
   const unfiltered = mountSurface(React.createElement(CatalogueStatusBar, { view: { ...view, filtered: false, result: { counts: { fiches: 78, exemplaires: 81 } } } })); assert.match(unfiltered.html, /78 fiches · 81 exemplaires/);
+  const single = mountSurface(React.createElement(CatalogueStatusBar, { view: { ...view, filtered: false, result: { counts: { fiches: 1, exemplaires: 2 } } } })); assert.match(single.html, /1 fiche · 2 exemplaires/);
   const search = mountSurface(React.createElement(CatalogueToolbar, { view: { ...view, query: 'badabodo' }, cards, searchRef: { current: null } })); assert.match(search.html, /<span class="catalogue-result-number">12<\/span> résultats pour/); assert.match(search.html, /badabodo/);
   assert.equal(runPipeline(cards, { filters: { favoritesOnly: true } }).counts.fiches, 1);
 });

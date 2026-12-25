@@ -21,7 +21,7 @@ function actionVariant(kind) {
   return 'secondary';
 }
 
-function Dialog({ entry, onClose, onConfirm, onAction }) {
+export function Dialog({ entry, onClose, onConfirm, onAction }) {
   const { t } = useCommonTranslation();
   const [draft, setDraft] = useState(entry?.dialog.form?.initial);
   const closeButtonRef = useRef(null);
@@ -42,7 +42,7 @@ function Dialog({ entry, onClose, onConfirm, onAction }) {
   return createPortal(
     <div className="dialog-overlay" role="presentation">
       <div
-        className={`dialog-panel dialog-panel--${variant}`}
+        className={`dialog-panel dialog-panel--fit dialog-panel--${variant}`}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="app-dialog-title"
@@ -134,6 +134,8 @@ export function ErrorDialogProvider({ children }) {
       variant: nextDialog?.variant || 'error',
       get okLabel() { return nextDialog?.okLabel; },
       okKind: nextDialog?.okKind,
+      get cancelLabel() { return nextDialog?.cancelLabel; },
+      onConfirm: nextDialog?.onConfirm,
       onClose: nextDialog?.onClose,
     });
   }, [enqueue, t]);

@@ -76,9 +76,9 @@ export async function run(args = []) {
     } else {
       ctx.check('« Appliquer & générer » cliqué', false, { detail: 'bouton jamais apparu : Ctrl+G n’a pas ouvert la fiche' });
     }
-    const revision = page.locator(MODALS).filter({ hasText: 'Nouvelle révision' });
+    const revision = page.locator(MODALS).filter({ hasText: 'Garder les deux versions' });
     if (await revision.waitFor({ timeout: 5_000 }).then(() => true, () => false)) {
-      await revision.getByRole('button', { name: /Garder l.UUID d.origine/ }).click().catch(() => {});
+      await revision.getByRole('button', { name: /Remplacer sur la Lunii/ }).click().catch(() => {});
     }
 
     const shots = [];

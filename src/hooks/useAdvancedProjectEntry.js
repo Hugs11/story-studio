@@ -69,11 +69,13 @@ export function useAdvancedProjectEntry({
     setMediaLibraryPaths([]);
   }
 
-  async function startAdvancedProject({ title = '' } = {}) {
-    await runFunnelLanding('advanced', async () => {
+  // `afterInstall(workspaceDir, session)` remplit le projet neuf ; son échec abandonne la session.
+  async function startAdvancedProject({ title = '', afterInstall = null } = {}) {
+    await runFunnelLanding('advanced', async (workspaceDir, session) => {
       const acquired = await acquireCreated({ title, projectName: title });
       installAdvancedProject(acquired);
       logger.info('advanced:created');
+      await afterInstall?.(workspaceDir, session);
     }, { errorLog: 'advanced:create-error', applyProjectType: false });
   }
 

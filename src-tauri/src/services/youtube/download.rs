@@ -16,7 +16,7 @@ use super::metadata::validate_youtube_url;
 use super::process::run_command_with_timeout;
 use super::tool::{pace_analysis, Ytdlp, SLEEP_REQUESTS};
 use crate::support::ffmpeg::get_ffmpeg_path;
-use crate::support::media_formats::is_audio_path;
+use crate::support::media_formats::{is_audio_path, is_video_container_path};
 use crate::support::paths::path_for_frontend;
 
 /// Garde-fou de taille par vidéo (cohérent avec le plafond média podcast).
@@ -156,7 +156,9 @@ fn resolve_output(dir: &Path, stem: &str) -> Option<PathBuf> {
             let usable = name.starts_with(&prefix)
                 && meta.is_file()
                 && meta.len() > 0
-                && is_audio_path(&path);
+                && is_audio_path(&path)
+                // Vidéo restée sans extraction du son : pas une sortie de yt-dlp.
+                && !is_video_container_path(&path);
             usable.then(|| (meta.modified().unwrap_or(std::time::UNIX_EPOCH), path))
         })
         .collect();
@@ -191,7 +193,7 @@ fn audio_format_selector(language: Option<&str>) -> String {
 
 /// Radical de fichier sûr et unique dans `dir` (mêmes règles que le podcast :
 /// alphanum + `-_ `, borné à 80 caractères, défaut `video`).
-fn unique_stem(dir: &Path, name: &str) -> String {
+pub(super) fn unique_stem(dir: &Path, name: &str) -> String {
     let mut base: String = name
         .chars()
         .map(|c| {

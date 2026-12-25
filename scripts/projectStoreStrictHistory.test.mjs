@@ -91,3 +91,21 @@ test('ajout et collage gardés par la profondeur produisent chacun une seule ét
   store = hook.render();
   assert.equal(store.project.rootEntries.length, 2);
 });
+
+test('« Sortir du Menu racine » : les histoires rangées dans le nouveau dossier y reviennent, Ctrl+Z rend tout', () => {
+  const hook = runner(() => useProjectStore(), { doubleInvokeStateUpdaters: true });
+  let store = hook.render();
+  store.loadProject(normalizeProjectData({ projectType: 'pack', rootEntries: [
+    { id: 'a', type: 'story', name: 'A', returnAfterPlay: 'root' },
+    { id: 'b', type: 'story', name: 'B', returnAfterPlay: 'story:a' },
+  ] }));
+  store = hook.render();
+  const initial = JSON.stringify(store.project.rootEntries);
+  store.demoteRootToMenu();
+  store = hook.render();
+  assert.equal(store.project.rootEntries.length, 1);
+  assert.deepEqual(store.project.rootEntries[0].children.map((entry) => entry.returnAfterPlay ?? null), [null, 'story:a']);
+  store.undo();
+  store = hook.render();
+  assert.equal(JSON.stringify(store.project.rootEntries), initial);
+});

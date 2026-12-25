@@ -14,7 +14,9 @@ import { useCatalogueTranslation } from '../../i18n/useCatalogueTranslation.js';
 import { catalogueApi, presentCatalogueError } from '../../store/catalogue/catalogueApi.js';
 import { useCatalogueSourceActions } from '../../hooks/useCatalogueSourceActions.js';
 import { useCatalogueAddFolders } from '../../hooks/useCatalogueAddFolders.js';
+import { useCatalogueDrops } from '../../hooks/useCatalogueDrops.js';
 import { FolderAddedNotice } from './FolderAddedNotice.jsx';
+import { PackDropNotice } from './PackDropNotice.jsx';
 import { LuniiRepairNotice } from './lunii/LuniiRepairNotice.jsx';
 import { useCatalogueSources } from '../../hooks/useCatalogueSources.js';
 import { useCatalogueOperations } from '../../hooks/useCatalogueOperations.js';
@@ -44,10 +46,10 @@ export function CatalogueScreen({ leaveGuard, onLandAggregate, workspaceDir, onC
   const sendChoice = useSendExemplarChoice();
   const confirmReplacement = useLuniiReplacement();
   const send = useLuniiSend({ lunii: luniiBase, operations, cards: entries.cards, revision: entries.revision, chooseExemplar: sendChoice.ask, confirmReplacement });
-  const lunii = { ...luniiBase, send };
   const sendBridge = useRef(null);
-  const sends = { contextFor: send.contextFor, contexts: send.contexts, devices: lunii.luniiDevices,
-    handlers: { see: (deviceId, key) => { lunii.store.selectDevice(deviceId); lunii.store.collapse(false); lunii.store.select('lunii', [key]); }, openEditor: id => sendBridge.current?.openEditor(id) } };
+  const sends = { contextFor: send.contextFor, contexts: send.contexts, devices: luniiBase.luniiDevices,
+    handlers: { eject: gestures.eject,
+      see: (deviceId, key) => { luniiBase.store.selectDevice(deviceId); luniiBase.store.collapse(false); luniiBase.store.select('lunii', [key]); }, openEditor: id => sendBridge.current?.openEditor(id) } };
   const filters = useCatalogueFilters();
   const additionsRequest = useRef(0);
   useEffect(() => () => { additionsRequest.current += 1; }, []);
@@ -93,6 +95,10 @@ export function CatalogueScreen({ leaveGuard, onLandAggregate, workspaceDir, onC
   }
   const { add } = useCatalogueSourceActions(sources, operations, setActionError);
   const folders = useCatalogueAddFolders({ add, sources: sources.items, onNotice: announce, onError: reportError });
+  const drops = useCatalogueDrops({ api, cards: entries.cards, revision: entries.revision, loadError: entries.error, refresh: entries.refresh,
+    addFolders: folders.addDropped, lunii: { ...luniiBase, send }, onNotice: announce, onError: reportError });
+  // Files held over the panel show the same invitation as dragged cards.
+  const lunii = { ...luniiBase, send: { ...send, over: send.over ?? drops.over } };
   const recent = recentOperations(operations.state);
   const running = recent.some((s) => !operationView(s).terminal);
   const summaries = recent.filter(snapshot => summaryVisible(snapshot, operations.state));
@@ -123,7 +129,7 @@ export function CatalogueScreen({ leaveGuard, onLandAggregate, workspaceDir, onC
   return <main className="catalogue-screen" data-modal="catalogue" data-modal-surface="catalogue" aria-labelledby="catalogue-title">
     <TitleBar section={t('catalogue:screen.title.label')} showProjectMeta={false} onOpenCredits={titleBar?.onOpenCredits} onOpenPreferences={onPreferences} preferencesShortcut={titleBar?.preferencesShortcut} />
     <h1 id="catalogue-title" className="catalogue-visually-hidden" tabIndex={-1}>{t('catalogue:screen.title.label')}</h1>
-    <CatalogueBrowser abandonGuard={ficheAbandon} lunii={lunii} sendBridge={sendBridge} renderLunii={props => <LuniiPanel lunii={lunii} {...props} />} onLandAggregate={onLandAggregate} onAssemblyLanded={onClose} ready={entries.status === 'ready'} onRefresh={entries.refresh} onFavoritePatch={entries.patchFavorite} onOpenEditor={editorHost?.open} onWarning={editorHost?.warning} sources={sources.items} cards={entries.cards} revision={entries.revision} api={api} onAnnounce={announce} onError={reportError} appVersion={bottomBar?.appVersion}
+    <CatalogueBrowser landing={drops.landing} abandonGuard={ficheAbandon} lunii={lunii} sendBridge={sendBridge} renderLunii={props => <LuniiPanel lunii={lunii} {...props} />} onLandAggregate={onLandAggregate} onAssemblyLanded={onClose} ready={entries.status === 'ready'} onRefresh={entries.refresh} onFavoritePatch={entries.patchFavorite} onOpenEditor={editorHost?.open} onWarning={editorHost?.warning} sources={sources.items} cards={entries.cards} revision={entries.revision} api={api} onAnnounce={announce} onError={reportError} appVersion={bottomBar?.appVersion}
       renderHeader={({ searchControls, viewControls, activeFilters, onDuplicates }) => <CatalogueChrome searchControls={searchControls} viewControls={viewControls} activeFilters={activeFilters} lunii={lunii} onHome={home} onPreferences={onPreferences} onDuplicates={onDuplicates} activity={{
         fallbackFocusId: CATALOGUE_MENU_ID, errors, onPreferences, sends,
         luniiQueue: { entries: luniiState.luniiQueue, reports: queueReports(luniiState.luniiQueue), onDismiss: lunii.store.dismissQueueReport },
@@ -138,6 +144,7 @@ export function CatalogueScreen({ leaveGuard, onLandAggregate, workspaceDir, onC
         : <CataloguePlaceholder {...emptyContext} sources={sources.items} count={0} loading={entries.status === 'loading'} scanning={running} filtered={filtered} onAddFolder={folders.choose} onPreferences={onPreferences} onClearFilters={onClearFilters} />} />
     <div className="catalogue-visually-hidden" aria-live="polite" aria-atomic="true">{browserNotice ? line(browserNotice) : ''}</div>
     <FolderAddedNotice stamp={folders.added} onPreferences={onPreferences} onClose={folders.dismiss} />
+    <PackDropNotice notice={drops.notice} onClose={drops.dismiss} />
     <LuniiRepairNotice notice={lunii.notice} onClose={lunii.store.dismissNotice} />
     <ExemplarChoiceDialog choice={sendChoice.choice.state} card={sendChoice.choice.card} items={sendChoice.choice.items} dispatch={sendChoice.choice.dispatch} onChoose={sendChoice.choice.choose} onCancel={sendChoice.choice.cancel} />
     {editorHost?.surface}

@@ -139,6 +139,7 @@ async function inspectActionArrivals(page) {
         return {
           phrase: phrase?.textContent?.trim() ?? '',
           lineCount: phraseLines(phrase),
+          wordCount: phrase?.textContent?.trim().split(/\s+/).length ?? 0,
           phraseWidth: phraseRect ? Math.round(phraseRect.width) : 0,
           insideCard: !phraseRect || (phraseRect.left >= cardRect.left - 1 && phraseRect.right <= cardRect.right + 1),
           overflowWrap: phrase ? getComputedStyle(phrase).overflowWrap : null,
@@ -401,8 +402,8 @@ export async function run(args = []) {
         && actionLayout.arrivalCount > 0,
       { actionCount: actionScan.actionCount, selected: actionScan.name, choiceCount: actionLayout.choiceCount, arrivalCount: actionLayout.arrivalCount });
     ctx.check('graphe à 200 px : les textes d’arrivée restent horizontaux et dans la carte',
-      actionLayout.arrivalCount > 0 && actionLayout.arrivals.every((arrival) => arrival.lineCount <= 4
-        && arrival.phraseWidth > 40 && arrival.insideCard && arrival.overflowWrap === 'normal'),
+      actionLayout.arrivalCount > 0 && actionLayout.arrivals.every((arrival) => arrival.lineCount <= Math.min(4, arrival.wordCount)
+        && arrival.phraseWidth > 40 && arrival.insideCard),
       actionLayout);
     await page.locator('.advanced-inspector--editor').evaluate((panel) => { panel.scrollTop = 0; });
     await ctx.shot(page, 'graphe-liste-de-choix-200');

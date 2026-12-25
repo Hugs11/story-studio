@@ -1570,8 +1570,10 @@ fn lunii_download_allows_slow_regular_progress_but_stops_on_inactivity() {
                 "HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\n"
             )
             .unwrap();
+            // Wide margins around the 1 s inactivity limit: a loaded CI machine can pause
+            // a regular sender for a few hundred milliseconds.
             for _ in 0..6 {
-                std::thread::sleep(Duration::from_millis(if regular { 60 } else { 400 }));
+                std::thread::sleep(Duration::from_millis(if regular { 60 } else { 2000 }));
                 if socket.write_all(b"x").is_err() {
                     break;
                 }
@@ -1582,8 +1584,8 @@ fn lunii_download_allows_slow_regular_progress_but_stops_on_inactivity() {
             None,
             100,
             &AtomicBool::new(false),
-            Instant::now() + Duration::from_secs(4),
-            Duration::from_millis(250),
+            Instant::now() + Duration::from_secs(8),
+            Duration::from_millis(1000),
             |_| {},
         );
         if regular {

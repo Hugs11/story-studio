@@ -111,6 +111,8 @@ export function FlatSimulator({
   const presetGraph = documentGraph ?? consultationGraph;
   const fromProject = source?.fromProject === true;
   const startId = source?.startId ?? null;
+  // Figée avec la simulation par son hôte : même référence tant que l'écoute dure.
+  const startOrigin = source?.startOrigin ?? null;
 
   // ── Installation du graphe ──
   useEffect(() => {
@@ -125,6 +127,7 @@ export function FlatSimulator({
     function install(built) {
       const initial = resolveInitialStage(built, {
         startId,
+        startOrigin,
         skipEntry: fromProject,
         drawSource: optionDrawRef.current,
       });
@@ -160,7 +163,7 @@ export function FlatSimulator({
   // reason: réinstaller uniquement quand la source change ; les setters
   // useState sont stables.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [zipPath, presetGraph, startId, fromProject]);
+  }, [zipPath, presetGraph, startId, startOrigin, fromProject]);
 
   const currentStage = graph?.stages.get(stageId);
   const autoAdvance = autoAdvanceMode({ stage: currentStage, autoPlaybackEnabled, silent: silentStageId === stageId });

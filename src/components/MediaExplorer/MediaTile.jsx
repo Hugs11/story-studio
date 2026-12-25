@@ -4,7 +4,7 @@ import { audioClipboard, imageClipboard } from '../../store/fieldClipboard';
 import { mediaDrag } from '../../store/dragState';
 import { Tooltip } from '../common/Tooltip';
 import { ContextMenu } from '../TreePanel/ContextMenu';
-import { Copy, Eye, FilePen, FolderOpen, Link2, ListMusic, Scissors, Trash2 } from '../icons/LucideLocal';
+import { AudioLines, Copy, Eye, FilePen, FolderOpen, Link2, ListMusic, Trash2 } from '../icons/LucideLocal';
 import { audioDurationLabel, cleanPath, formatDate, getMetaDisplay, tagStyle } from './helpers';
 import { MediaThumb } from './MediaThumb';
 import { TagSection } from './TagSection';
@@ -84,11 +84,11 @@ function MediaTileImpl({
       ] : []),
       ...(onAssemble && contextAudioItems.length >= 2 ? [
         'sep',
-        { icon: <Link2 />, label: t('media:tile.audio.assemble', { count: contextAudioItems.length }), fn: () => onAssemble() },
+        { icon: <ListMusic />, label: t('media:tile.audio.assemble', { count: contextAudioItems.length }), fn: () => onAssemble() },
       ] : []),
       ...(onOpenWorkshop && item.kind === 'audio' && item.exists ? [
         'sep',
-        { icon: <Scissors />, label: t('workshop:entry.extracts'), fn: () => onOpenWorkshop(item) },
+        { icon: <AudioLines />, label: t('workshop:entry.open'), fn: () => onOpenWorkshop(item) },
       ] : []),
       ...(onEditImage && item.kind === 'image' && item.exists ? [
         'sep',

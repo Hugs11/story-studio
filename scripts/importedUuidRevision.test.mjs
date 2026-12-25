@@ -48,3 +48,14 @@ test('le nom libre conserve la question garder ou renouveler à la génération 
     assert.equal(next.uuid === ORIGINAL, answer === 'keep');
   }
 });
+
+test('un pack fait avec Story Studio propose d’abord de remplacer l’ancien, les autres de garder les deux', async () => {
+  for (const own of [true, false]) {
+    const { show, calls } = dialog('keep');
+    await askImportedUuidRevision({ uuid: ORIGINAL, originalUuid: ORIGINAL }, show, null, own);
+    const { actions, cancelValue } = calls[0];
+    assert.deepEqual(actions.map(a => a.value), own ? ['renew', 'keep'] : ['keep', 'renew']);
+    assert.deepEqual(actions.filter(a => a.kind === 'primary' && a.autoFocus).map(a => a.value), [own ? 'keep' : 'renew']);
+    assert.equal(cancelValue, 'keep');
+  }
+});

@@ -5,6 +5,7 @@
 //! schéma (`http`/`https`) et on plafonne la taille des téléchargements.
 
 mod apple;
+pub(crate) mod search;
 
 use crate::support::user_message;
 use crate::support::user_message::codes;
@@ -53,7 +54,6 @@ fn validate_remote_url(url: &str) -> Result<reqwest::Url, String> {
     let parsed = reqwest::Url::parse(url.trim()).map_err(|e| {
         let _msg_error = (e).to_string();
         user_message::UserMessage::new(codes::PODCAST_INVALID_URL)
-            .param("error", user_message::transport_param(_msg_error.clone()))
             .with_detail(format!(
                 "URL invalide : {_msg_error}",
                 _msg_error = user_message::transport_detail(&_msg_error)
@@ -65,7 +65,6 @@ fn validate_remote_url(url: &str) -> Result<reqwest::Url, String> {
         other => Err({
             let _msg_other = (other).to_string();
             user_message::UserMessage::new(codes::PODCAST_URL_SCHEME_REFUSED)
-                .param("scheme", user_message::transport_param(_msg_other.clone()))
                 .with_detail(format!(
                     "Schéma d'URL non autorisé : {_msg_other} (seuls http et https le sont).",
                     _msg_other = user_message::transport_detail(&_msg_other),
@@ -85,7 +84,6 @@ fn read_limited<R: Read>(mut reader: R, max: u64) -> Result<Vec<u8>, String> {
         .map_err(|e| {
             let _msg_error = (e).to_string();
             user_message::UserMessage::new(codes::PODCAST_CONTENT_READ_FAILED)
-                .param("error", user_message::transport_param(_msg_error.clone()))
                 .with_detail(format!(
                     "Lecture du contenu impossible : {_msg_error}",
                     _msg_error = user_message::transport_detail(&_msg_error)
@@ -125,7 +123,6 @@ pub fn fetch_feed_named(
         .map_err(|e| {
             let _msg_error = (e).to_string();
             user_message::UserMessage::new(codes::PODCAST_FEED_FETCH_FAILED)
-                .param("error", user_message::transport_param(_msg_error.clone()))
                 .with_detail(format!(
                     "Impossible de récupérer le flux : {_msg_error}",
                     _msg_error = user_message::transport_detail(&_msg_error)
@@ -136,10 +133,6 @@ pub fn fetch_feed_named(
         return Err({
             let _msg_response = (response.status()).to_string();
             user_message::UserMessage::new(codes::PODCAST_FEED_HTTP_ERROR)
-                .param(
-                    "response",
-                    user_message::transport_param(_msg_response.clone()),
-                )
                 .with_detail(format!(
                     "Le flux a répondu HTTP {_msg_response}.",
                     _msg_response = user_message::transport_detail(&_msg_response)
@@ -164,7 +157,6 @@ pub fn download_media(output_dir: &Path, url: &str, file_name: &str) -> Result<S
         .map_err(|e| {
             let _msg_error = (e).to_string();
             user_message::UserMessage::new(codes::PODCAST_DOWNLOAD_IMPOSSIBLE)
-                .param("error", user_message::transport_param(_msg_error.clone()))
                 .with_detail(format!(
                     "Téléchargement impossible : {_msg_error}",
                     _msg_error = user_message::transport_detail(&_msg_error)
@@ -175,10 +167,6 @@ pub fn download_media(output_dir: &Path, url: &str, file_name: &str) -> Result<S
         return Err({
             let _msg_response = (response.status()).to_string();
             user_message::UserMessage::new(codes::PODCAST_DOWNLOAD_HTTP_ERROR)
-                .param(
-                    "response",
-                    user_message::transport_param(_msg_response.clone()),
-                )
                 .with_detail(format!(
                     "Le serveur a répondu HTTP {_msg_response}.",
                     _msg_response = user_message::transport_detail(&_msg_response)
@@ -199,7 +187,6 @@ pub fn download_media(output_dir: &Path, url: &str, file_name: &str) -> Result<S
     fs::create_dir_all(output_dir).map_err(|e| {
         let _msg_error = (e).to_string();
         user_message::UserMessage::new(codes::PODCAST_TEMP_FOLDER_CREATE_FAILED)
-            .param("error", user_message::transport_param(_msg_error.clone()))
             .with_detail(format!(
                 "Création du dossier temporaire impossible : {_msg_error}",
                 _msg_error = user_message::transport_detail(&_msg_error)
@@ -219,7 +206,6 @@ pub fn download_media(output_dir: &Path, url: &str, file_name: &str) -> Result<S
     fs::write(&dest, &bytes).map_err(|e| {
         let _msg_error = (e).to_string();
         user_message::UserMessage::new(codes::PODCAST_FILE_WRITE_FAILED)
-            .param("error", user_message::transport_param(_msg_error.clone()))
             .with_detail(format!(
                 "Écriture du fichier impossible : {_msg_error}",
                 _msg_error = user_message::transport_detail(&_msg_error)

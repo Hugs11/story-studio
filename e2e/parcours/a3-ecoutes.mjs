@@ -85,7 +85,7 @@ async function file(ctx, page, events) {
     .locator('.sd-audio-preview-error[role=alert]').allTextContents();
   const errors = ipcErrors(events).filter(e => e.cmd === 'audio_output_open_file');
   ctx.check('résultat supprimé : une erreur lisible sur la ligne et lecteur au repos',
-    alerts.length === 1 && /resultat-A.*introuvable ou n[’']est pas un son lisible/.test(alerts[0])
+    alerts.length === 1 && /Impossible de lire le son .*resultat-A.*Vérifie que le fichier est toujours là ou remplace-le/.test(alerts[0])
     && errors.length === 1 && errors[0].text.includes('AUDIO_OUTPUT_SOURCE_UNREADABLE')
     && await page.locator('.sd-result-play.is-playing').count() === 0, { alerts, errors });
 }

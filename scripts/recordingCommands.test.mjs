@@ -11,7 +11,7 @@ registerHooks({
     return next(specifier, context);
   },
 });
-const { cancelTake, commitTake, prepareTake, startTake, stopTake, takeFileName } = await import('../src/components/RecordModal/recordingCommands.js');
+const { cancelTake, commitTake, prepareTake, setTakePaused, startTake, stopTake, takeFileName } = await import('../src/components/RecordModal/recordingCommands.js');
 
 test('the chosen name becomes a safe .flac file name', () => {
   assert.equal(takeFileName('mon histoire'), 'mon histoire.flac');
@@ -44,6 +44,14 @@ test('stop and commit call the native commands and return their payload', async 
   assert.equal(await commitTake('conte.flac'), 'microphone_commit-ok');
   assert.equal(await prepareTake(), 'microphone_prepare-ok');
   assert.deepEqual(calls, [['microphone_stop', undefined], ['microphone_commit', { fileName: 'conte.flac' }], ['microphone_prepare', undefined]]);
+});
+
+test('pause and resume are one command with the wanted state', async () => {
+  const calls = [];
+  globalThis.__takeInvoke = async (command, args) => { calls.push([command, args]); };
+  await setTakePaused(true);
+  await setTakePaused(false);
+  assert.deepEqual(calls, [['microphone_set_paused', { paused: true }], ['microphone_set_paused', { paused: false }]]);
 });
 
 test('cancelling never throws, even if the engine refuses', async () => {

@@ -1,3 +1,4 @@
+import { basename } from '../utils/fileUtils.js';
 import { presentProduction, productionTechnicalDetail } from './productionPresentation.js';
 import { presentImportWarning } from './importWarnings.js';
 import { translateImport } from './importPresentation.js';
@@ -179,7 +180,11 @@ export function presentUserMessage(error, { t = defaultTranslate, language = i18
     Object.assign(params, { path: envelope.path, found: envelope.found, expected: envelope.expected });
   }
   const translatable = Boolean(names?.every((name) => Object.hasOwn(params, name)));
-  const technicalDetail = technicalDetailOf(envelope, value, translatable, { t, language, development, warn, allowLegacyFrench });
+  let technicalDetail = technicalDetailOf(envelope, value, translatable, { t, language, development, warn, allowLegacyFrench });
+  if (code === 'AUDIO_OUTPUT_SOURCE_UNREADABLE' && params.path) {
+    technicalDetail = [params.path, technicalDetail].filter(Boolean).join('\n');
+    params.path = basename(params.path);
+  }
   if (allowLegacyFrench && names && language === 'fr' && typeof envelope?.message === 'string' && !envelope?.params && !Array.isArray(envelope?.discarded)) {
     return { message: envelope.message, technicalDetail, code, fallback: false };
   }

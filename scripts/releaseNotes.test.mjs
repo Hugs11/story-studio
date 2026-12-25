@@ -4,18 +4,18 @@ import { readFileSync } from 'node:fs';
 import { RELEASE_NOTES, shouldShowReleaseNotes } from '../src/config/releaseNotes.js';
 
 test('les nouveautés apparaissent à la première ouverture et après une mise à jour', () => {
-  assert.equal(shouldShowReleaseNotes('0.9.14', null), true);
-  assert.equal(shouldShowReleaseNotes('0.9.14', '0.9.13'), true);
-  assert.equal(shouldShowReleaseNotes('0.9.14', '0.9.14'), false);
+  assert.equal(shouldShowReleaseNotes('0.9.15', null), true);
+  assert.equal(shouldShowReleaseNotes('0.9.15', '0.9.14'), true);
+  assert.equal(shouldShowReleaseNotes('0.9.15', '0.9.15'), false);
   assert.equal(shouldShowReleaseNotes('', null), false);
-  assert.equal(shouldShowReleaseNotes('0.9.14', '0.9.14-beta.2'), true);
-  assert.equal(shouldShowReleaseNotes('0.9.14-beta.2', null), false);
+  assert.equal(shouldShowReleaseNotes('0.9.15', '0.9.15-beta.1'), true);
+  assert.equal(shouldShowReleaseNotes('0.9.15-beta.1', null), false);
 });
 
 test('la version publiée affiche les notes traduites', () => {
   for (const language of ['fr', 'en', 'it']) {
-    assert.equal(shouldShowReleaseNotes('0.9.14', null, language), true);
-    assert.equal(shouldShowReleaseNotes('0.9.14', '0.9.14', language), false);
+    assert.equal(shouldShowReleaseNotes('0.9.15', null, language), true);
+    assert.equal(shouldShowReleaseNotes('0.9.15', '0.9.15', language), false);
   }
 });
 

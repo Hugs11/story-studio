@@ -41,12 +41,19 @@ export function audioPlacesOf(project, fromPath) {
  * Un projet graphe (Avancé) n'est jamais touché : son document vit dans le payload et ses liaisons ont leurs gestes.
  */
 export function replaceAudioEverywhere(project, fromPath, toPath) {
+  return replacePaths(project, [[fromPath, toPath]]);
+}
+
+function replacePaths(project, replacements) {
   if (isAdvancedProject(project)) return { project, count: 0 };
-  if (!hasPath(fromPath) || !hasPath(toPath) || pathKey(fromPath) === pathKey(toPath)) return { project, count: 0 };
-  const from = pathKey(fromPath);
+  const paths = new Map();
+  for (const [from, to] of replacements) {
+    if (hasPath(from) && hasPath(to) && pathKey(from) !== pathKey(to)) paths.set(pathKey(from), to);
+  }
   let count = 0;
   const next = mapProjectMediaPaths(project, (path) => {
-    if (hasPath(path) && pathKey(path) === from) { count += 1; return toPath; }
+    const target = hasPath(path) && paths.get(pathKey(path));
+    if (target) { count += 1; return target; }
     return path;
   });
   return count === 0 ? { project, count: 0 } : { project: next, count };
@@ -97,9 +104,13 @@ export function audioFieldTargets(project, { mediaPath, replaced = null } = {}) 
 
 /** Remplacer partout : une étape, libellé avec le nombre d'endroits. Rend le nombre d'endroits changés. */
 export function commitReplaceEverywhere(store, fromPath, toPath) {
-  const outcome = replaceAudioEverywhere(store.read(), fromPath, toPath);
+  return commitAudioReplacements(store, [[fromPath, toPath]], HISTORY_TYPE.AUDIO_REPLACE_ALL);
+}
+
+export function commitAudioReplacements(store, replacements, type = HISTORY_TYPE.AUDIO_TRIM) {
+  const outcome = replacePaths(store.read(), replacements);
   if (outcome.count === 0) return 0;
-  store.setProject(outcome.project, { action: historyAction(HISTORY_TYPE.AUDIO_REPLACE_ALL, { count: outcome.count }) });
+  store.setProject(outcome.project, { action: historyAction(type, { count: outcome.count }) });
   return outcome.count;
 }
 

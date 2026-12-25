@@ -34,6 +34,7 @@ function reducer(state, action) {
 export function useDisclosures(names, initialOpen = []) {
   const [state, dispatch] = useReducer(reducer, { names, initialOpen }, initState);
   return useMemo(() => ({
+    anyOpen: Object.values(state).some(Boolean),
     isOpen: (name) => !!state[name],
     open: (name) => dispatch({ type: 'open', name }),
     close: (name) => dispatch({ type: 'close', name }),

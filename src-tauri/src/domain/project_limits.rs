@@ -158,6 +158,7 @@ mod tests {
             native_graph: None,
             pack_version: 1,
             pack_description: String::new(),
+            pack_title: None,
             official_provenance: Default::default(),
             official_origin_uuid: None,
             contains_official_content: false,

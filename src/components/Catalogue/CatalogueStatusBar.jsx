@@ -15,7 +15,7 @@ export function CatalogueStatusBar({ view, cards = [], appVersion = '' }) {
   const disabled = view.view !== 'cards';
   return <footer className="bottombar catalogue-statusbar">
     <span className="status-text catalogue-status-text">
-      <span className="catalogue-count">{view.filtered ? t('catalogue:filters.count', { count: view.result.counts.fiches, total: view.total ?? cards.length }) : t('catalogue:status.entries', { fiches: view.result.counts.fiches, exemplaires: view.result.counts.exemplaires })}</span>
+      <span className="catalogue-count">{view.filtered ? t('catalogue:filters.count', { count: view.result.counts.fiches, total: view.total ?? cards.length }) : [t('catalogue:status.fiches', { count: view.result.counts.fiches }), t('catalogue:status.exemplaires', { count: view.result.counts.exemplaires })].join(' · ')}</span>
     </span>
     <Tooltip text={disabled ? t('catalogue:toolbar.density.gridOnly') : name} placement="above">
       <div className={`catalogue-density${disabled ? ' is-disabled' : ''}`}>

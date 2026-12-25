@@ -8,7 +8,7 @@ import { createTestI18n } from './i18nTestSetup.mjs';
 // Résolution Vite (imports sans extension) et plugin fs Tauri absent de Node.
 registerHooks({
   resolve(specifier, context, next) {
-    if (specifier === '@tauri-apps/plugin-fs') return { url: `data:text/javascript,${encodeURIComponent('export const readFile = async () => { throw new Error("absent"); }; export const writeFile = async () => {}; export const mkdir = async () => {};')}`, shortCircuit: true };
+    if (specifier === '@tauri-apps/plugin-fs') return { url: `data:text/javascript,${encodeURIComponent('export const readFile = async () => { throw new Error("absent"); }; export const writeFile = async () => {}; export const mkdir = async () => {}; export const exists = async () => false;')}`, shortCircuit: true };
     if (specifier.startsWith('.') && !/\.[a-z]+$/i.test(specifier) && context.parentURL?.includes('/src/')) {
       return { url: new URL(`${specifier}.js`, context.parentURL).href, shortCircuit: true };
     }

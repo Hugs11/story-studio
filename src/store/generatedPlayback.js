@@ -40,10 +40,10 @@ function getStoryPlaySimpleLeafPlayback(entry, parentMenu, project) {
 }
 
 // Fin personnelle (invite ou séquence) qui part seule, comme le message global : la bascule
-// Enchaîner / Rester n'a plus de sens. Une histoire importée garde ses réglages d'origine.
+// Enchaîner / Rester n'a plus de sens. Vaut aussi pour une histoire importée (`nativeStageId`) :
+// une fin ajoutée par l'auteur n'est pas un réglage d'origine à préserver.
 export function hasGeneratedLocalEndMessage(entry, autoNextActive) {
   return !autoNextActive
-    && !hasNonEmptyValue(entry?.nativeStageId)
     && (hasNonEmptyValue(entry?.afterPlaybackPromptAudio)
       || (entry?.afterPlaybackSequence?.length ?? 0) > 0);
 }

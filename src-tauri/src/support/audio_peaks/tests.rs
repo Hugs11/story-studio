@@ -138,6 +138,65 @@ fn unreadable_file_gives_a_coded_error() {
     assert!(error.contains(codes::AUDIO_PEAKS_FAILED), "{error}");
 }
 
+/// La forme d'onde de chaque format commun a la durée du son.
+#[test]
+fn every_common_format_gives_peaks() {
+    use crate::support::media_formats::{tests as formats, AUDIO_EXTENSIONS};
+    let ffmpeg = get_ffmpeg_path().expect("FFmpeg required");
+    let scratch = Scratch::new("formats");
+    let mut verified = 0;
+    for ext in AUDIO_EXTENSIONS {
+        let Some(input) = formats::make_real_audio(&scratch.0, ext, 1.0) else {
+            continue;
+        };
+        let peaks = compute_peaks(&ffmpeg, &input, &|| false)
+            .unwrap_or_else(|error| panic!("{ext} : {error}"));
+        let seconds = peaks.total_samples as f64 / f64::from(PEAK_SAMPLE_RATE);
+        assert!((0.9..1.2).contains(&seconds), "{ext} : {seconds}");
+        assert!(peaks.windows.iter().any(|peak| *peak > 1_000), "{ext} muet");
+        verified += 1;
+    }
+    assert!(verified >= formats::PRODUCED_FORMATS_MIN, "{verified}");
+}
+
+#[test]
+fn a_video_without_sound_gives_a_coded_error() {
+    let ffmpeg = get_ffmpeg_path().expect("FFmpeg required");
+    let scratch = Scratch::new("mute-video");
+    let input = crate::support::media_formats::tests::make_silent_video(&scratch.0);
+    let error = compute_peaks(&ffmpeg, &input, &|| false).unwrap_err();
+    assert!(error.contains(codes::AUDIO_PEAKS_FAILED), "{error}");
+    assert!(error.contains("does not contain any stream"), "{error}");
+}
+
+/// Une vidéo à deux pistes son montre la première, celle qu'on écoute et qu'on génère,
+/// même si la seconde a plus de canaux.
+#[test]
+fn peaks_describe_the_first_audio_track() {
+    let ffmpeg = get_ffmpeg_path().expect("FFmpeg required");
+    let scratch = Scratch::new("tracks");
+    let input = scratch.0.join("deux-pistes.mov");
+    let mut command = std::process::Command::new(&ffmpeg);
+    crate::support::ffmpeg::apply_no_window(&mut command);
+    let output = command
+        .args([
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:duration=1",
+        ])
+        .args(["-f", "lavfi", "-i", "anullsrc=r=44100:cl=5.1:d=1"])
+        .args(["-map", "0:a", "-map", "1:a", "-c:a", "pcm_s16le"])
+        .arg(&input)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let peaks = compute_peaks(&ffmpeg, &input, &|| false).unwrap();
+    assert!(peaks.windows.iter().any(|peak| *peak > 1_000));
+}
+
 fn sample_stamp(path: &std::path::Path) -> SourceStamp {
     SourceStamp::of(path).unwrap()
 }

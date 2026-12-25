@@ -4,11 +4,11 @@ import { translateTree as t } from "../../i18n/treePresentation.js";
 import { memo, useState } from 'react';
 import { AudioField } from './AudioField';
 import { ImageField } from './ImageField';
-import { NativeGraphEditor } from './NativeGraphEditor';
 import { Toggle } from '../common/Toggle';
 import { TextImagePromptModal } from '../TextImageGenerator/TextImagePromptModal';
 import { Trash2 } from '../icons/LucideLocal';
 import { getGeneratedMenuControls } from '../../store/generatedPlayback.js';
+import { entryPictogramSuggestion } from '../../pictograms/suggestionContext.js';
 import './EditorPanel.css';
 
 const MENU_BEHAVIOR_CONTROLS = [
@@ -35,9 +35,6 @@ const MENU_BEHAVIOR_CONTROLS = [
 export const MenuEditor = memo(function MenuEditor({ node, project, parentMenu, onUpdate, onDelete }) {
   useTreeTranslation();
   const isImportedContinuation = !!node.importedContinuation;
-  const nativeGraph = node.nativeGraph ?? null;
-  const nativeGraphStageCount = nativeGraph?.stageCount ?? nativeGraph?.document?.stageNodes?.length ?? 0;
-  const nativeGraphActionCount = nativeGraph?.actionCount ?? nativeGraph?.document?.actionNodes?.length ?? 0;
   const generatedControls = getGeneratedMenuControls(node, parentMenu, project);
   const hasForcedLinearRootControls = generatedControls.forceAutoplay;
   const [textImgModal, setTextImgModal] = useState(null);
@@ -78,11 +75,6 @@ export const MenuEditor = memo(function MenuEditor({ node, project, parentMenu, 
             {t("tree:menu.continuation.description", { name: node.importedContinuation.sourceStoryName || t("tree:menu.source.fallback"), step: node.importedContinuation.sourceStepName ? t("tree:menu.continuation.step", { name: node.importedContinuation.sourceStepName }) : "" })}
           </div>
         )}
-        {nativeGraph ? (
-          <div className="sequence-note sequence-note--spaced">
-            {t("tree:menu.graph.description", { stages: t("tree:count.stages.label", { count: nativeGraphStageCount }), actions: t("tree:count.actions.label", { count: nativeGraphActionCount }) })}
-          </div>
-        ) : null}
         {node.autoBlackImage ? (
           <>
             <AudioField
@@ -117,6 +109,9 @@ export const MenuEditor = memo(function MenuEditor({ node, project, parentMenu, 
                     title: t("tree:menu.image.generateHint"),
                   },
                 ]}
+                // eslint-disable-next-line i18next/no-literal-string -- identifiants de cible du modèle, pas des libellés
+                pictogramTarget={{ nodeType: 'menu', entryId: node.id, field: 'image', name: node.name || '' }}
+                pictogramSuggestion={(live) => entryPictogramSuggestion(live, { nodeType: 'menu', entryId: node.id })}
                 onPick={(f) => onUpdate(createEntryMediaUpdate('image', f))}
                 onClear={() => onUpdate({ image: null, autoGenerateImage: false })}
               />
@@ -145,20 +140,6 @@ export const MenuEditor = memo(function MenuEditor({ node, project, parentMenu, 
           </div>
         )}
       </div>
-
-      {nativeGraph ? (
-        <div className="card">
-          <div className="card-title-row">
-            <div className="card-title">{t("tree:nativeGraph.card.title")}</div>
-            <div className="card-copy card-copy--inline">{t("tree:nativeGraph.counts.summary", { stages: t("tree:count.stages.label", { count: nativeGraphStageCount }), actions: t("tree:count.actions.label", { count: nativeGraphActionCount }) })}</div>
-          </div>
-          <NativeGraphEditor
-            entryId={node.id}
-            graph={nativeGraph}
-            onChange={(nextGraph) => onUpdate({ nativeGraph: nextGraph })}
-          />
-        </div>
-      ) : null}
 
       <div className="card menu-behavior-card">
         <div className="card-title-row">

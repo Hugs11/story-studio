@@ -262,11 +262,11 @@ async function generatePackWithDialog(page, outDir, { uuid, timeout, events }) {
   await page.keyboard.press('Control+g');
   const prompts = [];
   await enterGeneration(page, { dialogCount, outDir, onApply: () => { clickedAt = Date.now(); } });
-  const revision = modalWithText(page, 'Nouvelle révision');
+  const revision = modalWithText(page, 'Garder les deux versions');
   await revision.waitFor({ timeout: 5_000 }).catch(() => {});
   if (await revision.count()) {
     prompts.push((await revision.innerText()).trim());
-    await clickButton(revision, uuid === 'new' ? /Générer un nouvel UUID/ : /Garder l.UUID d.origine/);
+    await clickButton(revision, uuid === 'new' ? /Garder les deux/ : /Remplacer sur la Lunii/);
   }
   // Piège : un clic accepté sans qu'aucune génération ne parte, puis 600 s
   // d'attente. On exige un démarrage visible sous 30 s — commande IPC de

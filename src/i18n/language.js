@@ -51,6 +51,11 @@ export function getIntlLocale() {
   return INTL_LOCALES[i18n.language === 'pseudo' ? 'fr' : i18n.language] ?? INTL_LOCALES.en;
 }
 
+// Code court de la langue affichée, pour les services qui attendent « fr », « en » ou « it ».
+export function getBaseLanguage() {
+  return getIntlLocale().slice(0, 2);
+}
+
 export function updateDocumentLanguage(language) {
   if (typeof document !== 'undefined') {
     document.documentElement.lang = language === 'pseudo' ? 'fr' : language;

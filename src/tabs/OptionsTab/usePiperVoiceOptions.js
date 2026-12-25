@@ -84,13 +84,17 @@ export function usePiperVoiceOptions({ xttsSettings, onUpdateXttsSettings }) {
     }
   }
 
+  function markInstalled(id) {
+    setPiperVoices((prev) => prev.map((voice) => (
+      voice.id === id ? { ...voice, installed: true } : voice
+    )));
+  }
+
   async function preparePiperVoice() {
     setPiperProvision({ state: 'loading', message: { key: 'settings:piper.prepare.progress' } });
     try {
       await invoke('piper_ensure_voice', { voice: piperVoice });
-      setPiperVoices((prev) => prev.map((voice) => (
-        voice.id === piperVoice ? { ...voice, installed: true } : voice
-      )));
+      markInstalled(piperVoice);
       setPiperProvision({ state: 'ok', message: { key: 'settings:piper.prepare.success' } });
     } catch (e) {
       setPiperProvision({ state: 'error', message: { userMessage: e, codedOnly: true } });
@@ -107,5 +111,7 @@ export function usePiperVoiceOptions({ xttsSettings, onUpdateXttsSettings }) {
     updatePiperVoice,
     updatePiperSpeed,
     preparePiperVoice,
+    markInstalled,
+    clearProvision: () => setPiperProvision({ state: 'idle', message: '' }),
   };
 }

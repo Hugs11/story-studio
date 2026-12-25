@@ -230,8 +230,8 @@ export async function run() {
         const silentGeneration = await generatePack(page, ctx.dir(editor, 'silencieux', 'export'), { events, timeout: 120_000 });
         ctx.check(`${editor} son silencieux : la génération réussit`, !!silentGeneration.zip, silentGeneration);
         await page.waitForTimeout(1500);
-        // Le rapport de la tâche est replié : on le déplie comme un auteur.
-        await page.locator('.rq-job-header').first().click().catch(() => {});
+        const job = page.locator('.rq-job-done').first();
+        if (!await job.locator('.rq-job-detail').count()) await job.locator('.rq-job-header').click();
         await page.waitForTimeout(500);
         const reportText = await page.evaluate(() => document.body.textContent);
         await ctx.shot(page, `${editor}-rapport-silencieux`);

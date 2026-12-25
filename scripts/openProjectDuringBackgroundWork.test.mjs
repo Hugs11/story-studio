@@ -19,6 +19,7 @@ import { createDiskHarness } from './tauriDiskHarness.mjs';
 
 const { useProjectStore } = await import('../src/store/projectStore.js');
 const { useProjectLoading } = await import('../src/hooks/useProjectLoading.js');
+const { getRecentProjects, rememberRecentProject } = await import('../src/store/projectIO.js');
 const { useProjectLifecycle } = await import('../src/hooks/useProjectLifecycle.js');
 const noop = () => {};
 
@@ -70,6 +71,22 @@ test('témoin — sans travail de fond, le projet s’ouvre et la session est ne
     assert.equal(opened, true, JSON.stringify(calls));
     assert.ok(calls.includes('sessionCleaned'));
     assert.equal(read().projectName, 'Autre');
+  } finally { app.unmount(); }
+});
+
+test('un projet récent indisponible reste dans la liste et signale son erreur', async () => {
+  const { app, calls, other, loading } = await mount({ backgroundAnswer: true });
+  try {
+    const recent = rememberRecentProject({ projectName: 'Autre', projectType: 'pack' }, other);
+    await fs.unlink(other);
+    assert.equal(await loading().handleLoadRecent(other), false);
+    const [, dialog] = calls.find(call => call[0] === 'error');
+    assert.deepEqual(dialog.message, { key: 'import:project.recent.missing', params: { path: other } }, 'le fichier absent est dit en clair');
+    assert.equal(calls.includes('sessionCleaned'), false);
+    assert.ok(recent.some(item => item.path === other));
+    assert.deepEqual(getRecentProjects(), recent);
+    loading().handleForgetRecent(other);
+    assert.equal(getRecentProjects().some(item => item.path === other), false, 'la croix de l’accueil le retire');
   } finally { app.unmount(); }
 });
 

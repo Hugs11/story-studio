@@ -162,9 +162,9 @@ impl ConversionPlan {
             ConversionPlan::ImageVerbatim { extension } => {
                 format!("image:verbatim:{extension}")
             }
-            ConversionPlan::ImageResizePng => "image:resize-320x240-lanczos3:png".to_string(),
+            ConversionPlan::ImageResizePng => "image:fit-320x240-lanczos3:png".to_string(),
             ConversionPlan::ImageBmpRle4 => {
-                "image:resize-320x240-lanczos3:luma-optimal16:rle4-v1".to_string()
+                "image:fit-320x240-lanczos3:luma-optimal16:rle4-v1".to_string()
             }
         }
     }

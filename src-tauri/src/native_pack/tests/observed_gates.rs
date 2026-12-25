@@ -67,6 +67,7 @@ fn ordinary_free_project(base: &Path) -> (CanonicalProject, Vec<PreparedAsset>) 
             project_type: "pack".to_string(),
             pack_version: 1,
             pack_description: String::new(),
+            pack_title: None,
             root_audio: Some("root.mp3".to_string()),
             root_image: Some(cover_source.to_string_lossy().to_string()),
             thumbnail_image: None,

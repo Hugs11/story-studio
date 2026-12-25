@@ -3,8 +3,15 @@
 .lunii-panel > .resize-handle { position: absolute; top: 0; right: -3px; bottom: 0; width: 6px; z-index: 3; cursor: col-resize; }
 .lunii-panel > .resize-handle::after { content: ''; position: absolute; width: 3px; height: 36px; top: calc(50% - 18px); background: var(--borderLt); border-radius: 999px; }
 .lunii-panel :focus-visible, .lunii-fiche :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.lunii-header { padding: 12px 10px 12px 14px; border-bottom: .5px solid var(--border); }
+.lunii-header { container-type: inline-size; padding: 12px 10px 12px 14px; border-bottom: .5px solid var(--border); }
 .lunii-header-top { display: flex; gap: 4px; align-items: center; }
+.lunii-eject span { display: none; }
+@container (min-width: 290px) {
+  .lunii-header .lunii-eject { width: auto; padding: 0 6px; gap: 4px; }
+  .lunii-eject span { display: inline; font-size: 12px; }
+  /* Pendant le renommage, la place va au champ et à ses deux boutons. */
+  .lunii-header-top:has(form) .lunii-eject span { display: none; }
+}
 /* Icône à ses proportions (23×14), centrée sur les majuscules du nom et non sur sa boîte de ligne. */
 .lunii-header-top > svg { flex: none; position: relative; top: -3px; }
 .lunii-header h2 { white-space: nowrap; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 600; margin: 0; }
@@ -37,7 +44,7 @@
 .lunii-story.is-orphan .lunii-cover, .lunii-story.is-orphan .lunii-story-text > span { opacity: .5; }
 .lunii-story-text .lunii-orphan-note { color: var(--warning-text); }
 /* Pastille commune .catalogue-official-tag (CatalogueViews.css) ; seule sa place dans la ligne est propre au panneau. */
-.lunii-story-text .lunii-official { align-self: flex-start; }
+.lunii-story-text .lunii-story-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
 .lunii-stories.is-damaged .lunii-story { opacity: .4; }
 .lunii-tabs { display: flex; overflow-x: auto; flex-shrink: 0; border-bottom: .5px solid var(--border); }
 .lunii-tabs [role='tab'] { flex: 1; border: .5px solid transparent; border-radius: 0; padding: 6px 10px; background: transparent; color: var(--text-secondary); font: inherit; min-height: 32px; white-space: nowrap; }
@@ -74,7 +81,7 @@
 .lunii-fiche-info dt { color: var(--text-secondary); }
 .lunii-fiche-info dd { margin: 0; overflow-wrap: anywhere; }
 .lunii-fiche .lunii-remove { color: var(--danger-text); }
-.catalogue-card-lunii { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; background: var(--bg1); color: var(--text); }
+.catalogue-card-lunii { flex-shrink: 0; margin-inline-start: auto; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; background: var(--bg1); color: var(--text); }
 .lunii-spinner { animation: lunii-spin 1s linear infinite; }
 @keyframes lunii-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .lunii-spinner { animation: none; } }

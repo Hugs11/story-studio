@@ -22,7 +22,7 @@ import { mediaTool } from '../lib/media-tools.mjs';
 import { workshop, sourcePanel, sourceWave, clockSeconds } from '../lib/workshop.mjs';
 import { until, save, mediaFile } from '../lib/c10-helpers.mjs';
 
-const LABEL = 'Créer des extraits…';
+const LABEL = 'Ouvrir dans l’atelier audio…';
 const STEM = 'source-deux-tons';
 const WINDOW_MS = 600;
 export const MERGE_TONE_WINDOWS = [[1, 330], [5, 660]];
@@ -234,7 +234,7 @@ async function menus(ctx, page, source, workspace, known) {
   await tile.click({ button: 'right' });
   const tileMenu = page.locator('.ctx-menu');
   await tileMenu.waitFor({ timeout: 5_000 });
-  ctx.check('tuile : « Créer des extraits… » proposé, aucun « Découper »', await tileMenu.getByRole('menuitem', { name: LABEL, exact: true }).count() === 1
+  ctx.check('tuile : « Ouvrir dans l’atelier audio… » proposé, aucun « Découper »', await tileMenu.getByRole('menuitem', { name: LABEL, exact: true }).count() === 1
     && await tileMenu.getByRole('menuitem', { name: /Découper/ }).count() === 0);
   await tileMenu.getByRole('menuitem', { name: LABEL, exact: true }).click();
   await waitWorkshopReady(ctx, page, 'tuile');
@@ -245,7 +245,7 @@ async function menus(ctx, page, source, workspace, known) {
   // Espace ouvre toujours l’aperçu ; le double-clic audio ouvre maintenant directement l’atelier.
   await tile.press(' ');
   const popoverButton = page.getByRole('button', { name: LABEL, exact: true });
-  ctx.check('popover : « Créer des extraits… » proposé', await popoverButton.first().waitFor({ timeout: 10_000 }).then(() => true, () => false));
+  ctx.check('popover : « Ouvrir dans l’atelier audio… » proposé', await popoverButton.first().waitFor({ timeout: 10_000 }).then(() => true, () => false));
   await popoverButton.first().click();
   await waitWorkshopReady(ctx, page, 'popover');
   const fromPopover = await createExtract(ctx, page, 'extrait popover', 'depuis-popover');
@@ -280,7 +280,7 @@ async function twoStories(ctx, page, sources) {
   await menu.waitFor({ timeout: 5_000 });
   const items = await menu.getByRole('menuitem').allInnerTexts();
   ctx.check('deux histoires : l\'action de fusion est proposée', items.some((text) => text.trim() === 'Fusionner les histoires'), { items });
-  ctx.check('deux histoires : pas de « Créer des extraits… »', !items.some((text) => text.trim() === LABEL), { items });
+  ctx.check('deux histoires : pas de « Ouvrir dans l’atelier audio… »', !items.some((text) => text.trim() === LABEL), { items });
   await page.keyboard.press('Escape');
 }
 
@@ -378,7 +378,7 @@ async function graph(ctx, page, events, source, workspace) {
   const menu = page.locator('.ctx-menu');
   await menu.waitFor({ timeout: 5_000 });
   const items = await menu.getByRole('menuitem').allInnerTexts();
-  ctx.check('graphe : « Créer des extraits… » proposé, aucun « Découper »', items.some((text) => text.trim() === LABEL) && !items.some((text) => /Découper/.test(text)), { items });
+  ctx.check('graphe : « Ouvrir dans l’atelier audio… » proposé, aucun « Découper »', items.some((text) => text.trim() === LABEL) && !items.some((text) => /Découper/.test(text)), { items });
   await menu.getByRole('menuitem', { name: LABEL, exact: true }).click();
   const ws = await waitWorkshopReady(ctx, page, 'graphe');
   ctx.check('graphe : mention de l\'histoire', /ne sera pas modifiée/.test(await ws.locator('.at-head .sub').innerText().catch(() => '')));

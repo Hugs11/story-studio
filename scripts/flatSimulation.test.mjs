@@ -30,6 +30,7 @@ import {
 } from '../src/tabs/EmulatorTab/flatGraph.js';
 import { startStageForEntry } from '../src/hooks/useProjectedSimulation.js';
 import { resolveTransitionEntry } from '../src/store/optionSelection.js';
+import { getCircularSelectionIndex } from '../src/tabs/EmulatorTab/navigationResolvers.js';
 import { presence } from './advancedViewFixtures.mjs';
 import { advancedStoryTitle } from '../src/store/advancedExport/archiveName.js';
 import { parseConventionName } from '../src/utils/packConvention.js';
@@ -530,6 +531,33 @@ test('une écoute lancée sur un Écran retrouve sa liste, pour que la molette l
   view.actions = [view.actions[0]];
   const alone = documentFlatGraph(view, documentProject());
   assert.equal(resolveInitialStage(alone, { startId: STAGE_PATH('entree') }).context, null);
+});
+
+// « Simuler depuis ici » sur une liste : l'auteur choisit une occurrence. Le
+// départ reprend **cette liste et ce rang**, comme la Lunii, qui arrive sur un
+// Écran par une liste et un rang précis ; la molette défile depuis là.
+test('une écoute lancée depuis une occurrence de liste part de ce rang, dans cette liste', () => {
+  const view = documentView();
+  // « gauche » figure aux rangs 0 et 2 du carrefour, et dans une seconde liste.
+  view.actions.push(viewAction('detour', ['droite', 'gauche']));
+  const graph = documentFlatGraph(view, documentProject());
+  const carrefour = ACTION_PATH('carrefour');
+  const detour = ACTION_PATH('detour');
+  const gauche = STAGE_PATH('gauche');
+
+  const last = resolveInitialStage(graph, { startId: gauche, startOrigin: { actionNodeId: carrefour, optionIdx: 2 } });
+  assert.deepEqual(last, { stageId: gauche, context: { actionNodeId: carrefour, optionIdx: 2 } });
+  // Un cran de molette depuis le dernier rang revient en tête de liste.
+  assert.equal(getCircularSelectionIndex(last.context.optionIdx, 1, 3), 0);
+
+  const other = resolveInitialStage(graph, { startId: gauche, startOrigin: { actionNodeId: detour, optionIdx: 1 } });
+  assert.deepEqual(other.context, { actionNodeId: detour, optionIdx: 1 });
+
+  // Une origine qui ne mène pas à cet Écran n'est pas crue : la première place.
+  assert.deepEqual(
+    resolveInitialStage(graph, { startId: gauche, startOrigin: { actionNodeId: carrefour, optionIdx: 1 } }).context,
+    { actionNodeId: carrefour, optionIdx: 0 },
+  );
 });
 
 test('plusieurs entrées concurrentes ne sont pas rabattues sur la première', () => {

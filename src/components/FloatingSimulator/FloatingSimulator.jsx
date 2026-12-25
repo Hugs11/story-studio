@@ -46,6 +46,9 @@ function EmbeddedSimulator({
   // pour l'éditeur graphe, ou l'arbre du mode Libre projeté par le générateur.
   documentGraph = null,
   documentStartId = null,
+  // La liste et le rang par lesquels l'auteur a choisi d'arriver sur
+  // `documentStartId`, quand il part d'une liste de choix.
+  documentStartOrigin = null,
   // Une consultation du catalogue : graphe assemblé et transport de ses
   // médias, propriétaire de ses propres URL (révoquées par son hôte).
   consultation = null,
@@ -57,7 +60,7 @@ function EmbeddedSimulator({
   const source = consultation
     ? { kind: 'consultation', graph: consultation.graph, media: consultation.media }
     : documentGraph
-      ? { kind: 'document', graph: documentGraph, startId: documentStartId }
+      ? { kind: 'document', graph: documentGraph, startId: documentStartId, startOrigin: documentStartOrigin }
       : initialZipPath
         ? { kind: 'pack', zipPath: initialZipPath }
         : null;
@@ -102,6 +105,7 @@ export function FloatingSimulator({
   zipPath = null,
   documentGraph = null,
   documentStartId = null,
+  documentStartOrigin = null,
   documentStatus = null,
   documentError = null,
   documentStale = false,
@@ -146,6 +150,7 @@ export function FloatingSimulator({
         initialZipPath={zipPath}
         documentGraph={documentGraph}
         documentStartId={documentStartId}
+        documentStartOrigin={documentStartOrigin}
         consultation={consultation}
         documentStatus={documentStatus}
         documentError={documentError}

@@ -1,7 +1,7 @@
 //! Publication tout ou rien d'un montage (validation ou extrait) et reprise.
 //!
 //! Ordre d'une publication, chaque étape laissant un état relisible :
-//! 1. les aperçus WAV sont supprimés (la validation ne lit jamais un aperçu) ;
+//! 1. un aperçu WAV est refusé comme source ;
 //! 2. un dossier `.partial` est réservé et un journal « en rendu » est écrit ;
 //! 3. rendu dans ce dossier depuis les sources d'origine (identité forte de
 //!    la source), ou depuis la copie de travail si elle est fournie ;
@@ -38,8 +38,7 @@ use super::recipe::{Recipe, Source};
 use super::render::{render_recipe, render_recipe_from_work_copy, RenderError, RenderReport};
 use super::source::sha256_file;
 use crate::services::project_files::{
-    audio_edit_dir_for, discard_audio_preview_in, read_audio_edit_sidecar, AudioEditSidecar,
-    AUDIO_PREVIEW_PREFIX,
+    audio_edit_dir_for, read_audio_edit_sidecar, AudioEditSidecar, AUDIO_PREVIEW_PREFIX,
 };
 use crate::support::user_message::{codes, UserMessage};
 use identity::FileIdentity;
@@ -51,17 +50,18 @@ pub(crate) use journal::{recover_publications_except, ProjectState, Recovery};
 
 const PARTIAL_SUFFIX: &str = ".partial";
 
+// Les détails sous `allow` ne sortent que par `Debug` (repli de `Journal::write_atomic`, échecs de
+// test), une lecture que le compilateur ne compte pas ; `user_message` ne les montre pas.
 #[derive(Debug)]
 pub(crate) enum PublishError {
-    OutputExists(PathBuf),
+    OutputExists(#[allow(dead_code)] PathBuf),
     /// Une tentative en cours écrit vers cette sortie.
-    OutputBusy(PathBuf),
+    OutputBusy(#[allow(dead_code)] PathBuf),
     /// Une source de la recette est un aperçu WAV.
-    PreviewAsSource(String),
-    Preview(String),
+    PreviewAsSource(#[allow(dead_code)] String),
     Render(RenderError),
     /// Le FLAC produit ne correspond pas au rendu annoncé.
-    Verify(String),
+    Verify(#[allow(dead_code)] String),
     Io(io::Error),
 }
 
@@ -116,9 +116,6 @@ pub(crate) struct PublishRequest {
     /// Chemin du `.mbah` du projet : inscrit dans le journal pour que la reprise
     /// ne juge que ses publications.
     pub project: String,
-    /// Aperçus WAV à supprimer avant tout rendu.
-    pub previews: Vec<PathBuf>,
-    pub preview_root: PathBuf,
     /// Copie de travail : rendu depuis elle seulement si fournie, après la même
     /// vérification d'identité forte des sources.
     pub work_cache: Option<Arc<WorkCache>>,
@@ -199,10 +196,6 @@ pub(crate) fn publish(request: PublishRequest) -> Result<Published, PublishError
     }
     if request.output.exists() {
         return Err(PublishError::OutputExists(request.output));
-    }
-    // Les aperçus disparaissent avant le rendu, quoi qu'il arrive ensuite.
-    for preview in &request.previews {
-        discard_audio_preview_in(preview, &request.preview_root).map_err(PublishError::Preview)?;
     }
     let _live = LiveOutput::claim(&request.output)
         .ok_or_else(|| PublishError::OutputBusy(request.output.clone()))?;

@@ -159,7 +159,7 @@
 
 .podcast-funnel-list {
   flex: 1;
-  min-height: 260px;
+  min-height: 200px;
   overflow-y: auto;
   padding-right: 4px;
   scrollbar-color: var(--scrollbar-thumb) transparent;

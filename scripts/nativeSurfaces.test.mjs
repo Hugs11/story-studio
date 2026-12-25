@@ -10,7 +10,7 @@ const json = async path => JSON.parse(await readFile(new URL(path, import.meta.u
 const pickers = {
   pickImage: 'image', pickSdReferenceImage: 'referenceImage', pickAudio: 'audio',
   pickZip: 'archive', pickMultipleZip: 'archives', pickMultipleAudioOrZip: 'audioArchive',
-  pickMultipleMediaFiles: 'media', pickComfyWorkflowApiJson: 'comfyApi',
+  pickMultipleMediaFiles: 'media', pickHomeFiles: 'home', pickComfyWorkflowApiJson: 'comfyApi',
   pickComfyWorkflowConfigJson: 'comfyConfig', pickFolder: 'folder',
 };
 // Termes techniques neutres autorisés, précisément par clé et par langue.

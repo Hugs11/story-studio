@@ -25,9 +25,8 @@ const LANGUAGES = ['fr', 'en', 'it'];
 const resources = { fr: { checker: fr, native: frNative }, en: { checker: en, native: enNative }, it: { checker: it, native: itNative } };
 // Corrections FR typographiques (« ... » → « … » dans la progression).
 const PROGRESS_FIXES = [['Correction...', 'Correction…'],
-  // Un dossier de pack vaut une archive : titre de dépôt élargi et second bouton (ajout volontaire).
-  ['Déposer un pack .zip ou .7z', 'Déposer un pack .zip, .7z ou un dossier'],
-  ['Choisir un pack</button>', 'Choisir un pack</button><button type="button" class="funnel-btn">Choisir un dossier</button>']];
+  // Un dossier de pack vaut une archive : titre de dépôt élargi (ajout volontaire).
+  ['Déposer un pack .zip ou .7z', 'Déposer un pack .zip, .7z ou un dossier']];
 const fixed = (html) => applyFrenchSourceCorrections(PROGRESS_FIXES.reduce((text, [before, after]) => text.replaceAll(before, after), html));
 // mêmes corrections sur une valeur structurée (objets de présentation).
 const fixedDeep = (value) => (value === undefined ? value : JSON.parse(fixed(JSON.stringify(value))));
@@ -183,6 +182,11 @@ test.before(async () => {
   engine = initializeI18n('fr');
   const { pseudoResources } = await current.ssrLoadModule('/src/i18n/pseudo.js');
   for (const [ns, values] of Object.entries(pseudoResources(engine.options.resources.fr))) engine.addResourceBundle('pseudo', ns, values, true, true);
+  // Second bouton « Choisir un dossier », et boutons à icône des autres zones de dépôt au lieu d'un bouton sans style (voulu).
+  const { FolderOpen, Package } = await current.ssrLoadModule('/src/components/icons/LucideLocal.jsx');
+  const toolButton = (Icon, label) => `<button type="button" class="funnel-tool-btn funnel-tool-btn--neutral">${renderToStaticMarkup(React.createElement(Icon))}${label}</button>`;
+  PROGRESS_FIXES.push(['<button type="button" class="funnel-btn">Choisir un pack</button>',
+    toolButton(Package, 'Choisir un pack') + toolButton(FolderOpen, 'Choisir un dossier')]);
 });
 test.after(async () => { await current?.close(); await original?.close(); });
 
@@ -222,7 +226,7 @@ test('Vérificateur : catalogue, métadonnées, règle d’or par mutation, plur
     for (const key of plurals) for (const count of [0, 1, 2, 1000000]) {
       const category = new Intl.PluralRules(lng).select(count);
       const expected = resources[lng].checker[`${key}_${category}`].replaceAll('{{count}}', count).replace(/{{(\w+)}}/g, '_$1_');
-      assert.equal(i18n.t(`checker:${key}`, { count, automatic: '_automatic_', optional: '_optional_', shortcut: '_shortcut_' }), expected, `${lng}:${key}:${count}`);
+      assert.equal(i18n.t(`checker:${key}`, { count, automatic: '_automatic_', optional: '_optional_', shortcut: '_shortcut_', names: '_names_' }), expected, `${lng}:${key}:${count}`);
     }
   }
   // Repli « Enregistrer sous… » (libellé affiché, points de suspension typographiques).
@@ -479,10 +483,15 @@ test('Parcours du vérificateur : étape 1 identique à BASE, natifs et libellé
   for (const fixture of fixtures) {
     globalThis.__checkerFixture = fixture;
     const reportName = Object.entries(REPORTS).find(([, value]) => value === fixture.report)?.[0];
-    assert.equal(html(funnel(now)), expectedPresentation(fixed(html(funnel(old))), reportName), JSON.stringify(fixture));
+    let expected = expectedPresentation(fixed(html(funnel(old))), reportName);
+    if (fixture.phase === 'done') {
+      globalThis.__checkerFixture = { ...fixture, report: REPORTS.conform };
+      expected = expected.replace('<div class="funnel-done-meta">', '<div class="funnel-done-meta"><div role="status">Pack conforme</div>');
+    }
+    assert.equal(html(funnel(now)), expected, JSON.stringify(fixture));
   }
   const dialog = () => html(React.createElement('div', null, checkerText('checker:metadata.uuidPrompt.title'), presentStoredError(checkerRef('checker:metadata.uuidPrompt.message')), checkerText('checker:metadata.uuidPrompt.confirm'), checkerText('checker:metadata.uuidPrompt.keep')));
-  assert.equal(dialog(), `<div>Générer un nouvel UUID ?La correction crée une nouvelle archive. Un nouvel UUID permet de l’identifier comme un pack distinct.Générer un nouvel UUIDConserver l’UUID actuel</div>`);
+  assert.equal(dialog(), `<div>Garder les deux versions sur la Lunii ?Ton fichier d’origine ne sera pas modifié. Avec un nouvel UUID, l’original et le pack corrigé peuvent être ensemble sur la Lunii, pour les comparer. Avec le même UUID, le pack corrigé y remplace l’original.Garder les deux (nouvel UUID)Remplacer sur la Lunii (même UUID)</div>`);
   const seen = [];
   for (const lng of [...LANGUAGES, 'pseudo']) {
     await engine.changeLanguage(lng);
@@ -492,4 +501,84 @@ test('Parcours du vérificateur : étape 1 identique à BASE, natifs et libellé
   for (let i = 0; i < seen[0].length; i++) { assert.notEqual(seen[0][i], seen[1][i], `EN ${i}`); assert.notEqual(seen[0][i], seen[2][i], `IT ${i}`); }
   delete globalThis.__checkerFixture;
   await engine.changeLanguage('fr');
+});
+
+async function correctedScreen(value, phase = 'done', initialEntry = null) {
+  const { CommunityPackCheckerFunnel } = await current.ssrLoadModule('/src/components/CommunityPackChecker/CommunityPackCheckerFunnel.jsx');
+  await engine.changeLanguage('fr');
+  globalThis.__checkerFixture = { phase, step: phase === 'review' ? 1 : 2, report: value, result: { fixedZipPath: '/sortie.zip', audioFixed: 1 } };
+  try {
+    return html(React.createElement(CommunityPackCheckerFunnel, { onClose() {}, initialEntry }));
+  } finally { delete globalThis.__checkerFixture; }
+}
+
+test('Pack corrigé avec saturation : le son est nommé une fois, même avec deux alertes', async () => {
+  const output = await correctedScreen(report(['clipped', 'clipped', 'optional']));
+  assert.match(output, /Ce son était déjà saturé dans le pack d’origine[^<]*Remplace-le/);
+  assert.doesNotMatch(output, /Il reste|Pack conforme/);
+  assert.match(output, /Voir le rapport/);
+});
+
+test('Le bilan nomme le son saturé et additionne les autres points', async () => {
+  const output = await correctedScreen(report(['clipped', 'structure', 'title', 'volume', 'optional']));
+  assert.match(output, /Ce son était déjà saturé/);
+  assert.match(output, /Il reste 3 points à regarder dans le rapport\./);
+});
+
+// Deux sons différents peuvent porter le même nom affiché : chacun compte.
+test('Deux sons saturés de même nom sont comptés tous les deux, avec leur rôle', async () => {
+  const clipped = (filePath, itemType) => ({ ...ISSUES.clipped, filePath, label: 'La forêt', itemType });
+  const output = await correctedScreen(report([], { issues: [clipped('s1', 'Titre'), clipped('s2', 'Histoire'), clipped('s2', 'Histoire')] }));
+  assert.match(output, /Ces sons étaient déjà saturés dans le pack d’origine et grésillent toujours : La forêt \(Titre\) · La forêt \(Histoire\)\./);
+});
+
+test('Saturation d’origine reprise dans le rapport corrigé : écran, compte des sons et exports concordent', async () => {
+  const { carrySaturation } = await current.ssrLoadModule('/src/components/CommunityPackChecker/packCheckerIssueClassification.js');
+  const { formatHtmlReport } = await current.ssrLoadModule('/src/components/CommunityPackChecker/communityPackExports.js');
+  const sound = (filePath, itemType, status) => ({ filePath, label: 'La forêt', itemType, status });
+  const clipped = (filePath, itemType) => ({ ...ISSUES.clipped, filePath, label: 'La forêt', itemType });
+  const before = report([], { audioItems: [sound('t', 'Titre', 'ok'), sound('h1', 'Histoire', 'warning'), sound('h2', 'Histoire', 'warning')], issues: [clipped('h2', 'Histoire')] });
+  const after = { ...REPORTS.conform, titleSummary: { total: 1, ok: 1 }, structureSummary: { luniiCompatible: true },
+    summary: { errors: 0, warnings: 0, infos: 0, ok: 4 }, audioSummary: { total: 3, ok: 3 },
+    audioItems: [sound('T', 'Titre', 'ok'), sound('H1', 'Histoire', 'ok'), sound('H2', 'Histoire', 'ok')] };
+  const copy = structuredClone(after);
+  const merged = carrySaturation(after, before);
+  assert.deepEqual(after, copy, 'le rapport reçu n’est pas modifié');
+  assert.deepEqual(merged.issues.map((entry) => entry.filePath), ['H2'], 'le deuxième homonyme, sous son nouveau nom de fichier');
+  assert.deepEqual(merged.audioItems.map((item) => item.status), ['ok', 'ok', 'warning']);
+  assert.deepEqual([merged.audioSummary, merged.summary, merged.verdict],
+    [{ total: 3, ok: 2, warnings: 1 }, { errors: 0, warnings: 1, infos: 0, ok: 3 }, 'validWithWarnings']);
+  assert.equal(carrySaturation(merged, before), merged, 'une saturation encore vue n’est pas doublée');
+  assert.equal(carrySaturation(after, REPORTS.conform), after);
+  assert.match(await correctedScreen(merged), /Ce son était déjà saturé dans le pack d’origine/);
+  assert.match(await correctedScreen(after, 'review'), /Pack conforme/);
+  assert.doesNotMatch(await correctedScreen(merged, 'review'), /Pack conforme/);
+  assert.doesNotMatch(formatHtmlReport(merged), /Pack conforme/);
+});
+
+test('Les silences laissés et l’information sur le graphe ne demandent rien', async () => {
+  for (const value of [REPORTS.optionalTwo, report([], { issues: [issue('CHECKER_AUTHORING_CLASSIFICATION_REFUSED', { category: 'structure', autoFixAvailable: false })] })]) {
+    const output = await correctedScreen(value);
+    assert.match(output, /Pack conforme/);
+    assert.doesNotMatch(output, /Voir le rapport|Il reste|funnel-done-notice/);
+  }
+});
+
+test('Échec de réanalyse, le ZIP reste accessible sans rapport trompeur', async () => {
+  const output = await correctedScreen(null);
+  assert.match(output, /sortie.zip.*La vérification du pack corrigé n’a pas pu se faire.*Ouvrir le dossier/);
+  assert.doesNotMatch(output, /Voir le rapport|Exporter le rapport|Pack conforme/);
+});
+
+test('Rapport du ZIP corrigé en lecture seule avec retour et fin', async () => {
+  const output = await correctedScreen(report(['clipped', 'optional'], { packName: 'sortie.zip' }), 'review');
+  assert.match(output, /checker-pack-name[^>]*>sortie.zip/);
+  assert.match(output, /funnel-btn-back.*Précédent.*Terminer/);
+  assert.doesNotMatch(output, /funnel-stepper|type="checkbox"|checker-correction-cta|Créer le pack corrigé/);
+});
+
+test('Le catalogue garde son écran final', async () => {
+  const output = await correctedScreen(REPORTS.saturated, 'done', { source: { path: '/source.zip' } });
+  assert.match(output, /Pack corrigé créé.*Exporter le rapport/);
+  assert.doesNotMatch(output, /Il reste|Voir le rapport/);
 });

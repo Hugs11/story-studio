@@ -137,7 +137,7 @@ for (const marker of ['by', 'By']) {
 test('D14: the valid filename spelling takes precedence over an equivalent composed pack title', () => {
   const hook = modal({
     packName: '5+]Maison_-_Titre[By_Auteur_V2.zip',
-    packTitle: '5+]Maison-Titre[by_Auteur_V2',
+    packTitle: '5+]Maison_-_Titre[by_Auteur_V2',
   });
   assert.equal(heading(hook.render()), '5+]Maison_-_Titre[By_Auteur_V3');
 });
@@ -145,7 +145,7 @@ test('D14: the valid filename spelling takes precedence over an equivalent compo
 test('D14: editing the title composes a new name rather than keeping the source name', () => {
   const hook = modal({ packName: '5+]Maison_-_Titre[By_Auteur_V2.zip' });
   titleInput(hook.render()).props.onChange({ target: { value: 'Autre titre' } });
-  assert.equal(heading(hook.render()), '5+]Maison-Autre_titre[by_Auteur_V3');
+  assert.equal(heading(hook.render()), '5+]Maison_-_Autre_titre[by_Auteur_V3');
 });
 
 for (const source of ['packName', 'packTitle']) {

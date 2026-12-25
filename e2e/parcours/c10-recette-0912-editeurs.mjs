@@ -387,9 +387,9 @@ async function generation(ctx, app, longAudio, action) {
   // envoyé pendant ce calcul, peut être ignoré sans démarrer de génération.
   await page.getByRole('button', { name: 'Générer le pack (Ctrl+G)', exact: true }).click({ timeout: 60_000 });
   await enterGeneration(page, { dialogCount, outDir });
-  const revision = page.locator(MODALS).filter({ hasText: 'Nouvelle révision' });
+  const revision = page.locator(MODALS).filter({ hasText: 'Garder les deux versions' });
   if (await revision.waitFor({ timeout: 5000 }).then(() => true, () => false)) {
-    await clickButton(revision, /Garder l.UUID d.origine/);
+    await clickButton(revision, /Remplacer sur la Lunii/);
   }
   const running = () => page.locator('.rq-job-running').count();
   {

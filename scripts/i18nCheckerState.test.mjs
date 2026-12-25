@@ -18,6 +18,58 @@ const catalogues = { fr, en, it };
 const envelope = { code: 'FILES_INVALID_LEVEL_MEASUREMENT', params: {}, detail: '_RAW_DETAIL_' };
 const report = { packName: '_AUTHOR_PACK_', issues: [], audioItems: [], imageItems: [], technicalLog: ['_RAW_RUST_LINE_'] };
 
+for (const fails of [false, true]) {
+  test(fails ? 'Une réanalyse échouée écarte le rapport source' : 'Le rapport disponible après correction vient de la seconde analyse', async () => {
+    const paths = [];
+    const disk = await createDiskHarness({ commands: {
+      analyze_community_pack: async ({ zipPath }) => {
+        paths.push(zipPath);
+        if (fails && zipPath === '/fixed.zip') throw envelope;
+        return { ...report, packName: zipPath };
+      },
+      create_fixed_community_pack: async () => ({ fixedZipPath: '/fixed.zip' }),
+    } });
+    let checker;
+    const hook = runner(() => { checker = useCommunityPackChecker(); });
+    try {
+      hook.render();
+      await checker.analyzePath('/original.zip');
+      hook.render();
+      assert.equal(checker.report.packName, '/original.zip');
+      await checker.fixPack();
+      hook.render();
+      assert.equal(checker.fixedResult.fixedZipPath, '/fixed.zip');
+      assert.deepEqual(paths, ['/original.zip', '/fixed.zip']);
+      if (fails) assert.equal(checker.report, null);
+      else assert.equal(checker.report.packName, '/fixed.zip');
+    } finally { hook.unmount(); await disk.dispose(); }
+  });
+}
+
+for (const catalogue of [false, true]) {
+  test(`Correction d’un son saturé : le rapport ouvert et l’export le disent encore${catalogue ? ', depuis le catalogue aussi' : ''}`, async () => {
+    const sound = (filePath, status) => ({ filePath, label: 'La forêt', itemType: 'Histoire', status });
+    const clipped = { category: 'audio', code: 'CHECKER_AUDIO_CLIPPED', severity: 'warning', label: 'La forêt', itemType: 'Histoire', filePath: 'avant.mp3', message: '_CLIPPED_' };
+    const disk = await createDiskHarness({ commands: {
+      analyze_community_pack: async ({ zipPath }) => (zipPath === '/fixed.zip'
+        ? { ...report, audioItems: [sound('apres.mp3', 'ok')], audioSummary: { total: 1, ok: 1 } }
+        : { ...report, issues: [clipped], audioItems: [sound('avant.mp3', 'warning')], audioSummary: { total: 1, warnings: 1 } }),
+      create_fixed_community_pack: async () => ({ fixedZipPath: '/fixed.zip' }),
+    } });
+    let checker;
+    const entry = catalogue ? { preparationId: 'p', zipPath: '/original.zip', contentToken: 'c' } : null;
+    const lifetime = catalogue ? { retain: () => () => {}, beginTask: () => () => {} } : null;
+    const hook = runner(() => { checker = useCommunityPackChecker(entry, lifetime); });
+    try {
+      hook.render();
+      await checker.analyzePath('/original.zip'); hook.render();
+      await checker.fixPack(); hook.render();
+      assert.deepEqual(checker.report.issues.map((issue) => issue.filePath), ['apres.mp3']);
+      assert.equal(formatDiagnosticJson(checker.report).includes('CHECKER_AUDIO_CLIPPED'), true);
+    } finally { hook.unmount(); await disk.dispose(); }
+  });
+}
+
 test('Vérificateur : journal, ligne de correction et notices suivent la langue, sans muter le rapport', async () => {
   let analyses = 0;
   const disk = await createDiskHarness({ commands: {

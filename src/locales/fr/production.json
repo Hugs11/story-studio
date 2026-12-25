@@ -51,7 +51,7 @@
   "generation.folder.title": "Dossier de sortie du pack",
   "save.media.deferred": "Le rangement des médias sera fait au prochain enregistrement : une génération est encore en cours.",
   "save.error.title": "Enregistrement impossible",
-  "save.error.message": "Le projet n’a pas pu être enregistré : {{reason}}",
+  "save.error.message": "L’enregistrement a échoué. Garde le projet ouvert et choisis un autre dossier. {{reason}}",
   "save.rollback.message": "{{reason}} ; impossible de revenir à l’état précédent : {{rollback}}",
   "refusal.readiness.title": "Génération impossible — des points restent à corriger",
   "refusal.empty.title": "Génération impossible — pack sans média",
@@ -99,8 +99,14 @@
   "work.request.payload": "Ce projet n’a pas été créé dans l’Éditeur graphe : il n’y a rien à exporter.",
   "work.request.folder": "Aucun dossier de sortie choisi.",
   "refusal.verification.title": "Vérification impossible",
-  "refusal.verification.message": "La présence de certains médias n’a pas pu être vérifiée. Rien n’a été généré. Réessayez.",
+  "refusal.verification.message": "Impossible de vérifier certains fichiers. Rien n’a été créé. Vérifie que le disque qui les contient est branché, puis réessaie.",
   "save.error.noProject": "Enregistrement refusé : aucun projet valide n’est ouvert. Le fichier existant a été conservé.",
   "queue.folder.missing": "Le dossier n’existe plus : {{folder}}",
-  "queue.folder.failed": "Impossible d’ouvrir le dossier : {{folder}}. Réessaie ou ouvre-le depuis ton gestionnaire de fichiers."
+  "queue.folder.failed": "Impossible d’ouvrir le dossier : {{folder}}. Réessaie ou ouvre-le depuis ton gestionnaire de fichiers.",
+  "report.ready": "Ton pack est prêt",
+  "report.sendHint": "Pour l’envoyer : branche ta Lunii, puis clique sur « Envoyer sur la Lunii » en haut à droite.",
+  "report.preparing": "Préparation de ton pack…",
+  "report.readyCount": "{{ready}} sur {{total}}",
+  "report.technical": "Détails techniques",
+  "report.retry": "Corrige le problème indiqué, puis relance la génération."
 }

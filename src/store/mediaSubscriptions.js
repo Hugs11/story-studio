@@ -3,6 +3,9 @@ import { KEYS, read, write } from './persistentSettings.js';
 
 const REGISTRY_VERSION = 1;
 const SOURCES = new Set(['podcast', 'youtube']);
+// Images des histoires importées. Seul `pictograms` est écrit dans le projet : l'absence du
+// champ vaut « miniatures d'origine », comme dans un projet plus ancien.
+export const IMPORT_IMAGE_MODE = Object.freeze({ ORIGINAL: 'original', PICTOGRAMS: 'pictograms' });
 const STATUSES = new Set(['active', 'checking', 'error', 'missing', 'paused']);
 
 // La pause est une décision de l'utilisateur, portée par `paused` et
@@ -58,7 +61,20 @@ function normalizedConfig(config) {
     title: normalizedText(config.title),
     baselineIds: uniqueIds(config.baselineIds),
     enabled: config.enabled !== false,
+    // null désigne la racine, une valeur absente laisse décider la sélection.
+    ...(config.targetMenuId === null || (typeof config.targetMenuId === 'string' && config.targetMenuId.trim())
+      ? { targetMenuId: config.targetMenuId } : {}),
+    ...(config.imageMode === IMPORT_IMAGE_MODE.PICTOGRAMS ? { imageMode: IMPORT_IMAGE_MODE.PICTOGRAMS } : {}),
   };
+}
+
+/**
+ * Réglage d'un suivi avec le mode d'images confirmé par un import. Il n'appartient qu'au projet :
+ * le registre local ne le recopie pas, il ne peut donc pas rendre une valeur périmée.
+ */
+export function withImportImageMode(config, imageMode) {
+  const { imageMode: _previous, ...rest } = config;
+  return imageMode === IMPORT_IMAGE_MODE.PICTOGRAMS ? { ...rest, imageMode } : rest;
 }
 
 /** Normalizes project-owned subscription settings without accessing storage. */

@@ -269,7 +269,17 @@ pub(super) fn write_archive(
     file.sync_all().map_err(io_error)?;
     drop(file);
     phase("verification");
-    validate::archive_cancel(&temporary.0, cancel)?;
+    // "Verified" means the complete import check, not only the format: a backup
+    // this application writes is always one it can import again.
+    let verified = super::staging::verified_manifest(&temporary.0, cancel).and_then(|manifest| {
+        super::staging::verified_document(&temporary.0, &manifest, cancel, |_, _| Ok(()))
+    });
+    match verified {
+        Ok((_, 0)) => (),
+        Ok(_) => return Err(failed().with_detail("Unportable values in a written backup")),
+        Err(e) if cancel.load(Ordering::Relaxed) => return Err(e),
+        Err(e) => return Err(failed().with_detail(e.to_string())),
+    }
     let archive = digest(&temporary.0, cancel)?;
     phase("publication");
     check(cancel)?;

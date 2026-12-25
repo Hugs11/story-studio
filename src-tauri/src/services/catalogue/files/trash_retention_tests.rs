@@ -1078,3 +1078,41 @@ fn trash_retention_last_missing_sibling_removal_keeps_the_trashed_fiche() {
     f.store.reconcile_trash_retention().unwrap();
     assert_eq!(f.store.list_tags().unwrap()["items"][0]["count"], 1);
 }
+
+#[test]
+fn dropped_pack_goes_to_the_trash_like_any_other_and_can_be_dropped_again() {
+    let mut f = Fixture::new(false);
+    let work = f.root.join("work");
+    fs::create_dir(&work).unwrap();
+    let dropped = f.root.join("Contes.zip");
+    // Same story in another archive: neither the same bytes nor a followed folder.
+    let mut bytes = fs::read(&f.source).unwrap();
+    let end = bytes.len();
+    bytes[end - 2..].copy_from_slice(&1u16.to_le_bytes());
+    bytes.push(b'!');
+    fs::write(&dropped, &bytes).unwrap();
+    let add = |f: &Fixture| {
+        f.store
+            .add_dropped_pack(&dropped, &work, &f.root.join("cache"), &f.root.join("data"))
+            .unwrap()
+    };
+    let added = add(&f);
+    f.source = work.join("packs-rapatries/Contes.zip");
+    f.card = f.store.get_card(&added.fiche_ids[0]).unwrap();
+    f.exemplar = f.card["exemplars"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| {
+            e["path"]
+                .as_str()
+                .is_some_and(|p| p.ends_with("Contes.zip"))
+        })
+        .unwrap()
+        .clone();
+    recycle(&f, "dropped-pack");
+    assert!(dropped.exists(), "the downloaded file is never touched");
+    let again = add(&f);
+    assert!(!again.already_present);
+    assert!(f.source.exists());
+}

@@ -175,6 +175,8 @@ export function createCatalogueApi(bridge = {}) {
     listAllEntries, subscribeChanges, subscribeOperations, subscribeCoverRetries,
     listSources: (workspaceDir) => call('catalogue_list_sources', { workspaceDir }),
     addSource: (path, expectedSourcesRevision) => call('catalogue_add_source', { path, expectedSourcesRevision }),
+    /** Fichier de pack déposé : `{ ficheIds, alreadyPresent, catalogueRevision }`. */
+    addPack: ({ path, workspaceDir }) => call('catalogue_add_pack', { path, workspaceDir }),
     previewRemoveSource: (sourceId) => call('catalogue_preview_remove_source', { sourceId }),
     removeSource: (sourceId, expectedSourcesRevision, expectedCatalogueRevision) => call('catalogue_remove_source', { sourceId, expectedSourcesRevision, expectedCatalogueRevision }),
     getExclusions: () => call('catalogue_get_source_exclusions'),

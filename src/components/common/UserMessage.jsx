@@ -9,6 +9,16 @@ export function TechnicalDetail({ value }) {
   </details> : null;
 }
 
+export function FailureCause({ error }) {
+  const { t, i18n } = useTranslation();
+  if (!error) return null;
+  const cause = presentUserMessage(error, { t, language: i18n.resolvedLanguage, allowLegacyFrench: false });
+  return <>
+    {!cause.fallback && cause.message !== cause.technicalDetail && cause.message}
+    <TechnicalDetail value={cause.technicalDetail} />
+  </>;
+}
+
 export function UserMessage({ value }) {
   const { t, i18n } = useTranslation();
   const presented = presentUserMessage(value, { t, language: i18n.resolvedLanguage ?? 'fr' });

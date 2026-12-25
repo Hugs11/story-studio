@@ -92,6 +92,16 @@ impl SampleRing {
         self.pop_captured(out, |_| {})
     }
 
+    /// Position d'écriture : nombre total d'échantillons reçus.
+    pub(crate) fn written(&self) -> usize {
+        self.head.load(Ordering::Acquire)
+    }
+
+    /// Position de lecture : nombre total d'échantillons lus.
+    pub(crate) fn consumed(&self) -> usize {
+        self.tail.load(Ordering::Acquire)
+    }
+
     pub(crate) fn overflowed(&self) -> bool {
         self.overflowed.load(Ordering::Acquire)
     }

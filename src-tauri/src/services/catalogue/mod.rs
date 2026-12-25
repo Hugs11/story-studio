@@ -106,6 +106,7 @@ pub mod assembly;
 pub mod backup;
 
 mod device_cards;
+pub mod dropped_packs;
 pub(crate) use device_cards::RepatriationTarget;
 pub mod lunii_db;
 mod official_packs;

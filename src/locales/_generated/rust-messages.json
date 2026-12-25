@@ -8,6 +8,10 @@
     "params": []
   },
   {
+    "code": "STORYTELLER_STORY_SHOW_UNCONFIRMED",
+    "params": []
+  },
+  {
     "code": "STORYTELLER_STORY_MISSING",
     "params": []
   },
@@ -2791,26 +2795,24 @@
     "params": []
   },
   {
+    "code": "PODCAST_APPLE_SEARCH_FAILED",
+    "params": []
+  },
+  {
     "code": "PODCAST_APPLE_FEED_MISSING",
     "params": []
   },
   {
     "code": "PODCAST_INVALID_URL",
-    "params": [
-      "error"
-    ]
+    "params": []
   },
   {
     "code": "PODCAST_URL_SCHEME_REFUSED",
-    "params": [
-      "scheme"
-    ]
+    "params": []
   },
   {
     "code": "PODCAST_CONTENT_READ_FAILED",
-    "params": [
-      "error"
-    ]
+    "params": []
   },
   {
     "code": "PODCAST_CONTENT_TOO_LARGE_BYTES",
@@ -2821,33 +2823,23 @@
   },
   {
     "code": "PODCAST_FEED_FETCH_FAILED",
-    "params": [
-      "error"
-    ]
+    "params": []
   },
   {
     "code": "PODCAST_FEED_HTTP_ERROR",
-    "params": [
-      "response"
-    ]
+    "params": []
   },
   {
     "code": "PODCAST_DOWNLOAD_IMPOSSIBLE",
-    "params": [
-      "error"
-    ]
+    "params": []
   },
   {
     "code": "PODCAST_DOWNLOAD_HTTP_ERROR",
-    "params": [
-      "response"
-    ]
+    "params": []
   },
   {
     "code": "PODCAST_TEMP_FOLDER_CREATE_FAILED",
-    "params": [
-      "error"
-    ]
+    "params": []
   },
   {
     "code": "PODCAST_DOWNLOADED_FILE_EMPTY",
@@ -2855,9 +2847,7 @@
   },
   {
     "code": "PODCAST_FILE_WRITE_FAILED",
-    "params": [
-      "error"
-    ]
+    "params": []
   },
   {
     "code": "PODCAST_UNREADABLE_RSS_FEED",
@@ -3777,6 +3767,10 @@
     "params": []
   },
   {
+    "code": "YOUTUBE_CHAPTER_SPLIT_FAILED",
+    "params": []
+  },
+  {
     "code": "YOUTUBE_AUDIO_OUTPUT_MISSING",
     "params": []
   },
@@ -3788,6 +3782,13 @@
     "code": "YOUTUBE_DENO_DOWNLOAD_STARTED",
     "params": [
       "denoVersion"
+    ]
+  },
+  {
+    "code": "YOUTUBE_TOOL_DOWNLOAD_PROGRESS",
+    "params": [
+      "done",
+      "total"
     ]
   },
   {

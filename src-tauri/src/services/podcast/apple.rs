@@ -7,7 +7,7 @@ use serde::Deserialize;
 const LOOKUP_URL: &str = "https://itunes.apple.com/lookup";
 const MAX_LOOKUP_BYTES: u64 = 1024 * 1024;
 
-fn failure(code: &'static str, detail: impl ToString) -> String {
+pub(super) fn failure(code: &'static str, detail: impl ToString) -> String {
     UserMessage::new(code)
         .with_detail(detail.to_string())
         .into_transport()
@@ -84,16 +84,23 @@ fn parse_lookup(bytes: &[u8], id: u64) -> Result<Url, String> {
     validate_remote_url(&feed).map_err(|e| failure(codes::PODCAST_APPLE_LOOKUP_FAILED, e))
 }
 
-fn fetch_lookup(client: &Client, lookup: Url, id: u64) -> Result<Url, String> {
+pub(super) fn fetch_bytes(
+    client: &Client,
+    lookup: Url,
+    code: &'static str,
+) -> Result<Vec<u8>, String> {
     let response = client
         .get(lookup)
         .timeout(FEED_TIMEOUT)
         .header(reqwest::header::USER_AGENT, USER_AGENT)
         .send()
         .and_then(|r| r.error_for_status())
-        .map_err(|e| failure(codes::PODCAST_APPLE_LOOKUP_FAILED, e))?;
-    let bytes = read_limited(response, MAX_LOOKUP_BYTES)
-        .map_err(|e| failure(codes::PODCAST_APPLE_LOOKUP_FAILED, e))?;
+        .map_err(|e| failure(code, e))?;
+    read_limited(response, MAX_LOOKUP_BYTES).map_err(|e| failure(code, e))
+}
+
+fn fetch_lookup(client: &Client, lookup: Url, id: u64) -> Result<Url, String> {
+    let bytes = fetch_bytes(client, lookup, codes::PODCAST_APPLE_LOOKUP_FAILED)?;
     parse_lookup(&bytes, id)
 }
 

@@ -21,6 +21,20 @@
   box-shadow: var(--shadow-overlay);
 }
 
+/* Question ou erreur : la fenêtre s'élargit juste assez pour garder ses boutons sur une rangée.
+   Le message ne compte pas dans cette largeur : il passe à la ligne. */
+.dialog-panel--fit {
+  width: fit-content;
+  min-width: min(480px, 100%);
+  max-width: min(620px, 100%);
+}
+
+.dialog-panel--fit > .dialog-header,
+.dialog-panel--fit > .dialog-message {
+  width: 0;
+  min-width: 100%;
+}
+
 /* `ContentDialog` (<dialog> en showModal) : centré avec fond, comme `.dialog-overlay`. Le reset
    global met la marge à zéro, ce qui collait la fenêtre en haut à gauche. */
 dialog.dialog-panel {
@@ -55,6 +69,9 @@ dialog.dialog-panel::backdrop {
   color: var(--danger);
 }
 
+.dialog-panel--title-batch .dialog-actions .btn { white-space: normal; }
+
+.dialog-panel--title-batch .dialog-icon,
 .dialog-panel--warning .dialog-icon {
   color: var(--warning);
 }
@@ -73,6 +90,7 @@ dialog.dialog-panel::backdrop {
 
 .dialog-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   padding: 10px 16px 14px;

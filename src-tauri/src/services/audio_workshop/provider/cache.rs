@@ -20,7 +20,9 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+#[cfg(test)]
+use std::sync::atomic::AtomicU64;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -140,12 +142,14 @@ struct Inner {
     state: Mutex<State>,
     idle: Condvar,
     shutdown: Arc<AtomicBool>,
+    #[cfg(test)]
     started: AtomicU64,
     #[cfg(test)]
     acquisitions: AtomicU64,
 }
 
-/// Instantané du cache (tests et diagnostics).
+/// Instantané du cache.
+#[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct CacheStats {
     pub entries: usize,
@@ -222,6 +226,7 @@ impl WorkCache {
                 state: Mutex::new(state),
                 idle: Condvar::new(),
                 shutdown: Arc::new(AtomicBool::new(false)),
+                #[cfg(test)]
                 started: AtomicU64::new(0),
                 #[cfg(test)]
                 acquisitions: AtomicU64::new(0),
@@ -244,6 +249,7 @@ impl WorkCache {
     }
 
     /// Productions lancées depuis l'ouverture (tests : pas de reconstruction en boucle).
+    #[cfg(test)]
     pub(crate) fn productions_started(&self) -> u64 {
         self.inner.started.load(Ordering::Relaxed)
     }
@@ -253,6 +259,7 @@ impl WorkCache {
         self.inner.acquisitions.load(Ordering::Relaxed)
     }
 
+    #[cfg(test)]
     pub(crate) fn stats(&self) -> CacheStats {
         let state = self.inner.lock();
         CacheStats {
@@ -264,6 +271,7 @@ impl WorkCache {
     }
 
     /// Attend la fin des productions en cours. Rend `false` au délai.
+    #[cfg(test)]
     pub(crate) fn wait_idle(&self, timeout: Duration) -> bool {
         let deadline = Instant::now() + timeout;
         let mut state = self.inner.lock();
@@ -377,6 +385,7 @@ impl WorkCache {
                 reaped: reaped.clone(),
             },
         );
+        #[cfg(test)]
         inner.started.fetch_add(1, Ordering::Relaxed);
         let worker = Worker {
             inner: inner.clone(),
@@ -534,12 +543,5 @@ impl Worker {
         drop(state);
         self.reaped.mark();
         self.inner.idle.notify_all();
-    }
-}
-
-#[cfg(test)]
-impl WorkCache {
-    pub(crate) fn dir(&self) -> &Path {
-        &self.inner.dir
     }
 }

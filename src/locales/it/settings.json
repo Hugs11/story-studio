@@ -85,7 +85,7 @@
   "projects.consolidate.action": "Consolida",
   "save.section.title": "Salvataggio",
   "save.auto.label": "Salvataggio automatico",
-  "save.auto.description": "Attivato per impostazione predefinita: salva il progetto ogni 5 minuti se ci sono modifiche non salvate. Un progetto mai salvato viene copiato nella cartella sauvegardes/ all’interno della cartella di lavoro.",
+  "save.auto.description": "Attivato per impostazione predefinita: salva il progetto ogni 5 minuti se ci sono modifiche non salvate. Un progetto mai salvato viene conservato nella sua sessione temporanea, proposta per il recupero all’avvio successivo. Se la cartella di lavoro è usata per i nuovi progetti, viene copiato nella cartella sauvegardes/.",
   "save.backups.label": "Copie di sicurezza",
   "save.backups.description": "Numero di copie di sicurezza `.mbah` da conservare prima di ogni salvataggio automatico.",
   "voice.section.title": "Sintesi vocale locale",

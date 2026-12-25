@@ -26,6 +26,7 @@ export function FunnelFooter({
   onBack,
   backDisabled = false,
   stepLabel,
+  children,
   onPrimary,
   primaryLabel,
   primaryIcon,
@@ -47,6 +48,7 @@ export function FunnelFooter({
 
       <span className="funnel-foot-label">{stepLabel}</span>
 
+      {children}
       {onSecondary && (
         <button type="button" className="funnel-btn funnel-btn-back funnel-btn-secondary"
           onClick={onSecondary} disabled={secondaryDisabled}>

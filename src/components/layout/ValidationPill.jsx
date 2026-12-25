@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Button } from '../common/Button';
 import { StatusPill, StatusPillItem } from './StatusPill';
 import { useCheckerTranslation } from '../../i18n/useCheckerTranslation.js';
 import './ValidationPill.css';
@@ -56,6 +57,7 @@ export function ValidationPill({
   open,
   onOpenChange,
   onSelectIssue,
+  onRelinkMedia,
   shortcutLabel = '',
 }) {
   const { t, language } = useCheckerTranslation();
@@ -91,7 +93,7 @@ export function ValidationPill({
   useEffect(() => {
     if (!isOpen || advanced) return undefined;
     function onKeyDown(event) {
-      if (!wrapRef.current?.contains(event.target)) return;
+      if (!wrapRef.current?.contains(event.target) || event.target.closest('.validation-pill-action')) return;
       if (event.key === 'ArrowDown') {
         event.preventDefault();
         setActiveIndex((index) => (flat.length === 0 ? 0 : (index + 1) % flat.length));
@@ -155,6 +157,14 @@ export function ValidationPill({
         </Suspense>
       ) : (
         <>
+          {onRelinkMedia && (
+            <div className="validation-pill-action">
+              <Button onClick={() => {
+                onOpenChange?.(false);
+                onRelinkMedia();
+              }}>{t('checker:pill.relink')}</Button>
+            </div>
+          )}
           {groups.map((group) => (
             <div key={group.key} className="validation-pill-group">
               <div className="validation-pill-group-head">

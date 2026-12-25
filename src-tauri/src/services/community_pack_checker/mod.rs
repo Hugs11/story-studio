@@ -2359,7 +2359,9 @@ fn convention_zip_stem(patch: &PackMetadataPatchModel) -> Option<String> {
         format!("_({})", bonus)
     };
     let title_part = if !producer.is_empty() && (author.is_empty() || raw_producer != raw_author) {
-        format!("{}-{}{}", producer, title, bonus_part)
+        // Comme `generateConventionName` (JS) : seul `_-_` sépare un producteur,
+        // un trait d'union simple appartient au titre.
+        format!("{}_-_{}{}", producer, title, bonus_part)
     } else {
         format!("{}{}", title, bonus_part)
     };

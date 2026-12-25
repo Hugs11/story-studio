@@ -71,9 +71,10 @@ export function reportMediaLibraryImportFailure({ error, request = null, addPath
 
 // Dépôt de fichiers du système dans la médiathèque, une fois les chemins classés. Un dossier est refusé avec son
 // motif ; un dépôt sans aucun média pris en charge est refusé (règle 4) ; un échec en cours de lot suit le même canal
-// que « Importer des fichiers ».
+// que « Importer des fichiers ». Rend les chemins ajoutés.
 export async function importDropIntoMediaLibrary({
   audio = [], images = [], archives = [], folders = [],
+  unsupportedMessage = null,
   captureImport = null,
   maybeCopyToProject,
   copyGeneratedMediaToProject = null,
@@ -96,9 +97,10 @@ export async function importDropIntoMediaLibrary({
     if (folders.length === 0) {
       setImportNotice?.({ kind: 'operation', severity: 'warning',
         get title() { return t('import:media.drop.unsupported.title'); },
+        message: unsupportedMessage,
       });
     }
-    return;
+    return [];
   }
   const request = captureImport?.() ?? null;
   const total = relevant.length;
@@ -113,11 +115,13 @@ export async function importDropIntoMediaLibrary({
       getImportDisplayName,
     });
     if (!request || request.isCurrent()) addPathsToMediaLibrary(nextPaths);
+    return nextPaths;
   } catch (error) {
     onFailure?.(error);
     reportMediaLibraryImportFailure({
       error, request, addPathsToMediaLibrary, setImportNotice, title: () => t('import:media.files.failed.title'),
     });
+    return error?.importedPaths ?? [];
   } finally {
     request?.release();
     setImporting(null);

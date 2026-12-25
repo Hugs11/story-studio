@@ -13,6 +13,7 @@ import { Tooltip } from '../common/Tooltip';
 import { Button } from '../common/Button';
 import { Toggle } from '../common/Toggle';
 import { ImageField } from '../editors/ImageField';
+import { createPictogramDraftHolder } from '../../pictograms/pictogramDraftHolder.js';
 import { PackAudioProcessingFields } from './PackAudioProcessingFields';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useLocalFile } from '../../hooks/useLocalFile';
@@ -24,7 +25,7 @@ import {
   archiveNamingFields,
 } from '../../store/advancedExport/archiveName';
 import { generateUuid } from '../../utils/uuid';
-import { shouldPromptRegenerateImportedUuid } from '../../store/projectHelpers';
+import { hasConfirmedFreeExportName, shouldPromptRegenerateImportedUuid } from '../../store/projectHelpers';
 import { parsePackAudioEdgeSilenceOverride, readPackAudioEdgeSilenceOverrides, readPackAudioProcessing } from '../../config/audioProcessing';
 import { initialLuniiName, parseLuniiName } from '../../store/luniiSendName.js';
 import './PackNameModal.css';
@@ -218,7 +219,10 @@ export function PackNameModal({
   // convention — un raccourci qui écraserait un choix explicite. Le
   // comportement du Libre est donc conservé **exactement** pour qui ne touche
   // pas au réglage du mode.
-  const [namingChosen, setNamingChosen] = useState(false);
+  //
+  // Un nom libre déjà saisi et appliqué compte comme ce choix : rouvrir la fiche
+  // pour retoucher la description, le titre ou la version ne l'abandonne pas.
+  const [namingChosen, setNamingChosen] = useState(() => hasConfirmedFreeExportName({ packMetadata: source }));
   const [saving, setSaving] = useState(null);
   const [notice, setNotice] = useState(null);
   const [collision, setCollision] = useState('unknown');
@@ -228,6 +232,25 @@ export function PackNameModal({
   const shownCover = catalogEditable ? (catalogDraft || fallbackImage) : coverImage;
   const coverUrl = useLocalFile(catalogEditable ? null : shownCover);
   useEscapeKey(open && !embedded, onClose);
+
+  // Pictogramme choisi pour la vignette : le PNG est prêt dans le projet, mais rien
+  // n'est écrit dans le projet avant « Appliquer » ; les récents ne bougent qu'après son succès.
+  const pictogramDraftRef = useRef(null);
+  pictogramDraftRef.current ??= createPictogramDraftHolder({
+    field: 'catalogImage',
+    record: (key) => import('../../pictograms/preferences.js').then((m) => m.recordPictogramUse(key)),
+  });
+  function acceptPictogramDraft(prepared) {
+    const path = pictogramDraftRef.current.accept(prepared);
+    if (path) setCatalogDraft(path);
+  }
+  // Fiche fermée ou démontée : le choix en attente est oublié, sans récents.
+  useEffect(() => {
+    const holder = pictogramDraftRef.current;
+    if (open) holder.open();
+    else holder.close();
+    return () => holder.close();
+  }, [open]);
 
   // Le brouillon se resynchronise sur la **valeur** de sa source, pas sur son
   // identité. L'hôte reconstruit ces objets à chaque rendu, et un export en
@@ -254,7 +277,8 @@ export function PackNameModal({
     setDraft(defaultDraft(parsedSource.metadata));
     setAudioDraft(parsedSource.audio ?? { ...readPackAudioProcessing(null), ...readPackAudioEdgeSilenceOverrides(null) });
     setCatalogDraft(catalogImage ?? null);
-    setNamingChosen(false);
+    pictogramDraftRef.current.discard();
+    setNamingChosen(hasConfirmedFreeExportName({ packMetadata: parsedSource.metadata }));
     setSaving(null);
     setNotice(null);
     // La vignette n'est relue qu'avec la source : la reprendre à chaque rendu
@@ -397,6 +421,8 @@ export function PackNameModal({
     if (catalogEditable && catalogDraft !== (catalogImage ?? null)) payload.catalogImage = catalogDraft;
     setSaving(kind);
     setNotice(null);
+    // La validation prend en charge le pictogramme choisi : récents seulement après son succès.
+    const pictogramChoice = pictogramDraftRef.current.submit();
     // Une graphie que les passerelles ne liraient pas est refusée ici, avec sa
     // raison, plutôt qu'à l'export. La fiche reste ouverte avec sa saisie.
     try {
@@ -404,25 +430,35 @@ export function PackNameModal({
     } catch (error) {
       setNotice({ userMessage: error, codedOnly: true, suffix: { key: 'home:packName.uuid.refusalSuffix' } });
       setSaving(null);
+      pictogramChoice.abort();
       return;
     }
     try {
       if (kind === 'generate') {
-        await onSaveAndGenerate?.(payload);
+        const decision = await onSaveAndGenerate?.(payload);
+        if (decision?.result === 'kept') pictogramChoice.abort();
+        else pictogramChoice.settle(payload);
         return;
       }
       if (kind === 'send') {
         // Côté graphe, une demande tenue (export en cours…) laisse la fiche ouverte avec sa raison.
         const decision = await onSaveAndSend(payload);
-        if (decision?.result === 'kept') setNotice(decision.noticeRef ?? decision.notice);
+        if (decision?.result === 'kept') {
+          setNotice(decision.noticeRef ?? decision.notice);
+          pictogramChoice.abort();
+        } else pictogramChoice.settle(payload);
         return;
       }
       const decision = await onSave?.(payload);
       // Côté graphe, `onSave` rend sa décision : la fiche reste ouverte avec sa
       // saisie quand la demande n'a pas abouti, et dit pourquoi. Côté Libre,
       // rien n'est rendu et le comportement ne change pas.
-      if (decision?.result === 'kept') setNotice(decision.noticeRef ?? decision.notice);
+      if (decision?.result === 'kept') {
+        setNotice(decision.noticeRef ?? decision.notice);
+        pictogramChoice.abort();
+      } else pictogramChoice.settle(payload);
     } catch (error) {
+      pictogramChoice.abort();
       setNotice({ userMessage: error, codedOnly: true });
     } finally {
       setSaving(null);
@@ -489,6 +525,12 @@ export function PackNameModal({
               badge={t('home:packName.cover.catalogBadge')}
               formatHint={t('home:packName.cover.catalogHint')}
               onPick={setCatalogDraft}
+              // Patte : le pictogramme part dans le brouillon, comme une image choisie.
+              pictogramTarget={{ draft: true, name: draft.title || t('home:packName.cover.catalogLabel') }}
+              pictogramSuggestion={(live) => ({
+                title: draft.title || '', neighbours: [], packLanguage: String(live?.packMetadata?.language ?? ''),
+              })}
+              onPictogramDraft={acceptPictogramDraft}
               // Retirer revient à l'image racine : il n'y a rien à retirer
               // tant que la vignette la reprend déjà.
               onClear={catalogDraft ? () => setCatalogDraft(null) : undefined}

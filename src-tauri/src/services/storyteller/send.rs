@@ -586,6 +586,7 @@ pub(crate) fn run(
     publish(&op, &sink, &items, true);
 }
 
+#[cfg(test)]
 pub(crate) fn resolve_selection(store: &Store, selection: &[Selection]) -> Vec<Result<Target>> {
     selection
         .iter()
@@ -593,7 +594,7 @@ pub(crate) fn resolve_selection(store: &Store, selection: &[Selection]) -> Vec<R
         .collect()
 }
 
-/// Catalogue exemplars as `resolve_selection`; an open project from its lease
+/// Catalogue exemplars from the store; an open project from its lease
 /// selection, observed like a catalogue project (same analysis).
 pub(crate) fn resolve_chosen(store: &Store, selection: &[Chosen]) -> Vec<Result<Target>> {
     selection
@@ -768,8 +769,7 @@ fn run_announcing_if_slow<T: Send>(
     })
 }
 
-/// Selection coordinator is independent of IPC and device discovery. A refused
-/// pack failure permits following items; device faults stop the batch.
+#[cfg(test)]
 fn run_batch(
     selection: &[Selection],
     cancel: &AtomicBool,
@@ -779,6 +779,8 @@ fn run_batch(
     run_batch_tracked(selection, cancel, notify, |s, stage, _| process(s, stage))
 }
 
+/// Selection coordinator is independent of IPC and device discovery. A refused
+/// pack failure permits following items; device faults stop the batch.
 /// `process` also receives `enter(step)`: it records the real current step for
 /// the failure log without changing what is displayed (a step that is shown
 /// late or never, like a fast encryption, is still the one that failed).

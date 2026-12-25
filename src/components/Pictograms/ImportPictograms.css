@@ -1,0 +1,74 @@
+/* « Images des histoires » : au bas de la sélection d'un import podcast ou YouTube. */
+.import-images {
+  flex: 0 0 auto;
+  padding: 9px 12px;
+  border: 1px solid var(--borderLt);
+  border-radius: 9px;
+  background: var(--bg0);
+}
+
+.import-images__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.import-images__row > svg {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  color: var(--accent-2-text);
+}
+
+.import-images__label {
+  flex: 1 1 auto;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: var(--weight-semibold);
+}
+
+.import-images__select {
+  flex: 0 1 270px;
+  min-width: 0;
+}
+
+.import-images__hint {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+/* Image prévue, en fin de ligne. Dessin blanc sur noir, comme sur la Lunii. */
+.import-image-pictogram {
+  flex: 0 0 auto;
+  display: inline-flex;
+  width: 52px;
+  height: 39px;
+  margin-left: auto;
+  border-radius: 5px;
+  background: #000;
+  overflow: hidden;
+}
+
+.import-image-pictogram img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Même hauteur qu’un dessin : les lignes ne bougent pas quand les propositions arrivent. */
+.import-image-origin {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 39px;
+  max-width: 130px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.3;
+  text-align: right;
+}

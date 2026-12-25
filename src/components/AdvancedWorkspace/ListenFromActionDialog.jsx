@@ -48,6 +48,19 @@ export function actionDestinations(index, path) {
     });
 }
 
+// Le départ d'une écoute choisi dans la liste : l'Écran **et** l'occurrence qui
+// y mène. L'Écran seul ne suffit pas — il peut figurer deux fois dans cette
+// liste, ou dans une autre —, et c'est l'occurrence qui dit à la molette d'où
+// défiler, comme sur la Lunii, qui arrive toujours sur un Écran par une liste et
+// un rang. Les clés sont celles du contexte du simulateur.
+export function listenStartFrom(actionPath, destination) {
+  if (destination?.state !== 'ready' || !destination.targetPath) return null;
+  return {
+    stagePath: destination.targetPath,
+    origin: { actionNodeId: actionPath, optionIdx: destination.ordinal },
+  };
+}
+
 const STATE_TEXT = {
   null: 'graph:listen.choice.empty',
   dangling: 'graph:listen.choice.missing',
@@ -58,8 +71,14 @@ export function ListenFromActionDialog({ inspected, index, onCancel, onListen })
   const destinations = useMemo(() => actionDestinations(index, inspected.path), [index, inspected.path]);
   const ready = destinations.filter((one) => one.state === 'ready');
   // Aucune présélection, même quand une seule destination est exploitable :
-  // c'est l'auteur qui désigne son point de départ.
-  const [chosen, setChosen] = useState(null);
+  // c'est l'auteur qui désigne son point de départ. Le choix retient
+  // l'**occurrence** (son rang), jamais l'Écran seul : deux occurrences vers le
+  // même Écran sont deux départs distincts.
+  const [chosenOrdinal, setChosenOrdinal] = useState(null);
+  const chosen = listenStartFrom(
+    inspected.path,
+    ready.find((one) => one.ordinal === chosenOrdinal) ?? null,
+  );
 
   return (
     <AdvancedDialog
@@ -70,7 +89,7 @@ export function ListenFromActionDialog({ inspected, index, onCancel, onListen })
           : t("graph:listen.dialog.description")
       }
       onCancel={onCancel}
-      onConfirm={chosen ? () => onListen(chosen) : null}
+      onConfirm={chosen ? () => onListen(chosen.stagePath, chosen.origin) : null}
       confirmLabel={t("graph:listen.dialog.confirm")}
       confirmDisabled={!chosen}
     >
@@ -82,9 +101,9 @@ export function ListenFromActionDialog({ inspected, index, onCancel, onListen })
                 <input
                   type="radio"
                   name="listen-from-action"
-                  value={one.targetPath}
-                  checked={chosen === one.targetPath}
-                  onChange={() => setChosen(one.targetPath)}
+                  value={String(one.ordinal)}
+                  checked={chosenOrdinal === one.ordinal}
+                  onChange={() => setChosenOrdinal(one.ordinal)}
                 />
                 <span className="advanced-listen-choice__rank">{t('graph:listen.choice.occurrence', { ordinal: one.ordinal + 1 })}</span>
                 <span className="advanced-listen-choice__target">

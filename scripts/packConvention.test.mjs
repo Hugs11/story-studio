@@ -39,7 +39,7 @@ test('generates a producer prefix even without author', () => {
     producer: 'Example Producer',
     version: 3,
     minAge: '3',
-  }), '3+]Example_Producer-Example_stories_V3');
+  }), '3+]Example_Producer_-_Example_stories_V3');
 });
 
 test('roundtrips a convention name through parse and generate', () => {
@@ -56,7 +56,7 @@ test('roundtrips a custom minimum age', () => {
 });
 
 test('roundtrips a producer with spaces and a bonus', () => {
-  const raw = '3+]Example_Producer-Example_stories_(8_chapitres)[by_example_author_V2';
+  const raw = '3+]Example_Producer_-_Example_stories_(8_chapitres)[by_example_author_V2';
   const parsed = parseConventionName(raw);
 
   assert.equal(parsed.producer, 'Example Producer');
@@ -125,5 +125,79 @@ test('without an entered age, the convention name takes the age the title carrie
 test('des crochets libres sans marqueur auteur ne sont pas une convention', () => {
   for (const title of ['Le Renard [édition 2]', 'Le_Renard[bonus_V2', 'Le Renard [by Esope]']) {
     assert.equal(parseConventionName(title), null);
+  }
+});
+
+// Fiche → nom écrit → fiche relue → nom regénéré : titre et producteur saisis
+// doivent revenir à l'identique et le nom ne doit pas bouger.
+function roundtrip(metadata) {
+  const written = generateConventionName(metadata);
+  const reread = parseConventionName(written);
+  return { written, reread, rewritten: generateConventionName(reread) };
+}
+
+test("un titre dont le premier mot est le nom de l'auteur garde son trait d'union", () => {
+  const { written, reread, rewritten } = roundtrip({ title: 'Jean-Pierre', author: 'Jean', minAge: '3' });
+  assert.equal(written, '3+]Jean-Pierre[by_Jean');
+  assert.equal(reread.title, 'Jean-Pierre');
+  assert.equal(reread.producer, '');
+  assert.equal(rewritten, written);
+});
+
+test("un producteur égal à l'auteur n'est jamais lu devant le séparateur espacé", () => {
+  const reread = parseConventionName('3+]Jean_-_Le_loup[by_Jean');
+  assert.equal(reread.producer, '');
+  assert.equal(reread.title, 'Jean - Le loup');
+  assert.equal(generateConventionName(reread), '3+]Jean_-_Le_loup[by_Jean');
+});
+
+test('un vrai producteur et son titre font l\u2019aller-retour', () => {
+  const { written, reread, rewritten } = roundtrip({
+    title: 'Le loup', producer: 'Studio Lune', author: 'Marie', minAge: '3',
+  });
+  assert.equal(reread.producer, 'Studio Lune');
+  assert.equal(reread.title, 'Le loup');
+  assert.equal(rewritten, written);
+});
+
+// Seul « _-_ » sépare un producteur : un trait d'union simple appartient au titre
+// (« Arc-en-ciel » n'est pas le producteur « Arc » et le titre « en-ciel »).
+test("un titre à trait d'union sans producteur est relu tel quel", () => {
+  const { written, reread, rewritten } = roundtrip({ title: 'Arc-en-ciel', author: 'Marie', minAge: '5' });
+  assert.equal(written, '5+]Arc-en-ciel[by_Marie');
+  assert.equal(rewritten, written);
+  assert.equal(reread.producer, '');
+  assert.equal(reread.title, 'Arc-en-ciel');
+});
+
+test('un producteur saisi s\u2019écrit avec le séparateur espacé et le nom reste stable', () => {
+  const { written, reread, rewritten } = roundtrip({
+    title: 'Le loup', producer: 'Studio Lune', author: 'Marie', minAge: '3',
+  });
+  assert.equal(written, '3+]Studio_Lune_-_Le_loup[by_Marie');
+  assert.equal(reread.producer, 'Studio Lune');
+  assert.equal(reread.title, 'Le loup');
+  assert.equal(rewritten, written);
+});
+
+test('un producteur d\u2019un seul mot s\u2019écrit aussi avec le séparateur espacé', () => {
+  const { written, reread, rewritten } = roundtrip({ title: 'Titre', producer: 'RTL', minAge: '5' });
+  assert.equal(written, '5+]RTL_-_Titre');
+  assert.equal(reread.producer, 'RTL');
+  assert.equal(reread.title, 'Titre');
+  assert.equal(rewritten, written);
+});
+
+test('un trait d\u2019union simple d\u2019un autre outil reste dans le titre et le nom ne bouge pas', () => {
+  const raw = '5+]RTL-Titre[by_Auteur';
+  const reread = parseConventionName(raw);
+  assert.equal(reread.producer, '');
+  assert.equal(reread.title, 'RTL-Titre');
+  assert.equal(generateConventionName(reread), raw);
+});
+
+test('un nom Producteur_-_Titre est regénéré à l\u2019identique', () => {
+  for (const raw of ['5+]Prod_-_Titre', '5+]Prod_-_Titre[by_Auteur_V2', '3+]Studio_Lune_-_Le_loup_(bonus)[by_Marie']) {
+    assert.equal(generateConventionName(parseConventionName(raw)), raw);
   }
 });

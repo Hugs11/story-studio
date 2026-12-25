@@ -311,3 +311,54 @@ fn a_paste_leaves_the_context_of_the_untouched_nodes_intact() {
     }
     assert!(result.report.anchors.preexisting_orphans.is_empty());
 }
+
+#[test]
+fn a_pasted_node_keeps_its_author_color_in_the_same_gesture() {
+    // La couleur d'auteur vit dans le contexte, ancrée par chemin, et non dans
+    // le nœud : le collage doit la reposer sur le chemin de la copie, dans la
+    // même transaction — donc le même pas d'annulation.
+    let mut request = pattern();
+    request["subgraph"]["stages"][1]["color"] = json!("#7c6af7");
+    request["subgraph"]["actions"][0]["color"] = json!("#e24b4a");
+    let before = payload();
+    let original = decode_authoring_payload(&before).expect("payload de départ");
+    let result = applied(&before, bindings(), request);
+    let after = saved_and_reopened(&result.payload);
+    let report = result.report.construction.expect("rapport de collage");
+
+    let color_of = |path: String| {
+        after
+            .context
+            .node_colors
+            .iter()
+            .find(|entry| entry.path == path)
+            .map(|entry| entry.color.clone())
+    };
+    assert_eq!(
+        color_of(format!("/stageNodes/@uuid={}#0", report.stages[1])),
+        Some("#7c6af7".to_string())
+    );
+    assert_eq!(
+        color_of(format!("/actionNodes/@id={}#0", report.actions[0])),
+        Some("#e24b4a".to_string())
+    );
+    // Un nœud collé sans couleur n'en reçoit aucune.
+    assert_eq!(
+        color_of(format!("/stageNodes/@uuid={}#0", report.stages[0])),
+        None
+    );
+    // Les couleurs déjà posées ailleurs survivent.
+    for entry in &original.context.node_colors {
+        assert!(after.context.node_colors.contains(entry));
+    }
+}
+
+#[test]
+fn a_pasted_color_outside_the_palette_is_refused() {
+    let mut request = pattern();
+    request["subgraph"]["stages"][0]["color"] = json!("#123456");
+    assert_eq!(
+        refused(&payload(), bindings(), request).code,
+        "UNSUPPORTED_NODE_COLOR"
+    );
+}

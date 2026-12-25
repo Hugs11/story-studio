@@ -1,5 +1,7 @@
+import { usePiperPreview } from '../../hooks/usePiperPreview.js';
+import { presentTechnicalMessage } from '../../i18n/userMessage.js';
 import { Select } from '../../components/common/Select.jsx';
-import { TechnicalDetail } from '../../components/common/UserMessage.jsx';
+import { TechnicalDetail, UserMessage } from '../../components/common/UserMessage.jsx';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/common/Button';
 import { PIPER_LANGUAGE_OPTIONS } from '../../store/xttsSettings';
@@ -13,10 +15,15 @@ export function PiperVoiceSettings({
   updatePiperLanguage,
   updatePiperVoice,
   updatePiperSpeed,
-  preparePiperVoice,
+  preparePiperVoice, markInstalled, clearProvision,
 }) {
   const { t } = useTranslation('settings');
   const visibleVoices = piperVoices.filter((voice) => voice.language === piperLanguage);
+  const preview = usePiperPreview({
+    voice: piperVoice, speed: piperSpeed, language: piperLanguage,
+    installed: visibleVoices.find((voice) => voice.id === piperVoice)?.installed,
+    onInstalled: markInstalled,
+  });
   const voiceOptions = visibleVoices.length > 0
     ? visibleVoices
     : [{ id: piperVoice, label: piperVoice, installed: false }];
@@ -64,14 +71,20 @@ export function PiperVoiceSettings({
 
       <div className="xtts-actions">
         <Button
-          onClick={preparePiperVoice}
-          disabled={piperProvision.state === 'loading' || piperVoices.length === 0}
+          onClick={() => { preview.stop(); preparePiperVoice(); }}
+          disabled={preview.preparing || piperProvision.state === 'loading' || piperVoices.length === 0}
         >
           {piperProvision.state === 'loading' ? t('settings:piper.download.progress') : t('settings:piper.prepare.action')}
+        </Button>
+        <Button onClick={() => { clearProvision(); preview.toggle(); }}
+          disabled={preview.preparing || piperProvision.state === 'loading' || !visibleVoices.length}>
+          {preview.label}
         </Button>
         <span className="opts-row-sub">{t('settings:piper.prepare.description')}</span>
       </div>
 
+      {preview.status && <div className="info-box" role="status">{presentTechnicalMessage(preview.status)}</div>}
+      {preview.error && <div className="info-box warn" role="alert"><UserMessage value={preview.error} /></div>}
       {piperProvision.state !== 'idle' && (
         <div className={`info-box ${piperProvision.state === 'error' ? 'warn' : ''}`} role={piperProvision.state === 'error' ? 'alert' : 'status'}>
           {piperProvision.message}<TechnicalDetail value={piperProvision.technicalDetail} />

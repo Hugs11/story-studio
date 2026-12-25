@@ -240,3 +240,38 @@ test('collage occupé simple ou groupé : un seul appel moteur et un Ctrl+Z rest
     }
   } finally { globalThis.__workshopKeyboardInvoke = originalInvoke; }
 });
+
+test('un geste fait de plusieurs gestes moteur est tout ou rien : un refus tardif laisse la piste intacte', async () => {
+  const originalInvoke = globalThis.__workshopKeyboardInvoke;
+  try {
+    const before = { ...emptyWorkshopRecipe(), length: 10 };
+    const step = (recipe, gesture) => ({ ...recipe, length: recipe.length + 1, last: gesture.kind });
+    const calls = [];
+    let refuse = null;
+    globalThis.__workshopKeyboardInvoke = async (command, args) => {
+      calls.push(args.gesture.kind);
+      if (args.gesture.kind === 'seed') return { recipe: before };
+      if (args.gesture.kind === refuse) throw { code: 'AUDIO_WORKSHOP_GESTURE_REFUSED', reason: 'sourceConflict' };
+      return { recipe: step(args.recipe, args.gesture) };
+    };
+    const hook = runner(() => useFieldMontage({ file: null, blank: true }));
+    try {
+      hook.render(); hook.flush(); let value = hook.render();
+      await value.apply({ kind: 'seed' }); value = hook.render();
+      const depth = value.edits;
+      // Collage de B puis A après C : le moteur accepte B et refuse A.
+      refuse = 'pasteA';
+      await assert.rejects(value.applyAll([{ kind: 'pasteB' }, { kind: 'pasteA' }], { label: 'workshop:hist.pasteMany' }));
+      value = hook.render();
+      assert.equal(value.recipe, before, 'B n’est pas resté sur la piste');
+      assert.equal(value.edits, depth, 'aucune étape d’historique');
+      refuse = null;
+      await value.applyAll([{ kind: 'pasteB' }, { kind: 'pasteA' }], { label: 'workshop:hist.pasteMany' }); value = hook.render();
+      assert.deepEqual(calls.slice(-2), ['pasteB', 'pasteA']);
+      assert.equal(value.recipe.length, 12, 'chaque geste part de la recette rendue par le précédent');
+      assert.equal(value.edits, depth + 1, 'une seule étape annulable');
+      assert.equal(value.undo(), 'workshop:hist.pasteMany'); value = hook.render();
+      assert.equal(value.recipe, before);
+    } finally { hook.unmount(); }
+  } finally { globalThis.__workshopKeyboardInvoke = originalInvoke; }
+});

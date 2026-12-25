@@ -316,3 +316,19 @@ test('le presse-papier survit au démontage du panneau', () => {
   assert.equal(readGraphClipboard(), null);
 });
 
+
+// La couleur d'auteur vit dans le contexte du document, ancrée par chemin, et
+// non dans le nœud : une copie qui ne l'emporte pas explicitement la perd.
+// Dupliquer, couper-coller et coller ailleurs passent tous par cette description.
+test('la couleur d’auteur suit chaque carte copiée, et l’absence de couleur aussi', () => {
+  const index = sample();
+  index.byPath.get(stagePath('s2')).node.personalColor = '#7c6af7';
+  index.byPath.get(actionPath('a1')).node.personalColor = '#e24b4a';
+  const description = describeGraphSelection(index, MOTIF);
+  assert.deepEqual(description.stages.map((one) => one.color), [null, '#7c6af7']);
+  assert.deepEqual(description.actions.map((one) => one.color), ['#e24b4a']);
+
+  const gesture = pasteSubgraphGesture(description, { x: 0, y: 0 });
+  assert.deepEqual(gesture.subgraph.stages.map((one) => one.color), [null, '#7c6af7']);
+  assert.deepEqual(gesture.subgraph.actions.map((one) => one.color), ['#e24b4a']);
+});

@@ -20,8 +20,8 @@ pub(crate) use assets::advanced::{
 };
 pub(crate) use assets::audio::mpeg_audio_span;
 pub(crate) use assets::executor_outputs::ExecutorOutputs;
-// API headless exercée par sa suite dédiée, mais qui n'a volontairement pas
-// encore de consommateur produit.
+pub(crate) use assets::image::{decode_upright, fit_320x240};
+// Diagnostics et décisions d'auteur, consommés par l'éditeur graphe, la readiness et la préparation.
 pub(crate) mod authoring;
 mod builder;
 mod canonical;
@@ -46,21 +46,19 @@ mod integrity;
 // vaut, et elle les rend tous trois bloquants.
 pub(crate) mod observed_gates;
 mod option_selection;
-// Assemblage du ZIP local, commun au writer Libre et à l'export avancé.
 pub(crate) mod output_identity;
+// Assemblage du ZIP local, commun au writer Libre et à l'export avancé.
 mod pack_zip;
 pub(crate) mod persistence;
 mod port_rules;
 pub(crate) use port_rules::{port_violations, PortViolation};
-#[allow(dead_code)] // API headless pas encore raccordée au produit.
 pub(crate) mod preparation;
 mod presence;
 /// Projection d'écoute : le graphe à plat d'un projet hiérarchique, sans
 /// production d'archive (fusion des deux simulateurs).
 pub(crate) mod simulation;
-// Point d'agrégation des diagnostics. Son exposition produit (interface) n'est
-// pas encore faite.
-#[allow(dead_code)]
+// Point d'agrégation des diagnostics, consommé par le codec de projet, l'export avancé et les
+// contrôles observés.
 pub(crate) mod readiness;
 pub(crate) mod recipe;
 mod stats;

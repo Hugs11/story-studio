@@ -176,6 +176,7 @@ impl From<NamingError> for AssetPreparationError {
 /// `workspace_root` appartient à l'appelant : ce module y écrit ses instantanés
 /// et ses sorties, et **nulle part ailleurs**. Il ne le détruit pas non plus —
 /// sa durée de vie et son nettoyage sont ceux de l'export.
+#[cfg(test)]
 pub(crate) fn prepare_advanced_assets(
     document: &StoryDocument,
     bindings: &[AdvancedMediaBinding],
@@ -224,6 +225,7 @@ pub(crate) fn prepare_advanced_assets_cancellable(
 
 /// Même chaîne, délai d'outil explicite. Les bancs s'en servent pour éprouver
 /// le dépassement sans attendre le délai de production.
+#[cfg(test)]
 pub(crate) fn prepare_advanced_assets_within(
     document: &StoryDocument,
     bindings: &[AdvancedMediaBinding],
@@ -259,6 +261,7 @@ pub(crate) struct ConversionNotice {
 /// Same inventory, executor and oracle, with device image requirements.
 /// `Ok(None)` reports cancellation between tasks. The caller owns and cleans
 /// the workspace, including conversions that had already started.
+#[cfg(test)]
 pub(crate) fn prepare_storyteller_assets(
     document: &StoryDocument,
     bindings: &[AdvancedMediaBinding],

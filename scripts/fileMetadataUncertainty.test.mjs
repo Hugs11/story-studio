@@ -265,7 +265,7 @@ test('une erreur de transport persistante ne se cache pas et refuse comme vérif
   assert.equal(result.outcome, 'refused');
   assert.equal(result.refusal.kind, EXPORT_REFUSAL.REQUEST);
   assert.equal(result.refusal.title, 'Vérification impossible');
-  assert.match(result.refusal.message, /Réessayez/);
+  assert.match(result.refusal.message, /Rien n’a été créé.*réessaie/);
   assert.deepEqual(result.refusal.entries, []);
   assert.deepEqual(result.trace, ['refuse']);
 
@@ -285,7 +285,7 @@ test('une erreur de transport persistante ne se cache pas et refuse comme vérif
   const notice = hook.render().generationNotice;
   assert.ok(notice.refusal);
   assert.equal(presentProduction(notice.refusal.title), 'Vérification impossible');
-  assert.match(presentProduction(notice.refusal.message), /Réessayez/);
+  assert.match(presentProduction(notice.refusal.message), /Rien n’a été créé.*réessaie/);
   notice.onClose();
   assert.equal(hook.render().generationNotice.refusal, null);
   assert.deepEqual(jobs, []);
@@ -371,6 +371,20 @@ test('l’audit publie l’indéterminé, conserve la liaison et relance sans é
   assert.equal(audit.render().statusByPath[h.clip], true);
 });
 
+
+test('l’audit vérifie les médias d’un graphe d’origine (nativeGraph), à la racine et dans un Dossier', async (t) => {
+  const h = await diskFor(t);
+  const missing = `${h.clip}.absent.png`;
+  const nativeGraph = (stage) => ({ preserveForRoundTrip: true, document: { stageNodes: [{ uuid: 'a', ...stage }], actionNodes: [] } });
+  const project = normalizeProjectData({
+    projectType: 'pack', nativeGraph: nativeGraph({ audio: h.clip }),
+    rootEntries: [{ id: 'm', type: 'menu', name: 'Dossier', children: [], nativeGraph: nativeGraph({ image: missing }) }],
+  });
+  const audit = runner(() => useProjectFileAudit(project));
+  t.after(() => audit.unmount());
+  audit.render(); audit.flush(); await until(() => !audit.render().pending);
+  assert.deepEqual(audit.render().statusByPath, { [h.clip]: true, [missing]: false });
+});
 
 function menuProject(path) {
   return normalizeProjectData({

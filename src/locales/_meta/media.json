@@ -1,4 +1,70 @@
 {
+  "drop.image.single": {
+    "context": "Champ image, type ou nombre refusé",
+    "en": {
+      "sourceHash": "31dc8d89e0e0",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "31dc8d89e0e0",
+      "status": "ai-reviewed"
+    }
+  },
+  "drop.image.heic": {
+    "context": "Champ image, arbre ou Médias : dépôt d’une photo HEIC d’iPhone refusé, avec quoi faire",
+    "en": {
+      "sourceHash": "513ac9b61929",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "513ac9b61929",
+      "status": "ai-reviewed"
+    }
+  },
+  "drop.audio.single": {
+    "context": "Champ son, type ou nombre refusé",
+    "en": {
+      "sourceHash": "b136577920d1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b136577920d1",
+      "status": "ai-reviewed"
+    }
+  },
+  "drop.tree.image": {
+    "context": "Arbre, image hors cible ou dépôt multiple",
+    "en": {
+      "sourceHash": "96076a9b4b7c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "96076a9b4b7c",
+      "status": "ai-reviewed"
+    }
+  },
+  "drop.tree.skipped": {
+    "context": "Arbre, fichiers mélangés",
+    "en": {
+      "sourceHash": "6f0eb311c344",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6f0eb311c344",
+      "status": "ai-reviewed"
+    }
+  },
+  "drop.tree.accepted": {
+    "context": "Arbre, dépôt depuis le bureau d’un format refusé",
+    "en": {
+      "sourceHash": "609b8248e507",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "609b8248e507",
+      "status": "ai-reviewed"
+    }
+  },
   "explorer.newMontage.label": {
     "context": "Mediatheque > barre des actions audio > nom accessible du bouton ouvrant un atelier sans source.",
     "maxLength": 30,
@@ -2010,6 +2076,29 @@
       "status": "ai-reviewed"
     }
   },
+  "imageEditor.rotate.tooltip": {
+    "context": "Éditeur d’image, info-bulle du bouton « Tourner ».",
+    "en": {
+      "sourceHash": "eb495d08a761",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "eb495d08a761",
+      "status": "ai-reviewed"
+    }
+  },
+  "imageEditor.rotate.action": {
+    "context": "Éditeur d’image, bouton de rotation à côté de « Centrer ».",
+    "maxLength": 12,
+    "en": {
+      "sourceHash": "e6ecdabded08",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e6ecdabded08",
+      "status": "ai-reviewed"
+    }
+  },
   "imageEditor.filters.title": {
     "context": "Éditeur d’image (recadrage et filtres d’une image 320×240) > titre du panneau des filtres.",
     "maxLength": 20,
@@ -2214,14 +2303,14 @@
     }
   },
   "imageEditor.filters.reset": {
-    "context": "Éditeur d’image (recadrage et filtres d’une image 320×240) > bouton.",
+    "context": "Éditeur d’image, remet les filtres et la rotation à zéro.",
     "maxLength": 28,
     "en": {
-      "sourceHash": "442c7f653be7",
+      "sourceHash": "5b35e0e35591",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "442c7f653be7",
+      "sourceHash": "5b35e0e35591",
       "status": "ai-reviewed"
     }
   },
@@ -2443,7 +2532,7 @@
     }
   },
   "record.preview.resume": {
-    "context": "Dialogue d’enregistrement au micro (record, pas save) > bouton de reprise de l’écoute ; garder le symbole.",
+    "context": "Dialogue d’enregistrement au micro (record, pas save) > bouton de reprise de l’écoute ou de l’enregistrement ; garder le symbole.",
     "maxLength": 16,
     "en": {
       "sourceHash": "e7b14c025270",
@@ -2467,7 +2556,7 @@
     }
   },
   "record.preview.pause": {
-    "context": "Dialogue d’enregistrement au micro (record, pas save) > bouton pause de l’écoute ; garder le symbole.",
+    "context": "Dialogue d’enregistrement au micro (record, pas save) > bouton pause de l’écoute ou de l’enregistrement ; garder le symbole.",
     "maxLength": 16,
     "en": {
       "sourceHash": "69792beda415",
@@ -2502,6 +2591,99 @@
       "status": "ai-reviewed"
     }
   },
+  "record.useNext.action": {
+    "context": "Dialogue d’enregistrement au micro, éditeur par menus > second bouton : pose l’histoire enregistrée et relance le décompte pour l’histoire suivante, sans fermer la fenêtre.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "498eb6ea6510",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "498eb6ea6510",
+      "status": "ai-reviewed"
+    }
+  },
+  "record.story.name": {
+    "context": "Dialogue d’enregistrement au micro, éditeur par menus > libellé du champ où l’on tape le nom de l’histoire enregistrée.",
+    "maxLength": 32,
+    "en": {
+      "sourceHash": "d8e4b6a3dc9d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d8e4b6a3dc9d",
+      "status": "ai-reviewed"
+    }
+  },
+  "record.story.defaultName": {
+    "context": "Nom donné à une histoire enregistrée au micro quand rien n’est saisi, en grisé dans le champ ; number = premier numéro libre du projet. Sert aussi de nom de fichier.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "c1c4ed21591d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c1c4ed21591d",
+      "status": "ai-reviewed"
+    }
+  },
+  "record.story.saved": {
+    "context": "Dialogue d’enregistrement au micro, pendant le décompte et la prise suivante > confirme que l’histoire précédente est posée dans le projet ; name = nom de l’histoire (féminin).",
+    "en": {
+      "sourceHash": "8d63f91fbb2e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "8d63f91fbb2e",
+      "status": "ai-reviewed"
+    }
+  },
+  "record.file.titleName": {
+    "context": "Nom de fichier proposé pour le son enregistré qui annonce une histoire, un dossier ou le pack ; name = nom de l’élément. Aucun caractère interdit dans un nom de fichier.",
+    "en": {
+      "sourceHash": "7dc6693165f5",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7dc6693165f5",
+      "status": "ai-reviewed"
+    }
+  },
+  "record.file.endName": {
+    "context": "Nom de fichier proposé pour le message de fin enregistré d’une histoire ; name = nom de l’histoire. Aucun caractère interdit dans un nom de fichier.",
+    "en": {
+      "sourceHash": "70a8518da2a1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "70a8518da2a1",
+      "status": "ai-reviewed"
+    }
+  },
+  "record.discard.title": {
+    "context": "Question posée quand on ferme ou recommence un enregistrement au micro d’au moins cinq secondes ; la durée du son est écrite dessous.",
+    "maxLength": 48,
+    "en": {
+      "sourceHash": "be3479e6aa2e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "be3479e6aa2e",
+      "status": "ai-reviewed"
+    }
+  },
+  "record.discard.keep": {
+    "context": "Question « Supprimer cet enregistrement ? » > choix par défaut : garder l’enregistrement (féminin en italien : la registrazione) et revenir à la fenêtre.",
+    "maxLength": 24,
+    "en": {
+      "sourceHash": "c5c838618478",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c5c838618478",
+      "status": "ai-reviewed"
+    }
+  },
   "record.saving.progress": {
     "context": "Dialogue d’enregistrement au micro (record, pas save) > état pendant l’écriture sur le disque.",
     "en": {
@@ -2510,6 +2692,17 @@
     },
     "it": {
       "sourceHash": "c6e40e003b73",
+      "status": "ai-reviewed"
+    }
+  },
+  "record.paused.hint": {
+    "context": "Dialogue d’enregistrement au micro (record, pas save) > état affiché pendant que l’enregistrement est en pause.",
+    "en": {
+      "sourceHash": "c6afead76afb",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c6afead76afb",
       "status": "ai-reviewed"
     }
   },
@@ -2667,78 +2860,96 @@
     }
   },
   "triage.title": {
-    "context": "Dialogue de tri des médias de session (à l’enregistrement d’un projet temporaire) > titre.",
+    "context": "Fenêtre « Garder les médias inutilisés ? », au premier enregistrement d’un projet > titre, une question.",
     "maxLength": 32,
     "en": {
-      "sourceHash": "402e4ab4ec70",
+      "sourceHash": "a176951a5836",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "402e4ab4ec70",
+      "sourceHash": "a176951a5836",
       "status": "ai-reviewed"
     }
   },
   "triage.unused.count_one": {
-    "context": "Dialogue de tri des médias de session (à l’enregistrement d’un projet temporaire) > première phrase de l’introduction : nombre de médias inutilisés. Forme plurielle « one » (count transmis).",
+    "context": "Fenêtre « Garder les médias inutilisés ? », au premier enregistrement d’un projet > phrase qui précède la liste des fichiers. Forme plurielle « one » (count transmis).",
     "en": {
-      "sourceHash": "e18c48e59b4f",
+      "sourceHash": "d4d6f9aa0951",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "e18c48e59b4f",
+      "sourceHash": "d4d6f9aa0951",
       "status": "ai-reviewed"
     }
   },
   "triage.unused.count_many": {
-    "context": "Dialogue de tri des médias de session (à l’enregistrement d’un projet temporaire) > première phrase de l’introduction : nombre de médias inutilisés. Forme plurielle « many » (FR/IT : grands nombres, 1 000 000).",
+    "context": "Fenêtre « Garder les médias inutilisés ? », au premier enregistrement d’un projet > phrase qui précède la liste des fichiers. Forme plurielle « many » (FR/IT : grands nombres, 1 000 000).",
     "it": {
-      "sourceHash": "38b7e2947e36",
+      "sourceHash": "74ca42b6f179",
       "status": "ai-reviewed"
     }
   },
   "triage.unused.count_other": {
-    "context": "Dialogue de tri des médias de session (à l’enregistrement d’un projet temporaire) > première phrase de l’introduction : nombre de médias inutilisés. Forme plurielle « other » (count transmis).",
+    "context": "Fenêtre « Garder les médias inutilisés ? », au premier enregistrement d’un projet > phrase qui précède la liste des fichiers. Forme plurielle « other » (count transmis).",
     "en": {
-      "sourceHash": "38b7e2947e36",
+      "sourceHash": "74ca42b6f179",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "38b7e2947e36",
+      "sourceHash": "74ca42b6f179",
       "status": "ai-reviewed"
     }
   },
-  "triage.keep.hint": {
-    "context": "Dialogue de tri des médias de session (à l’enregistrement d’un projet temporaire) > seconde phrase de l’introduction.",
+  "triage.keep.hint_one": {
+    "context": "Fenêtre « Garder les médias inutilisés ? », au premier enregistrement d’un projet > phrase sous la liste : effet de chaque bouton. « Médias » est l’onglet du même nom. Forme plurielle « one » (count transmis).",
     "en": {
-      "sourceHash": "40e6f6aeaf35",
+      "sourceHash": "29e24d7ea64b",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "40e6f6aeaf35",
+      "sourceHash": "29e24d7ea64b",
+      "status": "ai-reviewed"
+    }
+  },
+  "triage.keep.hint_many": {
+    "context": "Fenêtre « Garder les médias inutilisés ? », au premier enregistrement d’un projet > phrase sous la liste : effet de chaque bouton. Forme plurielle « many » (FR/IT : grands nombres, 1 000 000).",
+    "it": {
+      "sourceHash": "1c96212ad994",
+      "status": "ai-reviewed"
+    }
+  },
+  "triage.keep.hint_other": {
+    "context": "Fenêtre « Garder les médias inutilisés ? », au premier enregistrement d’un projet > phrase sous la liste : effet de chaque bouton. Forme plurielle « other » (count transmis).",
+    "en": {
+      "sourceHash": "1c96212ad994",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1c96212ad994",
       "status": "ai-reviewed"
     }
   },
   "triage.dropAll.action": {
-    "context": "Dialogue de tri des médias de session (à l’enregistrement d’un projet temporaire) > bouton qui laisse supprimer tous les médias listés.",
+    "context": "Fenêtre « Garder les médias inutilisés ? », au premier enregistrement d’un projet > bouton qui supprime tous les fichiers listés.",
     "maxLength": 24,
     "en": {
-      "sourceHash": "67441d269a10",
+      "sourceHash": "5e5d0216ce0b",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "67441d269a10",
+      "sourceHash": "5e5d0216ce0b",
       "status": "ai-reviewed"
     }
   },
   "triage.keep.action": {
-    "context": "Dialogue de tri des médias de session (à l’enregistrement d’un projet temporaire) > bouton principal qui copie les médias cochés dans le projet.",
+    "context": "Fenêtre « Garder les médias inutilisés ? », au premier enregistrement d’un projet > bouton principal qui garde tous les fichiers listés dans le projet.",
     "maxLength": 28,
     "en": {
-      "sourceHash": "acdd4e2c41ae",
+      "sourceHash": "f0f85b9b8c3b",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "acdd4e2c41ae",
+      "sourceHash": "f0f85b9b8c3b",
       "status": "ai-reviewed"
     }
   },
@@ -3735,13 +3946,13 @@
     }
   },
   "transfer.copyFailed.item": {
-    "context": "Ligne du détail de la notification « fichiers non copiés », une par fichier. {{name}} : nom du fichier ; {{reason}} : cause de l’échec de copie.",
+    "context": "Avis de copie manquée, une ligne par fichier ajouté. {{name}} est le nom de l’original à garder accessible. La cause suit séparément.",
     "en": {
-      "sourceHash": "d593d9c00b40",
+      "sourceHash": "4ae952e4d163",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "d593d9c00b40",
+      "sourceHash": "4ae952e4d163",
       "status": "ai-reviewed"
     }
   },
@@ -4387,6 +4598,1529 @@
     },
     "it": {
       "sourceHash": "f680d4a70e42",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.dialog.title": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > titre de la fenêtre.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "710b2fbab5dd",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "710b2fbab5dd",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.close.action": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > nom du bouton qui ferme la fenêtre (croix, et bouton du pied après un refus).",
+    "maxLength": 20,
+    "en": {
+      "sourceHash": "711e5f2e198d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "711e5f2e198d",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.search.label": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > nom accessible du champ de recherche.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "1a52db1546d3",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1a52db1546d3",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.search.placeholder": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > texte indicatif du champ de recherche ; {{total}} = nombre de dessins déjà formaté (1 595).",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "43c221127524",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "43c221127524",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.results.count_one": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > nombre de dessins trouvés au-dessus de la grille. Forme plurielle « one » (count transmis).",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "2fb5e2bfdb06",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2fb5e2bfdb06",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.results.count_many": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > nombre de dessins trouvés au-dessus de la grille. Forme plurielle « many » (FR/IT : grands nombres).",
+    "maxLength": 30,
+    "it": {
+      "sourceHash": "aa21d7c2a599",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.results.count_other": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > nombre de dessins trouvés au-dessus de la grille. Forme plurielle « other » (count transmis).",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "aa21d7c2a599",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "aa21d7c2a599",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.results.empty": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > grille vide après une recherche.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "98be939b21b1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "98be939b21b1",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.results.loading": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > pendant le premier chargement du catalogue.",
+    "maxLength": 50,
+    "en": {
+      "sourceHash": "751944e25e85",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "751944e25e85",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.page.previous": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > nom accessible du bouton de page précédente de la grille.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "0301d410db18",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0301d410db18",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.page.next": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > nom accessible du bouton de page suivante de la grille.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "10733e78ff61",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "10733e78ff61",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.page.position": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > position dans la pagination de la grille.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "831f27db6bf7",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "831f27db6bf7",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.preview.caption": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > légende de l’aperçu à droite, en capitales par le style (taille de l’écran Lunii).",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "456b3aff958e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "456b3aff958e",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.preview.current": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > sous l’aperçu de l’image déjà présente dans le champ, avant tout choix.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "3ff3269ab7ef",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3ff3269ab7ef",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.preview.missing": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > dans l’aperçu quand le fichier de l’image actuelle manque.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "d41af5e7091a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d41af5e7091a",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.preview.empty": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > sous l’aperçu vide, champ sans image et aucun dessin choisi.",
+    "maxLength": 50,
+    "en": {
+      "sourceHash": "aff13b34b428",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "aff13b34b428",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.choose.action": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > bouton principal qui valide le dessin pour un champ vide.",
+    "maxLength": 24,
+    "en": {
+      "sourceHash": "3f2aaae20144",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3f2aaae20144",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.replace.action": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > bouton principal qui valide le dessin quand le champ a déjà une image.",
+    "maxLength": 24,
+    "en": {
+      "sourceHash": "8f55fe9c12db",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "8f55fe9c12db",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.cancel.action": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > bouton qui ferme sans rien changer.",
+    "maxLength": 20,
+    "en": {
+      "sourceHash": "46ad3916f6a0",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "46ad3916f6a0",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.busy": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > bouton principal pendant l’écriture du dessin dans le projet.",
+    "maxLength": 24,
+    "en": {
+      "sourceHash": "0f02d9ec0f50",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0f02d9ec0f50",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.error.conflict": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > refus affiché au pied : la cible a changé ou disparu pendant l’attente.",
+    "en": {
+      "sourceHash": "d27ba3ab7c58",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d27ba3ab7c58",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.error.stale": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > refus affiché au pied : autre projet ouvert, ou emplacement des médias changé pendant l’attente.",
+    "en": {
+      "sourceHash": "33ec91571dfb",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "33ec91571dfb",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.error.write": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > refus affiché au pied : écriture du PNG impossible.",
+    "en": {
+      "sourceHash": "2c17dec40a7c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2c17dec40a7c",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.error.catalog": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > refus : PNG du catalogue absent ou altéré dans l’application installée.",
+    "en": {
+      "sourceHash": "6ee1e57071c1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6ee1e57071c1",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.theme.label": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > nom accessible de la liste des thèmes, à droite de la recherche.",
+    "maxLength": 20,
+    "en": {
+      "sourceHash": "ee2141f73f7e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ee2141f73f7e",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.theme.all": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > liste des thèmes à droite de la recherche, option qui montre toutes les familles (choix par défaut).",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "459ef9701652",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "459ef9701652",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.theme.animals-nature": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > liste des thèmes à droite de la recherche, option « Animaux et nature » (famille Unicode).",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "0286792193ce",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0286792193ce",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.theme.people-body": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > liste des thèmes à droite de la recherche, option « Personnes et gestes » (famille Unicode personnes et corps).",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "9558f451cc6e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9558f451cc6e",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.theme.smileys-emotion": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > liste des thèmes à droite de la recherche, option « Émotions » (famille Unicode visages et émotions).",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "5138fa79c077",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5138fa79c077",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.theme.food-drink": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > liste des thèmes à droite de la recherche, option « Aliments et boissons ».",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "261b426f846b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "261b426f846b",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.theme.travel-places": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > liste des thèmes à droite de la recherche, option « Voyages et lieux » (véhicules, bâtiments, ciel et météo).",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "e35c94b14b35",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e35c94b14b35",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.theme.activities": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > liste des thèmes à droite de la recherche, option « Activités » (sports, jeux, fêtes).",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "8fb8105dc43e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "8fb8105dc43e",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.theme.objects": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > liste des thèmes à droite de la recherche, option « Objets ».",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "9d5a39a70b5e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9d5a39a70b5e",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.theme.symbols": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > liste des thèmes à droite de la recherche, option « Symboles ».",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "a38dea7fa1ac",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a38dea7fa1ac",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.theme.flags": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > liste des thèmes à droite de la recherche, option « Drapeaux ».",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "fa12034994f1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fa12034994f1",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.tab.label": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > nom accessible du groupe d’onglets Tous / Favoris / Récents au-dessus de la grille.",
+    "maxLength": 20,
+    "en": {
+      "sourceHash": "e5adbe81e8aa",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e5adbe81e8aa",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.tab.all": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > onglet qui montre tout le catalogue, suggestions du titre en tête.",
+    "maxLength": 16,
+    "en": {
+      "sourceHash": "2ff599814388",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2ff599814388",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.tab.favorites": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > onglet des favoris ; {{total}} = nombre de favoris (nom invariable, sans pluriel).",
+    "maxLength": 24,
+    "en": {
+      "sourceHash": "4a57ab5a23ab",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4a57ab5a23ab",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.tab.recents": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > onglet des derniers dessins réellement affectés à une image.",
+    "maxLength": 16,
+    "en": {
+      "sourceHash": "741b6e71043a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "741b6e71043a",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.suggestions.first": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > au-dessus de la grille, première page de « Tous » sans recherche : les dessins tirés du titre sont en tête.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "b56d90aa82e6",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b56d90aa82e6",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.mark.reliable": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > pastille sur une vignette : le dessin correspond de façon fiable au titre (présélectionné sur un champ vide).",
+    "maxLength": 12,
+    "en": {
+      "sourceHash": "fe8a2f0c2599",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "fe8a2f0c2599",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.mark.weak": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > pastille sur une vignette : simple piste tirée d’un mot du titre, à vérifier (jamais présélectionnée).",
+    "maxLength": 12,
+    "en": {
+      "sourceHash": "143cc316b3a8",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "143cc316b3a8",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.mark.current": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > pastille sur une vignette : ce dessin est déjà l’image du champ (reconnu par ses octets).",
+    "maxLength": 12,
+    "en": {
+      "sourceHash": "75f19b3c1639",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "75f19b3c1639",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.markDetail.reliable": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > sous l’aperçu d’un dessin marqué « Suggéré ».",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "f6a97ad17aa5",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f6a97ad17aa5",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.markDetail.weak": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > sous l’aperçu d’un dessin marqué « Idée ».",
+    "maxLength": 50,
+    "en": {
+      "sourceHash": "4d2e47656c8b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4d2e47656c8b",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.markDetail.current": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > sous l’aperçu du dessin déjà en place ; le bouton de validation reste inactif.",
+    "maxLength": 50,
+    "en": {
+      "sourceHash": "b6479526557f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b6479526557f",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.favorite.add": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > bouton sous l’aperçu qui ajoute le dessin aux favoris (liste locale à l’ordinateur).",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "7b2afe7ef699",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7b2afe7ef699",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.favorite.remove": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > bouton sous l’aperçu qui retire le dessin des favoris.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "2fbf144bbfe3",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2fbf144bbfe3",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.favorites.empty": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > onglet Favoris vide.",
+    "maxLength": 50,
+    "en": {
+      "sourceHash": "5d9e1c93e8f0",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5d9e1c93e8f0",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.recents.empty": {
+    "context": "Fenêtre « Choisir un pictogramme » (bibliothèque de dessins ouverte depuis la patte du champ image) > onglet Récents vide (aucun dessin encore affecté à une image).",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "705e48bd3101",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "705e48bd3101",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.title": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > titre de la fenêtre.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "94cd4c781901",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "94cd4c781901",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.selected_one": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > sous-titre, nombre d’éléments relus. Forme plurielle « one » (count transmis). Clé pictograms.batch.selected_one.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "d21c15872ff5",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d21c15872ff5",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.selected_many": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > sous-titre, nombre d’éléments relus. Forme plurielle « many » (count transmis). Clé pictograms.batch.selected_many.",
+    "maxLength": 60,
+    "it": {
+      "sourceHash": "1a7e28c7ce0e",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.selected_other": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > sous-titre, nombre d’éléments relus. Forme plurielle « other » (count transmis). Clé pictograms.batch.selected_other.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "1a7e28c7ce0e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1a7e28c7ce0e",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.ignored.archives_one": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > sous-titre, archives incluses écartées du lot. Forme plurielle « one » (count transmis). Clé pictograms.batch.ignored.archives_one.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "97925e96675f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "97925e96675f",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.ignored.archives_many": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > sous-titre, archives incluses écartées du lot. Forme plurielle « many » (count transmis). Clé pictograms.batch.ignored.archives_many.",
+    "maxLength": 60,
+    "it": {
+      "sourceHash": "cc51721a6957",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.ignored.archives_other": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > sous-titre, archives incluses écartées du lot. Forme plurielle « other » (count transmis). Clé pictograms.batch.ignored.archives_other.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "cc51721a6957",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "cc51721a6957",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.ignored.transparent_one": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > sous-titre, Dossiers réglés sur « Écran transparent » écartés du lot. Forme plurielle « one » (count transmis). Clé pictograms.batch.ignored.transparent_one.",
+    "maxLength": 80,
+    "en": {
+      "sourceHash": "dde060267d4f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "dde060267d4f",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.ignored.transparent_many": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > sous-titre, Dossiers réglés sur « Écran transparent » écartés du lot. Forme plurielle « many » (count transmis). Clé pictograms.batch.ignored.transparent_many.",
+    "maxLength": 80,
+    "it": {
+      "sourceHash": "d1890965646a",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.ignored.transparent_other": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > sous-titre, Dossiers réglés sur « Écran transparent » écartés du lot. Forme plurielle « other » (count transmis). Clé pictograms.batch.ignored.transparent_other.",
+    "maxLength": 80,
+    "en": {
+      "sourceHash": "d1890965646a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d1890965646a",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.ignored.others_one": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > sous-titre, autres éléments écartés (menu racine, message de fin). Forme plurielle « one » (count transmis). Clé pictograms.batch.ignored.others_one.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "f806cc265933",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f806cc265933",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.ignored.others_many": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > sous-titre, autres éléments écartés (menu racine, message de fin). Forme plurielle « many » (count transmis). Clé pictograms.batch.ignored.others_many.",
+    "maxLength": 60,
+    "it": {
+      "sourceHash": "62edd199347d",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.ignored.others_other": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > sous-titre, autres éléments écartés (menu racine, message de fin). Forme plurielle « other » (count transmis). Clé pictograms.batch.ignored.others_other.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "62edd199347d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "62edd199347d",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.loading": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > attente du calcul des propositions.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "37eed7288002",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "37eed7288002",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.failed": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > propositions impossibles à préparer.",
+    "maxLength": 120,
+    "en": {
+      "sourceHash": "959c887046bb",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "959c887046bb",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.filter.label": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > nom accessible du groupe de filtres.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "b7743451e430",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b7743451e430",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.filter.all": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > filtre, toutes les lignes.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "29181bcf567f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "29181bcf567f",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.filter.duplicates": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > filtre, lignes cochées qui partagent un dessin.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "6a6770f477f5",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6a6770f477f5",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.filter.noProposal": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > filtre, lignes sans dessin proposé.",
+    "maxLength": 34,
+    "en": {
+      "sourceHash": "b3f38c278074",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b3f38c278074",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.filter.illustrated": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > filtre, lignes qui ont déjà une image.",
+    "maxLength": 34,
+    "en": {
+      "sourceHash": "3f8aaf21e31f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3f8aaf21e31f",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.filter.failed": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > filtre, lignes non appliquées au dernier essai.",
+    "maxLength": 34,
+    "en": {
+      "sourceHash": "a18b7c89599f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a18b7c89599f",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.filter.empty": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > liste vide dans le filtre choisi.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "e64ed9709731",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e64ed9709731",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.duplicates.none": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > aucun dessin répété parmi les changements.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "e4400019bc02",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e4400019bc02",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.duplicates.count_one": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > nombre de lignes cochées qui partagent un dessin. Forme plurielle « one » (count transmis). Clé pictograms.batch.duplicates.count_one.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "7f126747764c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7f126747764c",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.duplicates.count_many": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > nombre de lignes cochées qui partagent un dessin. Forme plurielle « many » (count transmis). Clé pictograms.batch.duplicates.count_many.",
+    "maxLength": 60,
+    "it": {
+      "sourceHash": "d3f86534ac53",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.duplicates.count_other": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > nombre de lignes cochées qui partagent un dessin. Forme plurielle « other » (count transmis). Clé pictograms.batch.duplicates.count_other.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "d3f86534ac53",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d3f86534ac53",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.diversify.action": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > bouton qui sépare les doublons avec d’autres suggestions.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "2651d79b93a7",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2651d79b93a7",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.diversify.hint": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > précision sous le nombre de doublons.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "2642e3cbc101",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2642e3cbc101",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.select.empty": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > case globale : propositions des éléments sans image, sur toutes les pages.",
+    "maxLength": 80,
+    "en": {
+      "sourceHash": "5689ca8a2538",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5689ca8a2538",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.replace.add_one": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > bouton qui coche aussi les remplacements possibles. Forme plurielle « one » (count transmis). Clé pictograms.batch.replace.add_one.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "a1243e7004d6",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a1243e7004d6",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.replace.add_many": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > bouton qui coche aussi les remplacements possibles. Forme plurielle « many » (count transmis). Clé pictograms.batch.replace.add_many.",
+    "maxLength": 60,
+    "it": {
+      "sourceHash": "d6fa426b4650",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.replace.add_other": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > bouton qui coche aussi les remplacements possibles. Forme plurielle « other » (count transmis). Clé pictograms.batch.replace.add_other.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "d6fa426b4650",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d6fa426b4650",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.replace.remove_one": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > bouton qui retire les remplacements ajoutés par la commande précédente. Forme plurielle « one » (count transmis). Clé pictograms.batch.replace.remove_one.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "05af3954b983",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "05af3954b983",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.replace.remove_many": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > bouton qui retire les remplacements ajoutés par la commande précédente. Forme plurielle « many » (count transmis). Clé pictograms.batch.replace.remove_many.",
+    "maxLength": 60,
+    "it": {
+      "sourceHash": "e025904ce4f3",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.replace.remove_other": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > bouton qui retire les remplacements ajoutés par la commande précédente. Forme plurielle « other » (count transmis). Clé pictograms.batch.replace.remove_other.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "e025904ce4f3",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e025904ce4f3",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.column.name": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > en-tête de colonne, nom de l’histoire ou du dossier.",
+    "maxLength": 24,
+    "en": {
+      "sourceHash": "494ab22e997c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "494ab22e997c",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.column.current": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > en-tête de colonne, image actuelle.",
+    "maxLength": 16,
+    "en": {
+      "sourceHash": "75f19b3c1639",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "75f19b3c1639",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.column.proposal": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > en-tête de colonne, dessin proposé.",
+    "maxLength": 16,
+    "en": {
+      "sourceHash": "1e868bdea6c3",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1e868bdea6c3",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.row.unnamed": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > nom de repli d’une ligne sans titre.",
+    "maxLength": 24,
+    "en": {
+      "sourceHash": "1a0d80637738",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1a0d80637738",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.row.folder": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > nom accessible de l’icône d’une ligne Dossier.",
+    "maxLength": 24,
+    "en": {
+      "sourceHash": "2cdf175d11ce",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2cdf175d11ce",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.row.root": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > nom accessible de l’icône de la ligne du Menu racine (présentation du pack), et nom de cette ligne quand le pack n’a pas de titre.",
+    "maxLength": 24,
+    "en": {
+      "sourceHash": "128d80d87740",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "128d80d87740",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.row.choose": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > bouton d’une ligne sans proposition.",
+    "maxLength": 16,
+    "en": {
+      "sourceHash": "397049a6ab90",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "397049a6ab90",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.row.edit": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > bouton d’une ligne avec proposition.",
+    "maxLength": 16,
+    "en": {
+      "sourceHash": "42e37604b638",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "42e37604b638",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.row.chooseFor": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > nom accessible du bouton Choisir d’une ligne.",
+    "en": {
+      "sourceHash": "0e4778387335",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0e4778387335",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.row.editFor": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > nom accessible du bouton Modifier d’une ligne.",
+    "en": {
+      "sourceHash": "5a58210abe60",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5a58210abe60",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.row.noImage": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > vignette d’une ligne sans image actuelle.",
+    "maxLength": 16,
+    "en": {
+      "sourceHash": "290106c8a56a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "290106c8a56a",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.row.missing": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > vignette d’une image dont le fichier manque.",
+    "maxLength": 16,
+    "en": {
+      "sourceHash": "a178c6e0a32b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a178c6e0a32b",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.status.noProposal": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > état d’une ligne vide sans proposition.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "1636abe8022d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1636abe8022d",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.status.kept": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > état d’une ligne dont l’image ne change pas.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "2bfed9e9615e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2bfed9e9615e",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.status.keptNoProposal": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > état d’une ligne illustrée sans proposition.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "26fda8630062",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "26fda8630062",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.status.inPlace": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > état d’une ligne qui a déjà ce dessin.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "638478df5b1f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "638478df5b1f",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.status.skipped": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > état d’une ligne vide décochée.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "bf45b4bd4b22",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "bf45b4bd4b22",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.status.manual": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > état d’une ligne au dessin choisi à la main ; name = nom du dessin.",
+    "en": {
+      "sourceHash": "8ffa56da0480",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "8ffa56da0480",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.status.replaces": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > état ajouté quand l’image actuelle sera remplacée.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "489468053145",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "489468053145",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.status.duplicate": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > deux changements partagent un dessin ; name = nom de l’autre élément.",
+    "en": {
+      "sourceHash": "23b85db0fd8e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "23b85db0fd8e",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.status.keptMatch": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > information : une image conservée montre le même dessin ; name = nom de cet élément.",
+    "en": {
+      "sourceHash": "49531aeb4f24",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "49531aeb4f24",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.result.applied": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > état d’une ligne appliquée avant une relance.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "a8d9422a1edf",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a8d9422a1edf",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.result.conflict": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > la ligne n’a pas été écrite : son image a changé entre-temps.",
+    "maxLength": 120,
+    "en": {
+      "sourceHash": "8a34b8b35c33",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "8a34b8b35c33",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.result.missing": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > la ligne n’a pas été écrite : l’élément n’existe plus ou n’accepte plus d’image.",
+    "maxLength": 120,
+    "en": {
+      "sourceHash": "ac8f9d4cd0e3",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ac8f9d4cd0e3",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.summary.kept_one": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > bilan en pied de fenêtre, images laissées telles quelles. Forme plurielle « one » (count transmis). Clé pictograms.batch.summary.kept_one.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "f855fd63ee35",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f855fd63ee35",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.summary.kept_many": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > bilan en pied de fenêtre, images laissées telles quelles. Forme plurielle « many » (count transmis). Clé pictograms.batch.summary.kept_many.",
+    "maxLength": 40,
+    "it": {
+      "sourceHash": "77a1b7a3cc6c",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.summary.kept_other": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > bilan en pied de fenêtre, images laissées telles quelles. Forme plurielle « other » (count transmis). Clé pictograms.batch.summary.kept_other.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "77a1b7a3cc6c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "77a1b7a3cc6c",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.summary.empty_one": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > bilan en pied de fenêtre, éléments qui resteront sans image. Forme plurielle « one » (count transmis). Clé pictograms.batch.summary.empty_one.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "0d3649255d6a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0d3649255d6a",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.summary.empty_many": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > bilan en pied de fenêtre, éléments qui resteront sans image. Forme plurielle « many » (count transmis). Clé pictograms.batch.summary.empty_many.",
+    "maxLength": 40,
+    "it": {
+      "sourceHash": "0d3649255d6a",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.summary.empty_other": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > bilan en pied de fenêtre, éléments qui resteront sans image. Forme plurielle « other » (count transmis). Clé pictograms.batch.summary.empty_other.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "0d3649255d6a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0d3649255d6a",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.summary.replacements_one": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > bilan, part des changements qui remplace une image. Forme plurielle « one » (count transmis). Clé pictograms.batch.summary.replacements_one.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "b25007528fa1",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b25007528fa1",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.summary.replacements_many": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > bilan, part des changements qui remplace une image. Forme plurielle « many » (count transmis). Clé pictograms.batch.summary.replacements_many.",
+    "maxLength": 40,
+    "it": {
+      "sourceHash": "c18ae538ad03",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.summary.replacements_other": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > bilan, part des changements qui remplace une image. Forme plurielle « other » (count transmis). Clé pictograms.batch.summary.replacements_other.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "c18ae538ad03",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c18ae538ad03",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.summary.hidden_one": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > bilan, part des changements que le filtre choisi ne montre pas. Forme plurielle « one » (count transmis). Clé pictograms.batch.summary.hidden_one.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "2d3b74480e0d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2d3b74480e0d",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.summary.hidden_many": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > bilan, part des changements que le filtre choisi ne montre pas. Forme plurielle « many » (count transmis). Clé pictograms.batch.summary.hidden_many.",
+    "maxLength": 40,
+    "it": {
+      "sourceHash": "2d3b74480e0d",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.summary.hidden_other": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > bilan, part des changements que le filtre choisi ne montre pas. Forme plurielle « other » (count transmis). Clé pictograms.batch.summary.hidden_other.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "2d3b74480e0d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2d3b74480e0d",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.apply.action_one": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > bouton de validation, nombre de changements réels. Forme plurielle « one » (count transmis). Clé pictograms.batch.apply.action_one.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "9c228c692f58",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9c228c692f58",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.apply.action_many": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > bouton de validation, nombre de changements réels. Forme plurielle « many » (count transmis). Clé pictograms.batch.apply.action_many.",
+    "maxLength": 30,
+    "it": {
+      "sourceHash": "4a3c4258fc66",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.apply.action_other": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > bouton de validation, nombre de changements réels. Forme plurielle « other » (count transmis). Clé pictograms.batch.apply.action_other.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "4a3c4258fc66",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4a3c4258fc66",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.alert.applied_one": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > après un résultat partiel, images écrites. Forme plurielle « one » (count transmis). Clé pictograms.batch.alert.applied_one.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "5100c6ae4b55",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5100c6ae4b55",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.alert.applied_many": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > après un résultat partiel, images écrites. Forme plurielle « many » (count transmis). Clé pictograms.batch.alert.applied_many.",
+    "maxLength": 60,
+    "it": {
+      "sourceHash": "896c933e7e6c",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.alert.applied_other": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > après un résultat partiel, images écrites. Forme plurielle « other » (count transmis). Clé pictograms.batch.alert.applied_other.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "896c933e7e6c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "896c933e7e6c",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.alert.failed_one": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > après un résultat partiel, éléments non écrits. Forme plurielle « one » (count transmis). Clé pictograms.batch.alert.failed_one.",
+    "maxLength": 80,
+    "en": {
+      "sourceHash": "93d2424abefd",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "93d2424abefd",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.alert.failed_many": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > après un résultat partiel, éléments non écrits. Forme plurielle « many » (count transmis). Clé pictograms.batch.alert.failed_many.",
+    "maxLength": 80,
+    "it": {
+      "sourceHash": "e85d868794f7",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.alert.failed_other": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > après un résultat partiel, éléments non écrits. Forme plurielle « other » (count transmis). Clé pictograms.batch.alert.failed_other.",
+    "maxLength": 80,
+    "en": {
+      "sourceHash": "e85d868794f7",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e85d868794f7",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.ignored.actions_one": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > sous-titre, éditeur graphe : listes de choix écartées du lot (elles n’ont pas d’image). Forme plurielle « one » (count transmis). Clé pictograms.batch.ignored.actions_one.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "158e14885e2f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "158e14885e2f",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.ignored.actions_many": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > sous-titre, éditeur graphe : listes de choix écartées du lot (elles n’ont pas d’image). Forme plurielle « many » (count transmis). Clé pictograms.batch.ignored.actions_many.",
+    "maxLength": 60,
+    "it": {
+      "sourceHash": "d87be0ec9477",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.ignored.actions_other": {
+    "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > sous-titre, éditeur graphe : listes de choix écartées du lot (elles n’ont pas d’image). Forme plurielle « other » (count transmis). Clé pictograms.batch.ignored.actions_other.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "d87be0ec9477",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d87be0ec9477",
       "status": "ai-reviewed"
     }
   }

@@ -37,7 +37,7 @@ export function queueStopReason(t, stop) {
 }
 
 /** Done, failed (with why), not started (with why the queue stopped), removals cancelled by a failed repatriation. */
-export function LuniiQueueReport({ report, handlers }) {
+export function LuniiQueueReport({ report, handlers, devices }) {
   const { t } = useCatalogueTranslation();
   useMessageLanguage();
   const language = i18next.resolvedLanguage ?? 'fr';
@@ -46,7 +46,7 @@ export function LuniiQueueReport({ report, handlers }) {
     <p className="validation-pill-details-text">{t('catalogue:lunii.queueReport.counts', { done: report.done, failed: report.failed.length, notStarted: report.notStarted.length })}</p>
     {report.failed.length > 0 && <ul className="validation-pill-details-list" aria-label={t('catalogue:lunii.queueReport.failedList')}>
       {report.failed.map(entry => <li key={entry.id}><strong>{item(entry)}</strong> {entry.sendInterruption
-        ? <LuniiSendBilan report={entry.sendInterruption} handlers={handlers} />
+        ? <LuniiSendBilan report={entry.sendInterruption} handlers={handlers} devices={devices} />
         : <span>{presentCatalogueError(entry.reason).message}</span>}</li>)}
     </ul>}
     {report.notStarted.length > 0 && <>
@@ -68,6 +68,6 @@ export function luniiQueueEntries(t, input) {
     key: `queue-report:${report.run}`, kind: 'summary', tone: 'issue', signature: null, luniiAttentionKey: `queue-report:${report.run}`,
     label: t('catalogue:lunii.queueReport.title', { name: report.deviceName || t('catalogue:lunii.name') }),
     onDismiss: () => queue.onDismiss?.(report.deviceId, report.run),
-    detail: <LuniiQueueReport report={report} handlers={input.sends?.handlers} />,
+    detail: <LuniiQueueReport report={report} handlers={input.sends?.handlers} devices={input.sends?.devices} />,
   }));
 }

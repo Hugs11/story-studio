@@ -9,12 +9,12 @@ import { mediaVerificationProblem, verifyMenuProduction } from '../store/product
 import { hasConfirmedFreeExportName, hasExplicitExportPackName } from '../store/projectHelpers';
 import { KEYS, read as readSetting } from '../store/persistentSettings';
 import { logger } from '../utils/logger';
-import { askImportedUuidRevision } from './importedUuidRevision';
+import { askImportedUuidRevision, OWN_PACK } from './importedUuidRevision';
 import { captureProjectMediaJob } from '../store/projectMediaOutput';
 import { HISTORY_TYPE, historyAction } from '../store/historyActions.js';
 import { projectSessionGuard, refusalWhileReason } from '../store/projectScopedState.js';
 import { useProjectScopedState } from './useProjectScopedState.js';
-import { METADATA_SAVE_CLOSED } from '../store/packMetadataModel.js';
+import { METADATA_SAVE_CLOSED, packTitleBarName } from '../store/packMetadataModel.js';
 
 // Grappe « générer le pack » extraite d'AppContent : étape métadonnées
 // (PackNameModal), gardes de validation (audit en cours puis erreurs bloquantes),
@@ -160,7 +160,7 @@ export function usePackGeneration({
     renderQueue.addJob({
       mediaOutput,
       ...(onGenerated ? { onGenerated } : {}),
-      projectName: projectForGeneration.projectName || '',
+      projectName: packTitleBarName(projectForGeneration.packMetadata?.title, projectForGeneration.projectName),
       savePath: store.savePath ?? null,
       projectJson: JSON.stringify(projectToRustExport(projectForGeneration)),
       outputFolder,
@@ -192,7 +192,7 @@ export function usePackGeneration({
     // Nouvelle révision d'un pack importé : la question est posée avant le
     // sélecteur de dossier de sortie.
     const effectiveDraft = generate && importedPackPendingMetaRef.current
-      ? await askImportedUuidRevision(draft, showChoiceDialog, () => invoke('read_pack_identity_lock', { uuid: store.project.packMetadata?.uuid ?? '', officialProvenance: store.project.officialProvenance ?? 'unknown' }))
+      ? await askImportedUuidRevision(draft, showChoiceDialog, () => invoke('read_pack_identity_lock', { uuid: store.project.packMetadata?.uuid ?? '', officialProvenance: store.project.officialProvenance ?? 'unknown' }), importedPackPendingMetaRef.current === OWN_PACK)
       : draft;
     const nextPackMetadata = { ...(store.project.packMetadata ?? {}), ...effectiveDraft };
     const isSimple = store.project.projectType === 'simple';

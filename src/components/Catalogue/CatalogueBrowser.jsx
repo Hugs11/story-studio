@@ -10,11 +10,12 @@ import { exemplarActions } from '../../store/catalogue/cardActions.js';
 import { catalogueCardActivation } from '../../store/catalogue/cardActivation.js';
 import { CatalogueAssembly } from './assembly/CatalogueAssembly.jsx';
 import { useCatalogueAssembly } from '../../hooks/useCatalogueAssembly.js';
-import { assemblySelection } from '../../store/catalogue/assemblySelection.js';
+import { assemblySelection, assemblyTitles } from '../../store/catalogue/assemblySelection.js';
 import { selectionMenuKind, selectionMenuEntries, selectionPanelActions } from '../../store/catalogue/selectionActions.js';
 import { DuplicateDialog } from './files/DuplicateResults.jsx';
 import { CheckerEntry } from './files/CheckerEntry.jsx';
 import { beforeFicheAbandon } from '../../store/catalogue/metadataDraft.js';
+import { useCatalogueLanding } from '../../hooks/useCatalogueLanding.js';
 import { useCatalogueUndo } from '../../hooks/useCatalogueUndo.js';
 import { useCatalogueRemoval } from '../../hooks/useCatalogueRemoval.js';
 import { SelectionControlsContext } from './selection/SelectionControls.jsx';
@@ -71,7 +72,7 @@ const VIEWS = Object.freeze({ cards: CardGridView, list: ListView });
  * Les annonces et les erreurs remontent à l'écran, qui possède la seule
  * région `aria-live`.
  */
-export function CatalogueBrowser({ abandonGuard, lunii, sendBridge, renderLunii, onLandAggregate, onAssemblyLanded, cards: allCards, revision, active = true, api, openApi = catalogueOpenApi(), onAnnounce, onError, onOpenEditor, onWarning, onRefresh, onFavoritePatch, ready = true, renderHeader, renderEmpty, sources = [], appVersion = '' }) {
+export function CatalogueBrowser({ landing = null, abandonGuard, lunii, sendBridge, renderLunii, onLandAggregate, onAssemblyLanded, cards: allCards, revision, active = true, api, openApi = catalogueOpenApi(), onAnnounce, onError, onOpenEditor, onWarning, onRefresh, onFavoritePatch, ready = true, renderHeader, renderEmpty, sources = [], appVersion = '' }) {
   const favoriteOverrides = useCatalogueFavoriteOverrides(allCards, revision);
   const cards = useMemo(() => applyFavoriteOverrides(currentCatalogueCards(allCards), favoriteOverrides.overrides), [allCards, favoriteOverrides.overrides]);
   const tags = useCatalogueTags();
@@ -96,7 +97,8 @@ export function CatalogueBrowser({ abandonGuard, lunii, sendBridge, renderLunii,
   const assemblyReturnFocus = useRef(null);
   const startAssembly = (trigger = document.activeElement) => beforeFicheAbandon(ficheAbandon, () => {
     assemblyReturnFocus.current = { trigger };
-    return assembly.start(assemblySelection(selection.ids, view.items.map(item => item.card)));
+    const cards = view.items.map(item => item.card);
+    return assembly.start(assemblySelection(selection.ids, cards), assemblyTitles(selection.ids, cards));
   });
   const lastClick = useRef(null);
   const actionFocus = useRef(null);
@@ -170,6 +172,7 @@ export function CatalogueBrowser({ abandonGuard, lunii, sendBridge, renderLunii,
     const keepClosed = selecting && globalThis.matchMedia?.('(max-width: 900px)')?.matches;
     setFicheId(current => id === null || (keepClosed && current === null) ? null : id);
   }, []);
+  const actionForLuniiStory = useCatalogueLanding(landing, { cardsById, order, view, selection, openFiche, abandonGuard: ficheAbandon });
   const restoreFicheFocus = useCallback((id) => {
     requestAnimationFrame(() => {
       if (!browserActive.current) return;
@@ -448,7 +451,7 @@ export function CatalogueBrowser({ abandonGuard, lunii, sendBridge, renderLunii,
       setTagPopover(tagPopoverAt(event.currentTarget, data.targets.map(card => card.id), 'above'));
     }} />}
     </div>
-    {luniiStory && <FicheDialog reservedWidth={luniiWidth} onWidthChange={lunii?.store.resizeFiche} card={{ id: luniiStory.key }} lunii={{ device, story: luniiStory, rows: deviceRows, selected: deviceRows.filter(s => lunii.selection.ids.includes(s.key)), gestures: lunii.gestures, queued: queuedMarks(lunii.luniiQueue?.[device.id]), onCancelQueued: id => lunii.store.cancel(id) }} onClose={() => { lunii.store.select('lunii', []); requestAnimationFrame(() => document.getElementById(`lunii-story-${luniiStory.key}`)?.focus()); }}
+    {luniiStory && <FicheDialog reservedWidth={luniiWidth} onWidthChange={lunii?.store.resizeFiche} card={{ id: luniiStory.key }} lunii={{ device, story: luniiStory, onViewCatalogue: actionForLuniiStory(luniiStory.catalogueFicheId), rows: deviceRows, selected: deviceRows.filter(s => lunii.selection.ids.includes(s.key)), gestures: lunii.gestures, queued: queuedMarks(lunii.luniiQueue?.[device.id]), onCancelQueued: id => lunii.store.cancel(id) }} onClose={() => { lunii.store.select('lunii', []); requestAnimationFrame(() => document.getElementById(`lunii-story-${luniiStory.key}`)?.focus()); }}
       onNavigate={delta => { const index = deviceRows.findIndex(s => s.key === luniiStory.key); const next = deviceRows[index + delta]; if (next) lunii.store.select('lunii', [next.key]); }} />}
     {lunii?.selection.side !== 'lunii' && view.fichePanelVisible && ficheCard && <FicheDialog luniiSend={sendUi.available ? { state: sendUi.stateOf(ficheCard), onSend: deviceId => sendUi.onSend(ficheCard.id, deviceId), onSee: sendUi.onSee } : null} reservedWidth={luniiWidth} onWidthChange={lunii?.store.resizeFiche} actions={panelActions} onSelectionAction={runSelectionAction} key={ficheCard.id} abandonGuard={ficheAbandon} card={ficheCard} selectedCards={data.targets} tags={tags.items}
       position={ficheModalPosition(order, ficheCard.id)} navigationBusy={Boolean(trashCard) || data.busy}

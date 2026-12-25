@@ -3,6 +3,7 @@ import { translateImport as t } from '../i18n/importPresentation.js';
 import { presentUserMessage } from '../i18n/userMessage.js';
 import { useCallback } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { exists } from '@tauri-apps/plugin-fs';
 import {
   forgetRecentProject,
   loadProject,
@@ -115,6 +116,7 @@ export function useProjectLoading({
       showErrorDialog({
         get title() { return error?.code === 'VALIDATION_MENU_DEPTH_LIMIT' ? t('import:project.depth.title') : t('import:project.open.title'); },
         message: error,
+        technicalDetail: error?.detail,
       });
     }
   }, [
@@ -127,7 +129,7 @@ export function useProjectLoading({
     showErrorDialog,
   ]);
 
-  const openProjectFromPath = useCallback(async (path, { forgetOnFailure = false } = {}) => {
+  const openProjectFromPath = useCallback(async (path) => {
     if (!await confirmBackgroundWork()) return false;
     const canContinue = await confirmSaveBeforeLeaveCurrent(handleSaveProject);
     if (!canContinue) return false;
@@ -141,10 +143,13 @@ export function useProjectLoading({
     } catch (e) {
       await releaseProjectAccess(claimed).catch(() => {});
       logger.error(`load-recent:error path='${path}' error=${presentUserMessage(e).message}`);
-      if (forgetOnFailure) setRecentProjects(forgetRecentProject(path));
+      const missing = !await exists(path).catch(() => true);
       showErrorDialog({
         get title() { return t('import:project.recent.title'); },
-        message: { userMessage: e, prefix: { key: 'import:project.recent.prefix' }, suffix: `` },
+        technicalDetail: missing ? undefined : e?.detail,
+        message: missing ? { key: 'import:project.recent.missing', params: { path } }
+          : e?.presentationRef?.key === 'import:project.open.unreadable' ? e
+            : { userMessage: e, prefix: { key: 'import:project.recent.prefix' }, suffix: `` },
       });
       return false;
     }
@@ -154,11 +159,12 @@ export function useProjectLoading({
     confirmSaveBeforeLeaveCurrent,
     handleSaveProject,
     onBeforeProjectReplaced,
-    setRecentProjects,
     showErrorDialog,
   ]);
 
-  const handleLoadRecent = useCallback(path => openProjectFromPath(path, { forgetOnFailure: true }), [openProjectFromPath]);
+  // Un échec d'ouverture (disque débranché, fichier pris) garde le raccourci :
+  // seul ce geste le retire. Le fichier du projet n'est pas touché.
+  const handleForgetRecent = useCallback(path => setRecentProjects(forgetRecentProject(path)), [setRecentProjects]);
 
-  return { applyLoadedProject, handleLoad, handleLoadRecent, openProjectFromPath };
+  return { applyLoadedProject, handleLoad, handleLoadRecent: openProjectFromPath, handleForgetRecent, openProjectFromPath };
 }

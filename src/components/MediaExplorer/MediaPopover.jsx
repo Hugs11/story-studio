@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocalFile } from '../../hooks/useLocalFile';
 import { Button } from '../common/Button';
-import { FilePen, Scissors } from '../icons/LucideLocal';
+import { AudioLines, FilePen } from '../icons/LucideLocal';
 import { resolveUsageTarget } from './usageTarget';
 import { createQuickListen, quickLookKeyAction, seekRatio } from './quickListen';
 import { presentWorkshopError } from '../AudioWorkshop/workshopErrors.js';
@@ -268,8 +268,8 @@ export function MediaPopover({
                 onOpenWorkshop(item);
               }}
             >
-              <Scissors width={14} height={14} strokeWidth={2} absoluteStrokeWidth />
-              {t('workshop:entry.extracts')}
+              <AudioLines width={14} height={14} strokeWidth={2} absoluteStrokeWidth />
+              {t('workshop:entry.open')}
             </Button>
           ) : null}
         </>

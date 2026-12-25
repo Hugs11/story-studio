@@ -606,7 +606,10 @@ export function AdvancedWorkspace({
   // Rien n'est écrit : ni dans le document, ni dans l'état d'enregistrement.
   // Une simulation ne passe par aucun geste d'auteur, et c'est la raison pour
   // laquelle elle reste offerte pendant qu'un export tient le document.
-  const startSimulation = useCallback((startPath = null) => {
+  // `startOrigin` (`{ actionNodeId, optionIdx }`) : la liste et le rang choisis
+  // quand l'écoute part d'une liste de choix ; la molette défile alors dans
+  // cette liste, depuis ce rang.
+  const startSimulation = useCallback((startPath = null, startOrigin = null) => {
     const graph = documentFlatGraph(view.view, project);
     if (!graph) return;
     // Une seule simulation à la fois. Les deux panneaux montent chacun un
@@ -626,6 +629,7 @@ export function AdvancedWorkspace({
       // modifie ensuite le document pendant que le simulateur reste ouvert.
       graphIndex: view.index,
       startId: startPath,
+      startOrigin,
     });
   }, [exportState, project, view.view, view.index]);
 
@@ -765,6 +769,8 @@ export function AdvancedWorkspace({
       .map((entry) => ({
         uuid: entry.node.uuid, path: entry.path, label: entry.label?.label ?? '', audioRef: entry.node.audio?.assetRef ?? null,
         imageRef: entry.node.image?.assetRef ?? null,
+        // Nom d'auteur brut : la voie des pictogrammes refuse si l'Écran a été renommé pendant le choix.
+        name: entry.node.name?.presence === 'value' ? entry.node.name.value ?? '' : '',
       })),
     [view.index],
   );
@@ -1691,9 +1697,9 @@ export function AdvancedWorkspace({
           inspected={inspectNode(view.index, dialog.path)}
           index={view.index}
           onCancel={() => setDialog(null)}
-          onListen={(stagePath) => {
+          onListen={(stagePath, origin) => {
             setDialog(null);
-            startSimulation(stagePath);
+            startSimulation(stagePath, origin);
           }}
         />
       )}

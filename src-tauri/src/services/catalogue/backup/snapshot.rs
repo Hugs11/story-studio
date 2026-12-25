@@ -187,6 +187,10 @@ impl Store {
                 // one fiche still has only the legacy reference.
                 snapshot.missing_lunii_images = prepare_covers(self, &mut document)?;
                 validate::ignore_collections(&mut document);
+                // A file cover only points at a pack file of this machine and has
+                // no image to carry: like an out-of-bounds analysed value, no
+                // catalogue could install it, so the backup leaves it out.
+                super::matching::omit_unportable(&mut document);
                 validate::document(&document)?;
                 snapshot.catalogue = serde_json::to_vec(&document).map_err(error)?;
                 within(snapshot.catalogue.len() as u64, MAX_JSON)?;

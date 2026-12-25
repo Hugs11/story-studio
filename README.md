@@ -14,7 +14,7 @@
   <a href=".github/workflows/ci.yml"><img alt="CI: desktop builds" src="https://img.shields.io/badge/CI-desktop%20builds-2ea44f.svg"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <a href="#requirements"><img alt="Platforms: Windows, Linux and macOS" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D4.svg"></a>
-  <a href="CHANGELOG.md"><img alt="Version 0.9.14" src="https://img.shields.io/badge/version-0.9.14-2F80ED.svg"></a>
+  <a href="CHANGELOG.md"><img alt="Version 0.9.15" src="https://img.shields.io/badge/version-0.9.15-2F80ED.svg"></a>
   <a href="#beta-status"><img alt="Status: beta" src="https://img.shields.io/badge/status-beta-f59e0b.svg"></a>
   <a href="https://tauri.app/"><img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24C8DB.svg"></a>
   <a href="https://react.dev/"><img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB.svg"></a>
@@ -67,9 +67,9 @@ Writing to the device (sending, deleting, reordering and retrieving audiobooks) 
 - Official Lunii audiobooks are never copied back to your computer.
 - Story Studio is provided "as is", without warranty of any kind (see [LICENSE](LICENSE)). **You use it with your device at your own risk**: the authors cannot be held responsible for data loss or a device malfunction.
 
-## Version 0.9.14
+## Version 0.9.15
 
-A new audio workshop replaces the old audio editor, splitter and assembler. You can now send a project to your Lunii, or update a story already on it, straight from the Simple, Menu and Graph editors. The Lunii V2 is supported, thanks to a contribution by nicorominet, and the microphone and audio playback now run on a native engine.
+Version 0.9.15 adds a library of pictograms suggested from your story names. You can search for a podcast by name, turn a YouTube video with chapters into several stories, and drop files from your computer onto the home screen, a story, the Catalogue or the Lunii. Images are no longer stretched in packs.
 
 Since 0.9.10, Story Studio has a local audiobook catalogue and manages your Lunii directly. You can browse, send and retrieve audiobooks, manage the device list and eject it. Official titles and covers are optional and require your consent.
 

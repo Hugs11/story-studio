@@ -6,14 +6,13 @@ import { isOriginalBackup } from '../utils/mediaConventions.js';
 import { hasAudioRecipes, isAudioRecipeTable, mapAudioRecipePaths } from './audioRecipes.js';
 import { pathKey } from '../utils/fileUtils.js';
 import { reconcileMediaLibraryPaths } from './mediaLibrary.js';
-import { isAudioExtension } from '../utils/mediaFormats.js';
+import { IMAGE_EXTENSIONS, isAudioExtension } from '../utils/mediaFormats.js';
 
 // `kinds` (chemin -> 'folder' | 'file' | 'other', lu sur le système de fichiers)
 // départage dossiers et fichiers : un dossier nommé `x.mp3` n'est pas de l'audio.
 // Sans `kinds` (aperçu web), seul le classement par extension s'applique.
 export function classifyOsDroppedFiles(paths, kinds = null) {
   const ext = (p) => (String(p).split('.').pop() || '').toLowerCase();
-  const IMAGES = new Set(['png', 'jpg', 'jpeg', 'webp']);
   const ARCHIVES = new Set(['zip', '7z']);
   const isFolder = (p) => kinds?.get(p) === 'folder';
   // Backups d'édition audio (`*.original.{ext}`) ignorés silencieusement.
@@ -21,7 +20,7 @@ export function classifyOsDroppedFiles(paths, kinds = null) {
   const files = filtered.filter((p) => !isFolder(p));
   return {
     audio: files.filter((p) => isAudioExtension(ext(p))),
-    images: files.filter((p) => IMAGES.has(ext(p))),
+    images: files.filter((p) => IMAGE_EXTENSIONS.includes(ext(p))),
     archives: files.filter((p) => ARCHIVES.has(ext(p))),
     folders: filtered.filter(isFolder),
   };

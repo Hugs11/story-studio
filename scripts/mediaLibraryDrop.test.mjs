@@ -30,6 +30,13 @@ test('N5b : un dépôt sans média pris en charge dans la médiathèque est refu
   assert.deepEqual(h.added, []);
   assert.deepEqual(h.importing, [], 'aucune progression pour un dépôt refusé');
 
+  // Une photo HEIC : le même refus dit quoi faire.
+  assert.equal(h.notices[0].message, null);
+  const heic = harness();
+  await importDropIntoMediaLibrary({ ...heic.options, unsupportedMessage: { key: 'media:drop.image.heic' } });
+  assert.equal(heic.notices[0].title, 'Aucun média pris en charge dans le dépôt');
+  assert.deepEqual(heic.notices[0].message, { key: 'media:drop.image.heic' });
+
   // Un dossier seul garde son avertissement propre, sans le second.
   const folder = harness();
   await importDropIntoMediaLibrary({ ...folder.options, folders: ['C:/Histoires'] });

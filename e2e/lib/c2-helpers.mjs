@@ -102,7 +102,7 @@ export async function saveProjectAs(page, targetPath, { shortcut = 'Control+s' }
 }
 
 export async function keepSessionMediaIfPrompted(page, { timeout = 1500 } = {}) {
-  const keepButton = page.getByRole('button', { name: /(?:Conserver|Garder) la sélection/ }).first();
+  const keepButton = page.getByRole('button', { name: 'Garder', exact: true }).first();
   const prompted = await keepButton.waitFor({ state: 'visible', timeout }).then(() => true, () => false);
   if (prompted) await keepButton.click();
   return prompted;

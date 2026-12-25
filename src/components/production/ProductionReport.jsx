@@ -1,12 +1,12 @@
 import { translateProduction } from '../../i18n/productionPresentation.js';
 import { useTranslation } from 'react-i18next';
-import { presentUserMessage } from '../../i18n/userMessage.js';
+import { presentUserMessage, rustMessageEnvelope } from '../../i18n/userMessage.js';
 // Le rapport de production, peint **une seule fois** pour les deux éditeurs.
 //
 // Ce composant ne connaît pas la file de rendu : il reçoit le rapport
 // normalisé par `store/production/productionReport.js` et le rend. Ce qui est
 // propre à une chaîne — notamment le refus typé du graphe avec ses médias
-// manquants — reste rendu par les composants existants, passés en `details`.
+// manquants — reste rendu par les composants existants, passés en enfants.
 //
 // Le rapport est commun, les diagnostics gardent leur
 // sens. Les fondre dans une liste unique aurait forcé à leur faire dire la même
@@ -16,7 +16,44 @@ import { useEffect, useRef } from 'react';
 
 import { Button } from '../common/Button';
 import { PRODUCTION_STATUS } from '../../store/production/productionReport.js';
+import { GATE_OUTCOME } from '../../store/production/productionGates.js';
+import { basename, dirname } from '../../utils/fileUtils';
 import './ProductionReport.css';
+
+// Le moteur termine le prétraitement (LOG_MS) avant de ranger les mêmes
+// éléments dans l’archive (ASSET_READY). Ne jamais additionner les deux.
+export function mediaProgress(logs) {
+  let total = 0;
+  let prepared = 0;
+  let staged = 0;
+  for (const line of logs) {
+    const message = rustMessageEnvelope(line);
+    switch (message?.code) {
+      case 'GENERATION_ASSETS_PREPROCESS_START': {
+        const requests = message.params?.requests;
+        total = typeof requests === 'number' || typeof requests === 'string' ? Number(requests) : 0;
+        prepared = staged = 0;
+        break;
+      }
+      case 'GENERATION_LOG_MS': prepared++; break;
+      case 'GENERATION_LOG_ASSET_READY': staged++; break;
+      case 'GENERATION_ASSETS_PREPARED_SUMMARY': total = 0; break;
+    }
+  }
+  const ready = Math.max(prepared, staged);
+  return Number.isSafeInteger(total) && total > 0 && ready <= total ? { ready, total } : null;
+}
+
+export function resultFolder(path, fallback) {
+  const parent = dirname(path);
+  if (parent && !/^[a-z]:$/i.test(parent)) return parent;
+  // Conserver le séparateur des racines / et C:\.
+  return path?.match(/^(?:[a-z]:)?[\\/]/i)?.[0] || fallback;
+}
+
+function followLog(log) {
+  if (log) log.scrollTop = log.scrollHeight;
+}
 
 // Les trois contrôles d'archive, et ce qu'ils ont répondu.
 //
@@ -25,19 +62,19 @@ import './ProductionReport.css';
 // deux sens : « Aurait refusé » sur un pack qui existe doit se lire « votre pack
 // est là, c'est le contrôle qui s'évalue », et « Refusée » doit se lire « il n'y
 // a pas de pack ».
-function ProductionGates({ gates }) {
+function ProductionGates({ gates, entries, showNotice = true }) {
   const { t } = useTranslation('production');
   if (gates.note) return <p className="production-report__note">{t(gates.note)}</p>;
-  if (gates.entries.length === 0) return null;
+  if (entries.length === 0) return null;
 
   return (
     <div className="production-report__gates">
       <p className="production-report__gates-title">
         {t('production:report.archiveChecks.title')}
-        {gates.observing ? <span className="production-report__gates-mode">{t('production:report.archiveChecks.observing')}</span> : null}
+        {entries.some(gate => !gate.blocking) ? <span className="production-report__gates-mode">{t('production:report.archiveChecks.observing')}</span> : null}
       </p>
       <ul className="production-report__gates-list">
-        {gates.entries.map(gate => (
+        {entries.map(gate => (
           <li key={gate.gate} className={`production-report__gate is-${gate.outcome}`}>
             <span className="production-report__gate-name">{gate.label}</span>
             <span className={`production-report__gate-verdict is-${gate.outcome}`}>
@@ -60,7 +97,7 @@ function ProductionGates({ gates }) {
       {/* La production a eu lieu. Le dire sous la liste, et pas seulement dans
           un libellé de verdict, évite de faire lire un refus là où il n'y en a
           pas eu. */}
-      {gates.notice ? <p className="production-report__note">{t(gates.notice)}</p> : null}
+      {showNotice && gates.notice ? <p className="production-report__note">{t(gates.notice)}</p> : null}
     </div>
   );
 }
@@ -117,9 +154,9 @@ function ProductionWarnings({ warnings }) {
 export function ProductionReport({
   report,
   onCancel = null,
-  // Le détail propre à l'entrée : rendu **sous** le cadre commun, jamais à sa
-  // place.
-  details = null,
+  children = null,
+  media = null,
+  copyLogs = null,
   // L'en-tête est parfois déjà porté par l'hôte (la carte d'un travail de la
   // file de rendu en a un). Le rapport ne le redouble pas.
   showHeading = true,
@@ -129,16 +166,19 @@ export function ProductionReport({
   // le début d'un travail qui avance : le suivi est la seule chose que la
   // progression apporte, et il est perdu dès la première page.
   const logRef = useRef(null);
-  const lineCount = report?.progress.lines.length ?? 0;
-  useEffect(() => {
-    const element = logRef.current;
-    if (element) element.scrollTop = element.scrollHeight;
-  }, [lineCount]);
+  const lineCount = report?.progress.count ?? 0;
+  useEffect(() => followLog(logRef.current), [lineCount]);
 
   if (!report) return null;
 
   const { status, progress, cancel, result, problem, gates } = report;
-  const hasProgress = progress.lines.length > 0;
+  const hasProgress = lineCount > 0;
+  const refused = gates.entries.filter(gate => gate.outcome === GATE_OUTCOME.WOULD_REFUSE);
+  const checks = gates.entries.filter(gate => gate.outcome !== GATE_OUTCOME.WOULD_REFUSE);
+  const observingRefusal = refused.some(gate => !gate.blocking);
+  const folder = resultFolder(result?.zipPath, result?.outputFolder);
+  const running = status === PRODUCTION_STATUS.RUNNING;
+  const failed = status === PRODUCTION_STATUS.FAILED;
 
   return (
     <section className={`production-report is-${status}`} aria-label={t('production:report.section.label')}>
@@ -149,17 +189,17 @@ export function ProductionReport({
         </p>
       ) : null}
 
-      {hasProgress ? (
+      {running && (
         <div className="production-report__progress">
-          <p className="production-report__count">
-            {t('production:report.progress.count', { count: progress.count })}
-          </p>
-          <pre ref={logRef} className="production-report__log" aria-label={t('production:report.log.label')}>
-            {progress.lines.join('\n')}
-          </pre>
-          {progress.note ? <p className="production-report__note">{progress.note}</p> : null}
+          <span role="status">{t('production:report.preparing')}</span>
+          <div className="production-report__bar" role="progressbar"
+            aria-label={t('production:report.preparing')}
+            aria-valuenow={media?.ready} aria-valuemax={media?.total}>
+            <span style={media ? { width: (100 * media.ready / media.total) + '%' } : undefined} />
+          </div>
+          {media && <span>{t('production:report.readyCount', media)}</span>}
         </div>
-      ) : null}
+      )}
 
       {cancel.available && onCancel ? (
         <div className="production-report__actions">
@@ -169,28 +209,55 @@ export function ProductionReport({
         </div>
       ) : null}
 
-      {result ? (
+      {result && (
         <div className="production-report__result">
-          {result.zipPath ? (
-            <p className="production-report__path" title={result.zipPath}>{result.zipPath}</p>
-          ) : null}
-          <ProductionWarnings warnings={result.warnings ?? []} />
-          <ProductionGates gates={gates} />
+          <strong role="status">{t('production:report.ready')}</strong>
+          {result.zipPath && <span className="rq-result-path" title={result.zipPath}>{basename(result.zipPath)}</span>}
+          {folder && <p className="production-report__path" title={folder}>{folder}</p>}
+          <p className="production-report__note">{t('production:report.sendHint')}</p>
         </div>
-      ) : null}
+      )}
 
-      {problem ? (
+      {failed && (
         <div className="production-report__problem" role="alert">
-          <p className="production-report__problem-title">{problem.title}</p>
-          {problem.message ? <p className="production-report__problem-message">{problem.message}</p> : null}
+          <p className="production-report__problem-title">{problem?.title || report.statusLabel}</p>
+          {problem?.message && <p className="production-report__problem-message">{problem.message}</p>}
+          <p className="production-report__note">{t('production:report.retry')}</p>
         </div>
-      ) : null}
+      )}
+      {status === PRODUCTION_STATUS.CANCELLED && !showHeading && (
+        <p className="production-report__note" role="status">{report.statusLabel}</p>
+      )}
+      {children}
+      {result && <ProductionWarnings warnings={result.warnings ?? []} />}
+      {refused.length > 0 && <ProductionGates gates={gates} entries={refused} showNotice={observingRefusal} />}
 
-      {status === PRODUCTION_STATUS.IDLE && !hasProgress ? (
+      {status === PRODUCTION_STATUS.IDLE && !hasProgress && (
         <p className="production-report__note">{t('production:report.idle.note')}</p>
-      ) : null}
+      )}
 
-      {details}
+      {(hasProgress || result || failed || running || checks.length > 0) && (
+        <details className="production-report__technical" onToggle={event => {
+          if (event.currentTarget.open) followLog(logRef.current);
+        }}>
+          <summary>{t('production:report.technical')}</summary>
+          {hasProgress ? (
+            <div className="production-report__progress">
+              <p className="production-report__count">
+                {t('production:report.progress.count', { count: progress.count })}
+              </p>
+              <pre ref={logRef} className="production-report__log" aria-label={t('production:report.log.label')}>
+                {progress.lines.join('\n')}
+              </pre>
+              {progress.note ? <p className="production-report__note">{progress.note}</p> : null}
+            </div>
+          ) : null}
+          {copyLogs}
+          {(result || checks.length > 0) && (
+            <ProductionGates gates={gates} entries={checks} showNotice={!observingRefusal} />
+          )}
+        </details>
+      )}
     </section>
   );
 }

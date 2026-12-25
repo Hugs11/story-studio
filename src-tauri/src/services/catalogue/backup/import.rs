@@ -173,9 +173,13 @@ impl Store {
             .map(|intent| intent.target.as_str())
             .collect::<std::collections::BTreeSet<_>>()
             .len();
-        Ok(
-            json!({"forgottenCount":forgotten,"previewId":p.preview_id,"formatVersion":p.format_version,"backupDigest":p.backup_digest,"expectedCatalogueRevision":p.expected_catalogue_revision,"counts":p.counts,"issues":p.issues,"offset":offset,"limit":limit,"additions":page(&p.additions,offset,limit),"changes":page(&p.changes,offset,limit),"conflicts":page(&p.conflicts,offset,limit),"unresolved":page(&p.unresolved,offset,limit)}),
-        )
+        let mut body = json!({"forgottenCount":forgotten,"previewId":p.preview_id,"formatVersion":p.format_version,"backupDigest":p.backup_digest,"expectedCatalogueRevision":p.expected_catalogue_revision,"counts":p.counts,"issues":p.issues,"offset":offset,"limit":limit,"additions":page(&p.additions,offset,limit),"changes":page(&p.changes,offset,limit),"conflicts":page(&p.conflicts,offset,limit),"unresolved":page(&p.unresolved,offset,limit)});
+        // Unportable reference values left out of the backup (a file cover
+        // without image, an out-of-bounds analysed value): counted, not shown.
+        if prepared.staged.omitted > 0 {
+            body["omittedValues"] = json!(prepared.staged.omitted);
+        }
+        Ok(body)
     }
     pub fn apply_catalogue_import(
         self: &Arc<Self>,

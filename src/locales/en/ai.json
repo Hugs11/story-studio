@@ -138,7 +138,6 @@
   "usage.field.missing": "{{field}} no longer exists",
   "usage.node.homeStep": "{{name}} · Home during playback",
   "target.story.home": "{{name}} - image when Home is pressed",
-  "target.stage.image": "Graph editor - Screen {{id}}",
   "target.story.selection": "{{name}} - selection image",
   "target.folder.image": "{{name}} - folder image",
   "voice.text.count_one": "{{count}} character",
@@ -157,5 +156,7 @@
   "voice.language.enUS": "English (US)",
   "usage.graphImage.count_one": "Used",
   "usage.graphImage.count_other": "Used ×{{count}}",
-  "voice.text.emptyCount": "{{count}} characters"
+  "voice.text.emptyCount": "{{count}} characters",
+  "voice.preview.listen": "Listen",
+  "voice.preview.example": "Once upon a time, there was a little fox who loved stories."
 }

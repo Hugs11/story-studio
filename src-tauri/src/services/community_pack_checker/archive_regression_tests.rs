@@ -281,6 +281,20 @@ fn fixed_zip_stem_matches_the_preview_for_a_producer_with_an_apostrophe() {
     );
 }
 
+/// Sans aperçu, le producteur s'écrit avec `_-_`, comme `generateConventionName`
+/// (JS) : un `Studio_Lune-Le_loup` serait relu comme un seul titre.
+#[test]
+fn zip_stem_without_preview_writes_the_producer_with_the_spaced_separator() {
+    let patch: PackMetadataPatchModel = serde_json::from_value(serde_json::json!({
+        "title": "Le loup", "minAge": "3", "author": "Marie", "producer": "Studio Lune", "version": 2
+    }))
+    .unwrap();
+    assert_eq!(
+        convention_zip_stem(&patch).as_deref(),
+        Some("3+]Studio_Lune_-_Le_loup[by_Marie_V2")
+    );
+}
+
 #[test]
 fn preview_zip_stem_sanitizes_filename_characters() {
     let patch = preview_patch("Le prince", None, "3+]Le_prince:_partie/2[by_Auteur_V2");

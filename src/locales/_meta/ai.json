@@ -1593,17 +1593,6 @@
       "status": "ai-reviewed"
     }
   },
-  "target.stage.image": {
-    "context": "IA et TTS — target.stage.image; destination affichée de la génération, nom auteur conservé ; résolu dans la langue active à la présentation. Texte source exact : « Éditeur graphe - Écran {{id}} ». Destination : précise le champ qui recevra l’image, sans renommer le nœud.",
-    "en": {
-      "sourceHash": "b8611a267212",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "b8611a267212",
-      "status": "ai-reviewed"
-    }
-  },
   "target.story.selection": {
     "context": "IA et TTS — target.story.selection; destination affichée de la génération, nom auteur conservé ; résolu dans la langue active à la présentation. Texte source exact : « {{name}} - image de sélection ». Destination : précise le champ qui recevra l’image, sans renommer le nœud.",
     "en": {
@@ -1858,6 +1847,30 @@
     },
     "it": {
       "sourceHash": "6e69f59d8201",
+      "status": "ai-reviewed"
+    }
+  },
+  "voice.preview.listen": {
+    "context": "Bouton pour écouter la voix Piper sélectionnée.",
+    "maxLength": 20,
+    "en": {
+      "sourceHash": "b3266f2ad37b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b3266f2ad37b",
+      "status": "ai-reviewed"
+    }
+  },
+  "voice.preview.example": {
+    "context": "Exemple lu par Piper dans la langue de la voix.",
+    "maxLength": 90,
+    "en": {
+      "sourceHash": "759a902f7d86",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "759a902f7d86",
       "status": "ai-reviewed"
     }
   }

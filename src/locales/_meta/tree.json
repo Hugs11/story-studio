@@ -449,13 +449,13 @@
     }
   },
   "image.file.chooseImage": {
-    "context": "Champ image partagé des éditeurs arbre > file / chooseImage ; Cliquer pour choisir une image ; présentation uniquement ; ne modifie pas les noms d’auteur.",
+    "context": "Champ image partagé des éditeurs arbre > file / chooseImage ; Cliquer ou déposer une image ; présentation uniquement ; ne modifie pas les noms d’auteur.",
     "en": {
-      "sourceHash": "f9b8b5853c57",
+      "sourceHash": "8a1785853cdb",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "f9b8b5853c57",
+      "sourceHash": "8a1785853cdb",
       "status": "ai-reviewed"
     },
     "maxLength": 80
@@ -819,7 +819,7 @@
     }
   },
   "control.home.label": {
-    "context": "Éditeurs arbre > EndNodeEditor.jsx, MultiEditor.jsx, NativeGraphEditor.jsx, AfterPlaySection.jsx, DuringPlaySection.jsx, storyUtils.jsx > home / label ; Bouton Accueil ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
+    "context": "Éditeurs arbre > EndNodeEditor.jsx, MultiEditor.jsx, AfterPlaySection.jsx, DuringPlaySection.jsx, storyUtils.jsx > home / label ; Bouton Accueil ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
     "maxLength": 80,
     "en": {
       "sourceHash": "912124f9cdcb",
@@ -992,7 +992,7 @@
     }
   },
   "control.autoplay.label": {
-    "context": "Éditeurs arbre > MenuEditor.jsx, MultiEditor.jsx, NativeGraphEditor.jsx, storyUtils.jsx > autoplay / label ; Lecture automatique ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
+    "context": "Éditeurs arbre > MenuEditor.jsx, MultiEditor.jsx, storyUtils.jsx > autoplay / label ; Lecture automatique ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
     "maxLength": 80,
     "en": {
       "sourceHash": "3fd60bd8c0ab",
@@ -1150,7 +1150,7 @@
     }
   },
   "media.sound.label": {
-    "context": "Éditeurs arbre > MenuEditor.jsx, NativeGraphEditor.jsx, RootEditor.jsx, StoryEditor.jsx > sound / label ; Son ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
+    "context": "Éditeurs arbre > MenuEditor.jsx, RootEditor.jsx, StoryEditor.jsx > sound / label ; Son ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
     "maxLength": 80,
     "en": {
       "sourceHash": "4e850716074e",
@@ -1182,18 +1182,6 @@
     },
     "it": {
       "sourceHash": "c594cd2076d3",
-      "status": "ai-reviewed"
-    }
-  },
-  "nativeGraph.card.title": {
-    "context": "Éditeurs arbre > MenuEditor.jsx, RootEditor.jsx > card / title ; Graphe interactif importé ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
-    "maxLength": 80,
-    "en": {
-      "sourceHash": "145a62c94167",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "145a62c94167",
       "status": "ai-reviewed"
     }
   },
@@ -1334,7 +1322,7 @@
     }
   },
   "control.pause.label": {
-    "context": "Éditeurs arbre > MultiEditor.jsx, NativeGraphEditor.jsx, DuringPlaySection.jsx, storyUtils.jsx > pause / label ; Bouton pause ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
+    "context": "Éditeurs arbre > MultiEditor.jsx, DuringPlaySection.jsx, storyUtils.jsx > pause / label ; Bouton pause ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
     "maxLength": 80,
     "en": {
       "sourceHash": "ecf15e016242",
@@ -1443,22 +1431,22 @@
   "multi.generation.description": {
     "context": "Éditeurs arbre > MultiEditor.jsx > generation / description ; Crée d'un coup une image-titre pour chaque histoire ou dossier avec image sélectionné, ou un audio (le nom prononcé) pour les éléments sélectionnés compatibles. Les packs ZIP importés sont ignorés. ; aide de réglage : décrit son effet, sans modifier le projet lors du changement de langue.",
     "en": {
-      "sourceHash": "278f352bb8f8",
+      "sourceHash": "18308e690f2c",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "278f352bb8f8",
+      "sourceHash": "18308e690f2c",
       "status": "ai-reviewed"
     }
   },
   "multi.generation.audioDescription": {
     "context": "Éditeurs arbre > MultiEditor.jsx > generation / audioDescription ; Crée d'un coup un audio (le nom prononcé) pour les éléments sélectionnés compatibles. Les images-titres ne sont proposées que pour les histoires et les dossiers avec image. ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
     "en": {
-      "sourceHash": "b33d8ddcf133",
+      "sourceHash": "706ebafb3b03",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "b33d8ddcf133",
+      "sourceHash": "706ebafb3b03",
       "status": "ai-reviewed"
     }
   },
@@ -1960,130 +1948,6 @@
       "status": "ai-reviewed"
     }
   },
-  "nativeGraph.kind.start": {
-    "context": "Éditeurs arbre > NativeGraphEditor.jsx > kind / start ; Départ ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
-    "en": {
-      "sourceHash": "a0f410e6d977",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "a0f410e6d977",
-      "status": "ai-reviewed"
-    }
-  },
-  "nativeGraph.kind.choice": {
-    "context": "Éditeurs arbre > NativeGraphEditor.jsx > kind / choice ; Choix ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
-    "en": {
-      "sourceHash": "48fa1f2a8711",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "48fa1f2a8711",
-      "status": "ai-reviewed"
-    }
-  },
-  "nativeGraph.kind.play": {
-    "context": "Éditeurs arbre > NativeGraphEditor.jsx > kind / play ; Lecture ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
-    "en": {
-      "sourceHash": "a757c6b4039f",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "a757c6b4039f",
-      "status": "ai-reviewed"
-    }
-  },
-  "nativeGraph.kind.stage": {
-    "context": "Éditeurs arbre > NativeGraphEditor.jsx > kind / stage ; Écran ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
-    "en": {
-      "sourceHash": "c61a9f55d325",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "c61a9f55d325",
-      "status": "ai-reviewed"
-    }
-  },
-  "nativeGraph.destination.unknown": {
-    "context": "Éditeurs arbre > NativeGraphEditor.jsx > destination / unknown ; Destination inconnue ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
-    "en": {
-      "sourceHash": "9920f2cf79d0",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "9920f2cf79d0",
-      "status": "ai-reviewed"
-    }
-  },
-  "nativeGraph.filter.placeholder": {
-    "context": "Éditeurs arbre > NativeGraphEditor.jsx > filter / placeholder ; Filtrer les Écrans ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
-    "en": {
-      "sourceHash": "81adf1f0e2b4",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "81adf1f0e2b4",
-      "status": "ai-reviewed"
-    }
-  },
-  "nativeGraph.list.aria": {
-    "context": "Éditeurs arbre > NativeGraphEditor.jsx > list / aria ; Écrans du graphe importé ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
-    "maxLength": 80,
-    "en": {
-      "sourceHash": "8ba4a38a475f",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "8ba4a38a475f",
-      "status": "ai-reviewed"
-    }
-  },
-  "nativeGraph.image.label": {
-    "context": "Éditeurs arbre > NativeGraphEditor.jsx > image / label ; Image de l’Écran ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
-    "maxLength": 80,
-    "en": {
-      "sourceHash": "b2b0a19d6da4",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "b2b0a19d6da4",
-      "status": "ai-reviewed"
-    }
-  },
-  "nativeGraph.audio.label": {
-    "context": "Éditeurs arbre > NativeGraphEditor.jsx > audio / label ; Audio de l’Écran ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
-    "maxLength": 80,
-    "en": {
-      "sourceHash": "d0b4d72961cb",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "d0b4d72961cb",
-      "status": "ai-reviewed"
-    }
-  },
-  "navigation.destination.none": {
-    "context": "Éditeurs arbre > NativeGraphEditor.jsx > destination / none ; Aucune destination ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
-    "en": {
-      "sourceHash": "a5ffbe8a6ac6",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "a5ffbe8a6ac6",
-      "status": "ai-reviewed"
-    }
-  },
-  "control.home.short": {
-    "context": "Éditeurs arbre > NativeGraphEditor.jsx > home / short ; Accueil ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
-    "en": {
-      "sourceHash": "533161735639",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "533161735639",
-      "status": "ai-reviewed"
-    }
-  },
   "root.autoNext.description": {
     "context": "Éditeurs arbre > RootEditor.jsx > autoNext / description ; Enchaîne automatiquement les histoires et ignore les messages, scénarios et retours de fin tant que l'option est active. ; aide de réglage : décrit son effet, sans modifier le projet lors du changement de langue.",
     "en": {
@@ -2127,17 +1991,6 @@
     },
     "it": {
       "sourceHash": "5cfabc71d981",
-      "status": "ai-reviewed"
-    }
-  },
-  "root.graph.description": {
-    "context": "Éditeurs arbre > RootEditor.jsx > graph / description ; Ce pack utilise une structure interactive, avec des parcours qui se rejoignent et des retours Accueil explicites. Les Écrans ci-dessous seront conservés à l’identique lors d’un nouvel export. ; aide de réglage : décrit son effet, sans modifier le projet lors du changement de langue.",
-    "en": {
-      "sourceHash": "ebced6fdbd3a",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "ebced6fdbd3a",
       "status": "ai-reviewed"
     }
   },
@@ -2934,7 +2787,7 @@
     }
   },
   "control.ok.label": {
-    "context": "Éditeurs arbre > NativeGraphEditor.jsx, AfterPlaySection.jsx, DuringPlaySection.jsx, storyUtils.jsx > ok / label ; Bouton OK ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
+    "context": "Éditeurs arbre > AfterPlaySection.jsx, DuringPlaySection.jsx, storyUtils.jsx > ok / label ; Bouton OK ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
     "maxLength": 80,
     "en": {
       "sourceHash": "6f7f3cdafa0b",
@@ -3253,7 +3106,7 @@
     }
   },
   "control.wheel.label": {
-    "context": "Éditeurs arbre > NativeGraphEditor.jsx, DuringPlaySection.jsx, storyUtils.jsx > wheel / label ; Molette ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
+    "context": "Éditeurs arbre > DuringPlaySection.jsx, storyUtils.jsx > wheel / label ; Molette ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
     "maxLength": 80,
     "en": {
       "sourceHash": "48479d1619b0",
@@ -3935,39 +3788,6 @@
       "status": "ai-reviewed"
     }
   },
-  "menu.graph.description": {
-    "context": "Éditeurs arbre > MenuEditor.jsx > graph / description ; Graphe interactif d’origine inclus dans ce pack extrait : {{stages}}, {{actions}}. ; aide de réglage : décrit son effet, sans modifier le projet lors du changement de langue.",
-    "en": {
-      "sourceHash": "1f30135dd7fb",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "1f30135dd7fb",
-      "status": "ai-reviewed"
-    }
-  },
-  "nativeGraph.counts.summary": {
-    "context": "Éditeurs arbre > MenuEditor.jsx, RootEditor.jsx > counts / summary ; {{stages}} · {{actions}} ; compteur visible ; count est numérique, respecter les accords et les catégories de pluriel. Composition neutre : le texte de la clé ne contient que paramètres, nombres et séparateurs ; ses paramètres de type et de résumé sont résolus dans la langue active avant interpolation.",
-    "en": {
-      "sourceHash": "33e7060d5a83",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "33e7060d5a83",
-      "status": "ai-reviewed"
-    }
-  },
-  "nativeGraph.stage.name": {
-    "context": "Éditeurs arbre > NativeGraphEditor.jsx > stage / name ; {{kind}} {{number}}{{suffix}} ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques. Composition neutre : le texte de la clé ne contient que paramètres, nombres et séparateurs ; ses paramètres de type et de résumé sont résolus dans la langue active avant interpolation.",
-    "en": {
-      "sourceHash": "f4f3c7bcf2bd",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "f4f3c7bcf2bd",
-      "status": "ai-reviewed"
-    }
-  },
   "endNode.story.examine": {
     "context": "Éditeurs arbre > EndNodeEditor.jsx > story / examine ; Examiner {{name}} ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
     "maxLength": 80,
@@ -4449,64 +4269,6 @@
       "status": "ai-reviewed"
     }
   },
-  "count.stages.label_one": {
-    "context": "Éditeurs arbre > MenuEditor.jsx, NativeGraphEditor.jsx, RootEditor.jsx > stages / label ; {{count}} Écran ; compteur visible ; count est numérique, respecter les accords et les catégories de pluriel. Forme i18next one de ce compteur ; count reste numérique. Les formes FR historiquement identiques sont conservées, les accords EN/IT suivent leur propre catégorie.",
-    "en": {
-      "sourceHash": "38bacdd37cac",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "38bacdd37cac",
-      "status": "ai-reviewed"
-    }
-  },
-  "count.stages.label_many": {
-    "context": "Éditeurs arbre > MenuEditor.jsx, NativeGraphEditor.jsx, RootEditor.jsx > stages / label ; {{count}} Écrans ; compteur visible ; count est numérique, respecter les accords et les catégories de pluriel. Forme i18next many de ce compteur ; count reste numérique. Les formes FR historiquement identiques sont conservées, les accords EN/IT suivent leur propre catégorie.",
-    "it": {
-      "sourceHash": "fb5a3ab1d2a9",
-      "status": "ai-reviewed"
-    }
-  },
-  "count.stages.label_other": {
-    "context": "Éditeurs arbre > MenuEditor.jsx, NativeGraphEditor.jsx, RootEditor.jsx > stages / label ; {{count}} Écrans ; compteur visible ; count est numérique, respecter les accords et les catégories de pluriel. Forme i18next other de ce compteur ; count reste numérique. Les formes FR historiquement identiques sont conservées, les accords EN/IT suivent leur propre catégorie.",
-    "en": {
-      "sourceHash": "fb5a3ab1d2a9",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "fb5a3ab1d2a9",
-      "status": "ai-reviewed"
-    }
-  },
-  "count.actions.label_one": {
-    "context": "Éditeurs arbre > MenuEditor.jsx, NativeGraphEditor.jsx, RootEditor.jsx > actions / label ; {{count}} liste de choix ; compteur visible ; count est numérique, respecter les accords et les catégories de pluriel. Forme i18next one de ce compteur ; count reste numérique. Les formes FR historiquement identiques sont conservées, les accords EN/IT suivent leur propre catégorie.",
-    "en": {
-      "sourceHash": "553c5ea7e34e",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "553c5ea7e34e",
-      "status": "ai-reviewed"
-    }
-  },
-  "count.actions.label_many": {
-    "context": "Éditeurs arbre > MenuEditor.jsx, NativeGraphEditor.jsx, RootEditor.jsx > actions / label ; {{count}} listes de choix ; compteur visible ; count est numérique, respecter les accords et les catégories de pluriel. Forme i18next many de ce compteur ; count reste numérique. Les formes FR historiquement identiques sont conservées, les accords EN/IT suivent leur propre catégorie.",
-    "it": {
-      "sourceHash": "a8493d468c54",
-      "status": "ai-reviewed"
-    }
-  },
-  "count.actions.label_other": {
-    "context": "Éditeurs arbre > MenuEditor.jsx, NativeGraphEditor.jsx, RootEditor.jsx > actions / label ; {{count}} listes de choix ; compteur visible ; count est numérique, respecter les accords et les catégories de pluriel. Forme i18next other de ce compteur ; count reste numérique. Les formes FR historiquement identiques sont conservées, les accords EN/IT suivent leur propre catégorie.",
-    "en": {
-      "sourceHash": "a8493d468c54",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "a8493d468c54",
-      "status": "ai-reviewed"
-    }
-  },
   "menu.delete.contents_one": {
     "context": "Éditeurs arbre > MenuEditor.jsx > delete / contents ; Le dossier sera retiré du projet avec {{count}} élément qu’il contient. Les médias resteront dans l’onglet Médias. ; compteur visible ; count est numérique, respecter les accords et les catégories de pluriel. Forme i18next one de ce compteur ; count reste numérique. Les formes FR historiquement identiques sont conservées, les accords EN/IT suivent leur propre catégorie.",
     "en": {
@@ -4779,17 +4541,6 @@
       "status": "ai-reviewed"
     }
   },
-  "control.ok.short": {
-    "context": "Éditeur du graphe natif > titre du groupe de destinations OK ; nom du bouton physique imprimé sur la Lunii, neutre FR/EN/IT.",
-    "en": {
-      "sourceHash": "565339bc4d33",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "565339bc4d33",
-      "status": "ai-reviewed"
-    }
-  },
   "navigation.root.short": {
     "context": "Éditeurs arbre > storyUtils.jsx > root / short ; Menu racine ; libellé de présentation de ce contrôle ; conserver les paramètres de nom d’auteur et les marques.",
     "en": {
@@ -4809,124 +4560,6 @@
     },
     "it": {
       "sourceHash": "df92d939f890",
-      "status": "ai-reviewed"
-    }
-  },
-  "nativeGraph.count.stages_one": {
-    "context": "Éditeur du graphe natif > barre supérieure > compteur nativeGraph.count.stages_one ; strong met en évidence le nombre, unit affiche le type ; le français historique stages/actions est conservé. count est le nombre exact, aucune valeur d’auteur. Forme i18next one de ce compteur ; count reste numérique. Les formes FR historiquement identiques sont conservées, les accords EN/IT suivent leur propre catégorie.",
-    "en": {
-      "sourceHash": "3c2c37e15923",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "3c2c37e15923",
-      "status": "ai-reviewed"
-    }
-  },
-  "nativeGraph.count.stages_many": {
-    "context": "Éditeur du graphe natif > barre supérieure > compteur nativeGraph.count.stages_many ; strong met en évidence le nombre, unit affiche le type ; le français historique stages/actions est conservé. count est le nombre exact, aucune valeur d’auteur. Forme i18next many de ce compteur ; count reste numérique. Les formes FR historiquement identiques sont conservées, les accords EN/IT suivent leur propre catégorie.",
-    "it": {
-      "sourceHash": "0dd3d9c88768",
-      "status": "ai-reviewed"
-    }
-  },
-  "nativeGraph.count.stages_other": {
-    "context": "Éditeur du graphe natif > barre supérieure > compteur nativeGraph.count.stages_other ; strong met en évidence le nombre, unit affiche le type ; le français historique stages/actions est conservé. count est le nombre exact, aucune valeur d’auteur. Forme i18next other de ce compteur ; count reste numérique. Les formes FR historiquement identiques sont conservées, les accords EN/IT suivent leur propre catégorie.",
-    "en": {
-      "sourceHash": "0dd3d9c88768",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "0dd3d9c88768",
-      "status": "ai-reviewed"
-    }
-  },
-  "nativeGraph.count.actions_one": {
-    "context": "Éditeur du graphe natif > barre supérieure > compteur nativeGraph.count.actions_one ; strong met en évidence le nombre, unit affiche le type ; le français historique stages/actions est conservé. count est le nombre exact, aucune valeur d’auteur. Forme i18next one de ce compteur ; count reste numérique. Les formes FR historiquement identiques sont conservées, les accords EN/IT suivent leur propre catégorie.",
-    "en": {
-      "sourceHash": "88771c60701b",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "88771c60701b",
-      "status": "ai-reviewed"
-    }
-  },
-  "nativeGraph.count.actions_many": {
-    "context": "Éditeur du graphe natif > barre supérieure > compteur nativeGraph.count.actions_many ; strong met en évidence le nombre, unit affiche le type ; le français historique stages/actions est conservé. count est le nombre exact, aucune valeur d’auteur. Forme i18next many de ce compteur ; count reste numérique. Les formes FR historiquement identiques sont conservées, les accords EN/IT suivent leur propre catégorie.",
-    "it": {
-      "sourceHash": "98a7680eb532",
-      "status": "ai-reviewed"
-    }
-  },
-  "nativeGraph.count.actions_other": {
-    "context": "Éditeur du graphe natif > barre supérieure > compteur nativeGraph.count.actions_other ; strong met en évidence le nombre, unit affiche le type ; le français historique stages/actions est conservé. count est le nombre exact, aucune valeur d’auteur. Forme i18next other de ce compteur ; count reste numérique. Les formes FR historiquement identiques sont conservées, les accords EN/IT suivent leur propre catégorie.",
-    "en": {
-      "sourceHash": "98a7680eb532",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "98a7680eb532",
-      "status": "ai-reviewed"
-    }
-  },
-  "nativeGraph.control.wheel": {
-    "context": "Éditeur du graphe natif > contrôle Molette > libellé du toggle ; conserve en FR l’identifiant visible historique, EN/IT expliquent le même bouton physique ou réglage, sans changement de contrôle ni de données.",
-    "maxLength": 40,
-    "en": {
-      "sourceHash": "48479d1619b0",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "48479d1619b0",
-      "status": "ai-reviewed"
-    }
-  },
-  "nativeGraph.control.autoplay": {
-    "context": "Éditeur du graphe natif > contrôle Lecture automatique > libellé du toggle ; conserve en FR l’identifiant visible historique, EN/IT expliquent le même bouton physique ou réglage, sans changement de contrôle ni de données.",
-    "maxLength": 40,
-    "en": {
-      "sourceHash": "3fd60bd8c0ab",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "3fd60bd8c0ab",
-      "status": "ai-reviewed"
-    }
-  },
-  "nativeGraph.control.pause": {
-    "context": "Éditeur du graphe natif > contrôle Pause > libellé du toggle ; conserve en FR l’identifiant visible historique, EN/IT expliquent le même bouton physique ou réglage, sans changement de contrôle ni de données.",
-    "maxLength": 40,
-    "en": {
-      "sourceHash": "858e4ba7a29f",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "858e4ba7a29f",
-      "status": "ai-reviewed"
-    }
-  },
-  "nativeGraph.control.ok": {
-    "context": "Éditeur du graphe natif > contrôle OK > libellé du toggle ; conserve en FR l’identifiant visible historique, EN/IT expliquent le même bouton physique ou réglage, sans changement de contrôle ni de données.",
-    "maxLength": 40,
-    "en": {
-      "sourceHash": "565339bc4d33",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "565339bc4d33",
-      "status": "ai-reviewed"
-    }
-  },
-  "nativeGraph.control.home": {
-    "context": "Éditeur du graphe natif > contrôle Accueil > libellé du toggle ; conserve en FR l’identifiant visible historique, EN/IT expliquent le même bouton physique ou réglage, sans changement de contrôle ni de données.",
-    "maxLength": 40,
-    "en": {
-      "sourceHash": "533161735639",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "533161735639",
       "status": "ai-reviewed"
     }
   },
@@ -5491,13 +5124,13 @@
     "maxLength": 24
   },
   "badge.graph.active": {
-    "context": "Arbre > ligne de nœud > badge de navigation ; infobulle/aide (badge.graph.active) : présente « Graphe interactif d’origine utilisé pour conserver le pack à l’identique lors d’un nouvel export. » ; indique le trajet effectif de navigation sans changer la cible ni les réglages. Contrainte : phrase complète lisible, laisser le texte revenir à la ligne.",
+    "context": "Arbre > ligne de nœud > badge de navigation ; infobulle/aide (badge.graph.active) : présente « Graphe interactif d’origine, gardé dans ce projet créé par une ancienne version. Il sert seulement à vérifier que le pack généré reste fidèle à l’original. » ; indique le trajet effectif de navigation sans changer la cible ni les réglages. Contrainte : phrase complète lisible, laisser le texte revenir à la ligne.",
     "en": {
-      "sourceHash": "66470fb25d00",
+      "sourceHash": "d2b5bac83b12",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "66470fb25d00",
+      "sourceHash": "d2b5bac83b12",
       "status": "ai-reviewed"
     }
   },
@@ -5653,13 +5286,13 @@
     "maxLength": 24
   },
   "badge.graph.preserved": {
-    "context": "Arbre > ligne de nœud > badge de navigation ; infobulle/aide (badge.graph.preserved) : présente « Graphe interactif d’origine conservé pour réexporter le pack sans changer sa structure. » ; indique le trajet effectif de navigation sans changer la cible ni les réglages. Contrainte : phrase complète lisible, laisser le texte revenir à la ligne.",
+    "context": "Arbre > ligne de nœud > badge de navigation ; infobulle/aide (badge.graph.preserved) : présente « Graphe interactif d’origine, gardé dans ce projet créé par une ancienne version. Il n’est plus utilisé pour générer le pack. » ; indique le trajet effectif de navigation sans changer la cible ni les réglages. Contrainte : phrase complète lisible, laisser le texte revenir à la ligne.",
     "en": {
-      "sourceHash": "b8cd379254e8",
+      "sourceHash": "f08bd1668afd",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "b8cd379254e8",
+      "sourceHash": "f08bd1668afd",
       "status": "ai-reviewed"
     }
   },
@@ -8208,6 +7841,290 @@
     },
     "it": {
       "sourceHash": "98fd8f780756",
+      "status": "ai-reviewed"
+    }
+  },
+  "image.pictogram.action": {
+    "context": "image.pictogram.action — Champ image partagé des éditeurs arbre (barre verticale d’outils de l’aperçu) > nom accessible et infobulle de la patte qui ouvre la bibliothèque de pictogrammes ; présentation uniquement.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "710b2fbab5dd",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "710b2fbab5dd",
+      "status": "ai-reviewed"
+    }
+  },
+  "multi.pictograms.action": {
+    "context": "multi.pictograms.action — Modification groupée > Génération groupée > bouton qui ouvre la relecture des pictogrammes proposés d’après les noms.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "2b71cd8ee0fd",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2b71cd8ee0fd",
+      "status": "ai-reviewed"
+    }
+  },
+  "multi.pictograms.applied_one": {
+    "context": "multi.pictograms.applied — Modification groupée > Génération groupée > confirmation après l’application d’un lot de pictogrammes. Forme plurielle « one » (count transmis). Clé multi.pictograms.applied_one.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "841dc11665fb",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "841dc11665fb",
+      "status": "ai-reviewed"
+    }
+  },
+  "multi.pictograms.applied_many": {
+    "context": "multi.pictograms.applied — Modification groupée > Génération groupée > confirmation après l’application d’un lot de pictogrammes. Forme plurielle « many » (count transmis). Clé multi.pictograms.applied_many.",
+    "maxLength": 60,
+    "it": {
+      "sourceHash": "0754e8c4f7a9",
+      "status": "ai-reviewed"
+    }
+  },
+  "multi.pictograms.applied_other": {
+    "context": "multi.pictograms.applied — Modification groupée > Génération groupée > confirmation après l’application d’un lot de pictogrammes. Forme plurielle « other » (count transmis). Clé multi.pictograms.applied_other.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "0754e8c4f7a9",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0754e8c4f7a9",
+      "status": "ai-reviewed"
+    }
+  },
+  "multi.redo": {
+    "context": "multi.redo — Éditeur par menus, confirmation avant de remplacer les titres de la sélection. Tout refaire",
+    "maxLength": 100,
+    "en": {
+      "sourceHash": "546af88cd7be",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "546af88cd7be",
+      "status": "ai-reviewed"
+    }
+  },
+  "multi.audio.stories_one": {
+    "context": "multi.audio.stories_one — Éditeur par menus, confirmation avant de remplacer les titres de la sélection. {{count}} histoire sur {{total}} a déjà un titre parlé.",
+    "maxLength": 100,
+    "en": {
+      "sourceHash": "937db73eba71",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "937db73eba71",
+      "status": "ai-reviewed"
+    }
+  },
+  "multi.audio.items_one": {
+    "context": "multi.audio.items_one — Éditeur par menus, confirmation avant de remplacer les titres de la sélection. {{count}} élément sur {{total}} a déjà un titre parlé.",
+    "maxLength": 100,
+    "en": {
+      "sourceHash": "49ee894a3b01",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "49ee894a3b01",
+      "status": "ai-reviewed"
+    }
+  },
+  "multi.audio.missing_one": {
+    "context": "multi.audio.missing_one — Éditeur par menus, confirmation avant de remplacer les titres de la sélection. Créer seulement {{count}} titre manquant",
+    "maxLength": 100,
+    "en": {
+      "sourceHash": "9a4573d25274",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9a4573d25274",
+      "status": "ai-reviewed"
+    }
+  },
+  "multi.image.stories_one": {
+    "context": "multi.image.stories_one — Éditeur par menus, confirmation avant de remplacer les titres de la sélection. {{count}} histoire sur {{total}} a déjà une image.",
+    "maxLength": 100,
+    "en": {
+      "sourceHash": "9c91438d8a10",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9c91438d8a10",
+      "status": "ai-reviewed"
+    }
+  },
+  "multi.image.items_one": {
+    "context": "multi.image.items_one — Éditeur par menus, confirmation avant de remplacer les titres de la sélection. {{count}} élément sur {{total}} a déjà une image.",
+    "maxLength": 100,
+    "en": {
+      "sourceHash": "357566436706",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "357566436706",
+      "status": "ai-reviewed"
+    }
+  },
+  "multi.image.missing_one": {
+    "context": "multi.image.missing_one — Éditeur par menus, confirmation avant de remplacer les titres de la sélection. Créer seulement {{count}} image manquante",
+    "maxLength": 100,
+    "en": {
+      "sourceHash": "c4b30f684de3",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c4b30f684de3",
+      "status": "ai-reviewed"
+    }
+  },
+  "multi.audio.stories_many": {
+    "context": "multi.audio.stories_many — Éditeur par menus, confirmation avant de remplacer les titres de la sélection. {{count}} histoires sur {{total}} ont déjà un titre parlé.",
+    "maxLength": 100,
+    "it": {
+      "sourceHash": "564155f0b10e",
+      "status": "ai-reviewed"
+    }
+  },
+  "multi.audio.items_many": {
+    "context": "multi.audio.items_many — Éditeur par menus, confirmation avant de remplacer les titres de la sélection. {{count}} éléments sur {{total}} ont déjà un titre parlé.",
+    "maxLength": 100,
+    "it": {
+      "sourceHash": "7ad1ede8c4bf",
+      "status": "ai-reviewed"
+    }
+  },
+  "multi.audio.missing_many": {
+    "context": "multi.audio.missing_many — Éditeur par menus, confirmation avant de remplacer les titres de la sélection. Créer seulement les {{count}} manquants",
+    "maxLength": 100,
+    "it": {
+      "sourceHash": "5137886106ef",
+      "status": "ai-reviewed"
+    }
+  },
+  "multi.image.stories_many": {
+    "context": "multi.image.stories_many — Éditeur par menus, confirmation avant de remplacer les titres de la sélection. {{count}} histoires sur {{total}} ont déjà une image.",
+    "maxLength": 100,
+    "it": {
+      "sourceHash": "a726d9335e9e",
+      "status": "ai-reviewed"
+    }
+  },
+  "multi.image.items_many": {
+    "context": "multi.image.items_many — Éditeur par menus, confirmation avant de remplacer les titres de la sélection. {{count}} éléments sur {{total}} ont déjà une image.",
+    "maxLength": 100,
+    "it": {
+      "sourceHash": "3582ae213b03",
+      "status": "ai-reviewed"
+    }
+  },
+  "multi.image.missing_many": {
+    "context": "multi.image.missing_many — Éditeur par menus, confirmation avant de remplacer les titres de la sélection. Créer seulement les {{count}} manquantes",
+    "maxLength": 100,
+    "it": {
+      "sourceHash": "97ac789fbe89",
+      "status": "ai-reviewed"
+    }
+  },
+  "multi.audio.stories_other": {
+    "context": "multi.audio.stories_other — Éditeur par menus, confirmation avant de remplacer les titres de la sélection. {{count}} histoires sur {{total}} ont déjà un titre parlé.",
+    "maxLength": 100,
+    "en": {
+      "sourceHash": "564155f0b10e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "564155f0b10e",
+      "status": "ai-reviewed"
+    }
+  },
+  "multi.audio.items_other": {
+    "context": "multi.audio.items_other — Éditeur par menus, confirmation avant de remplacer les titres de la sélection. {{count}} éléments sur {{total}} ont déjà un titre parlé.",
+    "maxLength": 100,
+    "en": {
+      "sourceHash": "7ad1ede8c4bf",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7ad1ede8c4bf",
+      "status": "ai-reviewed"
+    }
+  },
+  "multi.audio.missing_other": {
+    "context": "multi.audio.missing_other — Éditeur par menus, confirmation avant de remplacer les titres de la sélection. Créer seulement les {{count}} manquants",
+    "maxLength": 100,
+    "en": {
+      "sourceHash": "5137886106ef",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5137886106ef",
+      "status": "ai-reviewed"
+    }
+  },
+  "multi.image.stories_other": {
+    "context": "multi.image.stories_other — Éditeur par menus, confirmation avant de remplacer les titres de la sélection. {{count}} histoires sur {{total}} ont déjà une image.",
+    "maxLength": 100,
+    "en": {
+      "sourceHash": "a726d9335e9e",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a726d9335e9e",
+      "status": "ai-reviewed"
+    }
+  },
+  "multi.image.items_other": {
+    "context": "multi.image.items_other — Éditeur par menus, confirmation avant de remplacer les titres de la sélection. {{count}} éléments sur {{total}} ont déjà une image.",
+    "maxLength": 100,
+    "en": {
+      "sourceHash": "3582ae213b03",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3582ae213b03",
+      "status": "ai-reviewed"
+    }
+  },
+  "multi.image.missing_other": {
+    "context": "multi.image.missing_other — Éditeur par menus, confirmation avant de remplacer les titres de la sélection. Créer seulement les {{count}} manquantes",
+    "maxLength": 100,
+    "en": {
+      "sourceHash": "97ac789fbe89",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "97ac789fbe89",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.audioTrim.undone": {
+    "context": "Historique de la coupe des sons. Annulé : coupe des sons (history.audioTrim.undone)",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "887c6179e43c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "887c6179e43c",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.audioTrim.redone": {
+    "context": "Historique de la coupe des sons. Rétabli : coupe des sons (history.audioTrim.redone)",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "5424841c1e85",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5424841c1e85",
       "status": "ai-reviewed"
     }
   }

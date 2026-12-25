@@ -46,6 +46,7 @@ pub(crate) struct PlainStory {
     pub(crate) path: PathBuf,
     /// Sum of actual file lengths, including short-index padding. Filesystem
     /// allocation units and transport encryption overhead are the driver's concern.
+    #[cfg(test)]
     pub(crate) total_bytes: u64,
     pub(crate) uuid: uuid::Uuid,
     pub(crate) notices: Vec<UserMessage>,
@@ -105,6 +106,7 @@ pub(crate) fn write_catalogue_pack(
     )
 }
 
+#[cfg(test)]
 fn write_catalogue_pack_in(
     target: &Target,
     catalogue: Option<&dyn OfficialCatalogue<Error = UserMessage>>,
@@ -137,6 +139,7 @@ enum Route {
     DirectRequired,
 }
 
+#[cfg(test)]
 fn write_catalogue_pack_with(
     target: &Target,
     catalogue: Option<&dyn OfficialCatalogue<Error = UserMessage>>,
@@ -285,9 +288,8 @@ fn read_converted(
     Ok((authorized, bindings))
 }
 
-/// Only the identity decision can construct `authorized`. Its document is
-/// immutable and stored inside the capability, so it cannot authorize another.
-/// `output` is an existing local directory; final name is the UUID suffix.
+/// `write_plain_story_observed` without a session state nor a step report.
+#[cfg(test)]
 pub(crate) fn write_plain_story(
     authorized: &StorytellerAuthorization,
     bindings: &[AdvancedMediaBinding],
@@ -309,7 +311,10 @@ pub(crate) fn write_plain_story(
     )
 }
 
-/// Same output as `write_plain_story`; `on_step` is told when re-encoding starts.
+/// Only the identity decision can construct `authorized`. Its document is
+/// immutable and stored inside the capability, so it cannot authorize another.
+/// `output` is an existing local directory; final name is the UUID suffix.
+/// `on_step` is told when re-encoding starts.
 pub(crate) fn write_plain_story_observed(
     authorized: &StorytellerAuthorization,
     bindings: &[AdvancedMediaBinding],
@@ -428,6 +433,7 @@ pub(crate) fn write_plain_story_from_generation(
     Ok(PlainStory {
         input: None,
         path: destination,
+        #[cfg(test)]
         total_bytes: total,
         uuid: authorized.uuid(),
         notices,

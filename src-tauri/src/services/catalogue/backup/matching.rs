@@ -260,38 +260,7 @@ pub(super) fn validate_cancellable(
                 if (language.starts_with("@lunii:") || official_provenance) && !lunii {
                     return Err(invalid());
                 }
-                if field != "cover" {
-                    let state = if table == "corrections" {
-                        text(row, "state")?
-                    } else {
-                        "defined"
-                    };
-                    let change = crate::services::catalogue::data::mutate::metadata::Change {
-                        field: field.into(),
-                        language: if lunii
-                            || language.is_empty()
-                            || !matches!(field, "title" | "description" | "keywords" | "bonus")
-                        {
-                            None
-                        } else {
-                            Some(language.into())
-                        },
-                        state: state.into(),
-                        value: if row["value"].is_null() {
-                            None
-                        } else {
-                            Some(row["value"].clone())
-                        },
-                        cover_staging_id: None,
-                    };
-                    crate::services::catalogue::data::mutate::metadata::validate(&change)
-                        .map_err(|_| invalid())?;
-                } else if (table == "referenceValues" || row["state"] == "defined")
-                    && row["imageSha256"].as_str().is_none()
-                    && !(lunii && crate::services::catalogue::lunii_db::valid_cover(&row["value"]))
-                {
-                    return Err(invalid());
-                }
+                content(table, row, field, language, lunii)?;
                 if let Some(sha) = row["imageSha256"].as_str() {
                     if !super::validate::hash(sha) {
                         return Err(invalid());
@@ -301,6 +270,91 @@ pub(super) fn validate_cancellable(
         }
     }
     Ok(())
+}
+/// Field content a catalogue can install, once the row structure is verified.
+fn content(table: &str, row: &Value, field: &str, language: &str, lunii: bool) -> Result<()> {
+    if field != "cover" {
+        let state = if table == "corrections" {
+            text(row, "state")?
+        } else {
+            "defined"
+        };
+        let change = crate::services::catalogue::data::mutate::metadata::Change {
+            field: field.into(),
+            language: if lunii
+                || language.is_empty()
+                || !matches!(field, "title" | "description" | "keywords" | "bonus")
+            {
+                None
+            } else {
+                Some(language.into())
+            },
+            state: state.into(),
+            value: if row["value"].is_null() {
+                None
+            } else {
+                Some(row["value"].clone())
+            },
+            cover_staging_id: None,
+        };
+        crate::services::catalogue::data::mutate::metadata::validate(&change)
+            .map_err(|_| invalid())?;
+    } else if (table == "referenceValues" || row["state"] == "defined")
+        && row["imageSha256"].as_str().is_none()
+        && !(lunii && crate::services::catalogue::lunii_db::valid_cover(&row["value"]))
+    {
+        return Err(invalid());
+    }
+    Ok(())
+}
+/// A non-official reference value whose content no catalogue can install: a
+/// cover chosen from a pack file only points at that machine's file (no image
+/// asset), and an analysed file value can exceed the edition bounds.
+pub(super) fn unportable_value(row: &Value) -> bool {
+    match (row["field"].as_str(), row["language"].as_str()) {
+        (Some(field), Some(language)) => {
+            content("referenceValues", row, field, language, false).is_err()
+        }
+        _ => false,
+    }
+}
+/// Earlier exports carry such values; each one is left out (and counted)
+/// instead of refusing the whole backup. Rows with a damaged structure, official
+/// Lunii values and corrections are kept, so that validation still refuses them.
+pub(super) fn omit_unportable(doc: &mut Value) -> usize {
+    let mut omitted = 0;
+    if let Some(retained) = doc.get_mut("retainedImports").and_then(Value::as_array_mut) {
+        for document in retained {
+            omitted += omit_unportable(document);
+        }
+    }
+    let kinds = doc["provenances"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|p| Some((p["id"].as_str()?.to_owned(), p["kind"].as_str()?.to_owned())))
+        .collect::<BTreeMap<_, _>>();
+    let Some(values) = doc.get_mut("referenceValues").and_then(Value::as_array_mut) else {
+        return omitted;
+    };
+    let before = values.len();
+    values.retain(|row| {
+        let structural = row["field"].as_str().is_some_and(|f| FIELDS.contains(&f))
+            && row["provenanceId"]
+                .as_str()
+                .and_then(|id| kinds.get(id))
+                .is_some_and(|kind| kind != "lunii")
+            && row["language"].as_str().is_some_and(|l| {
+                !l.starts_with("@lunii:") && l.len() <= 64 && !l.chars().any(char::is_control)
+            })
+            && match &row["imageSha256"] {
+                Value::Null => true,
+                Value::String(sha) => super::validate::hash(sha),
+                _ => false,
+            };
+        !(structural && unportable_value(row))
+    });
+    omitted + before - values.len()
 }
 #[derive(Clone)]
 pub(super) struct Action {
@@ -721,6 +775,12 @@ pub(super) fn plan_cancellable(
         if !values.is_empty() || source.is_some() {
             let mut statement=c.prepare("SELECT field,language,value_json,provenance_id,image_sha256 FROM reference_value WHERE fiche_id=?1 AND NOT EXISTS (SELECT 1 FROM provenance p WHERE p.id=reference_value.provenance_id AND p.kind='lunii') ORDER BY field,language").map_err(error)?;
             let local_values=statement.query_map([&data_target],|r|Ok(json!({"field":r.get::<_,String>(0)?,"language":r.get::<_,String>(1)?,"value":serde_json::from_str::<Value>(&r.get::<_,String>(2)?).unwrap_or(Value::Null),"provenanceId":r.get::<_,String>(3)?,"imageSha256":r.get::<_,Option<String>>(4)?}))).map_err(error)?.collect::<rusqlite::Result<Vec<_>>>().map_err(error)?;
+            // Incoming bundles never carry unportable values; comparing them
+            // with the local ones would turn an unchanged reference into a conflict.
+            let local_values = local_values
+                .into_iter()
+                .filter(|row| !unportable_value(row))
+                .collect::<Vec<_>>();
             let local_source: Option<String> = c
                 .query_row(
                     "SELECT exemplar_id FROM reference_source WHERE fiche_id=?1",

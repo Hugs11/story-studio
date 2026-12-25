@@ -336,7 +336,7 @@ test('following a source with no selected episodes does not download its cover i
     await imports.handlePodcastFunnelImport([], {
       title: 'Podcast suivi',
       imageUrl: 'https://example.com/cover.jpg',
-    }, null, request);
+    }, { subscriptionRequest: request });
 
     assert.deepEqual(harness.calls.invoke, []);
     assert.deepEqual(harness.calls.mediaImports, [[]]);
@@ -637,6 +637,29 @@ test('an import made without touching the follow checkbox never suspends the sub
   }
 });
 
+test('relance des manquants : épisodes ajoutés aux connus, aucun second suivi, suivi annulé non recréé', async () => {
+  const harness = createHarness();
+  try {
+    const retry = { ...PODCAST_REQUEST, enabled: false, enabledTouched: false };
+    activate(harness);
+    harness.setInvoke(async () => ({ title: 'Podcast', episodes: ['episode-old', 'premier', 'second'].map(id => ({ id })) }));
+    const panel = await checkOnce(harness);
+    assert.deepEqual(panel.notifications[0].episodeIds, ['premier', 'second']);
+    harness.render().applyRequest({ ...PODCAST_REQUEST, enabledTouched: true }, ['premier']);
+    harness.render().applyRequest(retry, ['second']);
+    harness.saveProject(PROJECT_PATH);
+    const [entry, ...others] = harness.registry().subscriptions;
+    assert.equal(others.length, 0);
+    assert.equal(entry.status, 'active');
+    assert.deepEqual([entry.pendingIds, entry.seenIds], [[], ['premier', 'second']]);
+    harness.store.project = { ...harness.store.project, mediaSubscriptions: [] };
+    harness.render().applyRequest(retry, ['troisième']);
+    assert.deepEqual(harness.store.project.mediaSubscriptions, []);
+  } finally {
+    harness.dispose();
+  }
+});
+
 test('the import surfaces see the open project follow state, pending until the first save', () => {
   const harness = createHarness();
   try {
@@ -721,12 +744,14 @@ test('following a file copy of a followed project gives the copy its own ID; Sav
   const harness = createHarness();
   try {
     const id = activate(harness);
+    harness.render().applyRequest({ ...PODCAST_REQUEST, targetMenuId: 'contes' }, ['ep']);
     // Copie de fichier ouverte : même configuration, autre chemin.
     harness.store.savePath = COPY_PATH;
     harness.render().applyRequest({ ...PODCAST_REQUEST, enabledTouched: true });
     const copyConfig = harness.store.project.mediaSubscriptions;
     assert.equal(copyConfig.length, 1);
     assert.notEqual(copyConfig[0].id, id);
+    assert.equal(copyConfig[0].targetMenuId, 'contes');
     harness.saveProject(COPY_PATH);
 
     const saved = harness.registry().subscriptions;
@@ -1144,3 +1169,92 @@ for (const source of ['podcast', 'youtube']) {
     } finally { harness.dispose(); }
   });
 }
+
+// ── Mode d'images retenu par le suivi ──
+
+test('image mode: kept on creation even without an imported episode, and offered on the next lookup', () => {
+  const harness = createHarness();
+  try {
+    harness.render().applyRequest({ ...PODCAST_REQUEST, imageMode: 'pictograms' }, []);
+    harness.render();
+    assert.equal(harness.store.project.mediaSubscriptions[0].imageMode, 'pictograms');
+    harness.saveProject(PROJECT_PATH);
+    assert.equal(findProjectSubscription('podcast', PODCAST_REQUEST.url).imageMode, 'pictograms');
+    assert.equal('imageMode' in harness.registry().subscriptions[0], false, 'le registre local ne peut pas garder une valeur périmée');
+  } finally { harness.dispose(); }
+});
+
+test('image mode: absent means original thumbnails, for a creation without mode or with the original one', () => {
+  for (const request of [PODCAST_REQUEST, { ...PODCAST_REQUEST, imageMode: 'original' }]) {
+    const harness = createHarness();
+    try {
+      harness.render().applyRequest(request, []);
+      assert.equal('imageMode' in harness.store.project.mediaSubscriptions[0], false);
+      assert.equal(findProjectSubscription('podcast', PODCAST_REQUEST.url).imageMode, undefined);
+    } finally { harness.dispose(); }
+  }
+});
+
+test('image mode: only a confirmed import changes an existing follow, never its state, id or baseline', () => {
+  const harness = createHarness();
+  try {
+    const id = activate(harness);
+    harness.render().panelProps.onToggleSubscription(id);
+    const before = structuredClone(harness.store.project.mediaSubscriptions[0]);
+    const setProject = harness.store.setProject;
+    let writes = 0;
+    harness.store.setProject = function counted(next) { writes += 1; setProject.call(this, next); };
+    const importing = (request, ids) => harness.render().applyRequest({ ...PODCAST_REQUEST, enabled: true, ...request }, ids);
+
+    importing({ imageMode: 'pictograms' }, []);
+    assert.equal(writes, 0, 'aucun épisode importé : rien n’est retenu');
+    importing({}, ['episode-new']);
+    assert.equal(writes, 0, 'arrivée dans Médias : sans mode, rien n’est retenu');
+    importing({ imageMode: 'original' }, ['episode-new']);
+    assert.equal(writes, 0, 'mode inchangé : aucune étape');
+
+    importing({ imageMode: 'pictograms' }, ['episode-new']);
+    assert.equal(writes, 1);
+    assert.deepEqual(harness.store.project.mediaSubscriptions, [{ ...before, imageMode: 'pictograms' }]);
+    harness.saveProject(PROJECT_PATH);
+    assert.equal(harness.registry().subscriptions[0].status, 'paused');
+
+    importing({ imageMode: 'original' }, ['episode-new']);
+    assert.deepEqual(harness.store.project.mediaSubscriptions, [before]);
+  } finally { harness.dispose(); }
+});
+
+test('image mode: survives an explicit pause and a background check assigns nothing', async () => {
+  const harness = createHarness();
+  try {
+    harness.render().applyRequest({ ...PODCAST_REQUEST, imageMode: 'pictograms' }, []);
+    harness.saveProject(PROJECT_PATH);
+    const before = structuredClone(harness.store.project);
+    await checkOnce(harness);
+    assert.deepEqual(harness.store.project, before);
+    assert.deepEqual(harness.calls.mediaImports, []);
+    harness.render().applyRequest({ ...PODCAST_REQUEST, imageMode: 'pictograms', enabled: false, enabledTouched: true }, ['episode-new']);
+    harness.saveProject(PROJECT_PATH);
+    assert.equal(harness.store.project.mediaSubscriptions[0].imageMode, 'pictograms');
+    assert.equal(harness.registry().subscriptions[0].status, 'paused');
+  } finally { harness.dispose(); }
+});
+
+test('Le suivi conserve la destination dans le projet et seul un import réussi la change', () => {
+  const harness = createHarness();
+  try {
+    harness.render().applyRequest({ ...PODCAST_REQUEST, targetMenuId: 'soir', imageMode: 'pictograms' }, []);
+    harness.saveProject(PROJECT_PATH);
+    const lookup = () => findProjectSubscription('podcast', PODCAST_REQUEST.url);
+    assert.equal(lookup().targetMenuId, 'soir');
+    assert.equal('targetMenuId' in harness.registry().subscriptions[0], false);
+    const before = harness.store.project.mediaSubscriptions[0];
+    harness.render().applyRequest({ ...PODCAST_REQUEST, targetMenuId: null }, []);
+    harness.render().applyRequest(PODCAST_REQUEST, ['ep']);
+    assert.deepEqual(harness.store.project.mediaSubscriptions[0], before);
+    harness.render().applyRequest({ ...PODCAST_REQUEST, targetMenuId: null }, ['ep2']);
+    harness.render();
+    assert.equal(lookup().targetMenuId, null);
+    assert.deepEqual(harness.store.project.mediaSubscriptions[0], { ...before, targetMenuId: null });
+  } finally { harness.dispose(); }
+});

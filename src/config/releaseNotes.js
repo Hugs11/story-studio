@@ -1,20 +1,21 @@
 import i18next from 'i18next';
 
 export const RELEASE_NOTES = Object.freeze({
-  version: '0.9.14',
-  date: '2026-12-16',
+  version: '0.9.15',
+  date: '2026-12-26',
   highlights: [
-    ['common:releaseNotes.current.audioWorkshop.title', 'common:releaseNotes.current.audioWorkshop.detail'],
-    ['common:releaseNotes.current.luniiSend.title', 'common:releaseNotes.current.luniiSend.detail'],
-    ['common:releaseNotes.current.luniiV2.title', 'common:releaseNotes.current.luniiV2.detail'],
-    ['common:releaseNotes.current.microphone.title', 'common:releaseNotes.current.microphone.detail'],
-    ['common:releaseNotes.current.mergeStories.title', 'common:releaseNotes.current.mergeStories.detail'],
+    ['common:releaseNotes.current.pictograms.title', 'common:releaseNotes.current.pictograms.detail'],
+    ['common:releaseNotes.current.podcastSearch.title', 'common:releaseNotes.current.podcastSearch.detail'],
+    ['common:releaseNotes.current.youtubeChapters.title', 'common:releaseNotes.current.youtubeChapters.detail'],
+    ['common:releaseNotes.current.dropFiles.title', 'common:releaseNotes.current.dropFiles.detail'],
+    ['common:releaseNotes.current.trimSeries.title', 'common:releaseNotes.current.trimSeries.detail'],
+    ['common:releaseNotes.current.voiceMicrophone.title', 'common:releaseNotes.current.voiceMicrophone.detail'],
   ],
   fixes: [
-    ['common:releaseNotes.current.audioLevels.title', 'common:releaseNotes.current.audioLevels.detail'],
-    ['common:releaseNotes.current.speed.title', 'common:releaseNotes.current.speed.detail'],
-    ['common:releaseNotes.current.luniiNames.title', 'common:releaseNotes.current.luniiNames.detail'],
-    ['common:releaseNotes.current.notificationsUnified.title', 'common:releaseNotes.current.notificationsUnified.detail'],
+    ['common:releaseNotes.current.wholeImages.title', 'common:releaseNotes.current.wholeImages.detail'],
+    ['common:releaseNotes.current.storyEndings.title', 'common:releaseNotes.current.storyEndings.detail'],
+    ['common:releaseNotes.current.catalogueBackup.title', 'common:releaseNotes.current.catalogueBackup.detail'],
+    ['common:releaseNotes.current.helpfulMessages.title', 'common:releaseNotes.current.helpfulMessages.detail'],
   ],
   chores: [],
   discordUrl: 'https://discord.gg/jeC6Qk4NS',

@@ -1,4 +1,5 @@
 import { logger } from '../../utils/logger';
+import { imageRotation } from '../../store/imageEditMetadata.js';
 import { applyLevels } from './imageLevels';
 import {
   applyPortableImageFilters,
@@ -8,28 +9,36 @@ import {
 export const CANVAS_W = 320;
 export const CANVAS_H = 240;
 
-/**
- * Calcule la transform initiale en mode "cover" (remplit le cadre, rogné si nécessaire)
- */
-export function coverFit(img) {
-  const scale = Math.max(CANVAS_W / img.naturalWidth, CANVAS_H / img.naturalHeight);
+// Les décalages désignent le coin supérieur gauche du rectangle déjà tourné.
+function fitImage(img, fitMode = 'contain', rotation = 0) {
+  const swap = rotation === 90 || rotation === 270;
+  const width = swap ? img.naturalHeight : img.naturalWidth;
+  const height = swap ? img.naturalWidth : img.naturalHeight;
+  const fit = fitMode === 'cover' ? Math.max : Math.min;
+  const scale = fit(CANVAS_W / width, CANVAS_H / height);
   return {
+    fitMode,
+    rotation,
     scale,
-    offsetX: (CANVAS_W - img.naturalWidth * scale) / 2,
-    offsetY: (CANVAS_H - img.naturalHeight * scale) / 2,
+    offsetX: (CANVAS_W - width * scale) / 2,
+    offsetY: (CANVAS_H - height * scale) / 2,
   };
 }
 
-/**
- * Calcule la transform initiale en mode "contain" (image entière visible, fond noir)
- */
-export function containFit(img) {
-  const scale = Math.min(CANVAS_W / img.naturalWidth, CANVAS_H / img.naturalHeight);
-  return {
-    scale,
-    offsetX: (CANVAS_W - img.naturalWidth * scale) / 2,
-    offsetY: (CANVAS_H - img.naturalHeight * scale) / 2,
-  };
+export function coverFit(img, transform) {
+  return fitImage(img, 'cover', imageRotation(transform));
+}
+
+export function containFit(img, transform) {
+  return fitImage(img, 'contain', imageRotation(transform));
+}
+
+export function rotateRight(img, transform) {
+  return fitImage(img, transform.fitMode, (imageRotation(transform) + 90) % 360);
+}
+
+export function resetRotation(img, transform) {
+  return imageRotation(transform) ? fitImage(img, transform.fitMode) : transform;
 }
 
 function applyVignette(ctx, filters = {}) {
@@ -72,13 +81,23 @@ export function drawFilteredImage(ctx, img, transform, filters) {
   }
   ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
   try {
-    ctx.drawImage(
-      img,
-      offsetX,
-      offsetY,
-      img.naturalWidth * scale,
-      img.naturalHeight * scale,
-    );
+    const angle = imageRotation(transform);
+    const w = img.naturalWidth * scale;
+    const h = img.naturalHeight * scale;
+    if (!angle) {
+      ctx.drawImage(img, offsetX, offsetY, w, h);
+    } else {
+      ctx.save();
+      try {
+        const x = offsetX + (angle === 90 ? h : angle === 180 ? w : 0);
+        const y = offsetY + (angle === 270 ? w : angle === 180 ? h : 0);
+        ctx.translate(x, y);
+        ctx.rotate(angle * Math.PI / 180);
+        ctx.drawImage(img, 0, 0, w, h);
+      } finally {
+        ctx.restore();
+      }
+    }
   } catch (error) {
     logger.error('image-editor:render-frame-error', {
       error,

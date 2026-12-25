@@ -16,7 +16,7 @@ const text = (html) => html.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 
 async function surfaceServer(original = false) {
   return createServer({ configFile: false, plugins: [{ name: 'home-surface-fixtures', enforce: 'pre', transform(code, id) {
-    if (id.endsWith('/Dialog.jsx')) code = code.replace("import { createPortal } from 'react-dom';", 'const createPortal = (children) => children;').replace('function Dialog(', 'export function Dialog(').replace('document.body,', 'null,');
+    if (id.endsWith('/Dialog.jsx')) code = code.replace("import { createPortal } from 'react-dom';", 'const createPortal = (children) => children;').replace('document.body,', 'null,');
     if (id.endsWith('/AppModalPortal.jsx')) return 'export function AppModalPortal({children}) { return children; }';
     // Ces surfaces sont couvertes par leurs propres tests ; leurs props visibles sont conservées.
     if (id.endsWith('/ImageField.jsx')) return 'export function ImageField({badge,formatHint}) { return <div><span>{badge}</span><span>{formatHint}</span></div>; }';
@@ -48,6 +48,22 @@ async function load(server) {
 }
 
 const pack = { id: '_AUTHOR_ID_', name: '_AUTHOR_TITLE_', fileName: '_AUTHOR_FILE_.zip', path: '/_AUTHOR_PATH_.zip', storyCount: 2, sizeBytes: 1024 * 1024 };
+
+test('Accueil, toutes les reprises précèdent les huit projets récents', async () => {
+  const server = await surfaceServer();
+  try {
+    const s = await load(server);
+    const recentProjects = Array.from({ length: 8 }, (_, i) => ({ path: '/p' + i, projectName: 'Projet ' + i }));
+    const sessionRecoveries = Array.from({ length: 15 }, (_, i) => ({ sessionDir: '/s' + i, projectName: 'Session ' + i }));
+    for (const [sessions, projects] of [[sessionRecoveries, recentProjects], [sessionRecoveries, []], [[], recentProjects]]) {
+      const output = s.render(s.ErrorDialogProvider, { children: React.createElement(s.ModeSelector, {
+        ...callbacks, recentProjects: projects, sessionRecoveries: sessions,
+      }) });
+      assert.deepEqual([...output.matchAll(/class="mode-proj-name"[^>]*>([^<]+)/g)].map((match) => match[1]),
+        [...sessions, ...projects].map((project) => project.projectName));
+    }
+  } finally { await server.close(); }
+});
 const scenarios = (s) => [
   () => s.render(s.ErrorDialogProvider, { children: React.createElement(s.ModeSelector, { ...callbacks, recentProjects: [{ ...pack, projectName: '_AUTHOR_NAME_', projectType: 'pack', updatedAt: Date.now() }], sessionRecoveries: [{ sessionDir: '/_AUTHOR_SESSION_', projectName: '', projectType: 'simple', modifiedAtMs: Date.now() - 86400000 }] }) }),
   ...[0, 1, 2, 3].map((step) => () => { globalThis.__homeFixture = { step, phase: 'collect', packs: [pack] }; return s.render(s.AggregatePacksFunnel, callbacks); }),
@@ -65,6 +81,9 @@ test('Accueil et funnels : FR comparé aux sources indépendantes de la base, re
     for (let i = 0; i < renders.length; i++) {
       // Les attendus proviennent du code de BASE, jamais du nouveau catalogue.
       let expected = text(applyFrenchSourceCorrections(originals[i]()));
+      // Dépôt de fichiers sur l'accueil : une carte après « Ouvrir un projet » (ajout volontaire).
+      if (i === 0) expected = expected.replace('Reprends un projet enregistré', 'Reprends un projet enregistréTu as déjà des fichiers ?Dépose des sons, des images, un dossier, un pack ou un projet, ou clique pour choisir des fichiers.')
+        .replace('Importe les épisodes d’un flux RSS', 'Cherche un podcast et choisis ses épisodes');
       // Fixed four steps; the footer also offers continuation in the menu editor.
       if (i >= 1 && i <= 3) expected = expected.replace(/(Étape \d \/ 4)Continuer/, '$1Poursuivre dans l’éditeur par menusContinuer');
       if (i === 2) expected = expected.replace('La voix qui annonce le menu agrégé sur la Lunii.', 'La voix qui annonce le menu agrégé sur la Lunii.Tu peux aussi poursuivre dans l’éditeur par menus : ce que tu as déjà choisi y sera repris.');

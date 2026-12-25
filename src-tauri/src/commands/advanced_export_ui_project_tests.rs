@@ -202,3 +202,143 @@ fn a_graph_editor_document_built_by_its_gestures_exports_a_valid_pack() {
 
     let _ = fs::remove_dir_all(dir);
 }
+
+/// Un document graphe de deux Écrans, exporté comme le fait « Générer » avec le
+/// nom de l'archive et le nom du projet que `exportRequest.js` transmet. Rend
+/// le pack relu et le nom du fichier produit.
+fn export_named_graph(
+    tag: &str,
+    title: &str,
+    archive_name: Option<&str>,
+    project_name: Option<&str>,
+) -> (Value, String) {
+    let dir = std::env::temp_dir().join(format!(
+        "ss-ui-graph-{tag}-{}-{}",
+        std::process::id(),
+        crate::support::ffmpeg::now_millis()
+    ));
+    let media = dir.join("media");
+    let output = dir.join("sortie");
+    fs::create_dir_all(&media).expect("dossier des médias");
+    fs::create_dir_all(&output).expect("dossier de sortie");
+    let entry_audio = media.join("entree.wav");
+    let entry_image = media.join("entree.png");
+    let second_audio = media.join("ecran-2.wav");
+    write_tone_wav(&entry_audio, 0);
+    write_flat_png(&entry_image, 1);
+    write_tone_wav(&second_audio, 2);
+
+    let mut session = GraphSession {
+        payload: create_advanced_document(title.to_string(), None).expect("document créé"),
+        bindings: Vec::new(),
+    };
+    let entry = session.entry_stage_uuid();
+    session.run(drop_media(&entry, "audio", &entry_audio));
+    session.run(drop_media(&entry, "image", &entry_image));
+    let created = session.run(json!({
+        "gesture": "create-stage",
+        "stage": {
+            "name": "Écran 2",
+            "controls": { "wheel": true, "ok": true, "home": true, "pause": false, "autoplay": false }
+        },
+        "position": { "x": 400, "y": 0 }
+    }));
+    let second = created["created"]["stageUuid"]
+        .as_str()
+        .expect("uuid de l'Écran créé")
+        .to_string();
+    session.run(drop_media(&second, "audio", &second_audio));
+    session.run(json!({
+        "gesture": "create-linked-node",
+        "linked": {
+            "direction": "stage-to-action",
+            "stageUuid": entry,
+            "slot": "ok",
+            "action": { "id": null, "name": "Action 1", "options": [{ "target": "stage", "uuid": second }] },
+            "optionIndex": 0,
+            "position": { "x": 200, "y": 0 }
+        }
+    }));
+    session.run(json!({
+        "gesture": "set-stage-controls", "stageUuid": second,
+        "update": {"form": "members", "members": {"ok": {"form": "set", "value": false}}}
+    }));
+
+    let options: AdvancedExportOptions = serde_json::from_value(json!({
+        "silenceMode": "normalize",
+        "harmonizeLoudness": true,
+        "leadingSilenceSec": 0.4,
+        "trailingSilenceSec": 0.4
+    }))
+    .expect("options d'export");
+    // Nom libre : `advancedStoryTitle` rend '' et rien ne part comme titre livré.
+    let result = export_advanced_pack_with_cancel(
+        &session.payload,
+        &session.bindings,
+        &output,
+        &options.into_audio_options(),
+        archive_name,
+        None,
+        project_name,
+        None,
+        &|_| {},
+        &|| false,
+        &crate::support::audio_norm::analysis::AnalysisContext::for_tests(),
+    )
+    .unwrap_or_else(|error| panic!("{tag} : export refusé : {error:?}"));
+    let pack: Value = serde_json::from_str(
+        &crate::services::pack_reader::load_pack_zip(&result.zip_path).expect("archive relue"),
+    )
+    .expect("relecture JSON");
+    let file_name = std::path::Path::new(&result.zip_path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .expect("nom du ZIP")
+        .to_string();
+    let _ = fs::remove_dir_all(dir);
+    (pack, file_name)
+}
+
+/// Même fiche dans les deux éditeurs — « Titre du pack » et « Nom libre » —,
+/// même résultat : titre de `story.json` et nom du ZIP identiques. Le projet
+/// par menus est celui que la fiche remet à la file (fixture de l'éditeur).
+#[test]
+fn a_free_name_gives_the_same_title_and_file_in_both_editors() {
+    let (menus, menus_file, ()) =
+        crate::commands::generation::ui_projects_tests::generate_ui_project_archive(
+            "parite-menus",
+            include_str!("../../../scripts/fixtures/ui-built-projects/menus-nom-libre.json"),
+            |_| (),
+        );
+    // `advancedArchiveBaseName` rend le nom libre tel quel ; le projet graphe
+    // neuf n'a pas de nom en mémoire.
+    let (graph, graph_file) = export_named_graph(
+        "parite-graphe",
+        "Les histoires de Léa",
+        Some("cadeau_noel"),
+        None,
+    );
+    assert_eq!(menus["title"], "Les histoires de Léa");
+    assert_eq!(graph["title"], menus["title"]);
+    assert_eq!(menus_file, "cadeau_noel.zip");
+    assert_eq!(graph_file, menus_file);
+}
+
+/// Nom libre sans titre saisi, dans les deux éditeurs : le pack est
+/// « Sans titre », le fichier garde le nom libre.
+#[test]
+fn a_free_name_without_title_gives_the_same_result_in_both_editors() {
+    let (menus, menus_file, ()) =
+        crate::commands::generation::ui_projects_tests::generate_ui_project_archive(
+            "parite-menus-sans-titre",
+            include_str!(
+                "../../../scripts/fixtures/ui-built-projects/menus-nom-libre-sans-titre.json"
+            ),
+            |_| (),
+        );
+    let (graph, graph_file) =
+        export_named_graph("parite-graphe-sans-titre", "", Some("cadeau_noel"), None);
+    assert_eq!(menus["title"], "Sans titre");
+    assert_eq!(graph["title"], menus["title"]);
+    assert_eq!(graph_file, menus_file);
+}

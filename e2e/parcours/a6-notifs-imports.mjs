@@ -124,6 +124,9 @@ async function apres(ctx, page) {
     await page.keyboard.press('Control+s');
     const dialog = page.getByRole('alertdialog').filter({ hasText: 'Enregistrement impossible' });
     await dialog.first().waitFor({ timeout: 10000 });
+    ctx.check('Ctrl+S : modifications non enregistrées et possibilité de sauver ailleurs',
+      (await dialog.innerText()).includes('L’enregistrement a échoué.')
+      && await dialog.getByRole('button', { name: 'Enregistrer sous…', exact: true }).isVisible());
     await ctx.shot(page, 'echec-manuel');
     await page.keyboard.press('Enter');
     await dialog.waitFor({ state: 'hidden', timeout: 3000 });
@@ -198,6 +201,9 @@ async function menus(ctx, page) {
   await page.locator('.tree-item').filter({ hasText: 'Alpha' }).click();
   await page.locator('.tree-item').filter({ hasText: 'Bravo' }).click({ modifiers: ['Control'] });
   await batch(ctx, page);
+  // Les deux images sont maintenant posées. Une seconde demande doit pouvoir être annulée.
+  await page.getByRole('button', { name: 'Images-titres', exact: true }).click();
+  await page.getByRole('alertdialog', { name: 'Images-titres' }).getByRole('button', { name: 'Annuler' }).click();
 }
 
 async function graphe(ctx, page) {

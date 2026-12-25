@@ -59,6 +59,24 @@ test('contextual assembly derives a logical filename from numbered tree-node par
   }), 'L’Oie d’or.flac');
 });
 
+test('contextual assembly drops shared track numbers and a trailing comma before « Pt »', () => {
+  assert.equal(getAudioAssemblyLogicalFileName({
+    storyNames: ['1. Hayate et la fée Lilipuce, Pt.1', '2. Hayate et la fée Lilipuce, Pt.2', '3. Hayate et la fée Lilipuce, Pt.3'],
+  }), 'Hayate et la fée Lilipuce.flac');
+  assert.equal(getAudioAssemblyLogicalFileName({
+    storyNames: ['Hayate et la fée Lilipuce, Pt.1', 'Hayate et la fée Lilipuce, Pt.2'],
+  }), 'Hayate et la fée Lilipuce.flac');
+});
+
+test('a leading number is kept when not every story carries one', () => {
+  assert.equal(getAudioAssemblyLogicalFileName({
+    storyNames: ['1001 nuits Pt 1', '1001 nuits Pt 2'],
+  }), '1001 nuits.flac');
+  assert.equal(getAudioAssemblyLogicalFileName({
+    storyNames: ['1. Le loup', 'Le loup, suite'],
+  }), '1. Le loup_assemble.flac');
+});
+
 test('standalone assembly removes the project prefix before suggesting a filename', () => {
   assert.equal(getAudioAssemblyLogicalFileName({
     items: [
@@ -105,6 +123,30 @@ test('ordinary consecutive stories are replaceable while an explicit divergent r
     story('b'),
   ])]);
   assert.equal(getAssemblyReplacementEligibility(divergent, ['a', 'b']).code, 'ambiguous-navigation');
+});
+
+test('a merge whose last story relaunches the first is refused, an ordinary chain stays allowed', () => {
+  const eligibility = (entries, ids) => getAssemblyReplacementEligibility(project([menu('menu', entries)]), ids);
+
+  // La dernière relance la première (fin de lecture, puis Accueil) : l'histoire fusionnée se relancerait elle-même.
+  assert.equal(eligibility([story('a'), story('b', { returnAfterPlay: 'story_play:a' })], ['a', 'b']).code, 'ambiguous-navigation');
+  assert.equal(eligibility([story('a'), story('b', { returnOnHome: 'story_play:a' })], ['a', 'b']).code, 'ambiguous-navigation');
+  assert.equal(eligibility([
+    story('a', { returnAfterPlay: 'story_play:b' }),
+    story('b', { returnAfterPlay: 'story_play:c' }),
+    story('c', { returnAfterPlay: 'story_play:a' }),
+  ], ['a', 'b', 'c']).code, 'ambiguous-navigation');
+
+  // Témoins inchangés : A enchaîne sur B (cas symétrique), retour au titre de A, réglages ordinaires.
+  assert.equal(eligibility([story('a', { returnAfterPlay: 'story_play:b' }), story('b')], ['a', 'b']).valid, true);
+  assert.equal(eligibility([story('a'), story('b', { returnAfterPlay: 'story:a' })], ['a', 'b']).valid, true);
+  assert.equal(eligibility([story('a'), story('b'), story('c', { returnAfterPlay: 'root' })], ['a', 'b', 'c']).valid, true);
+  // Une relance de la première depuis une autre histoire que la dernière garde son refus d'avant.
+  assert.equal(eligibility([
+    story('a'),
+    story('b', { returnAfterPlay: 'story_play:a' }),
+    story('c'),
+  ], ['a', 'b', 'c']).code, 'ambiguous-navigation');
 });
 
 test('a changed source signature invalidates the contextual request', () => {

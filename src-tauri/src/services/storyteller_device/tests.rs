@@ -1955,6 +1955,8 @@ fn lunii_device_fault_classifies_every_diagnostic_code_and_write_stage() {
         codes::STORYTELLER_OFFICIAL_REFUSED,
         codes::STORYTELLER_STORY_DUPLICATE,
         codes::STORYTELLER_STORY_DUPLICATE_UNLISTED,
+        // Levé par le catalogue (JS) seulement : Rust ne le classe jamais.
+        codes::STORYTELLER_STORY_SHOW_UNCONFIRMED,
         codes::STORYTELLER_PROJECT_INCOMPLETE,
         codes::STORYTELLER_NAVIGATION_REFUSED,
         codes::STORYTELLER_IMAGE_UNREADABLE,

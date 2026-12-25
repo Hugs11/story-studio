@@ -376,7 +376,7 @@ async function runSuite(ctx, variantId, opener, { archiveName = null } = {}) {
       await answerNext(page, 'open', outDir2);
       await page.keyboard.press('Control+g');
       await clickButton(page, /Appliquer\s*&\s*générer/, { timeout: 15_000 });
-      const revision = page.locator(MODALS).filter({ hasText: 'Nouvelle révision' });
+      const revision = page.locator(MODALS).filter({ hasText: 'Garder les deux versions' });
       const exportDeadline = Date.now() + 15_000;
       // Course entre l'IPC de départ et le dialogue facultatif : aucune
       // attente du dialogue une fois l'export parti (il peut durer 0,6 s).
@@ -385,7 +385,7 @@ async function runSuite(ctx, variantId, opener, { archiveName = null } = {}) {
         // eslint-disable-next-line no-await-in-loop
         if (await revision.isVisible()) {
           // eslint-disable-next-line no-await-in-loop
-          await clickButton(revision, /Garder l.UUID d.origine/);
+          await clickButton(revision, /Remplacer sur la Lunii/);
         }
         // eslint-disable-next-line no-await-in-loop
         await page.waitForTimeout(10);

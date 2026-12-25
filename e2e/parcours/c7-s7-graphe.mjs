@@ -202,7 +202,8 @@ export async function run() {
         layouts.push({ resolution: resolution.label, boundary, storedWidth, ...metrics });
         ctx.check(`${resolution.label} / largeur ${boundary} : texte et boutons restent dans la carte`,
           metrics.noHorizontalOverflow && metrics.buttonsInside
-            && metrics.buttonCount === 2 && metrics.panelInsideViewport
+            // Images-titres, Pictogrammes… et Audios titres.
+            && metrics.buttonCount === 3 && metrics.panelInsideViewport
             && metrics.cardInsidePanel && metrics.rowInsidePanel
             && metrics.buttonsInsidePanel && metrics.panelNoHorizontalOverflow,
           { storedWidth, ...metrics });

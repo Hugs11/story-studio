@@ -1,8 +1,14 @@
-import { IMPORT_BATCH_OUTCOME, summarizeImportBatch } from '../store/importBatchResult.js';
+import { youtubeChapterPlan } from './youtubeChapterPlan.js';
+import { IMPORT_IMAGE_MODE } from '../store/mediaSubscriptions.js';
+import { getIntlLocale } from '../i18n/language.js';
+import { IMPORT_BATCH_OUTCOME, retryPlacement, summarizeImportBatch } from '../store/importBatchResult.js';
 import { translateImport as t, importPresentationError } from '../i18n/importPresentation.js';
 import { presentUserMessage } from '../i18n/userMessage.js';
 import { beginProjectMediaOutput, withProjectMediaOutput } from '../store/projectMediaOutput';
-import { useCallback } from 'react';
+import { collectMediaLibrary } from '../store/mediaLibrary.js';
+import { recordPictogramUse } from '../pictograms/preferences.js';
+import { importEpisodeId } from '../pictograms/importChoices.js';
+import { useCallback, useRef } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import {
   getExtractedZipsDir,
@@ -13,6 +19,9 @@ import {
   sanitizeImportedName,
 } from '../store/projectStore';
 import {
+  appendEntries,
+  buildProjectIndex,
+  validateMenuDepthPlacement,
   MENU_DEPTH_LIMIT_REACHED_REF,
   MENU_DEPTH_LIMIT_TITLE_REF,
   findEntryById,
@@ -24,11 +33,12 @@ import {
   MEDIA_LANDING_LIBRARY,
   mediaToolLanding,
   planProducedMediaLanding,
+  selectedMediaMenuId,
 } from '../store/mediaToolSurface';
 import { KEYS, read as readSetting } from '../store/persistentSettings';
 import { pickFolder, pickMultipleAudioOrZip, pickMultipleMediaFiles } from './useFileDialog';
 import { importFilesToMediaLibrary, reportMediaLibraryImportFailure as reportSharedMediaLibraryImportFailure } from './mediaLibraryImport';
-import { basename } from '../utils/fileUtils';
+import { basename, pathKey } from '../utils/fileUtils';
 import { keepFolderPackInProject } from '../utils/packFolder';
 import { logger } from '../utils/logger';
 import { errorMessage, isYoutubeBlocked, youtubeErrorCode } from '../utils/youtubeErrors.js';
@@ -144,6 +154,7 @@ function projectFromUnpackResult({
     project: nextProject,
     packName: unpacked.packName,
     promoted: unpacked.promoted,
+    recipeReopened: !!result?.recipeReopened,
     autoNextNotAdopted: !!result?.autoNext && !unpacked.promoted,
     unresolvedTransitions,
     advancedTransitionsDetected: !!result?.advancedTransitionsDetected,
@@ -164,27 +175,71 @@ export function useImportSession({
   workspaceDirRef,
   mediaStorageRef = null,
   sessionModeRef = null,
+  mediaLibraryPathsRef = null,
   showErrorDialog,
   getImportDisplayName,
   isImportedPackPath,
   onImportedPackPromoted,
 }) {
+  const activeImports = useRef(new Set());
   const captureImport = useCallback(() => {
     const project = store.readProject?.() ?? store.project;
     const epoch = store.workEpochRef?.current;
     const mediaStorage = {
       ...(mediaStorageRef?.current ?? {}), root: workspaceDirRef?.current ?? '',
       storage: project.storage, ephemeral: sessionModeRef?.current !== 'project',
+      // Lue ici : juste après l'ouverture d'un projet neuf, le contexte du dernier rendu garde celle d'avant.
+      projectEpoch: epoch,
     };
     const mediaOutput = mediaStorage.root ? beginProjectMediaOutput(mediaStorage) : null;
+    const token = {};
+    activeImports.current.add(token);
     return {
       copies: { mediaStorage, mediaOutput },
       isCurrent: () => (epoch == null || store.workEpochRef.current === epoch)
         && workspaceDirRef?.current === mediaStorage.root
         && (sessionModeRef?.current !== 'project') === mediaStorage.ephemeral,
-      release: () => mediaOutput?.release(),
+      release: () => {
+        if (activeImports.current.delete(token)) mediaOutput?.release();
+      },
     };
   }, [mediaStorageRef, sessionModeRef, store, workspaceDirRef]);
+
+  // Un pack ajouté à l'arbre : titre, couverture et identité lus dans l'archive, ou refus nommé.
+  const addPack = useCallback(async (menuId, file, request, progress) => {
+    let zipTitle = null;
+    let zipCoverImage = null;
+    let zipCoverAudio = null;
+    let zipIdentity = {};
+    try {
+      setImporting({
+        ...progress,
+        get phase() { return t('import:pack.metadata.progress'); },
+      });
+      const json = await invoke('load_pack_zip', { zipPath: file });
+      const data = JSON.parse(json);
+      zipTitle = sanitizeImportedName(data.title?.trim(), null);
+      const sq = (data.stageNodes || []).find(n => n.squareOne === true);
+      zipCoverImage = sq?.image || null;
+      zipCoverAudio = sq?.audio || null;
+      zipIdentity = { packUuid: sq?.uuid || data.uuid || '', officialProvenance: data.officialProvenance ?? 'unknown', ...(data.officialOriginUuid ? { officialOriginUuid: data.officialOriginUuid } : {}) };
+    } catch (e) {
+      const presented = presentUserMessage(e);
+      showErrorDialog({
+        get title() {
+          return presented.code === 'IMPORT_BUNDLE_SELECTION_REQUIRED'
+            ? t('import:bundle.archive.title') : t('import:pack.invalid.title');
+        },
+        get message() {
+          return presented.code ? presentUserMessage(e).message : t('import:pack.invalid.message');
+        },
+        technicalDetail: [file, presented.technicalDetail].filter(Boolean).join('\n'),
+      });
+      return;
+    }
+    if (!request.isCurrent()) return;
+    store.addZip(menuId, file, zipTitle, zipCoverImage, zipCoverAudio, zipIdentity);
+  }, [setImporting, showErrorDialog, store]);
 
   // `folders` : chemins de `files` qui sont des dossiers (type réel lu par le moteur).
   // Un dossier de pack vaut une archive : converti par le lecteur unique, puis
@@ -225,35 +280,8 @@ export function useImportSession({
           file = await maybeCopyToProject(f, request.copies);
         }
         if (isImportedPackPath(file)) {
-          let zipTitle = null;
-          let zipCoverImage = null;
-          let zipCoverAudio = null;
-          let zipIdentity = {};
-          try {
-            setImporting({
-              name: displayName,
-              index: index + 1,
-              total: files.length,
-              get phase() { return t('import:pack.metadata.progress'); },
-            });
-            const json = await invoke('load_pack_zip', { zipPath: file });
-            const data = JSON.parse(json);
-            zipTitle = sanitizeImportedName(data.title?.trim(), null);
-            const sq = (data.stageNodes || []).find(n => n.squareOne === true);
-            zipCoverImage = sq?.image || null;
-            zipCoverAudio = sq?.audio || null;
-            zipIdentity = { packUuid: sq?.uuid || data.uuid || '', officialProvenance: data.officialProvenance ?? 'unknown', ...(data.officialOriginUuid ? { officialOriginUuid: data.officialOriginUuid } : {}) };
-          } catch (e) {
-            const presented = presentUserMessage(e);
-            showErrorDialog({
-              get title() { return t('import:pack.invalid.title'); },
-              get message() { return t('import:pack.invalid.message', { path: file, reason: presentUserMessage(e).message }); },
-              technicalDetail: presented.technicalDetail,
-            });
-            continue;
-          }
+          await addPack(menuId, file, request, { name: displayName, index: index + 1, total: files.length });
           if (!request.isCurrent()) break;
-          store.addZip(menuId, file, zipTitle, zipCoverImage, zipCoverAudio, zipIdentity);
         } else {
           setImporting({
             name: displayName,
@@ -280,7 +308,7 @@ export function useImportSession({
         });
       }
     } finally { request.release(); }
-  }, [captureImport, copyGeneratedMediaToProject, extractAudioEmbeddedImage, getImportDisplayName, isImportedPackPath, maybeCopyToProject, setImporting, showErrorDialog, store]);
+  }, [addPack, captureImport, copyGeneratedMediaToProject, extractAudioEmbeddedImage, getImportDisplayName, isImportedPackPath, maybeCopyToProject, setImporting, showErrorDialog, store]);
 
   const handleAddStory = useCallback(async () => {
     const request = captureImport();
@@ -343,14 +371,14 @@ export function useImportSession({
     return height;
   }
 
-  async function processFolderNode(node, parentMenuId, counter, total, request) {
+  async function processFolderNode(node, parentMenuId, counter, total, request, readPacks = false) {
     if (!request.isCurrent()) return;
     if (node.type === 'folder') {
       const menuId = store.addMenu(parentMenuId);
       if (!menuId) throw importPresentationError(MENU_DEPTH_LIMIT_REACHED_REF, {}, { code: 'VALIDATION_MENU_DEPTH_LIMIT' });
       store.updateMenu(menuId, { name: node.name });
       for (const child of (node.children ?? [])) {
-        await processFolderNode(child, menuId, counter, total, request);
+        await processFolderNode(child, menuId, counter, total, request, readPacks);
       }
     } else if (node.type === 'audio') {
       counter.value += 1;
@@ -365,8 +393,38 @@ export function useImportSession({
       setImporting({ name: node.name, index: counter.value, total, get phase() { return t('import:archive.import.progress'); } });
       const copiedPath = await maybeCopyToProject(node.path, request.copies);
       if (!request.isCurrent()) return;
-      store.addZip(parentMenuId, copiedPath, null, null, null);
+      if (readPacks) await addPack(parentMenuId, copiedPath, request, { name: node.name, index: counter.value, total });
+      else store.addZip(parentMenuId, copiedPath, null, null, null);
     }
+  }
+
+  // Avis affiché si ces dossiers dépassent la profondeur permise sous `targetMenuId`.
+  function isFolderTooDeep(nodes, project, targetMenuId = null, index = null) {
+    const height = Math.max(0, ...nodes.map(getImportFolderMenuHeight));
+    if (validateMenuHeightPlacement(project, targetMenuId, height, index).allowed) return false;
+    setImportNotice({ kind: 'operation', severity: 'warning',
+      title: MENU_DEPTH_LIMIT_TITLE_REF,
+      message: MENU_DEPTH_LIMIT_REACHED_REF,
+    });
+    return true;
+  }
+
+  // Dossier déposé sur l'accueil, déjà lu : ses nœuds arrivent à la racine du projet neuf.
+  async function importFolderNodes(nodes) {
+    const request = captureImport();
+    const total = nodes.reduce((sum, node) => sum + countFolderFiles(node), 0);
+    const counter = { value: 0 };
+    try {
+      for (const node of nodes) await processFolderNode(node, null, counter, total, request, true);
+    } finally {
+      setImporting(null);
+      request.release();
+    }
+  }
+
+  // Un dossier de photos contient souvent des vidéos : elles ne sont pas ajoutées d'office, mais on le dit.
+  function videosLeftOut(count) {
+    return t('import:folder.import.videosSkipped', { count });
   }
 
   async function handleImportFolder(targetMenuId = null) {
@@ -391,30 +449,25 @@ export function useImportSession({
         logger.warn(`import-folder:empty path='${folderPath}'`);
         setImportNotice({ kind: 'operation', severity: 'warning',
           get title() { return t('import:folder.import.title'); },
-          get message() { return t('import:folder.import.empty'); },
+          get message() { return tree.skippedVideos ? videosLeftOut(tree.skippedVideos) : t('import:folder.import.empty'); },
           variant: 'info',
         });
         return;
       }
-      const depthDiagnostic = validateMenuHeightPlacement(
-        store.project,
-        targetMenuId,
-        getImportFolderMenuHeight(tree),
-        projectIndex,
-      );
-      if (!depthDiagnostic.allowed) {
-        setImportNotice({ kind: 'operation', severity: 'warning',
-          title: MENU_DEPTH_LIMIT_TITLE_REF,
-          message: MENU_DEPTH_LIMIT_REACHED_REF,
-        });
-        return;
-      }
+      if (isFolderTooDeep([tree], store.project, targetMenuId, projectIndex)) return;
       logger.info(`import-folder:found count=${total}`);
       setImporting({ name: tree.name, index: 0, total, get phase() { return t('import:folder.analysis.progress'); } });
       try {
         await processFolderNode(tree, targetMenuId, { value: 0 }, total, request);
       } finally {
         setImporting(null);
+      }
+      if (tree.skippedVideos && request.isCurrent()) {
+        setImportNotice({ kind: 'operation', severity: 'warning',
+          get title() { return t('import:folder.import.title'); },
+          get message() { return videosLeftOut(tree.skippedVideos); },
+          variant: 'info',
+        });
       }
     } finally { request.release(); }
   }
@@ -480,7 +533,7 @@ export function useImportSession({
       // Extraire un pack qui promeut le projet vierge = importer un pack à modifier :
       // on marque la méta comme « à confirmer » pour que la génération force la modal
       // et propose de régénérer l'UUID (nouvelle révision), comme « Modifier un pack ».
-      if (transformed.promoted) onImportedPackPromoted?.();
+      if (transformed.promoted) onImportedPackPromoted?.(transformed);
       // Projet déjà enregistré : autosave .mbah immédiat. Éphémère/non-enregistré :
       // pas de save forcé, le snapshot de session suit via l'autosave.
       if (savePath) {
@@ -629,6 +682,60 @@ export function useImportSession({
     return invoke('download_podcast_media', { url: entry.audioUrl, fileName: displayName });
   }
 
+  // PNG du dessin choisi pour un épisode, par la voie commune des pictogrammes : trouvé ou créé dans
+  // le projet capturé par l'import. L'appelant doit rendre la prise (`release`) dans tous les cas :
+  // un fichier créé et finalement sans usage est alors retiré.
+  async function takePictogram(key, request) {
+    const { appProjectPictogramFiles } = await import('../pictograms/appPictograms.js');
+    const readPaths = () => collectMediaLibrary({
+      project: store.readProject?.() ?? store.project, extraPaths: mediaLibraryPathsRef?.current ?? [],
+    }).map((item) => item.path);
+    const handle = await appProjectPictogramFiles().ensure({
+      key, mediaStorage: request.copies.mediaStorage, knownPaths: readPaths(),
+    });
+    return {
+      path: handle.path,
+      release: (assigned) => handle.settle({
+        assigned, isReferenced: (path) => readPaths().some((known) => pathKey(known) === pathKey(path)),
+      }),
+    };
+  }
+
+  async function copyChapterAudio(path, chapters, request) {
+    const paths = await invoke('split_youtube_audio', { path, chapters });
+    if (paths.length !== chapters.length) throw importPresentationError('rust:YOUTUBE_CHAPTER_SPLIT_FAILED');
+    const parts = [];
+    for (const part of paths) {
+      if (!request.isCurrent()) break;
+      parts.push(await copyGeneratedMediaToProject(part, request.copies));
+    }
+    return parts;
+  }
+
+  async function prepareChapterDrawings(chapters, packLanguage, request) {
+    const drawings = [];
+    let missed = false;
+    try {
+      const { appPictogramListSuggestions } = await import('../pictograms/appPictograms.js');
+      const suggestions = await appPictogramListSuggestions({
+        titles: chapters.map(c => c.title), packLanguage,
+      }, getIntlLocale());
+      for (const [index, { reliableKey }] of suggestions.entries()) {
+        if (!request.isCurrent()) break;
+        if (!reliableKey) continue;
+        try {
+          const drawing = await takePictogram(reliableKey, request);
+          drawings.push({ index, key: reliableKey, drawing });
+        } catch {
+          missed = true;
+        }
+      }
+    } catch {
+      missed = true;
+    }
+    return { drawings, missed };
+  }
+
   // Importe une liste d'entrées média (podcast ou YouTube) en histoires.
   // Source-agnostique : le funnel podcast, la modale podcast historique
   // et le funnel YouTube partagent ce gestionnaire. Les entrées exposent un
@@ -644,6 +751,12 @@ export function useImportSession({
   //     ouvert — l'arbre côté Libre, la bibliothèque côté graphe. Les funnels
   //     d'accueil créent une session de pack et retombent donc sur l'arbre
   //     sans avoir à le dire.
+  //   - `pictogramKeys` : `Map` identifiant d'épisode → dessin à poser. Il remplace le
+  //     téléchargement de la miniature et l'image intégrée ; si le PNG échoue, l'épisode reprend son
+  //     image d'origine et le bilan le dit (`pictogramFallbacks`). Ignoré hors de l'arbre, et pour
+  //     un identifiant absent ou présent deux fois dans le lot.
+  //   - `ranks`, `entryIds` : relance des manquants. Rang de chaque épisode dans la sélection d'origine, et
+  //     entrée créée à chaque rang, complétée ici : l'épisode récupéré reprend sa place entre ses voisins.
   // Retourne aussi les chemins réellement importés (audio et jaquette), pour
   // que la bibliothèque puisse révéler ces fichiers sans deviner leurs noms.
   // Un blocage YouTube interrompt le lot (`blocked`) : les vidéos restantes
@@ -652,15 +765,17 @@ export function useImportSession({
     if (!Array.isArray(episodes) || episodes.length === 0) {
       return {
         ...summarizeImportBatch([]), blocked: false, stopReason: null,
-        firstError: null, firstErrorCode: null, importedPaths: [], importedEpisodeIds: [],
+        firstError: null, firstErrorCode: null, importedPaths: [], importedEpisodeIds: [], pictogramFallbacks: 0,
       };
     }
 
     const {
       source = 'podcast',
       targetMenuId: explicitTargetMenuId,
+      fixedDestination = explicitTargetMenuId !== undefined && !options.fromHome,
       onProgress = null,
       landing = mediaToolLanding(authoringWorkspaceMode(store.project)),
+      pictogramKeys = null,
     } = options;
     const request = captureImport();
     const toLibrary = landing === MEDIA_LANDING_LIBRARY;
@@ -675,11 +790,7 @@ export function useImportSession({
       if (explicitTargetMenuId !== undefined) {
         targetMenuId = explicitTargetMenuId;
       } else {
-        const selectedId = store.selectedId;
-        const selectedNode = selectedId ? projectIndex.entryById.get(selectedId) : null;
-        targetMenuId = selectedNode?.type === 'menu'
-          ? selectedNode.id
-          : (selectedId ? (projectIndex.parentMenuById.get(selectedId) ?? null) : null);
+        targetMenuId = selectedMediaMenuId(projectIndex, store.selectedId);
       }
     }
 
@@ -690,6 +801,7 @@ export function useImportSession({
     }
 
     const total = episodes.length;
+    const { ranks, entryIds = Array(total).fill(null) } = options;
     const feedTitle = feed?.title || (isYoutube ? 'YouTube' : 'Podcast');
     const feedImage = feed?.imageUrl || null;
     logger.info(`import-media:start source=${source} count=${total} landing=${landing} target=${toLibrary ? 'library' : (targetMenuId ?? 'root')}`);
@@ -697,8 +809,8 @@ export function useImportSession({
 
     const items = episodes.map((episode, index) => ({
       title: episode.title || (isYoutube
-        ? t('import:names.video.numbered', { number: index + 1 })
-        : t('import:names.episode.numbered', { number: index + 1 })),
+        ? t('import:names.video.numbered', { number: (ranks?.[index] ?? index) + 1 })
+        : t('import:names.episode.numbered', { number: (ranks?.[index] ?? index) + 1 })),
       outcome: IMPORT_BATCH_OUTCOME.NOT_ATTEMPTED,
     }));
     let blocked = false;
@@ -707,6 +819,16 @@ export function useImportSession({
     let firstErrorCode = null;
     const importedPaths = [];
     const importedEpisodeIds = [];
+    // Un projet simple n'a pas d'histoire créée par l'import : aucun dessin n'y est posé.
+    const takesPictograms = Boolean(pictogramKeys?.size) && !toLibrary
+      && (store.readProject?.() ?? store.project).projectType !== 'simple';
+    const episodeIds = episodes.map(importEpisodeId);
+    const pictogramKeyAt = (index) => {
+      const id = episodeIds[index];
+      return takesPictograms && id && episodeIds.indexOf(id) === episodeIds.lastIndexOf(id) ? pictogramKeys.get(id) ?? null : null;
+    };
+    const placedPictograms = [];
+    let pictogramFallbacks = 0;
     try {
       for (let index = 0; index < episodes.length; index += 1) {
         if (!request.isCurrent()) break;
@@ -717,14 +839,49 @@ export function useImportSession({
         const episode = episodes[index];
         const item = items[index];
         const displayName = item.title;
+        let pictogram = null;
+        let pictogramPlaced = false;
+        let drawings = [];
         try {
           report({ name: displayName, index: index + 1, total, get phase() { return isYoutube ? t('import:youtube.download.progress') : t('import:podcast.download.progress'); } });
           const tmpAudio = await downloadEntryAudio(source, episode, displayName);
           if (isStorySlotOccupied()) throw importPresentationError('home:project.audio.alreadySet');
-          const audio = await copyGeneratedMediaToProject(tmpAudio, request.copies);
+          if (isYoutube && episode.selectedChapters?.length && !request.isCurrent()) {
+            item.outcome = IMPORT_BATCH_OUTCOME.FAILED;
+            break;
+          }
+          const project = store.readProject?.() ?? store.project;
+          const chapters = isYoutube && project.projectType !== 'simple' && episode.selectedChapters?.length
+            ? episode.selectedChapters : null;
+          const atRoot = Boolean(chapters && options.fromHome && total === 1);
+          const parts = chapters ? await copyChapterAudio(tmpAudio, chapters, request) : null;
+          if (chapters && !request.isCurrent()) {
+            item.outcome = IMPORT_BATCH_OUTCOME.FAILED;
+            break;
+          }
+          const audio = chapters ? tmpAudio : await copyGeneratedMediaToProject(tmpAudio, request.copies);
 
           let itemImage = null;
-          const imageUrl = episode.imageUrl || feedImage;
+          let pictogramMissed = false;
+          const images = [];
+          if (chapters && !toLibrary && options.imageMode === IMPORT_IMAGE_MODE.PICTOGRAMS && request.isCurrent()) {
+            const prepared = await prepareChapterDrawings(chapters, project.packMetadata?.language, request);
+            pictogramMissed = prepared.missed;
+            drawings = prepared.drawings;
+            for (const entry of drawings) images[entry.index] = entry.drawing.path;
+          }
+          const pictogramKey = atRoot ? null : pictogramKeyAt(index);
+          if (pictogramKey && request.isCurrent()) {
+            report({ name: displayName, index: index + 1, total, get phase() { return t('import:images.pictogram.progress'); } });
+            try {
+              pictogram = await takePictogram(pictogramKey, request);
+              itemImage = pictogram.path;
+            } catch (pictogramError) {
+              pictogramMissed = true;
+              logger.warn(`import-media:pictogram-error source=${source} name='${displayName}' key=${pictogramKey} error=${errorMessage(pictogramError)}`);
+            }
+          }
+          const imageUrl = atRoot || itemImage ? null : episode.imageUrl || feedImage;
           if (imageUrl) {
             report({ name: displayName, index: index + 1, total, get phase() { return t('import:media.thumbnail.progress'); } });
             try {
@@ -736,7 +893,7 @@ export function useImportSession({
               logger.warn(`import-media:cover-error source=${source} name='${displayName}' error=${imageError}`);
             }
           }
-          if (!itemImage) {
+          if (!atRoot && !itemImage) {
             itemImage = await extractAudioEmbeddedImage(audio, request.copies);
           }
 
@@ -744,22 +901,47 @@ export function useImportSession({
             item.outcome = IMPORT_BATCH_OUTCOME.FAILED;
             break;
           }
-          const plan = planProducedMediaLanding({
+          const rank = ranks?.[index] ?? index;
+          const { menuId, anchor } = ranks && !toLibrary
+            ? retryPlacement(buildProjectIndex(store.readProject()), entryIds, rank, targetMenuId, fixedDestination)
+            : { menuId: targetMenuId };
+          const plan = chapters ? youtubeChapterPlan({
+            chapters, audio: parts, images, title: displayName, cover: itemImage, atRoot, toLibrary,
+          }) : planProducedMediaLanding({
             landing,
             audioPath: audio,
             imagePath: itemImage,
-            targetMenuId,
+            targetMenuId: menuId,
           });
-          if (plan.kind === MEDIA_LANDING_LIBRARY) {
+          if (toLibrary) {
             addPathsToMediaLibrary(plan.paths);
             importedPaths.push(...plan.paths);
+          } else if (chapters) {
+            const current = store.readProject?.() ?? store.project;
+            if (current.projectType === 'simple' || !validateMenuDepthPlacement(current, menuId, plan.entries).allowed) {
+              throw importPresentationError(MENU_DEPTH_LIMIT_REACHED_REF, {}, { code: 'VALIDATION_MENU_DEPTH_LIMIT' });
+            }
+            store.setProject(value => appendEntries(value, menuId, plan.entries, anchor), {
+              action: historyAction(HISTORY_TYPE.MEDIA_LIST_IMPORT),
+            });
+            entryIds[rank] = plan.entries[0].id;
+            if (!atRoot) store.setSelectedId(plan.entries[0].id);
+            pictogramPlaced = true;
+            if (pictogram) placedPictograms.push(pictogramKey);
+            placedPictograms.push(...drawings.map(d => d.key));
           } else {
             if (isStorySlotOccupied()) throw importPresentationError('home:project.audio.alreadySet');
             const storyId = store.addStory(plan.menuId, plan.audioPath, {
-              name: sanitizeImportedName(episode.title),
+              name: sanitizeImportedName(episode.title), anchor,
             });
+            entryIds[rank] = storyId;
             if (plan.imagePath) store.updateItem(storyId, { itemImage: plan.imagePath });
+            if (pictogram && storyId) {
+              pictogramPlaced = true;
+              placedPictograms.push(pictogramKey);
+            }
           }
+          if (pictogramMissed) pictogramFallbacks += 1;
           item.outcome = IMPORT_BATCH_OUTCOME.IMPORTED;
           importedEpisodeIds.push(episode.id);
         } catch (episodeError) {
@@ -778,9 +960,14 @@ export function useImportSession({
             firstError = episodeError;
             firstErrorCode = youtubeErrorCode(episodeError);
           }
+        } finally {
+          for (const { drawing } of drawings) await drawing.release(pictogramPlaced);
+          await pictogram?.release(pictogramPlaced);
         }
       }
     } finally {
+      // Récents : les seuls dessins posés, le premier du lot en tête (comme un lot de l'éditeur).
+      for (const key of [...new Set(placedPictograms)].reverse()) recordPictogramUse(key);
       request.release();
       // Ne nettoie que la modale globale ; le funnel gère lui-même son écran.
       if (!onProgress) setImporting(null);
@@ -788,13 +975,17 @@ export function useImportSession({
 
     return {
       ...summarizeImportBatch(items), blocked, stopReason,
-      firstError, firstErrorCode, importedPaths, importedEpisodeIds,
+      firstError, firstErrorCode, importedPaths, importedEpisodeIds, pictogramFallbacks,
+      entryIds, targetMenuId, fixedDestination,
     };
   }
 
   return {
     captureImport,
+    isImportActive: () => activeImports.current.size > 0,
     dispatchFiles,
+    isFolderTooDeep,
+    importFolderNodes,
     handleAddStory,
     handleAddStoryToMenu,
     handleImportFolder,

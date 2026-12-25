@@ -124,9 +124,14 @@ export function useAdvancedAuthoring({ store, applyGesture = applyAdvancedGestur
   // former — un dépôt de média choisit une référence encore libre, et la liste
   // des références change à chaque geste accepté. L'assembler au rendu la ferait
   // partir contre un document déjà remplacé.
+  //
+  // `onCommitted` (facultatif) reçoit, dans le commit même, le projet installé et
+  // le repère d'historique, comme `runExample`. `historyType` (facultatif) remplace le libellé de l'étape.
   const runGestureFor = useCallback(
-    async (name, build, { history = true } = {}) => describe(
-      await session.run(history === true ? { build } : { build, history }),
+    async (name, build, { history = true, onCommitted = null, historyType = null } = {}) => describe(
+      await session.run({
+        build, ...(history === true ? {} : { history }), ...(onCommitted ? { onCommitted } : {}), ...(historyType ? { historyType } : {}),
+      }),
       name,
     ),
     [describe, session],

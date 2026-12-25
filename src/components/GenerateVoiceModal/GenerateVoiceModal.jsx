@@ -4,6 +4,7 @@ import {rustMessageEnvelope, presentUserMessage, presentTechnicalMessage, presen
 import { useEffect, useMemo, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { usePiperPreview } from '../../hooks/usePiperPreview.js';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { KEYS, read, write } from '../../store/persistentSettings';
 import {
@@ -155,6 +156,18 @@ function PiperVoiceModal({
   );
   const needsProvision = !binaryInstalled || (selectedVoiceInfo ? !selectedVoiceInfo.installed : true);
 
+  function markInstalled(id) {
+    setBinaryInstalled(true);
+    setVoices((prev) => prev.map((voice) => (
+      voice.id === id ? { ...voice, installed: true } : voice
+    )));
+  }
+
+  const preview = usePiperPreview({
+    voice: selectedVoice, language: selectedLanguage, speed, text,
+    installed: !needsProvision, onInstalled: markInstalled,
+  });
+
   // reason: chargement one-shot du catalogue de voix Piper au montage.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -198,6 +211,7 @@ function PiperVoiceModal({
   useEscapeKey(true, () => { if (!submitting) onClose?.(); });
 
   async function handleGenerate() {
+    preview.stop();
     if (!text.trim()) { setError(aiRef("ai:voice.text.empty")); return; }
     if (text.trim().length > PIPER_MAX_TEXT_CHARS) {
       setError(aiRef("ai:voice.text.tooLong", { length: text.trim().length, maximum: PIPER_MAX_TEXT_CHARS }));
@@ -214,10 +228,7 @@ function PiperVoiceModal({
       if (needsProvision) {
         setStatusMessage(aiRef("ai:voice.piper.preparing"));
         await invoke('piper_ensure_voice', { voice: selectedVoice });
-        setBinaryInstalled(true);
-        setVoices((prev) => prev.map((voice) => (
-          voice.id === selectedVoice ? { ...voice, installed: true } : voice
-        )));
+        markInstalled(selectedVoice);
       }
       await onQueueGenerate?.({
         target,
@@ -250,8 +261,14 @@ function PiperVoiceModal({
       setText={setText}
       initialText={initialText}
       submitting={submitting}
-      statusMessage={statusMessage}
-      error={error}
+      statusMessage={preview.status || (!preview.error && statusMessage)}
+      error={preview.error ? { userMessage: preview.error, codedOnly: true } : error}
+      footerLeft={(
+        <Button variant="secondary-violet" disabled={submitting || preview.preparing || !selectedVoiceInfo}
+          onClick={() => { setError(''); preview.toggle(); }}>
+          {preview.label}
+        </Button>
+      )}
       label={label}
       labelRef={labelRef}
       contextSub={<Trans i18nKey="ai:voice.output.help" components={{ strong: <strong /> }} />}

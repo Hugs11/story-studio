@@ -67,7 +67,7 @@ pub use generation::{ensure_sync, generate_audio_sync, list_voices_sync};
 mod tests {
     use super::catalog::{find_voice, DEFAULT_VOICE, VOICES};
     use super::generation::{length_scale_for_speed, validate_text_for_generation};
-    use super::output::{generated_dir, output_filename};
+    use super::output::{generated_dir, output_filename, safe_output_filename};
     use super::runtime::resolve_piper_runtime;
     use super::{ensure_sync, generate_audio_sync, PiperGenerateRequest, PiperSettings};
     use std::path::Path;
@@ -102,14 +102,82 @@ mod tests {
         assert!(generated.ends_with(".flac"));
     }
 
+    /// Un nom produit doit rester un fichier simple posé dans le dossier de
+    /// sortie : ni séparateur, ni `..`, ni `:` (flux NTFS / lecteur), ni
+    /// caractère de contrôle.
+    fn assert_plain_output_name(generated: &str, ext: &str) {
+        let dir = Path::new("voix-generees");
+        assert!(generated.ends_with(&format!(".{ext}")), "{generated:?}");
+        assert!(!generated.contains('/'), "{generated:?}");
+        assert!(!generated.contains('\\'), "{generated:?}");
+        assert!(!generated.contains(':'), "{generated:?}");
+        assert!(!generated.contains(".."), "{generated:?}");
+        assert!(!generated.chars().any(char::is_control), "{generated:?}");
+        assert_eq!(
+            Path::new(generated).file_name().and_then(|n| n.to_str()),
+            Some(generated)
+        );
+        assert_eq!(dir.join(generated).parent(), Some(dir));
+    }
+
     #[test]
-    fn output_filename_rejects_path_segments() {
-        for name in ["../voice", r"folder\voice", "voice..wav", "voice\u{0}"] {
-            assert!(
-                output_filename(Some(name), "flac").is_err(),
-                "{name:?} should be rejected"
-            );
+    fn output_filename_accepts_titles_with_punctuation() {
+        for title in ["Le loup... et la lune", "Jour / Nuit"] {
+            let generated = output_filename(Some(title), "flac")
+                .unwrap_or_else(|error| panic!("{title:?} refusé : {error}"));
+            assert_plain_output_name(&generated, "flac");
         }
+        let generated = output_filename(Some("Le loup... et la lune"), "flac").unwrap();
+        assert!(generated.starts_with("Le_loup_et_la_lune--"), "{generated}");
+        let generated = output_filename(Some("Jour / Nuit"), "flac").unwrap();
+        assert!(generated.starts_with("Jour_Nuit--"), "{generated}");
+    }
+
+    #[test]
+    fn output_filename_turns_hostile_hints_into_plain_names() {
+        for hint in [
+            "../../x",
+            "../voice",
+            r"a\b",
+            r"folder\voice",
+            "C:x",
+            "voice..wav",
+            "voice\u{0}",
+            "a\u{1b}[31mb\nc",
+            "..",
+            "/",
+            "   ",
+            "CON",
+        ] {
+            let generated = output_filename(Some(hint), "flac")
+                .unwrap_or_else(|error| panic!("{hint:?} refusé : {error}"));
+            assert_plain_output_name(&generated, "flac");
+        }
+        let long_title = "Il était une fois ".repeat(40);
+        let generated = output_filename(Some(&long_title), "flac").unwrap();
+        assert_plain_output_name(&generated, "flac");
+        assert!(generated.len() <= 200, "{} octets", generated.len());
+    }
+
+    #[test]
+    fn safe_output_filename_rejects_path_like_names() {
+        for name in [
+            "",
+            "  ",
+            "../x.flac",
+            "a/b.flac",
+            r"a\b.flac",
+            "a..b.flac",
+            "..",
+            "x\u{0}.flac",
+            "C:x.flac",
+        ] {
+            assert!(safe_output_filename(name).is_err(), "{name:?} accepté");
+        }
+        assert_eq!(
+            safe_output_filename("Jour_Nuit--1.flac").unwrap(),
+            "Jour_Nuit--1.flac"
+        );
     }
 
     #[test]

@@ -125,7 +125,7 @@ test('la recette vide est acceptée par le validateur JS existant', () => {
 
 test('workshopProjectKey : le .mbah s\'il existe, sinon le dossier de session, séparateurs stables', () => {
   assert.equal(workshopProjectKey({ savePath: 'C:\\w\\Projet.mbah', workspaceDir: 'C:\\w' }), 'C:/w/Projet.mbah');
-  assert.equal(workshopProjectKey({ savePath: null, workspaceDir: '/home/Hugs/Session' }), '/home/Hugs/Session');
+  assert.equal(workshopProjectKey({ savePath: null, workspaceDir: '/home/user/Session' }), '/home/user/Session');
   assert.equal(workshopProjectKey({}), '');
 });
 

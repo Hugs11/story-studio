@@ -214,3 +214,14 @@ test('revue complémentaire : diagnostics locaux homonymes et repli IPC imbriqu�
   assert.equal(presentUserMessage(validRefusal).message, presentUserMessage(validCause, { allowLegacyFrench: false }).message);
   await i18next.changeLanguage('fr');
 });
+
+test('YouTube : un message de Story Studio rangé sous « other » est montré, la sortie brute de yt-dlp non', async () => {
+  initialize();
+  await i18next.changeLanguage('fr');
+  const fallback = { key: 'import:youtube.import.failure' };
+  const split = JSON.stringify({ code: 'YOUTUBE_CHAPTER_SPLIT_FAILED', params: {}, detail: 'RAW_FFMPEG' });
+  const shown = presentStoredError(youtubeImportFailureRef({ firstError: { code: 'other', message: split }, firstErrorCode: 'other' }, fallback));
+  assert.match(shown, /décochant tous les chapitres/);
+  assert.doesNotMatch(shown, /RAW_FFMPEG/);
+  assert.equal(youtubeImportFailureRef({ firstError: { code: 'other', message: 'ERROR: RAW_YTDLP' }, firstErrorCode: 'other' }, fallback), fallback);
+});

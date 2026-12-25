@@ -21,6 +21,7 @@ use super::super::recipe::Source;
 use super::super::render::mix::FrameProvider;
 use super::super::render::{Process, RenderStage};
 use super::{ProviderError, PCM_BYTES, RATE};
+use crate::support::media_formats::is_video_container_path;
 
 /// Trames décodées et écartées avant la position demandée (réservoir MP3,
 /// recouvrement MDCT, mémoire du filtre swr).
@@ -84,15 +85,18 @@ impl Stream {
         let path = std::path::absolute(path)?;
         let channels = v1_channels(source.channels);
         // Seuls les décodeurs dont la recherche est prouvée exacte démarrent en
-        // cours de route ; les autres décodent depuis l'origine (exact, plus lent).
-        let (start, start_native) = if seek_is_exact(&source.decode.decoder) {
+        // cours de route ; les autres décodent depuis l'origine (exact, plus lent). Dans une
+        // vidéo, le son peut commencer après l'image : `-ss` compterait ce retard en trop.
+        // De même, une fenêtre bornée par `-t` s'arrêterait trop tôt : une vidéo se lit d'un trait.
+        let video = is_video_container_path(&path);
+        let (start, start_native) = if seek_is_exact(&source.decode.decoder) && !video {
             aligned_start(first, source.native_rate)
         } else {
             (0, 0)
         };
         // Écoute (`partial`) : un seul processus lit jusqu'à la fin du fichier, sans fenêtre
         // de 30 s (un décodeur sans recherche exacte repartirait de l'origine à chaque fenêtre).
-        let end = if partial {
+        let end = if partial || video {
             source.length
         } else {
             source.length.min(first + frames.max(WINDOW_FRAMES))

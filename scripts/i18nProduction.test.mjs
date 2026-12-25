@@ -25,12 +25,58 @@ const resources = { fr: { production: fr }, en: { production: en }, it: { produc
 // Textes ajoutés après BASE pour les refus de vérification et d'ouverture. Ils sont
 // ancrés explicitement ici ; la fixture d'équivalence historique reste intacte.
 const POST_BASE_COPY = {
+  'report.ready': 'Ton pack est prêt',
+  'report.sendHint': 'Pour l’envoyer : branche ta Lunii, puis clique sur « Envoyer sur la Lunii » en haut à droite.',
+  'report.preparing': 'Préparation de ton pack…',
+  'report.readyCount': '{{ready}} sur {{total}}',
+  'report.technical': 'Détails techniques',
+  'report.retry': 'Corrige le problème indiqué, puis relance la génération.',
   'queue.folder.missing': 'Le dossier n’existe plus : {{folder}}',
   'queue.folder.failed': 'Impossible d’ouvrir le dossier : {{folder}}. Réessaie ou ouvre-le depuis ton gestionnaire de fichiers.',
   'save.error.noProject': 'Enregistrement refusé : aucun projet valide n’est ouvert. Le fichier existant a été conservé.',
   'refusal.verification.title': 'Vérification impossible',
-  'refusal.verification.message': 'La présence de certains médias n’a pas pu être vérifiée. Rien n’a été généré. Réessayez.',
+  'refusal.verification.message': 'Impossible de vérifier certains fichiers. Rien n’a été créé. Vérifie que le disque qui les contient est branché, puis réessaie.',
 };
+// Réorganise uniquement les éléments déplacés depuis BASE. Le reste du HTML
+// (en-têtes, avertissements, journal, commandes et attributs) reste comparé à l’octet.
+function expectedQueueLayout(html, name, job) {
+  if (name === 'AdvancedJobReport') return html.replace('btn-xs btn-primary', 'btn-xs');
+  if (!['JobCard', 'ProductionReport'].includes(name)) return html;
+  const card = name === 'JobCard';
+  if (job.status === 'pending') {
+    return html.replace('</section><div class="rq-log-empty">En attente de démarrage…</div><div class="rq-job-actions"></div>',
+      '<div class="rq-log-empty">En attente de démarrage…</div></section>');
+  }
+  const log = html.match(/<div class="production-report__progress">.*?<\/div>/s)[0];
+  const copy = card ? '<button type="button" class="btn-xs">Copier le journal</button>' : '';
+  let checks = '';
+  let lead = '';
+  if (card) {
+    html = html.replace(copy, '').replace('<div class="rq-job-actions"></div>', '')
+      .replace('<span class="rq-result-path" title="/_AUTHOR_RESULT_.zip">→ _AUTHOR_RESULT_.zip</span>', '')
+      .replace('</section><div class="rq-job-actions"><button type="button" class="btn-xs">Ouvrir le dossier</button></div>', '</section>');
+  }
+  const open = card && job.status !== 'running'
+    ? `<div class="rq-job-actions"><button type="button" class="btn-xs${job.status === 'done' ? ' btn-primary' : ''}">Ouvrir le dossier</button></div>` : '';
+  if (job.status === 'done') {
+    checks = '<p class="production-report__note">Contrôles d’archive : cette génération n’en rapporte aucun.</p>';
+    html = html.replace('<p class="production-report__path" title="/_AUTHOR_RESULT_.zip">/_AUTHOR_RESULT_.zip</p>',
+      '<strong role="status">Ton pack est prêt</strong><span class="rq-result-path" title="/_AUTHOR_RESULT_.zip">_AUTHOR_RESULT_.zip</span><p class="production-report__path" title="/">/</p><p class="production-report__note">Pour l’envoyer : branche ta Lunii, puis clique sur « Envoyer sur la Lunii » en haut à droite.</p></div>' + open)
+      .replace(checks + '</div>', '');
+  } else if (job.status === 'running') {
+    lead = '<div class="production-report__progress"><span role="status">Préparation de ton pack…</span><div class="production-report__bar" role="progressbar" aria-label="Préparation de ton pack…"><span></span></div></div>';
+    if (job.gateObservations) {
+      checks = '<div class="production-report__gates"><p class="production-report__gates-title">Contrôles d’archive<span class="production-report__gates-mode"> — en observation</span></p><ul class="production-report__gates-list"><li class="production-report__gate is-passed"><span class="production-report__gate-name">Readiness d&#x27;export</span><span class="production-report__gate-verdict is-passed">Rien à signaler</span></li></ul><p class="production-report__note">Ces contrôles sont en observation : aucun n’empêche la génération.</p></div>';
+    }
+  } else if (job.status === 'error') {
+    lead = '<div class="production-report__problem" role="alert"><p class="production-report__problem-title">Génération interrompue</p><p class="production-report__note">Corrige le problème indiqué, puis relance la génération.</p></div>' + open;
+  } else if (card) {
+    lead = '<p class="production-report__note" role="status">Génération annulée</p>' + open;
+  }
+  return html.replace(log, lead).replace('</section>',
+    '<details class="production-report__technical"><summary>Détails techniques</summary>' + log + copy + checks + '</details></section>');
+}
+
 function surface(html) {
   assert.doesNotMatch(html, /production:[a-z]+\.|\[object Object\]/);
   const values = [...html.matchAll(/>([^<>]+)</g), ...html.matchAll(/(?:title|aria-label|alt|placeholder)="([^"]+)"/g)].map(m => m[1].trim());
@@ -144,7 +190,9 @@ test('Production : surfaces réellement rendues contre BASE, FR/EN/IT/pseudo, at
       const now = (await current.ssrLoadModule(`/src/components/${file}.jsx`))[name]; const old = (await original.ssrLoadModule(`/src/components/${file}.jsx`))[name];
       const render = (component, module) => renderToStaticMarkup(React.createElement(I18nextProvider, { i18n: engine }, React.createElement(component,
         name === 'ProductionReport' ? { ...props, report: module.renderJobReport(props.job) } : props)));
-      await engine.changeLanguage('fr'); assert.equal(render(now, nowReport), applyFrenchSourceCorrections(render(old, oldReport)), `${name}:${props.job?.status ?? ''}`);
+      await engine.changeLanguage('fr');
+      const reference = applyFrenchSourceCorrections(render(old, oldReport));
+      assert.equal(render(now, nowReport), expectedQueueLayout(reference, name, props.job), `${name}:${props.job?.status ?? ''}`);
       for (const lng of ['en', 'it', 'pseudo']) {
         await engine.changeLanguage(lng); const html = render(now, nowReport);
         assert.doesNotMatch(html, /\[object Object\]|production:[a-z]+\./);
@@ -173,9 +221,74 @@ test('Production : surfaces réellement rendues contre BASE, FR/EN/IT/pseudo, at
     const component = (await current.ssrLoadModule('/src/components/production/ProductionReport.jsx')).ProductionReport;
     await engine.changeLanguage('pseudo');
     const html = renderToStaticMarkup(React.createElement(I18nextProvider, { i18n: engine }, React.createElement(component, { report: errorReport })));
-    // Diagnostic brut visible une seule fois, dans le journal ; aucun volet ajouté au rapport d'origine.
-    assert.doesNotMatch(html, /<details/); assert.equal(html.split('_RAW_TOOL_').length - 1, 1); surface(html);
+    // Le seul volet technique est fermé. Le diagnostic reste unique, dans le journal.
+    assert.equal(html.match(/<details/g)?.length, 1);
+    assert.match(html, /<details class="production-report__technical">.*<pre[^>]*>\[_RAW_TOOL_\]<\/pre>.*<\/details>/s);
+    assert.equal(html.split('_RAW_TOOL_').length - 1, 1); surface(html);
   } finally { await current.close(); await original.close(); }
+});
+
+test('File de génération : nom validé, projet et fichier ZIP dans les deux éditeurs', async () => {
+  const vite = await server();
+  try {
+    const { initializeI18n } = await vite.ssrLoadModule('/src/i18n/index.js');
+    const engine = initializeI18n('fr');
+    const { JobCard } = await vite.ssrLoadModule('/src/components/RenderQueuePanel/RenderQueuePanel.jsx');
+    const { packTitleBarName } = await vite.ssrLoadModule('/src/store/packMetadataModel.js');
+    for (const nature of ['free', 'advanced']) {
+      for (const [title, project, name] of [
+        ['  Nuit  ', 'Projet', 'Nuit'], ['', 'Projet', 'Projet'], [' ', '', 'Histoires.zip'],
+      ]) {
+        const work = job('done', {
+          nature, projectName: packTitleBarName(title, project),
+          resultPath: 'C:\\Sorties\\Histoires.zip', result: { zipPath: 'C:\\Sorties\\Histoires.zip' },
+        });
+        const html = renderToStaticMarkup(React.createElement(I18nextProvider, { i18n: engine },
+          React.createElement(JobCard, { job: work, expanded: true, advanced: { onReview() {} } })));
+        assert.ok(html.includes(`class="rq-job-name">${name}</span>`));
+        const [visible, details] = html.split('<details');
+        assert.match(visible, /Ton pack est prêt.*Histoires.zip.*C:\\Sorties.*btn-primary">Ouvrir le dossier/);
+        assert.equal(visible.includes('Simuler le pack généré'), nature === 'advanced');
+        assert.ok(details.includes('Contrôles d’archive'));
+      }
+    }
+  } finally { await vite.close(); }
+});
+
+test('File de génération : avancement structuré et refus hors du journal fermé', async () => {
+  const vite = await server();
+  try {
+    const { initializeI18n } = await vite.ssrLoadModule('/src/i18n/index.js');
+    const engine = initializeI18n('fr');
+    const { JobCard } = await vite.ssrLoadModule('/src/components/RenderQueuePanel/RenderQueuePanel.jsx');
+    const render = work => renderToStaticMarkup(React.createElement(I18nextProvider, { i18n: engine },
+      React.createElement(JobCard, { job: work, expanded: true })));
+    const start = requests => JSON.stringify({ code: 'GENERATION_ASSETS_PREPROCESS_START', params: { requests } });
+    const ready = { code: 'GENERATION_LOG_ASSET_READY', params: { asset_role: 'audio', asset_staged_asset_name: 'test.mp3', transform: 'copy', suffix: '' } };
+    const completed = JSON.stringify({ code: 'GENERATION_LOG_MS', params: { pre_role: 'audio', pre_preprocess_ms: '42' } });
+    for (const logs of [['✅ 5 sur 14'], [ready], [start('0')], [start('abc')], [start(1), ready, ready]]) {
+      const [visible] = render(job('running', { logs })).split('<details');
+      assert.match(visible, /role="progressbar"/);
+      assert.doesNotMatch(visible, /aria-valuenow|5 sur 14/);
+    }
+    for (const logs of [[start('14'), ...Array(5).fill(completed), ready], [start(14), ...Array(5).fill(ready)]]) {
+      const [visible, details] = render(job('running', { logs })).split('<details');
+      assert.match(visible, /aria-valuenow="5" aria-valuemax="14".*5 sur 14/);
+      assert.match(details, /^ class="production-report__technical">.*Copier le journal/s);
+    }
+    for (const blocking of [true, false]) {
+      const [visible, details] = render(job(blocking ? 'error' : 'done', {
+        logs: [completed], gateObservations: [
+          { gate: 'archive-review', outcome: 'would-refuse', blocking },
+          { gate: 'readiness', outcome: 'passed', blocking },
+        ],
+      })).split('<details');
+      assert.ok(visible.includes(blocking ? 'Refusée' : 'Aurait refusé'));
+      assert.doesNotMatch(visible, /is-passed|Copier le journal/);
+      assert.match(details, /is-passed/);
+      assert.doesNotMatch(details, /is-would-refuse/);
+    }
+  } finally { await vite.close(); }
 });
 
 test('Production : refus IPC typés et rejet sans valeur restent des refus dans les trois langues', async () => {

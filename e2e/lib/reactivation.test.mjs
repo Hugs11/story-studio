@@ -72,26 +72,29 @@ test('nouveau graphe : la barre seule ne libère pas les gestes avant la liste i
   const tile = { first() { return this; }, waitFor: async () => {}, count: async () => 1,
     click: async () => { order.push('tile'); } };
   const bar = { first() { return this; }, waitFor: async () => { order.push('bar'); } };
+  const generate = { waitFor: async () => { order.push('generate'); } };
   const missingError = { filter() { return this; }, first() { return this; }, waitFor: () => new Promise(() => {}) };
   const initialStage = { first() { return this; }, waitFor: async () => {
     order.push('index-wait'); await indexReady; order.push('index-ready');
   } };
-  const page = { getByRole: () => bar, locator(selector) {
+  const page = { locator(selector) {
     if (selector === '.mode-tile-name') return tile;
     if (selector === '[data-toolbar-id="project-menu"]') return bar;
+    if (selector === '[data-toolbar-id="generate"]') return generate;
     if (selector === 'li[role="option"][data-kind="stage"]:visible') return initialStage;
     return missingError;
   } };
   const opening = newProject(page, 'advanced').then(() => { order.push('authoring'); });
   // Vider les microtâches : toutes les attentes simulées sauf l'index sont immédiates.
   await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(order, ['tile', 'bar', 'bar', 'index-wait']);
+  assert.deepEqual(order, ['tile', 'bar', 'generate', 'index-wait']);
   releaseIndex();
   await opening;
   assert.deepEqual(order.slice(-2), ['index-ready', 'authoring']);
   page.locator = selector => selector === 'li[role="option"][data-kind="stage"]:visible'
     ? { first() { return this; }, waitFor: async () => { throw new Error('index absent'); } }
-    : selector === '.mode-tile-name' ? tile : selector === '[data-toolbar-id="project-menu"]' ? bar : missingError;
+    : selector === '.mode-tile-name' ? tile : selector === '[data-toolbar-id="project-menu"]' ? bar
+      : selector === '[data-toolbar-id="generate"]' ? generate : missingError;
   await assert.rejects(newProject(page, 'advanced'), /index absent/);
 });
 

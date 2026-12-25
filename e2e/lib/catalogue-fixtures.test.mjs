@@ -43,8 +43,22 @@ test('refuse une démo incomplète et un run à l’intérieur des sources', t =
   assert.throws(() => prepareCatalogueFixtures(options), /format .7z absent/);
 });
 
-test('refuse les liens pour ne jamais indexer indirectement les originaux', t => {
+test('refuse les liens de dossier pour ne jamais indexer indirectement les originaux', t => {
   const options = fixture(t);
-  symlinkSync(join(options.corpusDir, 'exemples/1.zip'), join(options.demoDir, 'lien.zip'));
+  // La jonction Windows ne demande aucun droit particulier.
+  symlinkSync(join(options.corpusDir, 'exemples'), join(options.demoDir, 'lien'), process.platform === 'win32' ? 'junction' : 'dir');
+  assert.throws(() => prepareCatalogueFixtures(options), /Lien symbolique refusé/);
+});
+
+test('refuse les liens de fichier pour ne jamais indexer indirectement les originaux', t => {
+  const options = fixture(t);
+  try {
+    symlinkSync(join(options.corpusDir, 'exemples/1.zip'), join(options.demoDir, 'lien.zip'), 'file');
+  } catch (error) {
+    // Sans mode développeur ni droits d'administrateur, Windows interdit de créer ce lien.
+    if (process.platform !== 'win32' || error.code !== 'EPERM') throw error;
+    t.skip('Windows refuse la création de liens de fichier sur ce compte');
+    return;
+  }
   assert.throws(() => prepareCatalogueFixtures(options), /Lien symbolique refusé/);
 });

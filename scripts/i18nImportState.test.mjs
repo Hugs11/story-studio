@@ -87,3 +87,39 @@ test('Import : arguments actifs, cause retenue après arrêt du lot sans dirty/u
     app.unmount();
   } finally { await disk.dispose(); }
 });
+
+// Un dossier de photos contient des vidéos : elles ne sont pas ajoutées d'office, mais l'import le dit.
+for (const [name, tree, sounds, expected] of [
+  ['sons et vidéos', { children: true, skippedVideos: 2 }, 1, /^2 vidéos de ce dossier n’ont pas été ajoutées\. Pour garder leur son, dépose les vidéos elles-mêmes, sans le dossier\.$/],
+  ['une vidéo seule', { skippedVideos: 1 }, 0, /^1 vidéo de ce dossier n’a pas été ajoutée\. Pour garder son son, dépose la vidéo elle-même, sans le dossier\.$/],
+  ['rien d’utilisable', {}, 0, /^Aucun fichier audio ou archive/],
+  ['sons seulement', { children: true }, 1, null],
+]) {
+  test(`Import d’un dossier, ${name} : l’avis dit ce qui manque`, async () => {
+    await i18next.init(createTestI18n().options);
+    await i18next.changeLanguage('fr');
+    const disk = await createDiskHarness({ commands: {
+      scan_import_folder: async () => ({ type: 'folder', name: 'Vacances', skippedVideos: tree.skippedVideos,
+        children: tree.children ? [{ type: 'audio', name: 'a.mp3', path: `${disk.workspace}/a.mp3` }] : undefined }),
+    } });
+    try {
+      let store, imports;
+      const notices = [];
+      const app = runner(() => {
+        store = useProjectStore();
+        imports = useImportSession({ store, projectIndex: buildProjectIndex(store.project), workspaceDirRef: { current: disk.workspace },
+          mediaStorageRef: { current: { root: disk.workspace } }, sessionModeRef: { current: 'project' },
+          maybeCopyToProject: async path => path, extractAudioEmbeddedImage: async () => null,
+          setImporting: noop, setUnpacking: noop, setImportNotice: value => notices.push(value), showErrorDialog: assert.fail });
+      });
+      app.render();
+      disk.answerOpen('/AUTHOR/folder');
+      await imports.handleImportFolder(); app.render();
+      const count = (entries) => entries.reduce((sum, entry) => sum + (entry.type === 'story' ? 1 : 0) + count(entry.children ?? []), 0);
+      assert.equal(count(store.project.rootEntries), sounds);
+      assert.equal(notices.length, expected ? 1 : 0);
+      if (expected) assert.match(notices[0].message, expected);
+      app.unmount();
+    } finally { await disk.dispose(); }
+  });
+}

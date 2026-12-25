@@ -1,6 +1,6 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { compareCaptures, recordKey, loadExpectations } from './compare.mjs';
 import { ffmpegGoneAfter } from './memory.mjs';
@@ -30,6 +30,8 @@ test('B2 une reprise enfant invalide le premier zero', () => {
   assert.equal(ffmpegGoneAfter(samples.slice(0, 3), 1000).goneMs, null);
 });
 test('B3 identite verifiee avant only et redo, refus sans ecrasement', async () => {
+  // Absent d'un clone où rien n'a encore été compilé.
+  mkdirSync(resolve('src-tauri/target'), { recursive: true });
   const dir = mkdtempSync(join(resolve('src-tauri/target'), 'identity-review-'));
   try {
     const binary = join(dir, 'head');

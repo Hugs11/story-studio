@@ -130,6 +130,7 @@ async function withApp(run, { transfer = null, realTransfer = false, wireRecipes
     };
     const props = {
       ...refs,
+      saveAsHandlerRef: { get current() { return lockAuthorCommands({ saveAs: api.handleSaveProjectAs }, () => false).saveAs; } },
       configuredWorkspaceDir: harness.workspace,
       setMediaLibraryPaths: (value) => { refs.mediaLibraryPathsRef.current = value; },
       autoSaveEnabled: true,
@@ -382,6 +383,28 @@ test('Ctrl+S et le bouton restent un enregistrement manuel complet', async () =>
   c.render();
   await c.api.handleSave({ type: 'click', silent: 'oui' });
   assert.equal(c.transferCalls[1].options.silent, false);
+}));
+
+test('échec manuel : Enregistrer sous reprend les modifications dans un autre fichier', async () => withApp(async (c) => {
+  c.store.updateProjectName('Les oiseaux');
+  c.render();
+  c.harness.injectFailure({ cmd: 'plugin:fs|write_text_file', match: 'renard.mbah', message: 'EIO' });
+  assert.equal(await c.api.handleSave(), null);
+  c.render();
+  assert.equal(c.isClean(), false);
+  assert.equal(c.api.saveFailure.path, c.savePath);
+  const [dialog] = c.dialogs;
+  assert.equal(dialog.okLabel, 'Enregistrer sous…');
+  assert.match(dialog.message, /L’enregistrement a échoué/);
+  assert.doesNotMatch(dialog.message, /EIO/);
+  assert.match(dialog.technicalDetail, /EIO/);
+  const target = c.harness.dir('projet', 'copie.mbah');
+  c.harness.answerSave(target);
+  assert.equal(await dialog.onConfirm(), target);
+  c.render();
+  assert.equal(c.api.saveFailure, null);
+  assert.equal(c.isClean(), true);
+  assert.equal(c.store.savePath, target);
 }));
 
 test('autosave en échec : journalisé et signalé par la pastille, sans boîte ni copie orpheline', async () => withApp(async (c) => {

@@ -118,6 +118,22 @@ export async function pickMultipleMediaFiles() {
   return files;
 }
 
+// Carte de dépôt de l'accueil : tout ce qu'un dépôt accepte, sauf un dossier.
+export async function pickHomeFiles() {
+  const result = await open({
+    title: t('native:file.home.title'),
+    multiple: true,
+    filters: [{
+      name: t('native:file.home.filterLabel'),
+      extensions: [...AUDIO_EXTENSIONS, ...IMAGE_EXTENSIONS, ...ARCHIVE_EXTENSIONS, 'mbah'],
+    }],
+    defaultPath: getLastDir([DIR_KEYS.mediaLibrary, DIR_KEYS.multiAudioZip, DIR_KEYS.image, DIR_KEYS.audio, LEGACY_IMPORT_KEY]),
+  });
+  const files = result ?? [];
+  if (files.length > 0) saveLastDir(DIR_KEYS.mediaLibrary, files[0]);
+  return files;
+}
+
 export async function pickComfyWorkflowApiJson() {
   return openRememberedFile({
     title: t('native:file.comfyApi.title'),
@@ -153,13 +169,23 @@ export function saveLastExportDir(folderPath) {
   if (folderPath) write(EXPORT_KEYS[0], folderPath);
 }
 
-// Reuses the native dialogue boundary for source-folder drops. Callers still
+// Reuses the native dialogue boundary for catalogue drops. Callers still
 // validate the path in Rust; a dropped file is never imported or copied here.
-export async function subscribeFolderDrops(callback) {
+// `callback(paths, point)` on a drop; `onHover(point, paths)` while dragging
+// (paths on the first event only), then `onHover(null)`. Points are in CSS pixels.
+export async function subscribeFolderDrops(callback, onHover = null) {
   const { getCurrentWindow } = await import('@tauri-apps/api/window');
   const { releaseTauriListener } = await import('../utils/tauriListener.js');
-  const stop = await getCurrentWindow().onDragDropEvent(({ payload }) => {
-    if (payload.type === 'drop') callback(payload.paths ?? []);
+  const win = getCurrentWindow();
+  let scale = globalThis.devicePixelRatio || 1;
+  const readScale = () => win.scaleFactor().then((factor) => { if (factor > 0) scale = factor; }).catch(() => {});
+  await readScale();
+  const pointOf = position => (position ? { x: position.x / scale, y: position.y / scale } : null);
+  const stop = await win.onDragDropEvent(({ payload }) => {
+    // La fenêtre a pu changer d'écran depuis le dernier glisser.
+    if (payload.type === 'enter') void readScale();
+    if (payload.type === 'drop') callback(payload.paths ?? [], pointOf(payload.position));
+    else onHover?.(pointOf(payload.position), payload.paths);
   });
   return () => { void releaseTauriListener(stop); };
 }

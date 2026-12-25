@@ -53,8 +53,9 @@ export function CatalogueCard({ item, index, view, dragSource }) {
     <div role="gridcell" className="catalogue-card-cell">
       <div className="catalogue-card-visual">
         <CardCover card={card} view={view} star={false} />
-        <div className="catalogue-card-topline"><OfficialBadge card={card} /><CardTagIndicator tags={card.tags} onFilter={view.onFilterTag} tabIndex={active ? 0 : -1} /></div>
-        {view.luniiFicheIds?.has(card.id) && <Tooltip text={t('catalogue:lunii.already')} asChild wrap><span className="catalogue-card-lunii" role="img" aria-label={t('catalogue:lunii.already')}><LuniiIcon width={14} height={14} /></span></Tooltip>}
+        <div className="catalogue-card-topline"><OfficialBadge card={card} /><CardTagIndicator tags={card.tags} onFilter={view.onFilterTag} tabIndex={active ? 0 : -1} />
+          {view.luniiFicheIds?.has(card.id) && <Tooltip text={t('catalogue:lunii.already')} asChild wrap><span className="catalogue-card-lunii" role="img" aria-label={t('catalogue:lunii.already')}><LuniiIcon width={14} height={14} /></span></Tooltip>}
+        </div>
         <FavoriteStar favorite={card.favorite} busy={view.dataBusy} tabIndex={active ? 0 : -1} onChange={() => view.onFavorite?.(card)} />
         <div className="catalogue-card-info">
           <h3 className="catalogue-card-title">{cardTitle(card) ?? t('catalogue:card.untitled')}</h3>

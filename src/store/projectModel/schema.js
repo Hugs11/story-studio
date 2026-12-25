@@ -625,9 +625,17 @@ export function projectToRustExport(project, audioEdgeSilence = getPackAudioEdge
     serializable.globalOptions,
     audioEdgeSilence,
   );
+  // En nom libre, `name` ne nomme que l'archive : le titre livré voyage à part,
+  // avec le même repli que l'éditeur graphe (titre, nom du projet, puis
+  // « Sans titre » côté moteur). En convention, rien ne part : le nom de
+  // convention reste le titre, comme côté graphe.
+  const packTitle = packMetadata.namingMode === 'legacy'
+    ? String(packMetadata.title || '').trim() || String(serializable.projectName || '').trim()
+    : null;
   return {
     ...serializable,
     name: getExportPackName(packMetadata),
+    ...(packTitle === null ? {} : { packTitle }),
     packVersion: packMetadata.version,
     packDescription: packMetadata.description,
     packUuid: packMetadata.uuid,

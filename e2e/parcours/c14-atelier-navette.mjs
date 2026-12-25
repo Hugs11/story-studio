@@ -15,7 +15,7 @@ import { dropOnTree } from '../lib/c2-helpers.mjs';
 import { clearWitness, witnessAfter, witnessSummary, createTone, createTwoTone, isTone, isSilent } from '../lib/audio-output-helpers.mjs';
 import { workshop, sourcePanel, sourceWave, ipcPosition, firstPrelisten } from '../lib/workshop.mjs';
 
-const LABEL = 'Créer des extraits…';
+const LABEL = 'Ouvrir dans l’atelier audio…';
 const STEM = 'source-navette';
 const LONG_STEM = 'source-longue';
 const TOTAL = 8;

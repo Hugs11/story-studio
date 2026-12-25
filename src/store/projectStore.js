@@ -15,8 +15,10 @@ import {
   findEntryById,
   findEntryPath,
   findParentMenuId,
+  followNewFolder,
+  importedStoryPlayback,
   insertEntryAfter,
-  moveEntryNextTo,
+  moveEntriesNextTo,
   moveEntriesToContainer,
   MENU_CYCLE_CODE,
   MENU_CYCLE_PASTE_MESSAGE,
@@ -39,6 +41,7 @@ import {
   replaceStoriesWithAssembledStory,
   updateEntry,
   updateProjectRootEntries,
+  updateValidEntries,
   validateMenuDepthMove,
   validateMenuDepthPlacement,
 } from './projectModel';
@@ -59,8 +62,9 @@ import { basenameNoExt, pathKey } from '../utils/fileUtils';
 import { sanitizeImportedEntries, sanitizeImportedName } from './importedNames';
 import { dropAudioRecipes } from './audioRecipes';
 import { HISTORY_TYPE, createHistoryLabels, historyAction } from './historyActions';
-import { commitAssignAudio, commitReplaceEverywhere } from './audioProjectActions';
+import { commitAssignAudio, commitAudioReplacements, commitReplaceEverywhere } from './audioProjectActions';
 import { withMediaTag, withoutMediaTag } from './mediaTags';
+import { hasConfirmedFreeExportName } from './projectHelpers';
 import {
   attachStoryEndToGlobalProject,
   removeGlobalEndMessageProject,
@@ -575,7 +579,8 @@ export function useProjectStore() {
       const next = {
         ...p,
         ...(promotedName && p.projectType === 'pack'
-          ? { packMetadata: { ...(p.packMetadata ?? DEFAULT_PACK_METADATA), title: promotedName, namingMode: 'convention' } }
+          // Le titre suit le dossier promu ; un nom libre déjà choisi reste le nom du ZIP.
+          ? { packMetadata: { ...(p.packMetadata ?? DEFAULT_PACK_METADATA), title: promotedName, ...(hasConfirmedFreeExportName(p) ? {} : { namingMode: 'convention' }) } }
           : {}),
         rootAudio: menu.audio ?? p.rootAudio,
         rootImage: menu.image ?? p.rootImage,
@@ -612,7 +617,7 @@ export function useProjectStore() {
         rootImage: null,
         thumbnailImage: null,
         sameImage: false,
-        rootEntries: [newMenu],
+        rootEntries: followNewFolder(p, currentEntries.map((entry) => entry.id), [newMenu]).rootEntries,
       };
     }, historyAction(HISTORY_TYPE.ROOT_DEMOTE));
     if (!outcome.allowed) return outcome;
@@ -647,19 +652,10 @@ export function useProjectStore() {
       name: explicitName || autoName || t('home:project.creation.storyName'),
       audio: audioPath || null,
       ...(hasImportedAudio
-        ? {
-            controlSettings: {
-              autoplay: true,
-              wheel: false,
-              pause: true,
-              ok: false,
-              home: true,
-            },
-            ...(menuId ? {} : { returnAfterPlay: 'root' }),
-          }
+        ? importedStoryPlayback(!menuId)
         : {}),
     });
-    setProject(p => appendEntry(p, menuId, newStory), { action: historyAction(HISTORY_TYPE.STORY_ADD, { name: newStory.name }) });
+    setProject(p => appendEntries(p, menuId, [newStory], options.anchor), { action: historyAction(HISTORY_TYPE.STORY_ADD, { name: newStory.name }) });
     setSelectedId(newStory.id);
     return newStory.id;
   }, [setProject]);
@@ -696,14 +692,19 @@ export function useProjectStore() {
   }, [setProject]);
 
   const bulkUpdateItems = useCallback((ids, getFields) => {
-    setProject(p => {
-      let result = p;
-      for (const id of ids) {
-        const entry = findEntryById(result, id);
-        if (entry) result = updateEntry(result, id, getFields(entry));
-      }
-      return result;
-    }, { action: historyAction(HISTORY_TYPE.ITEMS_UPDATE, { count: ids.length }) });
+    setProject(p => updateValidEntries(p, ids, getFields).project, {
+      action: historyAction(HISTORY_TYPE.ITEMS_UPDATE, { count: ids.length }),
+    });
+  }, [setProject]);
+
+  // Même geste groupé, avec refus : `getFields(entry)` revalide chaque entrée du projet vivant et rend
+  // les champs à écrire, ou rien. Seules les entrées retenues comptent ; aucune : ni changement ni étape.
+  const updateValidItems = useCallback((ids, getFields) => {
+    const { project: next, updatedIds } = updateValidEntries(projectMutationRef.current, ids, getFields);
+    if (updatedIds.length > 0) {
+      setProject(next, { action: historyAction(HISTORY_TYPE.ITEMS_UPDATE, { count: updatedIds.length }) });
+    }
+    return updatedIds;
   }, [setProject]);
 
   const bulkDeleteItems = useCallback((ids) => {
@@ -800,6 +801,10 @@ export function useProjectStore() {
     (fromPath, toPath) => commitReplaceEverywhere({ read: () => projectMutationRef.current, setProject }, fromPath, toPath),
     [setProject],
   );
+  const replaceTrimmedSounds = useCallback(
+    replacements => commitAudioReplacements({ read: () => projectMutationRef.current, setProject }, replacements),
+    [setProject],
+  );
   const assignAudioToField = useCallback(
     (target, path) => commitAssignAudio({ read: () => projectMutationRef.current, setProject }, target, path),
     [setProject],
@@ -826,10 +831,12 @@ export function useProjectStore() {
       return { allowed: false, code: MENU_CYCLE_CODE };
     }
     const diagnostic = validateMenuDepthMove(current, itemIds, toMenuId);
-    if (itemIds.length === 1 && anchorId && insertPosition !== 'inside') {
+    // Avant/après une ancre, pour un élément comme pour une sélection ; une
+    // ancre comprise dans la sélection n'a plus de place : fin du dossier.
+    if (anchorId && insertPosition !== 'inside' && !itemIds.includes(anchorId)) {
       return commitDepthMutation(
         diagnostic,
-        (value) => moveEntryNextTo(value, itemIds[0], anchorId, insertPosition),
+        (value) => moveEntriesNextTo(value, itemIds, anchorId, insertPosition),
         historyAction(HISTORY_TYPE.ENTRIES_MOVE, { count: itemIds.length }),
       );
     }
@@ -874,10 +881,10 @@ export function useProjectStore() {
     setProjectType, updateStoryAudio,
     updateProjectName, updatePackMetadata, updateRootMedia, updateGlobalOption, updateGlobalEndMessage, updateGlobalEndPlayback, addGlobalEndMessage, attachStoryEndToGlobal, removeGlobalEndMessage,
     addMenu, updateMenu, deleteMenu, promoteMenuToRoot, demoteRootToMenu,
-    addStory, addZip, updateItem, bulkUpdateItems, bulkDeleteItems, deleteItem, replaceZipWithEntries,
+    addStory, addZip, updateItem, bulkUpdateItems, updateValidItems, bulkDeleteItems, deleteItem, replaceZipWithEntries,
     replaceStoriesWithAssembly,
     pasteEntriesToMenu, cutPasteEntriesToMenu, duplicateEntry,
-    removeMediaReferences, replaceAudioEverywhere, assignAudioToField,
+    removeMediaReferences, replaceAudioEverywhere, replaceTrimmedSounds, assignAudioToField,
     reorderMenuItems, reorderRootItems, reorderMenus, moveItemToMenu,
     getSelectedNode, getParentMenuId,
     audioRecipes, readAudioRecipes, setAudioRecipes,

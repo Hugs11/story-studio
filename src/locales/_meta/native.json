@@ -57,11 +57,11 @@
   "file.audioArchive.filterLabel": {
     "context": "Dialogue natif de sélection de fichier > filtre audioArchive, affiché au moment de l’ouverture ; extensions et options techniques inchangées.",
     "en": {
-      "sourceHash": "023bb06356ca",
+      "sourceHash": "de0993d54a27",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "023bb06356ca",
+      "sourceHash": "de0993d54a27",
       "status": "ai-reviewed"
     }
   },
@@ -463,6 +463,28 @@
     },
     "it": {
       "sourceHash": "8b3e35234cda",
+      "status": "ai-reviewed"
+    }
+  },
+  "file.home.filterLabel": {
+    "context": "Dialogue natif de sélection de fichier > filtre home, ouvert par la carte de dépôt de l’accueil.",
+    "en": {
+      "sourceHash": "b6f464b65997",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "b6f464b65997",
+      "status": "ai-reviewed"
+    }
+  },
+  "file.home.title": {
+    "context": "Dialogue natif > titre à l’ouverture ; carte de dépôt de l’accueil.",
+    "en": {
+      "sourceHash": "477d07ee6749",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "477d07ee6749",
       "status": "ai-reviewed"
     }
   }

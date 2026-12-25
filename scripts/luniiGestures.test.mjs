@@ -98,6 +98,14 @@ test('a mixed removal queues the listed write and every orphan at once, listed f
   assert.deepEqual(calls.map(c => c[1]), ['remove', 'orphan']);
 });
 
+test('a removal says the room it frees, and what to bring back only when something is missing', async () => {
+  const kept = { key: 'k', title: 'Le loup', kind: 'creation', catalogueFicheId: 'fiche', sizeBytes: 3_000_000 };
+  const all = setup(); await all.gestures.remove(device, [kept, { ...kept, key: 'l', title: 'La lune', sizeBytes: 2_000_000 }], true);
+  assert.match(all.confirms[0][1], /^Le loup, La lune\. Place libérée : [^.]*5[^.]*\.$/);
+  const one = setup(); await one.gestures.remove(device, [kept, { ...kept, key: 'm', title: 'Seule', catalogueFicheId: null }], true);
+  assert.match(one.confirms[0][1], /Une création n’est pas dans ton catalogue : rapatrie-la/);
+});
+
 test('repatriate leaves out stories the catalogue already holds, officials and orphans', async () => {
   const { gestures: g, calls } = setup();
   const present = { key: 'p', kind: 'creation', catalogueFicheId: 'fiche' }, orphan = { key: 'parked:x', orphan: true };

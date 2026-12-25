@@ -15,6 +15,8 @@ test('preparation and exclusions render translated accessible surfaces',async()=
   assert.ok(html.includes(i18next.t('catalogue:assembly.progress', {processed:2,total:5})));assert.match(html,/aria-atomic="true"/);assert.match(html,/<dialog/);assert.match(html,/role="status"/);assert.doesNotMatch(html,/catalogue:|\[object Object\]/);
   const excluded=mountSurface(React.createElement(AssemblyExcludedList,{entries:[{ficheId:'project',reason:'generateFirst'},{ficheId:'gone',reason:'unavailable'}]})).html;
   assert.match(excluded,/project/);assert.doesNotMatch(excluded,/catalogue:/);
+  const named=mountSurface(React.createElement(AssemblyExcludedList,{entries:[{ficheId:'4f0c1d2e-uuid',title:'La forêt bleue',reason:'generateFirst'}]})).html;
+  assert.ok(named.includes(`La forêt bleue — ${i18next.t('catalogue:assembly.generateFirst')}`));assert.doesNotMatch(named,/4f0c1d2e-uuid/);
  }
 });
 

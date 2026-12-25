@@ -3,37 +3,27 @@ import { Trans } from 'react-i18next';
 import { translateImport as t, importFollowStatusText as followStatusText } from '../../i18n/importPresentation.js';
 import { useMessageLanguage } from '../../i18n/useMessageLanguage.js';
 import {presentUserMessage, presentStoredError } from '../../i18n/userMessage.js';
-import { getIntlLocale } from '../../i18n/language.js';
+import { episodeMeta } from './episodeMeta.js';
+import { usePodcastSearch } from './usePodcastSearch.js';
+import { PodcastResults } from './PodcastResults.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { AppModalPortal } from '../common/AppModalPortal';
 import { Check, Loader2, Rss, Search, X } from '../icons/LucideLocal';
 import { FollowedSourceNotice, FollowedSourceChoices } from '../MediaSubscriptions/FollowedImportSource.jsx';
+import { useImportDestination } from '../MediaSubscriptions/useImportDestination.jsx';
 import { useFollowedImportSource, useSubscriptionFollow } from '../MediaSubscriptions/useSubscriptionFollow';
+import { ImportImagePreview, ImportImagesField } from '../Pictograms/ImportPictograms';
+import { useImportPictograms } from '../../pictograms/useImportPictograms.js';
 import './PodcastImportModal.css';
 
-function formatBytes(bytes) {
-  if (!bytes || bytes <= 0) return '';
-  const mb = bytes / (1024 * 1024);
-  if (mb >= 1) return t('import:bundle.size.megabytes', { size: mb.toFixed(mb >= 10 ? 0 : 1) });
-  return t('import:bundle.size.kilobytes', { size: Math.max(1, Math.round(bytes / 1024)) });
-}
+const NO_PAGES = [];
 
-function formatDate(pubDate) {
-  if (!pubDate) return '';
-  const date = new Date(pubDate);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleDateString(getIntlLocale(), { year: 'numeric', month: 'short', day: 'numeric' });
-}
-
-function episodeMeta(ep) {
-  return [formatDate(ep.pubDate), ep.duration, formatBytes(ep.sizeBytes)]
-    .map((value) => (value || '').trim())
-    .filter(Boolean)
-    .join(' · ');
-}
-
-export function PodcastImportModal({ onImport, onClose, toLibrary = false, initialSource = null, onManageSubscriptions = null }) {
+// `storyImages` : l'import crée des histoires illustrables (ni Médias, ni projet simple).
+export function PodcastImportModal({
+  onImport, onClose, toLibrary = false, storyImages = !toLibrary, packLanguage = '', initialSource = null, onManageSubscriptions = null,
+  projectIndex, defaultMenuId,
+}) {
   useMessageLanguage();
   const [phase, setPhase] = useState('url');
   const { url, setUrl, sources: followedSources, followed } = useFollowedImportSource('podcast');
@@ -43,11 +33,13 @@ export function PodcastImportModal({ onImport, onClose, toLibrary = false, initi
   const [loadedUrl, setLoadedUrl] = useState('');
   const [selected, setSelected] = useState(() => new Set());
   const [query, setQuery] = useState('');
+  const destination = useImportDestination(
+    'podcast', loadedUrl, storyImages && !toLibrary ? projectIndex : null, defaultMenuId,
+  );
   const subscriptionFollow = useSubscriptionFollow('podcast', initialSource);
   const { follow, sourceLoaded: followSourceLoaded, reset: resetFollow, toggle: toggleFollow } = subscriptionFollow;
   const followEnabled = follow.enabled;
   const feedLoadRequestRef = useRef(0);
-  const loadingRef = useRef(false);
   const loadedUrlRef = useRef('');
   loadedUrlRef.current = loadedUrl;
 
@@ -55,14 +47,12 @@ export function PodcastImportModal({ onImport, onClose, toLibrary = false, initi
 
   useEffect(() => () => {
     feedLoadRequestRef.current += 1;
-    loadingRef.current = false;
   }, []);
 
   const loadFeed = useCallback(async (sourceUrl) => {
     const trimmed = sourceUrl.trim();
     if (!trimmed) return;
     const requestId = ++feedLoadRequestRef.current;
-    loadingRef.current = true;
     setLoading(true);
     setError('');
     try {
@@ -77,10 +67,7 @@ export function PodcastImportModal({ onImport, onClose, toLibrary = false, initi
     } catch (err) {
       if (requestId === feedLoadRequestRef.current) setError(err);
     } finally {
-      if (requestId === feedLoadRequestRef.current) {
-        loadingRef.current = false;
-        setLoading(false);
-      }
+      if (requestId === feedLoadRequestRef.current) setLoading(false);
     }
   }, [followSourceLoaded]);
 
@@ -104,12 +91,15 @@ export function PodcastImportModal({ onImport, onClose, toLibrary = false, initi
     [episodes, normalizedQuery, pendingIds],
   );
 
-  async function handleLoadFeed(event) {
-    event?.preventDefault();
-    const trimmed = url.trim();
-    if (!trimmed || loadingRef.current) return;
-    await loadFeed(trimmed);
-  }
+  const pages = useMemo(() => (feed?.episodes ? [feed.episodes] : NO_PAGES), [feed]);
+  const images = useImportPictograms({
+    source: 'podcast', url: loadedUrl, pages, sourceImageUrl: feed?.imageUrl ?? null, offered: storyImages, packLanguage,
+  });
+  const chosenEpisodes = useMemo(() => episodes.filter((ep) => selected.has(ep.id)), [episodes, selected]);
+
+  const search = usePodcastSearch({
+    url, setUrl, loadFeed, loading, setError, resetFollow, loadedUrl,
+  });
 
   function toggleEpisode(id) {
     setSelected((current) => {
@@ -133,17 +123,18 @@ export function PodcastImportModal({ onImport, onClose, toLibrary = false, initi
   }
 
   function handleImport() {
-    if (selected.size === 0 && !subscriptionFollow.canSubmitAlone) return;
-    const chosen = episodes.filter((ep) => selected.has(ep.id));
+    if (selected.size === 0 ? !subscriptionFollow.canSubmitAlone : images.pending) return;
+    const chosen = chosenEpisodes;
     const subscriptionRequest = {
       ...subscriptionFollow.requestFields(),
       source: 'podcast',
-      url: loadedUrl || url.trim(),
+      url: loadedUrl,
       title: feed?.title || t('import:podcast.default.title'),
       baselineIds: [...new Set(episodes.map((episode) => episode.id).filter(Boolean))],
       baselineComplete: true,
     };
-    onImport(chosen, feed, undefined, subscriptionRequest);
+    // Sans `onProgress` : la fenêtre se ferme, la progression s'affiche dans la bannière commune.
+    onImport(chosen, feed, { ...destination.options, subscriptionRequest, images: images.importRequest(chosen) });
     onClose();
   }
 
@@ -167,27 +158,24 @@ export function PodcastImportModal({ onImport, onClose, toLibrary = false, initi
             </header>
 
             <div className="podcast-body">
-              <form onSubmit={handleLoadFeed}>
+              <form onSubmit={search.submit}>
                 <label className="podcast-field-label" htmlFor="podcast-url-input">{t('import:podcast.feedAddress.label')}</label>
                 <label className="podcast-search">
                   <Rss />
                   <input
                     id="podcast-url-input"
-                    type="url"
-                    inputMode="url"
+                    type="text"
                     placeholder={t('import:podcast.url.placeholder')}
-                    value={url}
-                    onChange={(event) => {
-                      const nextUrl = event.target.value;
-                      if (loadedUrlRef.current && nextUrl.trim() !== loadedUrlRef.current) resetFollow();
-                      setUrl(nextUrl);
-                    }}
+                    value={search.value}
+                    onChange={(event) => search.change(event.target.value)}
                     disabled={loading}
                     autoFocus
                   />
                 </label>
               </form>
-              <FollowedSourceChoices id="podcast-followed-sources" sources={followedSources} onChoose={(value) => { resetFollow(); setUrl(value); }} disabled={loading} />
+              <PodcastResults search={search} />
+              {error && <div className="podcast-error" role="alert">{presentStoredError(error)}<TechnicalDetail value={presentUserMessage(error).technicalDetail} /></div>}
+              <FollowedSourceChoices id="podcast-followed-sources" sources={followedSources} onChoose={(value) => { resetFollow(); search.change(value); }} disabled={loading} />
               <p className="podcast-hint">
                 {toLibrary ? t('import:podcast.modal.libraryHint') : t('import:podcast.modal.storyHint')}
               </p>
@@ -206,7 +194,6 @@ export function PodcastImportModal({ onImport, onClose, toLibrary = false, initi
               </span>
               </label>
               )}
-              {error && <div className="podcast-error" role="alert">{presentStoredError(error)}<TechnicalDetail value={presentUserMessage(error).technicalDetail} /></div>}
             </div>
 
             <footer className="podcast-foot">
@@ -215,11 +202,11 @@ export function PodcastImportModal({ onImport, onClose, toLibrary = false, initi
               <button
                 type="button"
                 className="podcast-btn podcast-btn-primary"
-                onClick={handleLoadFeed}
-                disabled={loading || !url.trim()}
+                onClick={search.submit}
+                disabled={search.busy || !search.value.trim()}
               >
-                {loading && <Loader2 className="podcast-spin" />}
-                {loading ? t('import:podcast.loading.progress') : t('import:podcast.load.action')}
+                {search.busy && <Loader2 className="podcast-spin" />}
+                {search.label}
               </button>
             </footer>
           </>
@@ -297,21 +284,25 @@ export function PodcastImportModal({ onImport, onClose, toLibrary = false, initi
                         </div>
                         {meta && <div className="podcast-row-meta">{meta}</div>}
                       </div>
+                      <ImportImagePreview images={images} item={ep} />
                     </button>
                   );
                 })
               )}
             </div>
+            {images.offered ? (
+              <div className="podcast-images"><ImportImagesField images={images} selected={chosenEpisodes} /></div>
+            ) : null}
 
             <footer className="podcast-foot">
               <button type="button" className="podcast-btn podcast-btn-ghost" onClick={() => setPhase('url')}>{t('import:media.back.action')}</button>
-              <span className="podcast-spacer" />
+              {destination.field ?? <span className="podcast-spacer" />}
               <span className="podcast-foot-status"><Trans i18nKey="import:media.selected.count" count={selected.size} components={{ strong: <b /> }} /></span>
               <button
                 type="button"
                 className="podcast-btn podcast-btn-primary"
                 onClick={handleImport}
-                disabled={selected.size === 0 && !subscriptionFollow.canSubmitAlone}
+                disabled={selected.size === 0 ? !subscriptionFollow.canSubmitAlone : images.pending}
               >
                 {selected.size > 0
                   ? t('import:podcast.import.action', { count: selected.size })

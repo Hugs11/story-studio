@@ -1,6 +1,6 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { attributionSteps, attributionSummary } from './seance-plan.mjs';
 import { attributionWorkloads, buildSteps, makeDecide, sideWorkload } from './steps.mjs';
@@ -39,6 +39,8 @@ test('séance ordonnée, états séparés, portes de bruit et délais', () => {
 });
 
 test('mon-projet absent : erreur explicite avant tout processus', async () => {
+  // Absent d'un clone où rien n'a encore été compilé.
+  mkdirSync(resolve('src-tauri/target'), { recursive: true });
   const dir = mkdtempSync(join(resolve('src-tauri/target'), 'attribution-test-'));
   try {
     writeFileSync(join(dir, 'inputs.json'), JSON.stringify({ inputs: [] }));

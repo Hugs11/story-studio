@@ -145,7 +145,7 @@ export function EditPackFunnel({
     setProgress(null);
     if (result.status === 'landed') {
       const notice = graphOnlyNoticeFor(result, { openedFromGraph: fromGraph });
-      if (notice) onNotice?.({ key: 'import:landing.graphOnly.notice' });
+      if (notice) onNotice?.({ key: 'import:landing.graphOnly.notice', severity: 'info' });
       closeFunnel();
     } else if (result.status === 'choice-cancelled') {
       if (initialSource) closeFunnel();
@@ -171,7 +171,8 @@ export function EditPackFunnel({
     setProgress(null);
     // Ouvrir un autre pack efface la notice du précédent, avant l'atterrissage :
     // celles que l'atterrissage pose lui-même arrivent après.
-    onNotice?.(null);
+    // Un dépôt sur l'accueil peut annoncer des fichiers laissés de côté.
+    onNotice?.(initialSource?.notice ?? null);
     // Une nouvelle archive quitte définitivement l'enveloppe précédente : sans
     // cela, un retour depuis un verdict ramènerait à une liste qui n'est plus
     // celle de l'archive ouverte.
@@ -288,12 +289,12 @@ export function EditPackFunnel({
   function askEditor({ report }) {
     return showChoiceDialog({
       get title() { return t('import:edit.editorChoice.title'); },
-      get message() { return t('import:edit.editorChoice.message'); },
+      get message() { return report?.projectType === 'simple' ? t('import:edit.editorChoice.simpleMessage') : t('import:edit.editorChoice.message'); },
       variant: 'info',
       cancelValue: null,
       actions: [
-        { value: 'free', get label() { return report?.projectType === 'simple' ? t('import:edit.simpleEditor.action') : t('import:edit.menuEditor.action'); }, kind: 'secondary' },
-        { value: 'advanced', get label() { return t('import:edit.graphEditor.action'); }, kind: 'primary', autoFocus: true },
+        { value: 'free', get label() { return report?.projectType === 'simple' ? t('import:edit.simpleEditor.action') : t('import:edit.menuEditor.action'); }, kind: 'primary', autoFocus: true },
+        { value: 'advanced', get label() { return t('import:edit.graphEditor.action'); }, kind: 'secondary' },
         { value: null, get label() { return t('common:dialog.cancel.label'); }, kind: 'ghost' },
       ],
     });
@@ -354,7 +355,7 @@ export function EditPackFunnel({
           selectedChildId={selectedChildId}
           onSelect={setSelectedChildId}
           onContinue={processBundleChild}
-          onBack={leaveBundle}
+          onBack={initialSource ? closeFunnel : leaveBundle}
           error={error}
         />
       )}

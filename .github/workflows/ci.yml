@@ -137,6 +137,12 @@ jobs:
       - name: JavaScript tests
         run: node --test scripts/*.test.mjs
 
+      # Logic of the E2E helpers and benches only: no app, screen or audio device.
+      # One file at a time: some of them create files in the repo while others list it.
+      - name: E2E and bench tooling tests
+        if: runner.os == 'Linux'
+        run: npm run test:tooling
+
       - name: Build frontend
         run: npm run build
 

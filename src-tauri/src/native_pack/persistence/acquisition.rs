@@ -22,7 +22,9 @@
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::{decode_authoring_payload, encode_authoring_payload, PersistenceError};
+#[cfg(test)]
+use super::decode_authoring_payload;
+use super::{encode_authoring_payload, PersistenceError};
 use crate::native_pack::{
     ControlSettings, DecodedStoryDocument, PackIdentity, PackIdentityOrigin, Position, Presence,
     StageNode, StoryDocument, StoryDocumentContext,
@@ -91,6 +93,7 @@ pub(crate) fn initialize_advanced_document(
 /// identité, sans tirage. C'est ce qui rend inoffensifs deux appels rapprochés
 /// du cycle de vie — installation puis autosave, par exemple — qui produiraient
 /// sinon deux identités concurrentes pour un seul projet.
+#[cfg(test)]
 pub(crate) fn initialize_advanced_payload(
     payload: &str,
     next: PackIdentitySource<'_>,
@@ -119,6 +122,7 @@ const FIRST_STAGE_NAME: &str = "Écran 1";
 /// qu'on y crée ensuite : sans nom, le graphe l'affichait par son UUID. Il
 /// naît aussi avec sa position d'auteur, à l'origine du graphe : un nœud n'a
 /// qu'une position, et celui-ci n'en avait aucune.
+#[cfg(test)]
 pub(crate) fn create_advanced_document(
     title: &str,
     next: PackIdentitySource<'_>,

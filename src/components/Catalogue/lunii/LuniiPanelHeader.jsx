@@ -1,4 +1,5 @@
 import { LuniiIcon } from '../../icons/LuniiIcon.jsx';
+import { canEject } from '../../../store/catalogue/luniiGestures.js';
 import { useState } from 'react';
 import { writeReason } from './LuniiStoryMenu.jsx';
 import { useCatalogueTranslation } from '../../../i18n/useCatalogueTranslation.js';
@@ -27,7 +28,7 @@ export function LuniiPanelHeader({ device, gestures, gauge = null, onCollapse, o
         <Button variant="icon" size="sm" aria-label={t('catalogue:lunii.info', { serial: device.serial || t('catalogue:lunii.unknownValue'), firmware: device.firmware || t('catalogue:lunii.unknownValue') })}><Info width={16} height={16} /></Button>
       </Tooltip>
       {/* Never a silent refusal: while writes run, ejecting asks what to do with them. */}
-      {!['ejected', 'disconnected'].includes(device.state) && <Tooltip text={device.ejectPending ? t('catalogue:lunii.ejectQueue.pending') : device.busy ? t('catalogue:lunii.ejectQueue.ejectLater') : t('catalogue:lunii.eject')} wrap><Button size="sm" variant="icon" disabled={device.state === 'opening' || !!device.ejectPending} onClick={onEject} aria-label={t('catalogue:lunii.eject')}><Eject width={16} height={16} /></Button></Tooltip>}
+      {!['ejected', 'disconnected'].includes(device.state) && <Tooltip text={device.ejectPending ? t('catalogue:lunii.ejectQueue.pending') : device.busy ? t('catalogue:lunii.ejectQueue.ejectLater') : t('catalogue:lunii.eject')} wrap><Button size="sm" variant="icon" className="lunii-eject" disabled={!canEject(device)} onClick={onEject} aria-label={t('catalogue:lunii.eject')}><Eject width={16} height={16} /><span>{t('catalogue:lunii.eject')}</span></Button></Tooltip>}
       <Tooltip text={t('catalogue:lunii.collapse')} asChild wrap><Button size="sm" variant="icon" id="lunii-panel-collapse" onClick={onCollapse} aria-label={t('catalogue:lunii.collapse')}><PanelLeftClose width={16} height={16} /></Button></Tooltip>
     </div>
     {(device.state === 'readOnly' || device.banner?.includes('readOnly')) && <span className="lunii-readonly"><Lock width={12} height={12} />{t('catalogue:lunii.readOnlyTitle')}</span>}

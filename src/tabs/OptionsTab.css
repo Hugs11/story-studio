@@ -462,6 +462,7 @@
   .opts-screen.is-modal .opts-layout {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     max-width: 100%;
     gap: 12px;
   }

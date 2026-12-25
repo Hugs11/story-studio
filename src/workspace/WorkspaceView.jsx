@@ -54,6 +54,7 @@ export function WorkspaceView({
   selectedId,
   onSetProjectType,
   onStartAdvancedProject,
+  homeFiles,
   onEditPack,
   onPodcastFunnel,
   onYoutubeFunnel,
@@ -64,6 +65,7 @@ export function WorkspaceView({
   onOpenPreferences,
   recentProjects,
   onOpenRecentProject,
+  onForgetRecentProject,
   pendingSimulateZipPath = null,
   onSimulateConsumed,
   sessionRecoveries = [],
@@ -97,6 +99,7 @@ export function WorkspaceView({
   // identifiants neufs à chaque appel, donc reprojeter en cours d'écoute
   // téléporterait l'auditeur au lieu de le suivre.
   const [simulationLaunch, setSimulationLaunch] = useState(null);
+  const lastPlayedEntryRef = useRef(null);
   const simulationEpochRef = useRef(projectEpoch);
   const projectEpochRef = useRef(projectEpoch);
   projectEpochRef.current = projectEpoch;
@@ -151,6 +154,7 @@ export function WorkspaceView({
   }, []);
 
   const handleSimulateNode = useCallback((nodeId) => {
+    lastPlayedEntryRef.current = null;
     simulationEpochRef.current = projectEpoch;
     setSimulatorZipPath(null);
     setSimulatorAnchorId(nodeId);
@@ -162,6 +166,7 @@ export function WorkspaceView({
   }, [handleSimulateNode]);
 
   const handleSimulateZip = useCallback((zipPath) => {
+    lastPlayedEntryRef.current = null;
     simulationEpochRef.current = projectEpoch;
     setSimulatorAnchorId(null);
     setSimulatorZipPath(zipPath);
@@ -169,6 +174,7 @@ export function WorkspaceView({
   }, [projectEpoch]);
 
   const handleCloseSimulator = useCallback(() => {
+    lastPlayedEntryRef.current = null;
     setSimulatorAnchorId(null);
     setSimulatorZipPath(null);
     setSimulationLaunch(null);
@@ -273,7 +279,10 @@ export function WorkspaceView({
     // nouveau projet, même si les identifiants importés y sont les mêmes.
     if (projectEpochRef.current !== projectEpoch) return;
     const entryId = simulation.graph?.entryIdByStage?.get(stageId) ?? null;
-    if (entryId) handleSimulatorActiveNodeChange(entryId);
+    if (entryId) {
+      lastPlayedEntryRef.current = entryId;
+      handleSimulatorActiveNodeChange(entryId);
+    }
   }, [projectEpoch, simulation.graph, handleSimulatorActiveNodeChange]);
 
   const handleOpenLocalEndSettings = useCallback((storyId) => {
@@ -408,6 +417,7 @@ export function WorkspaceView({
           <ModeSelector
             onSelect={onSetProjectType}
             onSelectGraph={onStartAdvancedProject}
+            homeFiles={homeFiles}
             onEditPack={onEditPack}
             onPodcastFunnel={onPodcastFunnel}
             onYoutubeFunnel={onYoutubeFunnel}
@@ -418,6 +428,7 @@ export function WorkspaceView({
             onOpenPreferences={onOpenPreferences}
             recentProjects={recentProjects}
             onOpenRecent={onOpenRecentProject}
+            onForgetRecent={onForgetRecentProject}
             sessionRecoveries={sessionRecoveries}
             onRecoverSession={onRecoverSession}
             onIgnoreSessionRecovery={onIgnoreSessionRecovery}
@@ -531,7 +542,7 @@ export function WorkspaceView({
           documentStatus={simulation.status}
           documentError={simulation.error}
           documentStale={simulation.stale}
-          onRestart={handleSimulateRoot}
+          onRestart={() => handleSimulateNode(lastPlayedEntryRef.current ?? 'root')}
           hostSelector=".workspace"
           layoutScope={EDITOR_LAYOUT_SCOPE.FREE}
           // Le simulateur désigne l'Écran qui joue ; l'arbre et le diagramme

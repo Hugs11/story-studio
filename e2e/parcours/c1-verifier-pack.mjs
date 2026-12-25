@@ -96,11 +96,11 @@ export async function run() {
             await page.waitForTimeout(300);
           }
         }
-        // Modifier le titre déclenche la boîte « Générer un nouvel UUID ? » :
+        // Modifier le titre déclenche la boîte « Garder les deux versions sur la Lunii ? » :
         // la traverser (garder l'UUID d'origine), comme `generatePack`.
-        const uuidPrompt = page.locator(MODALS).filter({ hasText: 'Générer un nouvel UUID' });
+        const uuidPrompt = page.locator(MODALS).filter({ hasText: 'Garder les deux versions' });
         if (await uuidPrompt.first().isVisible().catch(() => false)) {
-          await clickButton(uuidPrompt.first(), /Conserver l.UUID actuel/);
+          await clickButton(uuidPrompt.first(), /Remplacer sur la Lunii/);
           await page.waitForTimeout(300);
         }
         // L'âge n'est plus inventé par la fiche : le choisir explicitement

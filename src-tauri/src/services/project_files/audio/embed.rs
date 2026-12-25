@@ -41,6 +41,9 @@ pub fn extract_audio_embedded_image(
         .arg("-an")
         .arg("-map")
         .arg("0:v:0")
+        // Une vraie piste vidéo n'est pas une pochette : seule une image jointe reste.
+        .arg("-map")
+        .arg("-0:V")
         .arg("-frames:v")
         .arg("1")
         .arg("-c:v")

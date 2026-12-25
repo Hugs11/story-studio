@@ -338,6 +338,23 @@ mod tests {
             verified += 1;
         }
         let _ = std::fs::remove_dir_all(&dir);
-        assert!(verified >= 3, "trop peu de formats vérifiés : {verified}");
+        assert!(
+            verified >= crate::support::media_formats::tests::PRODUCED_FORMATS_MIN,
+            "trop peu de formats vérifiés : {verified}"
+        );
+    }
+
+    /// Une vidéo sans son est sondée sans plantage : ni codec ni fréquence.
+    #[test]
+    fn probe_of_a_video_without_sound_reports_no_codec() {
+        if get_ffmpeg_path().is_err() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("ss_probe_mute_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = crate::support::media_formats::tests::make_silent_video(&dir);
+        let meta = probe_one(file.to_str().unwrap());
+        assert_eq!((meta.codec, meta.sample_rate), (None, None));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

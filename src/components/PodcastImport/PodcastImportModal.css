@@ -1,5 +1,5 @@
 /* Fenêtre d'import de podcast.
-   Deux phases : saisie de l'URL du flux, puis liste d'épisodes sélectionnables.
+   Deux phases : choix du podcast, puis liste d'épisodes sélectionnables.
    Calque sur la fenêtre de relink (mêmes tokens, mêmes conventions de structure). */
 
 .podcast-modal {
@@ -88,6 +88,7 @@
 
 /* ── Phase URL : corps ──────────────────────────────────── */
 .podcast-body {
+  overflow-y: auto;
   flex: 1 1 auto;
   padding: 22px 20px;
   display: flex;
@@ -360,6 +361,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.podcast-images {
+  flex: 0 0 auto;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
 }
 
 /* ── Footer ──────────────────────────────────────────────── */

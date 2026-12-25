@@ -16,6 +16,9 @@ import { createGraphCopyFlow } from './graphCopyFlow.js';
 export function useGraphCopy({
   projectRef,
   savePathRef,
+  mediaTagsRef,
+  mediaLibraryPathsRef,
+  readAudioRecipes,
   handleSave,
   confirmSaveBeforeLeaveCurrent,
   applyLoadedProject,
@@ -26,6 +29,11 @@ export function useGraphCopy({
   return createGraphCopyFlow({
     currentProject: () => projectRef.current,
     currentSavePath: () => savePathRef.current,
+    currentCatalog: () => ({
+      mediaTags: mediaTagsRef?.current ?? {},
+      mediaLibraryPaths: mediaLibraryPathsRef?.current ?? [],
+      audioRecipes: readAudioRecipes?.() ?? {},
+    }),
     saveOriginal: handleSave,
     confirmLeaveOriginal: confirmSaveBeforeLeaveCurrent,
     choose: showChoiceDialog,

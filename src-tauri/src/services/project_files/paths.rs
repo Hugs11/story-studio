@@ -389,3 +389,34 @@ pub(crate) fn media_output_dir(
         destination,
     )
 }
+
+const FILENAME_HINT_MAX_CHARS: usize = 80;
+
+/// Base de nom de fichier tirée d'un indice libre (titre d'histoire, nom d'une
+/// Case) : un indice de nom n'est jamais refusé pour sa ponctuation. Séparateurs,
+/// caractères interdits sous Windows, points, espaces et caractères de contrôle
+/// deviennent un seul `_`, et la longueur est bornée. Ce n'est pas la garde de
+/// sûreté : l'appelant valide encore le nom final assemblé.
+pub(crate) fn filename_hint_stem(hint: Option<&str>, fallback: &str) -> String {
+    let mut stem = String::new();
+    for ch in hint.unwrap_or_default().chars() {
+        let unsafe_char = ch.is_control()
+            || ch.is_whitespace()
+            || matches!(
+                ch,
+                '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' | '[' | ']' | '.' | '_'
+            );
+        if !unsafe_char {
+            stem.push(ch);
+        } else if !stem.is_empty() && !stem.ends_with('_') {
+            stem.push('_');
+        }
+    }
+    let stem: String = stem.chars().take(FILENAME_HINT_MAX_CHARS).collect();
+    let stem = stem.trim_matches('_');
+    if stem.is_empty() {
+        fallback.to_string()
+    } else {
+        stem.to_string()
+    }
+}

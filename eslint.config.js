@@ -86,7 +86,7 @@ const config = [
       "src/components/editors/EndNodeEditor.jsx",
       "src/components/editors/MenuEditor.jsx",
       "src/components/editors/MultiEditor.jsx",
-      "src/components/editors/NativeGraphEditor.jsx",
+      "src/components/AudioWorkshop/SoundTrimDialog.jsx",
       "src/components/editors/RootEditor.jsx",
       "src/components/editors/StoryEditor.jsx",
       "src/components/editors/story/AfterPlaySection.jsx",
@@ -272,7 +272,7 @@ const graphLiteralConfig = { files: graphFiles, plugins: { i18next }, rules: {
   words: { exclude: [...literalRule[1].words.exclude, 'graph:.*', 'message', "action","undefined","ecran-","advanced-wire-","advanced-slot-","advanced-editor__connection-icon","has-thumbnail","advanced-editor__connection-icon--action","insert-example","square-one","controls","orphan-action","unsupported-kind","no-stage","no-path","/authoring/payload","/authoring/mediaBindings/","path","assetRef","resolved","missing","create_advanced_document","acquire_advanced_pack_document","assess_advanced_payload_readiness","apply_advanced_gesture","\u0000","wheel","ok","home","pause","autoplay","title","version","description","uuid","packIdentity","audio","image","string","set","null","absent","stage","created-stage","select","retarget","remove","stageUuid","slot","kind","id","set-stage-controls","members","set-stages-controls","complete","set-stage-transition","connect-stage-to-empty-action","actionNode","insert-action-option","actionId","index","set-action-option-target","ordinal","newPositionOfOld[]","reorder-action-options","remove-action-option","repoint-media","set-stage-media","field","create-stage","create-action","create-construction","create-linked-node","paste-subgraph","set-node-name","paths[]","set-node-color","delete-stage","delete-subgraph","delete-action","set-square-one","set-document-metadata","set-authored-position","set-authored-positions","apply-view-layout","apply-layout-to-authoring","scale","omit","refuse","outOfRange","set-position-export-disposition","scale-to-short-range","omit-explicitly","preserve-raw-accept-dantsu-loss","disposition","set-opaque-export-disposition","member.path","member.key","member.sourceOccurrence","preserve-untested","remove-explicitly","promote-after-proof","never-emit-standard","flatten-known-group","groupId", '(?:absent|null|random|dangling|ready|-fixed-choice|stage-to-action|action-to-stage)', '(?:OK|HOME|STALE_MEDIA_TARGET|outgoing|incoming|entry|invalid|valid|application/octet-stream|set-stage-media|refuse|createStage|createAction|createConstruction|scene|members|set|nothing-pending|viewport|focus|okTransition|homeTransition|read_advanced_graph_view|copy_project_to_graph|verify_project_graph_copy|advanced:create-error|advanced:land-error)', '(?:px|position:|advanced-option-|\\.mbah|\\.mbah \\(|[0-9]+[ :]*(?:px \"Space Grotesk\", sans-serif)?|px \"Space Grotesk\", sans-serif)', '[‹›…,]', '\\)\\.mbah' ] },
  }] } };
 
-const importFiles = ['src/store/projectModel/mediaBindings.js', 'src/store/projectModel/codec.js', 'src/store/projectModel/envelope.js', 'src/components/common/SaveProgressModal.jsx', 'src/components/GenerateModal/GenerateProgressModal.jsx', 'src/hooks/mediaLibraryImport.js', 'src/hooks/useImportSession.js', 'src/hooks/useMediaImport.js', 'src/hooks/useOsFileDrop.js', 'src/hooks/useProjectLoading.js', 'src/store/projectIO.js', 'src/store/unpackProject.js', 'src/utils/youtubeErrors.js', 'src/components/PodcastImport/PodcastImportFunnel.jsx', 'src/components/PodcastImport/PodcastImportModal.jsx', 'src/components/YoutubeImport/YoutubeImportFunnel.jsx', 'src/components/EditPack/BundleChildStep.jsx', 'src/components/EditPack/EditPackFunnel.jsx', 'src/components/EditPack/ImportErrorNotice.jsx', 'src/components/EditPack/bundleChildren.js', 'src/components/EditPack/graphOnlyNotice.js', 'src/components/EditPack/importErrorPresentation.js', 'src/components/common/ImportNoticeToast.jsx', 'src/hooks/importedUuidRevision.js', 'src/hooks/useFileDialog.js', 'src/store/importedNames.js'];
+const importFiles = ['src/components/MediaSubscriptions/useImportDestination.jsx', 'src/store/projectModel/mediaBindings.js', 'src/store/projectModel/codec.js', 'src/store/projectModel/envelope.js', 'src/components/common/SaveProgressModal.jsx', 'src/components/GenerateModal/GenerateProgressModal.jsx', 'src/hooks/homeDrop.js', 'src/hooks/mediaLibraryImport.js', 'src/hooks/useImportSession.js', 'src/hooks/useMediaImport.js', 'src/hooks/useOsFileDrop.js', 'src/hooks/useProjectLoading.js', 'src/store/projectIO.js', 'src/store/unpackProject.js', 'src/utils/youtubeErrors.js', 'src/components/PodcastImport/PodcastImportFunnel.jsx', 'src/components/PodcastImport/PodcastImportModal.jsx', 'src/components/PodcastImport/PodcastResults.jsx', 'src/components/PodcastImport/usePodcastSearch.js', 'src/components/PodcastImport/episodeMeta.js', 'src/components/YoutubeImport/YoutubeImportFunnel.jsx', 'src/components/YoutubeImport/YoutubeChapterStep.jsx', 'src/components/EditPack/BundleChildStep.jsx', 'src/components/EditPack/EditPackFunnel.jsx', 'src/components/EditPack/ImportErrorNotice.jsx', 'src/components/EditPack/bundleChildren.js', 'src/components/EditPack/graphOnlyNotice.js', 'src/components/EditPack/importErrorPresentation.js', 'src/components/common/ImportNoticeToast.jsx', 'src/hooks/importedUuidRevision.js', 'src/hooks/useFileDialog.js', 'src/store/importedNames.js'];
 const importLiteralConfig = { files: importFiles, plugins: { i18next }, rules: {
   'i18next/no-literal-string': ['error', { ...literalRule[1],
     callees: { exclude: [...literalRule[1].callees.exclude, 'importPresentationError'] },
@@ -315,6 +315,7 @@ const mediaFiles = [
   'src/components/MediaSubscriptions/useSubscriptionFollow.js',
   'src/components/MissingMediaRelink/MissingMediaRelinkModal.jsx',
   'src/components/RecordModal/RecordModal.jsx',
+  'src/components/RecordModal/recordingNames.js',
   'src/components/SessionMediaTriage/SessionMediaTriageModal.jsx',
   'src/components/layout/PackAudioProcessingFields.jsx',
   'src/config/audioProcessing.js',
@@ -340,7 +341,7 @@ const mediaLiteralConfig = { files: mediaFiles, plugins: { i18next }, rules: {
   'i18next/no-literal-string': ['error', { ...literalRule[1],
     'jsx-attributes': { exclude: [...literalRule[1]['jsx-attributes'].exclude, 'i18nKey', 'inputMode', 'min', 'max', 'step', 'spellCheck', 'aria-controls', 'aria-pressed', 'aria-invalid', 'aria-describedby', 'strokeWidth', 'x', 'y'] },
     'object-properties': { exclude: [...literalRule[1]['object-properties'].exclude, 'mode', 'status', 'source', 'field', 'origin', 'tool', 'code', 'mimeType', 'type', 'behavior', 'block', 'cursor', 'position', 'inset', 'display', 'alignItems', 'justifyContent', 'flexDirection', 'backdropFilter', 'maxWidth', 'padding', 'margin', 'paddingLeft', 'fontSize', 'lineHeight', 'opacity', 'left', 'top', 'width', 'zIndex', 'gap', 'height', 'borderColor', 'labelKey', 'preload', 'action', 'phase', 'state', 'nativeGraph', 'previewStatus', 'kindOrder'] },
-    callees: { exclude: [...literalRule[1].callees.exclude, 'translateMedia', 'mediaRef', 'mediaRefusal', 'importPresentationError', 'useProjectMediaDirectory', 'setPhase', 'setPreviewStatus', 'setApplyMode', 'setView', 'setFilter', 'setSortDir', 'setActiveFilters', 'copySelectedAudio', 'handleStageAction', 'scheduleFadePreview', 'onOpenFadePopover', 'onSetFadeValue', 'previewRange', 'dispatchEvent', 'CustomEvent', 'Set', 'Blob', 'MediaRecorder', 'getContext', 'toBlob', 'join', 'joinPath', 'resolve_project_folder', 'styleRegionHandles', 'withProjectMediaOutput', 'beginProjectMediaOutput', 'pathKey', 'padStart', 'toLowerCase', 'endsWith', 'lastIndexOf', 'indexOf', 'map', 'test', 'onAddMediaTag', 'readImageEditMetadata', 'URL', 'parsed.searchParams.get', 'onChange', 'updateField', 'emit', '_emit', 'on', 'once', 'off', 'ws.on', 'wsRegions.on', 'addRegion', 'wsRegions.addRegion', 'concat_audio_files', 'split_audio_segments', 'save_recording', 'fetch_podcast_feed', 'fetch_youtube_list', 'update_ytdlp', 'remove', 'mkdir', 'writeFile', 'readFile'] },
+    callees: { exclude: [...literalRule[1].callees.exclude, 'translateMedia', 'mediaRef', 'mediaRefusal', 'importPresentationError', 'useProjectMediaDirectory', 'setPhase', 'setPreviewStatus', 'setApplyMode', 'setView', 'setFilter', 'setSortDir', 'setActiveFilters', 'copySelectedAudio', 'handleStageAction', 'scheduleFadePreview', 'onOpenFadePopover', 'onSetFadeValue', 'previewRange', 'dispatchEvent', 'CustomEvent', 'Set', 'Blob', 'MediaRecorder', 'getContext', 'toBlob', 'join', 'joinPath', 'resolve_project_folder', 'styleRegionHandles', 'withProjectMediaOutput', 'beginProjectMediaOutput', 'pathKey', 'padStart', 'toLowerCase', 'endsWith', 'lastIndexOf', 'indexOf', 'map', 'test', 'onAddMediaTag', 'readImageEditMetadata', 'URL', 'parsed.searchParams.get', 'onChange', 'updateField', 'emit', '_emit', 'on', 'once', 'off', 'ws.on', 'wsRegions.on', 'addRegion', 'wsRegions.addRegion', 'concat_audio_files', 'split_audio_segments', 'save_recording', 'fetch_podcast_feed', 'search_podcasts', 'fetch_youtube_list', 'update_ytdlp', 'remove', 'mkdir', 'writeFile', 'readFile'] },
     words: { exclude: [...literalRule[1].words.exclude, 'media:.*', 'native:.*', 'import:.*',
       // Identifiants techniques du domaine (provenances, dossiers, codes, modes) et formats.
       '[A-Z][A-Z0-9_]*', 'YouTube', 'Podcast', 'XTTS', 'ComfyUI', 'FFmpeg', '(?:fichiers-importes|enregistrements|images-generees|voix-generees|zips-extraits)',
@@ -371,6 +372,31 @@ const aiLiteralConfig = { ...mediaLiteralConfig, files: [
 ], rules: { 'i18next/no-literal-string': ['error', { ...mediaLiteralConfig.rules['i18next/no-literal-string'][1],
   callees: { exclude: [...mediaLiteralConfig.rules['i18next/no-literal-string'][1].callees.exclude, 'aiRef', 'translateAi', 'setBottomPanelTab', 'setText'] },
   words: { exclude: [...mediaLiteralConfig.rules['i18next/no-literal-string'][1].words.exclude, 'ai:.*', '600', 'px sans-serif', 'edited_', '\\.png', ';', 'Piper', 'GPU CUDA', 'CPU', '✕', '▸', '-2px', '600 .*px sans-serif', 'edited_.*\\.png', ' ; ', ':homeStep:image', '(?:piper|xtts|cuda|cpu|en|es|de|it|pt|submitting|running|mediaLibrary|rootStory|storySequence|storyHomeStep|afterPlaybackSequence|afterPlaybackHomeStep|coverAudio|result|target|status|actions|name|Enter|middle|2-digit|100%|voix-générées/|lunii_style, simple illustration, black and white line art, grayscale, children book style, |color, photo, realistic, watermark, text|600 12px sans-serif)', '(?:sd-queue-drag-ghost|is-drop-over|is-over-target|--progress)', '[0-9.]+px sans-serif', '\\?' ] },
+}] } };
+// Bibliothèque de pictogrammes et voie commune des fichiers d'images du projet.
+const pictogramsLiteralConfig = { ...mediaLiteralConfig, files: [
+  "src/components/Pictograms/ImportPictograms.jsx",
+  "src/components/Pictograms/PictogramBatchDialog.jsx",
+  "src/components/Pictograms/PictogramLibrary.jsx",
+  "src/pictograms/advancedStageBatch.js",
+  "src/pictograms/appPictogramBatch.js",
+  "src/pictograms/appPictograms.js",
+  "src/pictograms/batchDraft.js",
+  "src/pictograms/batchTargets.js",
+  "src/pictograms/catalogueCoverPictogram.js",
+  "src/pictograms/importChoices.js",
+  "src/pictograms/library.js",
+  "src/pictograms/pictogramAssignment.js",
+  "src/pictograms/pictogramBatchAssignment.js",
+  "src/pictograms/preferences.js",
+  "src/pictograms/projectPictogramFiles.js",
+  "src/pictograms/suggestionContext.js",
+  "src/pictograms/suggestions.js",
+  "src/pictograms/useImportPictograms.js",
+  "src/store/projectImageFiles.js"
+], rules: { 'i18next/no-literal-string': ['error', { ...mediaLiteralConfig.rules['i18next/no-literal-string'][1],
+  callees: { exclude: [...mediaLiteralConfig.rules['i18next/no-literal-string'][1].callees.exclude, 'logger.warn', 'useTranslation', 'replaceAll', 'normalize', 'replace', 'digest', 'failure', 'ensure', 'import'] },
+  words: { exclude: [...mediaLiteralConfig.rules['i18next/no-literal-string'][1].words.exclude, 'pictograms:.*', 'picto-.*', 'pictogram-batch.*', 'session\\|.*', '(?:assigned|unchanged|conflict|stale|failed|story|itemImage|dialog|true|polite|search|lazy|SHA-256|pictogram-library-title|is-selected|pictogram-library.*|smileys-emotion|people-body|animals-nature|food-drink|travel-places|activities|objects|symbols|flags|œ|æ|oe|ae)', '\\s+'] },
 }] } };
 const productionLiteralConfig = { ...mediaLiteralConfig, files: [
   "src/components/RenderQueuePanel/RenderQueuePanel.jsx",
@@ -489,7 +515,7 @@ const examplesLiteralConfig = { files: ['src/components/AdvancedWorkspace/Exampl
       'exemple-', '\\.png'] },
   }],
 } };
-export default [examplesLiteralConfig, helpLiteralConfig, settingsLiteralConfig, checkerLiteralConfig, productionLiteralConfig, aiLiteralConfig, ...config, graphLiteralConfig, importLiteralConfig, mediaLiteralConfig, {
+export default [examplesLiteralConfig, helpLiteralConfig, settingsLiteralConfig, checkerLiteralConfig, productionLiteralConfig, aiLiteralConfig, pictogramsLiteralConfig, ...config, graphLiteralConfig, importLiteralConfig, mediaLiteralConfig, {
   files: ['src/store/generatedNavigation.js'],
   plugins: { i18next },
   rules: { 'i18next/no-literal-string': ['error', {

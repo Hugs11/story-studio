@@ -79,16 +79,21 @@ export function normalizeToolStatus(value) {
  * les outils YouTube déjà installés, sans jamais rien télécharger ; l'état des
  * outils qu'il rapporte est rendu dans `tools`. Sans yt-dlp, l'appel échoue
  * avec le code `tool_missing`.
+ *
+ * `language` (fr, en, it) : langue des titres rendus par YouTube, celle de l'import, pour que
+ * le titre d'une source ne change pas de langue d'une lecture à l'autre.
  */
 export async function fetchSubscriptionSnapshot(source, invoke, {
-  ytdlpPath = null, isCurrent = () => true, knownIds = null, installedToolsOnly = false,
+  ytdlpPath = null, isCurrent = () => true, knownIds = null, installedToolsOnly = false, language = null,
 } = {}) {
   const ids = new Set();
   let title = source.title;
   let tools = null;
-  const youtubeArgs = (page) => (installedToolsOnly
-    ? { url: source.url, ytdlpPath, page, installedToolsOnly: true }
-    : { url: source.url, ytdlpPath, page });
+  const youtubeArgs = (page) => ({
+    url: source.url, ytdlpPath, page,
+    ...(installedToolsOnly ? { installedToolsOnly: true } : {}),
+    ...(language ? { language } : {}),
+  });
   const done = (complete) => ({ episodeIds: [...ids], title, complete, ...(tools ? { tools } : {}) });
   const stopOnKnownPage = source.source === 'youtube' && knownIds instanceof Set && knownIds.size > 0
     && youtubeSubscriptionKind(source.url) === 'channel';

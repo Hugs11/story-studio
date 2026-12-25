@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use super::profile::{render_profile, ComputeFormat, OutputFormat, PROFILE_V1};
-use super::recipe::{Block, Recipe, RecipeError, Source, StoredRecipe, Track, RECIPE_VERSION};
+use super::recipe::{Block, Recipe, RecipeError, Source, Track, RECIPE_VERSION};
 use super::source::{DecodeProvenance, FfmpegIdentity, QuickKey, SourceIdentity};
 use super::units::*;
 
@@ -106,9 +106,7 @@ fn json_round_trip_is_exact() {
 fn v1_contract_matches_the_project_store_fixture() {
     let json = include_str!("../../../../scripts/fixtures/audio-recipe-v1.json");
     let raw: serde_json::Value = serde_json::from_str(json).unwrap();
-    let StoredRecipe::Editable(recipe) = StoredRecipe::read(json).unwrap() else {
-        panic!("expected editable v1");
-    };
+    let recipe = Recipe::from_json(json).unwrap();
     assert_eq!(serde_json::to_value(recipe).unwrap(), raw);
 }
 
@@ -119,20 +117,11 @@ fn invalid_v1_cases_shared_with_js_are_never_editable() {
         serde_json::from_str(json).unwrap();
     assert!(cases.len() >= 7);
     for (name, case) in cases {
-        let read = StoredRecipe::read(&case.to_string());
         assert!(
-            !matches!(read, Ok(StoredRecipe::Editable(_))),
+            Recipe::from_json(&case.to_string()).is_err(),
             "{name} est éditable côté Rust"
         );
     }
-}
-
-#[test]
-fn future_recipe_is_opaque_even_with_numbers_outside_the_current_format() {
-    let json = r#"{ "version": 42, "n": 9007199254740993, "large": 1e400, "name": "\u0061" }"#;
-    let recipe = StoredRecipe::read(json).unwrap();
-    assert!(matches!(recipe, StoredRecipe::Opaque(_)));
-    assert_eq!(recipe.to_json().unwrap().as_bytes(), json.as_bytes());
 }
 
 #[test]
@@ -200,25 +189,6 @@ fn render_profile_and_rate_are_checked() {
 }
 
 #[test]
-fn rate_conversion_is_exact_on_adjacent_bounds() {
-    // 160 trames natives à 48 kHz = exactement 147 trames de montage.
-    assert_eq!(native_duration_to_timeline(0, 160, 48_000), Ok(147));
-    assert_eq!(native_duration_to_timeline(160, 320, 48_000), Ok(147));
-    // 160 fragments d'une trame, additionnés un à un, NE donnent PAS 160... mais
-    // la différence de bornes absolues garde 147 : jamais une somme d'arrondis.
-    let by_fragments: u64 = (0..160)
-        .map(|n| native_duration_to_timeline(n, n + 1, 48_000).unwrap())
-        .sum();
-    assert_eq!(by_fragments, 147);
-    // Bornes adjacentes : la fin de l'un est le début de l'autre.
-    for cut in [1u64, 7, 159, 160, 161, 4_799, 48_000, 123_457] {
-        let a = native_duration_to_timeline(0, cut, 48_000).unwrap();
-        let b = native_duration_to_timeline(cut, 200_000, 48_000).unwrap();
-        assert_eq!(a + b, native_to_timeline(200_000, 48_000).unwrap());
-    }
-}
-
-#[test]
 fn rate_conversion_across_source_rates() {
     // 44,1 kHz : identité.
     for n in [0, 1, 44_100, 987_654_321] {
@@ -249,10 +219,6 @@ fn rate_conversion_across_source_rates() {
 #[test]
 fn conversion_errors_and_overflow() {
     assert_eq!(native_to_timeline(1, 0), Err(UnitsError::ZeroRate));
-    assert_eq!(
-        native_duration_to_timeline(5, 4, 48_000),
-        Err(UnitsError::ReversedRange)
-    );
     // u64::MAX natif à 44,1 kHz : trop grand pour JS, refusé sans panique.
     assert_eq!(
         native_to_timeline(u64::MAX, 44_100),
@@ -661,16 +627,7 @@ fn conversion_matches_an_independent_oracle_and_is_monotonic() {
 }
 
 #[test]
-fn adjacent_bounds_at_22_05_and_96_khz() {
-    for fs in [22_050u32, 96_000] {
-        let total = native_to_timeline(1_000_003, fs).unwrap();
-        for cut in [1u64, 3, 5, 7, 11, 12_345, 500_001] {
-            let a = native_duration_to_timeline(0, cut, fs).unwrap();
-            let b = native_duration_to_timeline(cut, 1_000_003, fs).unwrap();
-            assert_eq!(a + b, total, "fs={fs} cut={cut}");
-            assert_eq!(a, native_to_timeline(cut, fs).unwrap());
-        }
-    }
+fn native_bounds_at_22_05_khz_are_even() {
     // 22,05 kHz : toute borne est paire (x2), donc une borne impaire du modèle tombe entre deux échantillons natifs.
     assert_eq!(native_to_timeline(5, 22_050), Ok(10));
     assert_eq!(native_to_timeline(1, 22_050).unwrap() % 2, 0);

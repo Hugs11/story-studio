@@ -3,7 +3,7 @@ import { Trans } from 'react-i18next';
 import { translateImport as t, importFollowStatusText as followStatusText } from '../../i18n/importPresentation.js';
 import { useMessageLanguage } from '../../i18n/useMessageLanguage.js';
 import {presentUserMessage, presentTechnicalMessage, presentStoredError } from '../../i18n/userMessage.js';
-import { getIntlLocale } from '../../i18n/language.js';
+import { getBaseLanguage, getIntlLocale } from '../../i18n/language.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
@@ -27,9 +27,14 @@ import {
 import { KEYS, read as readSetting, write as writeSetting } from '../../store/persistentSettings';
 import { collectPendingEntries, youtubeSubscriptionKind } from '../../store/mediaSubscriptionSource.js';
 import { FollowedSourceNotice, FollowedSourceChoices } from '../MediaSubscriptions/FollowedImportSource.jsx';
+import { useImportDestination } from '../MediaSubscriptions/useImportDestination.jsx';
 import { useFollowedImportSource, useSubscriptionFollow } from '../MediaSubscriptions/useSubscriptionFollow';
 import { isYoutubeBlocked } from '../../utils/youtubeErrors.js';
 import { releaseTauriListener } from '../../utils/tauriListener';
+import { ImportImagePreview, ImportImagesField } from '../Pictograms/ImportPictograms';
+import { useImportPictograms } from '../../pictograms/useImportPictograms.js';
+import { chapterGroups, initialSelection, selectedVideos, toggleChapters, videoKey } from './chapters.js';
+import { chapterTitle, YoutubeChapterStep } from './YoutubeChapterStep.jsx';
 import './YoutubeImportFunnel.css';
 
 const STEPS = [
@@ -45,8 +50,11 @@ function videoMeta(video) {
   return [video.duration].filter(Boolean).join(' · ');
 }
 
-function videoKey(video) {
-  return video.selectionKey || video.id || video.audioUrl;
+// Pages déjà chargées depuis la première, sans trou : la source y grandit toujours par la fin.
+function loadedYoutubePages(pageCache) {
+  const pages = [];
+  while (pageCache.has(pages.length + 1)) pages.push(pageCache.get(pages.length + 1).videos ?? []);
+  return pages;
 }
 
 function areYoutubePagesComplete(pageCache) {
@@ -88,13 +96,19 @@ function hasMultipleLanguages(languages) {
  * Premier usage : avertissement CGU (accepté une fois) puis téléchargement
  * automatique de yt-dlp, reflété par l'écran « Préparation… ».
  */
-export function YoutubeImportFunnel({ onClose, onImport, mode = 'home', toLibrary = false, initialSource = null, onManageSubscriptions = null }) {
+export function YoutubeImportFunnel({
+  onClose, onImport, mode = 'home', toLibrary = false, storyImages = !toLibrary, packLanguage = '', initialSource = null, onManageSubscriptions = null,
+  projectIndex, defaultMenuId,
+}) {
   const ytDlpPath = useMemo(() => readSetting(KEYS.YTDLP_CUSTOM_PATH, { defaultValue: '' }), []);
   const cguAccepted = useMemo(() => readSetting(KEYS.YOUTUBE_CGU_ACCEPTED) === 'true', []);
 
   const [step, setStep] = useState(0);
   const { url, setUrl, sources: followedSources, followed } = useFollowedImportSource('youtube', mode === 'editor');
   const [loadedUrl, setLoadedUrl] = useState('');
+  const destination = useImportDestination(
+    'youtube', loadedUrl, mode === 'editor' && storyImages && !toLibrary ? projectIndex : null, defaultMenuId,
+  );
   const subscriptionFollow = useSubscriptionFollow('youtube', initialSource);
   const { follow, sourceLoaded: followSourceLoaded, reset: resetFollow, toggle: toggleFollow } = subscriptionFollow;
   const followEnabled = follow.enabled;
@@ -114,6 +128,7 @@ export function YoutubeImportFunnel({ onClose, onImport, mode = 'home', toLibrar
   const [progress, setProgress] = useState(null);
   useMessageLanguage();
   const [logMessage, setLogMessage] = useState('');
+  const [groups, setGroups] = useState([]);
   const [audioLanguageOptions, setAudioLanguageOptions] = useState([]);
   const [audioLanguage, setAudioLanguage] = useState('');
   const pageCacheRef = useRef(new Map());
@@ -135,7 +150,10 @@ export function YoutubeImportFunnel({ onClose, onImport, mode = 'home', toLibrar
   }, []);
 
   const busy = phase === 'loading' || phase === 'analyzing' || phase === 'importing';
-  const steps = audioLanguageOptions.length > 1 ? [...STEPS, LANGUAGE_STEP] : STEPS;
+  const steps = [...STEPS];
+  if (groups.length) steps.push({ key: 'chapters', label: t('import:youtube.chapters.step') });
+  if (audioLanguageOptions.length > 1) steps.push(LANGUAGE_STEP);
+  const showingChapters = steps[step]?.key === 'chapters';
 
   // Progression de provisionnement/téléchargement émise par le backend.
   useEffect(() => {
@@ -178,6 +196,7 @@ export function YoutubeImportFunnel({ onClose, onImport, mode = 'home', toLibrar
         ytdlpPath: ytDlpPath,
         page: targetPage,
         proposedVideoName: t('import:names.video.fallback'),
+        language: getBaseLanguage(),
       });
       if (requestId !== listingRequestRef.current) return;
       pageCacheRef.current.set(targetPage, result);
@@ -190,7 +209,7 @@ export function YoutubeImportFunnel({ onClose, onImport, mode = 'home', toLibrar
             setLogMessage({ key: 'import:youtube.search.progress', params: { page: pageNumber } });
             const cachedPage = pageCacheRef.current.get(pageNumber);
             if (cachedPage) return cachedPage;
-            return invoke('fetch_youtube_list', { url: trimmed, ytdlpPath: ytDlpPath, page: pageNumber, proposedVideoName: t('import:names.video.fallback') });
+            return invoke('fetch_youtube_list', { url: trimmed, ytdlpPath: ytDlpPath, page: pageNumber, proposedVideoName: t('import:names.video.fallback'), language: getBaseLanguage() });
           },
           onPage: (pageNumber, pageResult) => pageCacheRef.current.set(pageNumber, pageResult),
           isCurrent: () => requestId === listingRequestRef.current,
@@ -206,6 +225,7 @@ export function YoutubeImportFunnel({ onClose, onImport, mode = 'home', toLibrar
       setStep(1);
       setPhase('collect');
       if (initial) {
+        setSelected(initialSelection(result));
         if (!youtubeSubscriptionKind(trimmed)) resetFollow();
         else followSourceLoaded(trimmed, loadedUrlRef.current);
       }
@@ -227,6 +247,7 @@ export function YoutubeImportFunnel({ onClose, onImport, mode = 'home', toLibrar
     pageCacheRef.current.clear();
     setList(null);
     setSelected(new Map());
+    setGroups([]);
     setAudioLanguageOptions([]);
     setAudioLanguage('');
     void loadPage(1, sourceUrl, { initial: true });
@@ -267,6 +288,16 @@ export function YoutubeImportFunnel({ onClose, onImport, mode = 'home', toLibrar
       .sort((left, right) => Number(pendingIds.has(right.id)) - Number(pendingIds.has(left.id)));
   }, [videos, highlightedVideos, matchesQuery, pendingIds]);
 
+  // La première page porte l'image de la source ; relu à chaque page chargée (`list`).
+  const { pages, sourceImageUrl } = useMemo(() => ({
+    pages: list ? loadedYoutubePages(pageCacheRef.current) : [],
+    sourceImageUrl: list?.imageUrl ?? null,
+  }), [list]);
+  const images = useImportPictograms({ source: 'youtube', url: loadedUrl, pages, sourceImageUrl, offered: storyImages, packLanguage });
+  const chosen = useMemo(() => [...selected.values()].sort(
+    (left, right) => (left.sourceIndex ?? 0) - (right.sourceIndex ?? 0),
+  ), [selected]);
+
   function handleAcceptCgu() {
     writeSetting(KEYS.YOUTUBE_CGU_ACCEPTED, 'true');
     setPhase('collect');
@@ -280,12 +311,14 @@ export function YoutubeImportFunnel({ onClose, onImport, mode = 'home', toLibrar
     pageCacheRef.current.clear();
     setList(null);
     setSelected(new Map());
+    setGroups([]);
     setAudioLanguageOptions([]);
     setAudioLanguage('');
     await loadPage(1, sourceUrl, { initial: true });
   }
 
   function invalidateAudioChoice() {
+    setGroups([]);
     setAudioLanguageOptions([]);
     setAudioLanguage('');
   }
@@ -317,12 +350,6 @@ export function YoutubeImportFunnel({ onClose, onImport, mode = 'home', toLibrar
     invalidateAudioChoice();
   }
 
-  function chosenVideos() {
-    return [...selected.values()].sort(
-      (left, right) => (left.sourceIndex ?? 0) - (right.sourceIndex ?? 0),
-    );
-  }
-
   function buildSubscriptionRequest() {
     const sourceUrl = loadedUrl || url.trim();
     const sourceKind = youtubeSubscriptionKind(sourceUrl);
@@ -344,6 +371,7 @@ export function YoutubeImportFunnel({ onClose, onImport, mode = 'home', toLibrar
   }
 
   async function resolveAudioLanguageOptions(chosen) {
+    const chaptersById = new Map();
     const languagesById = new Map();
     const unresolvedUrls = [];
     for (const video of chosen) {
@@ -361,6 +389,7 @@ export function YoutubeImportFunnel({ onClose, onImport, mode = 'home', toLibrar
       });
       for (const video of resolved ?? []) {
         if (video?.id && Array.isArray(video.languages)) {
+          if (video.chapters?.length) chaptersById.set(video.id, video.chapters);
           languagesById.set(video.id, [...new Set(video.languages.filter(Boolean))]);
         }
       }
@@ -372,9 +401,10 @@ export function YoutubeImportFunnel({ onClose, onImport, mode = 'home', toLibrar
       if (!hasMultipleLanguages(languages)) continue;
       for (const language of languages) options.add(language);
     }
-    return [...options].sort((left, right) => (
+    const sorted = [...options].sort((left, right) => (
       languageLabel(left).localeCompare(languageLabel(right), getIntlLocale())
     ));
+    return { options: sorted, chaptersById };
   }
 
   async function runImport(chosen, selectedLanguage = '') {
@@ -395,7 +425,10 @@ export function YoutubeImportFunnel({ onClose, onImport, mode = 'home', toLibrar
       const videosToImport = selectedLanguage
         ? chosen.map((video) => ({ ...video, audioLanguage: selectedLanguage }))
         : chosen;
-      await onImport(videosToImport, list, setProgress, buildSubscriptionRequest());
+      await onImport(videosToImport, list, {
+        ...destination.options,
+        onProgress: setProgress, subscriptionRequest: buildSubscriptionRequest(), images: images.importRequest(chosen),
+      });
       if (requestId !== importRequestRef.current) return;
       onClose();
     } catch (err) {
@@ -406,13 +439,12 @@ export function YoutubeImportFunnel({ onClose, onImport, mode = 'home', toLibrar
   }
 
   async function handlePrepareImport() {
-    if ((selected.size === 0 && !subscriptionFollow.canSubmitAlone) || busy) return;
-    const chosen = chosenVideos();
+    if ((selected.size === 0 && !subscriptionFollow.canSubmitAlone) || busy || (selected.size > 0 && images.pending)) return;
     if (chosen.length === 0) {
       await runImport(chosen);
       return;
     }
-    if (audioLanguageOptions.length > 1) {
+    if (groups.length || audioLanguageOptions.length > 1) {
       setStep(2);
       return;
     }
@@ -421,16 +453,9 @@ export function YoutubeImportFunnel({ onClose, onImport, mode = 'home', toLibrar
     setLogMessage('');
     setPhase('analyzing');
     const requestId = ++analysisRequestRef.current;
+    let analysis;
     try {
-      const options = await resolveAudioLanguageOptions(chosen);
-      if (requestId !== analysisRequestRef.current) return;
-      if (options.length > 1) {
-        setAudioLanguageOptions(options);
-        setAudioLanguage('');
-        setStep(2);
-        setPhase('collect');
-        return;
-      }
+      analysis = await resolveAudioLanguageOptions(chosen);
     } catch (err) {
       if (requestId !== analysisRequestRef.current) return;
       // Un blocage de YouTube empêcherait aussi les téléchargements : insister
@@ -440,14 +465,27 @@ export function YoutubeImportFunnel({ onClose, onImport, mode = 'home', toLibrar
         setPhase('collect');
         return;
       }
-      // Métadonnées absentes/incomplètes : l'import historique reste utilisable.
+      // Les vidéos déjà analysées restent disponibles si la résolution des autres échoue.
+      analysis = { options: [], chaptersById: new Map() };
+    }
+    if (requestId !== analysisRequestRef.current) return;
+    // Le projet simple est la seule destination sans images d’histoires ni bibliothèque.
+    const next = chapterGroups(chosen, analysis.chaptersById, storyImages || toLibrary);
+    if (next.length || analysis.options.length > 1) {
+      setGroups(next);
+      setAudioLanguageOptions(analysis.options);
+      setAudioLanguage('');
+      setStep(2);
+      setPhase('collect');
+      return;
     }
     await runImport(chosen);
   }
 
   function handleImport() {
     if ((selected.size === 0 && !subscriptionFollow.canSubmitAlone) || busy) return;
-    return runImport(chosenVideos(), audioLanguage);
+    if (showingChapters && audioLanguageOptions.length > 1) return setStep(step + 1);
+    return runImport(selectedVideos(chosen, groups, chapterTitle), audioLanguage);
   }
 
   function renderVideoRow(video) {
@@ -471,6 +509,7 @@ export function YoutubeImportFunnel({ onClose, onImport, mode = 'home', toLibrar
           </span>
           {meta && <span className="youtube-funnel-row-meta">{meta}</span>}
         </span>
+        <ImportImagePreview images={images} item={video} />
       </button>
     );
   }
@@ -484,12 +523,18 @@ export function YoutubeImportFunnel({ onClose, onImport, mode = 'home', toLibrar
   const canSubmitWithoutVideos = subscriptionFollow.canSubmitAlone;
   const primaryDisabled = busy || (step === 0
     ? !url.trim()
-    : (selected.size === 0 && !canSubmitWithoutVideos));
+    : (selected.size === 0 ? !canSubmitWithoutVideos : images.pending));
   const primaryLabel = step === 0
     ? t('import:youtube.load.action')
     : (selected.size > 0
       ? t('import:youtube.import.action', { count: selected.size })
       : (canSubmitWithoutVideos ? (follow.subscriptionId ? t('import:media.follow.save') : t('import:media.follow.enable')) : t('import:media.import.action')));
+
+  const storyCount = selectedVideos(chosen, groups, chapterTitle)
+    .reduce((sum, video) => sum + (video.selectedChapters?.length ?? 1), 0);
+  let chaptersLabel = t('import:youtube.chapters.import', { count: storyCount });
+  if (toLibrary) chaptersLabel = t('import:media.import.action');
+  if (audioLanguageOptions.length > 1) chaptersLabel = t('import:bundle.continue.action');
 
   const subtitle = mode === 'editor'
     ? (toLibrary
@@ -507,11 +552,11 @@ export function YoutubeImportFunnel({ onClose, onImport, mode = 'home', toLibrar
       ariaLabel={t('import:youtube.funnel.aria')}
       stepper={(
         <FunnelStepper
-          steps={steps.map((step) => ({ ...step, label: t(step.labelKey) }))}
+          steps={steps.map((step) => ({ ...step, label: step.label ?? t(step.labelKey) }))}
           current={step}
           onStepClick={(index) => {
             if (index === 1 && !canOpenVideos) return;
-            if (index === 2 && audioLanguageOptions.length <= 1) return;
+            if (index >= steps.length) return;
             setStep(index);
           }}
         />
@@ -522,9 +567,11 @@ export function YoutubeImportFunnel({ onClose, onImport, mode = 'home', toLibrar
           backDisabled={step === 0}
           stepLabel={t('import:media.step.caption', { step: step + 1, total: steps.length })}
           onPrimary={step === 0 ? handleLoadList : (step === 1 ? handlePrepareImport : handleImport)}
-          primaryLabel={primaryLabel}
+          primaryLabel={showingChapters ? chaptersLabel : primaryLabel}
           primaryDisabled={primaryDisabled}
-        />
+        >
+          {step > 0 && destination.field}
+        </FunnelFooter>
       )}
     >
       {phase === 'cgu' ? (
@@ -570,7 +617,8 @@ export function YoutubeImportFunnel({ onClose, onImport, mode = 'home', toLibrar
           meta={presentStoredError(importError)}
         >
           <TechnicalDetail value={presentUserMessage(importError).technicalDetail} />
-          <button type="button" className="funnel-btn funnel-btn-primary" onClick={onClose}>{t('common:dialog.close.label')}</button>
+          <button type="button" className="funnel-btn funnel-btn-primary" onClick={() => { setStep(1); setPhase('collect'); }}>{t('import:media.selection.back')}</button>
+          <button type="button" className="funnel-btn funnel-btn-back" onClick={onClose}>{t('common:dialog.close.label')}</button>
         </FunnelDoneState>
       ) : step === 0 ? (
         <div className="funnel-step-content youtube-funnel-step">
@@ -718,8 +766,15 @@ export function YoutubeImportFunnel({ onClose, onImport, mode = 'home', toLibrar
               <ChevronRight />
             </button>
           </nav>
+          <ImportImagesField images={images} selected={chosen} />
           {error && <div className="funnel-error" role="alert">{presentStoredError(error)}<TechnicalDetail value={presentUserMessage(error).technicalDetail} /></div>}
         </div>
+      ) : showingChapters ? (
+        <YoutubeChapterStep
+          groups={groups}
+          toLibrary={toLibrary}
+          onToggle={(key, index) => setGroups(current => toggleChapters(current, key, index))}
+        />
       ) : (
         <div className="funnel-step-content youtube-funnel-step youtube-funnel-step--audio">
           <FunnelSectionHeader

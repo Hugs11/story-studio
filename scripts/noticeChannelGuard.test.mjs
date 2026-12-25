@@ -20,7 +20,7 @@ const TOAST_EXCEPTIONS = {
   'src/components/MediaSubscriptions/MediaSubscriptionsToast.jsx': 'règle 6, info porteuse d’une action d’invitation : fermeture manuelle',
   'src/components/common/StoryMergeNotice.jsx': 'règle 3 : visible tant que la fusion tourne',
   'src/components/LuniiCloseNotice.jsx': 'règle 3 : visible tant que la fermeture attend la Lunii',
-  'src/components/common/AppImportNotice.jsx': 'règle 4 : avis d’import, toujours warning ou error (aucun succès)',
+  'src/components/common/AppImportNotice.jsx': 'règle 4 : avis d’import warning ou error, fermés à la main ; « ouvert dans le graphe » (info) se ferme seul',
 };
 
 // Minuteurs locaux qui effacent un état affiché. Clé : fichier#setter.

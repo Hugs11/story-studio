@@ -74,6 +74,7 @@ impl ArchiveNameTable {
             .map(|(asset_ref, name)| (asset_ref.as_str(), name.as_str()))
     }
 
+    #[cfg(test)]
     pub(crate) fn len(&self) -> usize {
         self.names.len()
     }

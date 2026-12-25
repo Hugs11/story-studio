@@ -2,7 +2,7 @@ import { useProjectContext } from '../../store/ProjectContext';
 import { useState, useRef, useEffect } from 'react';
 import { logger } from '../../utils/logger';
 import { readFile } from '@tauri-apps/plugin-fs';
-import { coverFit, containFit, renderFrame, CANVAS_W, CANVAS_H } from './useImageEditor';
+import { coverFit, containFit, rotateRight, resetRotation, renderFrame, CANVAS_W, CANVAS_H } from './useImageEditor';
 import { Tooltip } from '../common/Tooltip';
 import { Button } from '../common/Button';
 import { FilterSlider } from './FilterSlider';
@@ -195,12 +195,11 @@ export function ImageEditorModal({
     onDirty: () => { isDirtyRef.current = true; },
   });
 
-  function handleCoverFit() {
-    if (imgRef.current) { isDirtyRef.current = true; setTransform(coverFit(imgRef.current)); }
-  }
-
-  function handleContainFit() {
-    if (imgRef.current) { isDirtyRef.current = true; setTransform(containFit(imgRef.current)); }
+  function reframe(update) {
+    const img = imgRef.current;
+    if (!img) return;
+    isDirtyRef.current = true;
+    setTransform(current => update(img, current));
   }
 
   function setFilter(key, value) {
@@ -208,13 +207,9 @@ export function ImageEditorModal({
     setFilters(f => ({ ...f, [key]: value }));
   }
 
-  function resetFilters() {
-    const nextFilters = createDefaultFilters();
-    isDirtyRef.current = true;
-    setFilters(nextFilters);
-    if (imgLoaded && canvasRef.current && imgRef.current) {
-      renderFrame(canvasRef.current, imgRef.current, transform, nextFilters);
-    }
+  function resetEdits() {
+    setFilters(createDefaultFilters());
+    reframe(resetRotation);
   }
 
   async function handleConfirm() {
@@ -269,10 +264,13 @@ export function ImageEditorModal({
             <div className="image-editor-canvas-hint">{t('media:imageEditor.canvas.hint')}</div>
             <div className="image-editor-fit-btns">
               <Tooltip text={t('media:imageEditor.cover.tooltip')}>
-                <Button size="sm" onClick={handleCoverFit}>{t('media:imageEditor.cover.action')}</Button>
+                <Button size="sm" onClick={() => reframe(coverFit)}>{t('media:imageEditor.cover.action')}</Button>
               </Tooltip>
               <Tooltip text={t('media:imageEditor.contain.tooltip')}>
-                <Button size="sm" onClick={handleContainFit}>{t('media:imageEditor.contain.action')}</Button>
+                <Button size="sm" onClick={() => reframe(containFit)}>{t('media:imageEditor.contain.action')}</Button>
+              </Tooltip>
+              <Tooltip text={t('media:imageEditor.rotate.tooltip')}>
+                <Button size="sm" disabled={!imgLoaded || saving} onClick={() => reframe(rotateRight)}>{t('media:imageEditor.rotate.action')}</Button>
               </Tooltip>
             </div>
           </div>
@@ -335,7 +333,7 @@ export function ImageEditorModal({
               </>
             )}
 
-            <Button size="sm" className="filter-reset" onClick={resetFilters}>{t('media:imageEditor.filters.reset')}</Button>
+            <Button size="sm" className="filter-reset" onClick={resetEdits}>{t('media:imageEditor.filters.reset')}</Button>
           </div>
         </div>
 

@@ -18,6 +18,7 @@ import {
   formatTechnicalLog,
   reportBaseName,
 } from './communityPackExports';
+import { carrySaturation } from './packCheckerIssueClassification';
 import { convertFolderPackToZip, readPathKinds } from '../../utils/packFolder';
 import { basename } from '../../utils/fileUtils';
 import { isTauriRuntime } from '../../utils/tauriRuntime';
@@ -164,6 +165,7 @@ export function useCommunityPackChecker(initialEntry = null, preparationLifetime
 
   const fixPack = useCallback(async (metadataPatch = null, options = {}) => {
     if (!zipPath) return null;
+    const sourceReport = report;
     const finishTask = preparation?.beginTask();
     setError('');
     setTechnicalDetail('');
@@ -196,9 +198,12 @@ export function useCommunityPackChecker(initialEntry = null, preparationLifetime
           optional: checkerRef('checker:log.fix.optionalCount', { count: result.optionalAudioSilencesFixed ?? 0 }),
         });
         setReport({
-          ...correctedReport,
+          ...carrySaturation(correctedReport, sourceReport),
           technicalLog: [...(correctedReport.technicalLog || []), correctionLine],
         });
+      } else if (!initialEntry) {
+        // Ne pas proposer le rapport du pack source pour le ZIP corrigé.
+        setReport(null);
       }
       setFixedResult(result);
       statusRef.current = 'idle';
@@ -214,7 +219,7 @@ export function useCommunityPackChecker(initialEntry = null, preparationLifetime
       return null;
     }
     finally { finishTask?.(); }
-  }, [analyzePath, appendLiveLog, zipPath, sourceFolder, preparation, initialEntry]);
+  }, [analyzePath, appendLiveLog, zipPath, report, sourceFolder, preparation, initialEntry]);
 
   const exportReport = useCallback(async (kind) => {
     if (!report || !EXPORTS[kind]) return;

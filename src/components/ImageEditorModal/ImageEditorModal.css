@@ -9,10 +9,12 @@
   overflow: hidden;
   width: 620px;
   max-width: 95vw;
+  max-height: 95vh;
 }
 
 /* Corps : canvas à gauche, filtres à droite */
 .image-editor-body {
+  min-height: 0;
   display: flex;
   gap: 0;
   flex: 1;
@@ -77,6 +79,10 @@
   flex-direction: column;
   gap: 10px;
   overflow-y: auto;
+}
+
+.image-editor-filters > * {
+  flex-shrink: 0;
 }
 
 .filter-section-title {

@@ -306,13 +306,17 @@
   font-family: var(--font-mono);
 }
 
+/* Secondaire neutre par défaut. */
 .funnel-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   height: 36px;
   padding: 0 16px;
+  border: 1px solid var(--borderLt);
   border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text);
   font-family: inherit;
   font-size: 13px;
   font-weight: var(--weight-semibold);
@@ -322,6 +326,8 @@
 }
 
 .funnel-btn svg { width: 15px; height: 15px; }
+.funnel-btn:not(.funnel-btn-primary):not(:disabled):hover { border-color: var(--control-border-hover); background: var(--bg2); }
+.funnel-btn:not(.funnel-btn-primary):disabled { cursor: default; opacity: 0.5; }
 
 /* CTA principal : orange (seule action déclenchante). */
 .funnel-btn-primary {
@@ -341,16 +347,8 @@
   color: var(--primary-disabled-text);
 }
 
-/* Bouton « Précédent » : secondaire neutre. */
-.funnel-btn-back {
-  padding: 0 14px;
-  border: 1px solid var(--borderLt);
-  background: transparent;
-  color: var(--text);
-}
-
-.funnel-btn-back:hover { border-color: var(--control-border-hover); background: var(--bg2); }
-.funnel-btn-back:disabled { cursor: default; opacity: 0.5; }
+/* Bouton « Précédent ». */
+.funnel-btn-back { padding: 0 14px; }
 
 /* 6. Bouton-outil ------------------------------------------------------ */
 .funnel-tool-btn {

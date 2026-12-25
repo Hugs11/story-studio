@@ -13,9 +13,10 @@ import { createTestI18n } from './i18nTestSetup.mjs';
 const jsxRuntime = 'export const Fragment = "fragment"; export function jsx(type, props, key) { return { type, props, key }; } export const jsxs = jsx;';
 const stubs = new Map([
   ['/ProjectContext', 'export function useProjectContext() { return { mediaStorage: null }; }'],
-  ['/useEscapeKey', 'export function useEscapeKey() {}'],
+  ['/useEscapeKey', 'export function useEscapeKey(_enabled, handler) { globalThis.__flow.escape = handler; }'],
   ['/LucideLocal', 'export const Mic = "mic";'],
   ['/common/Button', 'export const Button = "button";'],
+  ['/common/Dialog', 'export const Dialog = "dialog";'],
   ['/projectMediaOutput', 'export function beginProjectMediaOutput() { return { arguments: async () => ({ workspaceDir: "/w", projectDestination: null }), release() { globalThis.__flow.releases += 1; } }; }'],
   ['/transportRouting', 'export const USAGE_RECORDING = "recording"; export function createRoutedAudioPlayer(...a) { return globalThis.__flow.createPlayer(...a); }'],
   ['/playbackArbiter', 'export const playbackArbiter = { stopAll: (...a) => globalThis.__flow.stopAll(...a) };'],
@@ -24,6 +25,7 @@ const stubs = new Map([
 export const prepareTake = (...a) => f().prepare(...a);
 export const startTake = (...a) => f().start(...a);
 export const stopTake = (...a) => f().stop(...a);
+export const setTakePaused = (...a) => f().setPaused(...a);
 export const cancelTake = (...a) => { f().cancels += 1; f().order.push('cancel'); return Promise.resolve(); };
 export const commitTake = (...a) => f().commit(...a);
 export const takeFileName = (name) => name + '.flac';`],
@@ -81,19 +83,20 @@ function fakePlayer(flow, usage, source, options) {
   return player;
 }
 
-function mount(overrides = {}) {
+function mount(overrides = {}, props = {}) {
   const flow = {
     cancels: 0, releases: 0, saved: [], closed: 0, events: null, players: [], order: [],
     prepare: async () => {},
     start: async (args, onEvent) => { flow.order.push('start'); flow.events = onEvent; return { sampleRate: 48000 }; },
     stop: async () => ({ path: '/w/enregistrements/.prise-x.apercu.flac', samples: 96000, sampleRate: 48000, interruption: null }),
+    setPaused: async (paused) => { flow.order.push(paused ? 'pause-take' : 'resume-take'); },
     commit: async (name) => { flow.order.push('commit'); return `/w/enregistrements/${name}`; },
     createPlayer: (...a) => fakePlayer(flow, ...a),
     stopAll: () => { flow.order.push('stopAll'); },
     ...overrides,
   };
   globalThis.__flow = flow;
-  const view = runner(() => RecordModal({ workspaceDir: '/w', onSaved: (path) => flow.saved.push(path), onClose: () => { flow.closed += 1; } }));
+  const view = runner(() => RecordModal({ workspaceDir: '/w', onSaved: (path) => flow.saved.push(path), onClose: () => { flow.closed += 1; }, ...props }));
   const ui = {
     flow, view,
     async refresh() { await settle(); view.flush(); await settle(); ui.tree = view.render(); view.flush(); return ui.tree; },
@@ -134,6 +137,28 @@ test('the microphone is checked before the countdown, then the take starts and i
   ui.button('⏹ Arrêter').props.onClick();
   await ui.refresh();
   assert.ok(ui.hints().includes('Durée : 00:02'));
+});
+
+test('the keyboard enters the window and stays in it, so no tool below can replace the take', async () => {
+  const ui = mount();
+  const box = () => ui.nodes().find((node) => String(node.props?.className).includes('record-modal')).props;
+  const focused = [];
+  box().ref.current = { contains: () => false, focus: () => focused.push('box') };
+  globalThis.document = { activeElement: {} };
+  try {
+    await reachPreview(ui);
+    assert.ok(focused.length > 0);
+    assert.equal(box().tabIndex, -1);
+    const [first, last] = ['first', 'last'].map((name) => ({ focus: () => focused.push(name) }));
+    const tab = (target, shiftKey = false) => {
+      let prevented = false;
+      box().onKeyDown({ key: 'Tab', shiftKey, target, currentTarget: { querySelectorAll: () => [first, last] }, preventDefault: () => { prevented = true; } });
+      return prevented && focused.at(-1);
+    };
+    assert.equal(tab(last), 'first');
+    assert.equal(tab(first, true), 'last');
+    assert.equal(tab(first), false);
+  } finally { delete globalThis.document; }
 });
 
 test('silence takes precedence over clipping and clears with the next clean progress', async () => {
@@ -241,6 +266,74 @@ async function countdownToRecording(ui) {
   for (let second = 0; second < 3; second += 1) { mock.timers.tick(1000); await ui.refresh(); }
   await ui.refresh();
 }
+
+test('a take is paused and resumed in place, without a new countdown', async () => {
+  const ui = mount();
+  await ui.refresh();
+  await countdownToRecording(ui);
+  const pulse = () => ui.nodes().find((node) => node.props?.className?.startsWith('record-pulse')).props.className;
+  ui.flow.events({ kind: 'progress', samples: 96000, sampleRate: 48000, silent: false, clipping: true });
+  ui.flow.order.length = 0;
+  await ui.refresh();
+  const pause = ui.button('⏸ Pause').props.onClick;
+  // Double clic : le second clic ne reprend pas ce que le premier vient de mettre en pause.
+  pause({ detail: 1 });
+  pause({ detail: 2 });
+  await ui.refresh();
+  ui.button('▶ Reprendre').props.onClick({ detail: 2 });
+  await ui.refresh();
+  assert.deepEqual(ui.flow.order, ['pause-take']);
+  assert.deepEqual(ui.hints(), ['Enregistrement en pause'], 'la saturation d’avant la pause n’est plus signalée');
+  assert.equal(pulse(), 'record-pulse is-paused');
+  assert.ok(ui.nodes().some((node) => node.props?.className === 'record-timer' && text(node) === '00:02'));
+  assert.ok(ui.button('⏹ Arrêter'));
+
+  ui.button('▶ Reprendre').props.onClick({ detail: 1 });
+  await ui.refresh();
+  assert.deepEqual(ui.flow.order, ['pause-take', 'resume-take']);
+  assert.equal(pulse(), 'record-pulse');
+  assert.ok(!ui.hints().includes('Enregistrement en pause'));
+  assert.equal(ui.flow.cancels, 0);
+});
+
+test('the discard question keeps a paused take paused, and stopping gives the usual preview', async () => {
+  const ui = mount();
+  await ui.refresh();
+  await countdownToRecording(ui);
+  ui.flow.events({ kind: 'progress', samples: 480000, sampleRate: 48000, silent: false, clipping: false });
+  await ui.refresh();
+  ui.button('⏸ Pause').props.onClick();
+  await ui.refresh();
+  ui.flow.order.length = 0;
+  ui.flow.escape();
+  await ui.refresh();
+  const question = ui.nodes().find((node) => node.type === 'dialog');
+  assert.equal(question.props.entry.dialog.message, 'Durée : 00:10');
+  question.props.onAction('keep');
+  await ui.refresh();
+  assert.ok(ui.hints().includes('Enregistrement en pause'));
+  assert.deepEqual(ui.flow.order, []);
+  ui.button('⏹ Arrêter').props.onClick();
+  await ui.refresh();
+  assert.ok(ui.button('✓ Utiliser'));
+});
+
+test('a refused pause changes nothing, and a pause answered after the stop is ignored', async () => {
+  let answer;
+  const ui = mount({ setPaused: async () => { throw { code: 'AUDIO_MICROPHONE_NOT_RECORDING', params: {} }; } });
+  await ui.refresh();
+  await countdownToRecording(ui);
+  ui.button('⏸ Pause').props.onClick();
+  await ui.refresh();
+  assert.ok(ui.button('⏸ Pause'), 'toujours en enregistrement');
+  ui.flow.setPaused = () => new Promise((resolve) => { answer = resolve; });
+  ui.button('⏸ Pause').props.onClick();
+  ui.button('⏹ Arrêter').props.onClick();
+  answer();
+  await ui.refresh();
+  assert.ok(ui.button('✓ Utiliser'), 'la prise finie est là');
+  assert.equal(ui.flow.cancels, 0);
+});
 
 test('the take is previewed by the native engine: play, pause, resume and position shown', async () => {
   const ui = mount();
@@ -400,4 +493,168 @@ test('“Utiliser” waits for the engine to release the file before renaming it
   await ui.refresh();
   assert.deepEqual(ui.flow.order, ['destroy', 'released', 'commit']);
   assert.equal(ui.flow.saved.length, 1);
+});
+
+// ── Rien ne s'efface sans question ───────────────────────────────────────────
+
+const takeOf = (seconds) => async () => ({ path: '/w/enregistrements/.prise-x.apercu.flac', samples: seconds * 48000, sampleRate: 48000, interruption: null });
+const question = (ui) => ui.nodes().filter((node) => node.type === 'dialog');
+const closeCross = (ui) => ui.nodes().find((node) => node.type === 'button' && text(node) === '×').props.onClick();
+async function record(ui, seconds) {
+  await ui.refresh();
+  await countdownToRecording(ui);
+  ui.flow.events({ kind: 'progress', samples: seconds * 48000, sampleRate: 48000, silent: false, clipping: false });
+  await ui.refresh();
+}
+
+test('below five seconds, closing and “Recommencer” act at once, however long the take was listened to', async () => {
+  const recording = mount();
+  await record(recording, 4.9);
+  closeCross(recording);
+  assert.equal(recording.flow.closed, 1);
+  assert.equal(recording.flow.cancels, 1);
+
+  const preview = mount({ stop: takeOf(4) });
+  await reachPreview(preview);
+  preview.button('▶ Écouter').props.onClick();
+  preview.flow.players[0].currentTime = 60;
+  preview.flow.players[0].ontimeupdate();
+  await preview.refresh();
+  preview.button('↺ Recommencer').props.onClick();
+  await preview.refresh();
+  assert.equal(question(preview).length, 0);
+  assert.equal(preview.flow.cancels, 1);
+});
+
+test('from five seconds, closing asks once, keeps capturing, and “Le garder” is the default', async () => {
+  const ui = mount();
+  await record(ui, 5);
+  ui.flow.escape({ repeat: false });
+  ui.flow.escape({ repeat: true });
+  closeCross(ui);
+  await ui.refresh();
+  assert.equal(question(ui).length, 1);
+  assert.equal(ui.flow.closed, 0);
+  assert.equal(ui.flow.cancels, 0);
+  const { entry, onClose } = question(ui)[0].props;
+  assert.equal(entry.dialog.title, 'Supprimer cet enregistrement ?');
+  assert.deepEqual(entry.dialog.actions.filter((action) => action.autoFocus).map((action) => action.label), ['Le garder']);
+  // La capture continue : la durée avance sous la question.
+  ui.flow.events({ kind: 'progress', samples: 9 * 48000, sampleRate: 48000, silent: false, clipping: false });
+  await ui.refresh();
+  assert.equal(question(ui)[0].props.entry.dialog.message, 'Durée : 00:09');
+  // Échap maintenu ne répond pas ; un nouvel Échap garde la prise.
+  onClose({ repeat: true });
+  await ui.refresh();
+  assert.equal(question(ui).length, 1);
+  onClose({ repeat: false });
+  await ui.refresh();
+  assert.equal(question(ui).length, 0);
+  assert.ok(ui.button('⏹ Arrêter'), 'capture toujours en cours');
+  assert.equal(ui.flow.cancels, 0);
+});
+
+test('“Supprimer” carries out the gesture that asked: close, or start over', async () => {
+  const closing = mount();
+  await record(closing, 30);
+  closeCross(closing);
+  await closing.refresh();
+  question(closing)[0].props.onAction('discard');
+  assert.equal(closing.flow.closed, 1);
+  assert.equal(closing.flow.cancels, 1);
+
+  const again = mount({ stop: takeOf(30) });
+  await reachPreview(again);
+  again.button('↺ Recommencer').props.onClick();
+  await again.refresh();
+  assert.equal(again.flow.cancels, 0);
+  question(again)[0].props.onAction('discard');
+  await again.refresh();
+  assert.equal(again.flow.closed, 0);
+  assert.equal(again.flow.cancels, 1);
+  assert.ok(again.nodes().some((node) => node.props?.className === 'record-countdown'));
+  assert.equal(question(again).length, 0);
+});
+
+test('a microphone lost during the question keeps the captured take on offer', async () => {
+  const lost = { code: 'AUDIO_MICROPHONE_DISCONNECTED', params: {} };
+  const ui = mount({ stop: async () => ({ path: '/w/.prise-x.apercu.flac', samples: 8 * 48000, sampleRate: 48000, interruption: lost }) });
+  await record(ui, 8);
+  closeCross(ui);
+  ui.flow.events({ kind: 'interrupted', message: lost });
+  await ui.refresh();
+  assert.equal(question(ui).length, 1);
+  question(ui)[0].props.onAction('keep');
+  await ui.refresh();
+  assert.ok(ui.button('✓ Utiliser'));
+  assert.equal(ui.flow.cancels, 0);
+});
+
+test('a take that cannot be finished replaces the question with its error', async () => {
+  const ui = mount({ stop: async () => { throw { code: 'AUDIO_MICROPHONE_NOT_RECORDING', params: {} }; } });
+  await record(ui, 8);
+  closeCross(ui);
+  ui.flow.events({ kind: 'interrupted', message: {} });
+  await ui.refresh();
+  await ui.refresh();
+  assert.equal(question(ui).length, 0);
+  assert.ok(ui.button('Fermer'));
+});
+
+// ── Nommer et enchaîner ──────────────────────────────────────────────────────
+
+const nameInput = (ui) => ui.nodes().find((node) => node.type === 'input');
+
+test('a field proposes its own name; without one the technical name stays, and there is no “next”', async () => {
+  const named = mount({}, { defaultName: 'Le loup, titre' });
+  await reachPreview(named);
+  assert.equal(nameInput(named).props.value, 'Le loup, titre');
+  assert.equal(named.button('Utiliser et enregistrer la suivante'), undefined);
+  const unnamed = mount({}, { defaultName: '' });
+  await reachPreview(unnamed);
+  assert.match(nameInput(unnamed).props.value, /^rec_\d+$/);
+});
+
+test('two stories in a row: both are kept, titles stay as typed, files are cleaned', async () => {
+  const saved = [];
+  const files = [];
+  const ui = mount({ commit: async (name) => { files.push(name); return `/w/enregistrements/${name}`; } }, {
+    defaultStoryName: 'Histoire enregistrée 1',
+    onSaved: (path, details) => saved.push([path, details]),
+  });
+  await reachPreview(ui);
+  assert.equal(nameInput(ui).props.value, '');
+  assert.equal(nameInput(ui).props.placeholder, 'Histoire enregistrée 1');
+  nameInput(ui).props.onChange({ target: { value: ' Où est le loup ? ' } });
+  await ui.refresh();
+  ui.button('Utiliser et enregistrer la suivante').props.onClick();
+  await ui.refresh();
+  assert.equal(ui.flow.closed, 0);
+  assert.ok(ui.nodes().some((node) => node.props?.role === 'status' && text(node) === '« Où est le loup ? » ajoutée'));
+  await countdownToRecording(ui);
+  assert.equal(ui.flow.cancels, 0, 'la prise validée n’est jamais abandonnée');
+  ui.button('⏹ Arrêter').props.onClick();
+  await ui.refresh();
+  assert.equal(nameInput(ui).props.value, '');
+  ui.button('✓ Utiliser').props.onClick();
+  await ui.refresh();
+  assert.deepEqual(files, ['Où est le loup.flac', 'Histoire enregistrée 1.flac']);
+  assert.deepEqual(saved, [
+    ['/w/enregistrements/Où est le loup.flac', { name: 'Où est le loup ?', next: true }],
+    ['/w/enregistrements/Histoire enregistrée 1.flac', { name: 'Histoire enregistrée 1', next: false }],
+  ]);
+  assert.equal(ui.flow.cancels, 0);
+});
+
+test('closing after a chained story discards only the new take', async () => {
+  const ui = mount({}, { defaultStoryName: 'Histoire enregistrée 1' });
+  await reachPreview(ui);
+  ui.button('Utiliser et enregistrer la suivante').props.onClick();
+  await ui.refresh();
+  await countdownToRecording(ui);
+  ui.flow.order.length = 0;
+  closeCross(ui);
+  assert.equal(ui.flow.saved.length, 1);
+  assert.deepEqual(ui.flow.order, ['cancel']);
+  assert.equal(ui.flow.closed, 1);
 });

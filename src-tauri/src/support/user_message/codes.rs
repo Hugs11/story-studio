@@ -13,6 +13,9 @@ pub(crate) const STORYTELLER_STORY_DUPLICATE_UNLISTED: &str =
 pub(crate) const STORYTELLER_NO_SPACE_UNKNOWN: &str = "STORYTELLER_NO_SPACE_UNKNOWN";
 pub(crate) const STORYTELLER_STORY_HIDDEN: &str = "STORYTELLER_STORY_HIDDEN";
 pub(crate) const STORYTELLER_STORY_PARKING_FAILED: &str = "STORYTELLER_STORY_PARKING_FAILED";
+/// Levé par le catalogue (JS) : « Afficher » publié mais synchronisation finale non confirmée.
+#[cfg(test)]
+pub(crate) const STORYTELLER_STORY_SHOW_UNCONFIRMED: &str = "STORYTELLER_STORY_SHOW_UNCONFIRMED";
 pub(crate) const STORYTELLER_STORY_MISSING: &str = "STORYTELLER_STORY_MISSING";
 pub(crate) const STORYTELLER_STORY_UNREADABLE: &str = "STORYTELLER_STORY_UNREADABLE";
 pub(crate) const STORYTELLER_STORY_INCOMPLETE: &str = "STORYTELLER_STORY_INCOMPLETE";
@@ -531,6 +534,8 @@ pub(crate) const PIPER_AUDIO_OUTPUT_MISSING: &str = "PIPER_AUDIO_OUTPUT_MISSING"
 pub(crate) const PIPER_FLAC_FFMPEG_UNAVAILABLE: &str = "PIPER_FLAC_FFMPEG_UNAVAILABLE";
 pub(crate) const PIPER_FLAC_CONVERSION_FAILED: &str = "PIPER_FLAC_CONVERSION_FAILED";
 pub(crate) const PIPER_OUTPUT_NAME_INVALID: &str = "PIPER_OUTPUT_NAME_INVALID";
+// Plus émis : un indice de nom est assaini, plus refusé. Code gelé, gardé au registre.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) const PIPER_OUTPUT_NAME_CHECK_FAILED: &str = "PIPER_OUTPUT_NAME_CHECK_FAILED";
 #[cfg(test)]
 pub(crate) const PIPER_WORKSPACE_LOCATION_REQUIRED: &str = "PIPER_WORKSPACE_LOCATION_REQUIRED";
@@ -602,6 +607,7 @@ pub(crate) const PIPER_RUNTIME_REFUSED: &str = "PIPER_RUNTIME_REFUSED";
 pub(crate) const PIPER_BUNDLED_RUNTIME_MISSING: &str = "PIPER_BUNDLED_RUNTIME_MISSING";
 pub(crate) const PODCAST_APPLE_INVALID_LINK: &str = "PODCAST_APPLE_INVALID_LINK";
 pub(crate) const PODCAST_APPLE_LOOKUP_FAILED: &str = "PODCAST_APPLE_LOOKUP_FAILED";
+pub(crate) const PODCAST_APPLE_SEARCH_FAILED: &str = "PODCAST_APPLE_SEARCH_FAILED";
 pub(crate) const PODCAST_APPLE_FEED_MISSING: &str = "PODCAST_APPLE_FEED_MISSING";
 pub(crate) const PODCAST_INVALID_URL: &str = "PODCAST_INVALID_URL";
 pub(crate) const PODCAST_URL_SCHEME_REFUSED: &str = "PODCAST_URL_SCHEME_REFUSED";
@@ -827,6 +833,8 @@ pub(crate) const XTTS_HEALTH_ATTEMPTS_READY: &str = "XTTS_HEALTH_ATTEMPTS_READY"
 pub(crate) const XTTS_HEALTH_ATTEMPTS_PENDING: &str = "XTTS_HEALTH_ATTEMPTS_PENDING";
 pub(crate) const XTTS_SERVER_START_FAILED: &str = "XTTS_SERVER_START_FAILED";
 pub(crate) const XTTS_OUTPUT_NAME_INVALID: &str = "XTTS_OUTPUT_NAME_INVALID";
+// Plus émis : un indice de nom est assaini, plus refusé. Code gelé, gardé au registre.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) const XTTS_OUTPUT_NAME_CHECK_FAILED: &str = "XTTS_OUTPUT_NAME_CHECK_FAILED";
 #[cfg(test)]
 pub(crate) const XTTS_WORKSPACE_LOCATION_REQUIRED: &str = "XTTS_WORKSPACE_LOCATION_REQUIRED";
@@ -838,10 +846,12 @@ pub(crate) const YOUTUBE_DOWNLOADING_AUDIO: &str = "YOUTUBE_DOWNLOADING_AUDIO";
 pub(crate) const YOUTUBE_DOWNLOAD_SERVICE_LABEL: &str = "YOUTUBE_DOWNLOAD_SERVICE_LABEL";
 #[cfg(test)]
 pub(crate) const YOUTUBE_DOWNLOAD_IMPOSSIBLE: &str = "YOUTUBE_DOWNLOAD_IMPOSSIBLE";
+pub(crate) const YOUTUBE_CHAPTER_SPLIT_FAILED: &str = "YOUTUBE_CHAPTER_SPLIT_FAILED";
 pub(crate) const YOUTUBE_AUDIO_OUTPUT_MISSING: &str = "YOUTUBE_AUDIO_OUTPUT_MISSING";
 #[cfg(test)]
 pub(crate) const YOUTUBE_DENO_OPTIONAL_UNAVAILABLE: &str = "YOUTUBE_DENO_OPTIONAL_UNAVAILABLE";
 pub(crate) const YOUTUBE_DENO_DOWNLOAD_STARTED: &str = "YOUTUBE_DENO_DOWNLOAD_STARTED";
+pub(crate) const YOUTUBE_TOOL_DOWNLOAD_PROGRESS: &str = "YOUTUBE_TOOL_DOWNLOAD_PROGRESS";
 #[cfg(test)]
 pub(crate) const YOUTUBE_DENO_ENGINE_LABEL: &str = "YOUTUBE_DENO_ENGINE_LABEL";
 #[cfg(test)]
@@ -2402,6 +2412,7 @@ pub(crate) const LABEL_COUNT_AUDIO_ITEMS: &str = "LABEL_COUNT_AUDIO_ITEMS";
 pub(crate) const REGISTRY: &[(&str, &[&str], Option<&str>)] = &[
     (STORYTELLER_STORY_HIDDEN, &[], None),
     (STORYTELLER_STORY_PARKING_FAILED, &[], None),
+    (STORYTELLER_STORY_SHOW_UNCONFIRMED, &[], None),
     (STORYTELLER_STORY_MISSING, &[], None),
     (STORYTELLER_ALREADY_IN_CATALOGUE, &[], None),
     (STORYTELLER_WORKSPACE_UNAVAILABLE, &[], None),
@@ -3167,18 +3178,19 @@ pub(crate) const REGISTRY: &[(&str, &[&str], Option<&str>)] = &[
     (PIPER_BUNDLED_RUNTIME_MISSING, &["searched"], None),
     (PODCAST_APPLE_INVALID_LINK, &[], None),
     (PODCAST_APPLE_LOOKUP_FAILED, &[], None),
+    (PODCAST_APPLE_SEARCH_FAILED, &[], None),
     (PODCAST_APPLE_FEED_MISSING, &[], None),
-    (PODCAST_INVALID_URL, &["error"], None),
-    (PODCAST_URL_SCHEME_REFUSED, &["scheme"], None),
-    (PODCAST_CONTENT_READ_FAILED, &["error"], None),
+    (PODCAST_INVALID_URL, &[], None),
+    (PODCAST_URL_SCHEME_REFUSED, &[], None),
+    (PODCAST_CONTENT_READ_FAILED, &[], None),
     (PODCAST_CONTENT_TOO_LARGE_BYTES, &["max"], Some("max")),
-    (PODCAST_FEED_FETCH_FAILED, &["error"], None),
-    (PODCAST_FEED_HTTP_ERROR, &["response"], None),
-    (PODCAST_DOWNLOAD_IMPOSSIBLE, &["error"], None),
-    (PODCAST_DOWNLOAD_HTTP_ERROR, &["response"], None),
-    (PODCAST_TEMP_FOLDER_CREATE_FAILED, &["error"], None),
+    (PODCAST_FEED_FETCH_FAILED, &[], None),
+    (PODCAST_FEED_HTTP_ERROR, &[], None),
+    (PODCAST_DOWNLOAD_IMPOSSIBLE, &[], None),
+    (PODCAST_DOWNLOAD_HTTP_ERROR, &[], None),
+    (PODCAST_TEMP_FOLDER_CREATE_FAILED, &[], None),
     (PODCAST_DOWNLOADED_FILE_EMPTY, &[], None),
-    (PODCAST_FILE_WRITE_FAILED, &["error"], None),
+    (PODCAST_FILE_WRITE_FAILED, &[], None),
     (PODCAST_UNREADABLE_RSS_FEED, &["error"], None),
     (PODCAST_FEED_CHANNEL_MISSING, &[], None),
     (PODCAST_FEED_EPISODES_MISSING, &[], None),
@@ -3403,9 +3415,11 @@ pub(crate) const REGISTRY: &[(&str, &[&str], Option<&str>)] = &[
     (YOUTUBE_DOWNLOADING_AUDIO, &[], None),
     (YOUTUBE_DOWNLOAD_SERVICE_LABEL, &[], None),
     (YOUTUBE_DOWNLOAD_IMPOSSIBLE, &[], None),
+    (YOUTUBE_CHAPTER_SPLIT_FAILED, &[], None),
     (YOUTUBE_AUDIO_OUTPUT_MISSING, &[], None),
     (YOUTUBE_DENO_OPTIONAL_UNAVAILABLE, &[], None),
     (YOUTUBE_DENO_DOWNLOAD_STARTED, &["denoVersion"], None),
+    (YOUTUBE_TOOL_DOWNLOAD_PROGRESS, &["done", "total"], None),
     (YOUTUBE_DENO_ENGINE_LABEL, &[], None),
     (YOUTUBE_DENO_INTEGRITY_CHECK, &[], None),
     (YOUTUBE_UNSUPPORTED_DENO_TARGET, &[], None),

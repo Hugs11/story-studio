@@ -40,7 +40,8 @@ async function reopenSavedRecipe(recipe, options) {
  * @param {{ file: string, readAudioRecipes?: () => object }} options
  * @returns {{ status: 'idle'|'loading'|'ready'|'failed', error: any, recipe: object|null, sources: Record<string,string>,
  *   peaks: object|null, peaksFailed: boolean, reopened: boolean, fallbackReason: any, edits: number, modified: boolean,
- *   apply: (gesture: object, options?: { label?: string, join?: boolean }) => Promise<object>, query: Function, undo: () => string|null,
+ *   apply: (gesture: object, options?: { label?: string }) => Promise<object>,
+ *   applyAll: (gestures: object[], options?: { label?: string }) => Promise<object>, query: Function, undo: () => string|null,
  *   redo: () => string|null, undoLabel: string|null, canRedo: boolean }} `edits` : étapes annulables de la séance (montage non validé si > 0)
  */
 export function useFieldMontage({ file, readAudioRecipes, blank = false, initialItems = null }) {
@@ -128,19 +129,24 @@ export function useFieldMontage({ file, readAudioRecipes, blank = false, initial
   }, [sourceKey]);
 
   /**
-   * Un geste du moteur ; la recette rendue remplace la courante. Rejette avec l'erreur typée du moteur.
-   * `label` : nom du geste dans l'historique (Ctrl+Z) ; `join` : suite du geste précédent (une seule étape).
+   * Un geste de l'utilisateur, fait d'un ou plusieurs gestes du moteur, chacun appliqué à la recette rendue par le
+   * précédent. Tout ou rien : la recette n'est remplacée, en une seule étape d'historique (`label`, Ctrl+Z), qu'après
+   * le dernier ; un refus en cours de route laisse la piste intacte et rejette avec l'erreur typée du moteur.
    */
-  const apply = useCallback(async (gesture, { label = null, join = false } = {}) => {
+  const applyAll = useCallback(async (gestures, { label = null } = {}) => {
     const current = recipeRef.current;
     if (!current) throw new Error('workshop: no recipe');
-    const { recipe } = await invoke('audio_workshop_apply_gesture', { recipe: current, gesture });
+    let recipe = current;
+    for (const gesture of gestures) ({ recipe } = await invoke('audio_workshop_apply_gesture', { recipe, gesture }));
     if (recipeRef.current !== current) return recipe;
     recipeRef.current = recipe;
-    if (!join) setHistory(pushHistory(historyRef.current, { label, state: current }));
+    setHistory(pushHistory(historyRef.current, { label, state: current }));
     setState((previous) => ({ ...previous, recipe, sources: recipeSourceMap(recipe) }));
     return recipe;
   }, [setHistory]);
+
+  /** Un seul geste du moteur (voir `applyAll`). */
+  const apply = useCallback((gesture, options) => applyAll([gesture], options), [applyAll]);
 
   /** Geste de lecture (copie d'un bloc, durée maximale d'un fondu) : réponse du moteur, recette intacte. */
   const query = useCallback(async (gesture) => {
@@ -194,7 +200,7 @@ export function useFieldMontage({ file, readAudioRecipes, blank = false, initial
   );
   const lastStep = history.past[history.past.length - 1] ?? null;
   return {
-    ...state, edits: history.past.length, modified: !!state.recipe && state.recipe !== state.base, peaks, peaksBySource, peaksFailed, apply, query, reopen, undo, redo,
+    ...state, edits: history.past.length, modified: !!state.recipe && state.recipe !== state.base, peaks, peaksBySource, peaksFailed, apply, applyAll, query, reopen, undo, redo,
     undoLabel: lastStep ? lastStep.label ?? '' : null, canRedo: history.future.length > 0,
   };
 }

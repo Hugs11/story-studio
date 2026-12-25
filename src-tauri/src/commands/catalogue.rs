@@ -53,6 +53,33 @@ pub async fn catalogue_add_source(
     })
     .await
 }
+/// Adds one pack file dropped on the catalogue (see `dropped_packs`).
+#[tauri::command]
+pub async fn catalogue_add_pack(
+    app: tauri::AppHandle,
+    path: String,
+    workspace_dir: String,
+) -> Result<catalogue::dropped_packs::AddedPack, UserMessage> {
+    run(app, move |app, store| {
+        let cache = app
+            .path()
+            .app_cache_dir()
+            .map_err(catalogue::store::error)?;
+        let data = app.path().app_data_dir().map_err(catalogue::store::error)?;
+        let added =
+            store.add_dropped_pack(Path::new(&path), Path::new(&workspace_dir), &cache, &data)?;
+        catalogue::sources_changed(app);
+        store.request_cover_prefabrication();
+        if let Err(reason) = app.emit(
+            "catalogue-changed",
+            serde_json::json!({"catalogueRevision":added.catalogue_revision,"scope":"entries"}),
+        ) {
+            log::warn!("Catalogue event: {reason}");
+        }
+        Ok(added)
+    })
+    .await
+}
 #[tauri::command]
 pub async fn catalogue_remove_source(
     app: tauri::AppHandle,

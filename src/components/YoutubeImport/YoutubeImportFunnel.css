@@ -204,7 +204,7 @@
 
 .youtube-funnel-list {
   flex: 1;
-  min-height: 240px;
+  min-height: 180px;
   overflow-y: auto;
   padding-right: 4px;
   scrollbar-color: var(--scrollbar-thumb) transparent;
@@ -478,4 +478,20 @@
   .youtube-funnel-page-btn span {
     display: none;
   }
+}
+
+.youtube-funnel-list.youtube-chapters {
+  min-height: 0;
+}
+
+.youtube-chapters-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 0 10px;
+}
+
+.youtube-chapters .youtube-funnel-row {
+  min-height: 40px;
+  padding-block: 6px;
 }

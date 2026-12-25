@@ -186,6 +186,7 @@ mod graph_copy;
 mod inactive_fields;
 mod l07_campaign;
 mod local_end_message;
+mod local_end_message_reopen;
 mod menu_endings;
 mod names_and_assets;
 mod night_mode;

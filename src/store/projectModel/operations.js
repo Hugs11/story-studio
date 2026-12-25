@@ -158,30 +158,60 @@ function insertEntryAfterInTree(entries, anchorId, newEntry) {
   return result;
 }
 
-function insertEntryBeforeInTree(entries, anchorId, newEntry) {
-  const result = [];
-  for (const entry of entries) {
-    if (entry.id === anchorId) result.push(normalizeEntry(newEntry));
-    const updated = entry.type === 'menu' && entry.children
-      ? { ...entry, children: insertEntryBeforeInTree(entry.children, anchorId, newEntry) }
-      : entry;
-    result.push(updated);
-  }
-  return result;
-}
-
 export function insertEntryAfter(project, anchorId, newEntry) {
   return updateProjectRootEntries(project, insertEntryAfterInTree(project.rootEntries ?? [], anchorId, newEntry));
 }
 
+function insertEntriesNextToInTree(entries, anchorId, newEntries, position) {
+  const result = [];
+  for (const entry of entries) {
+    if (entry.id === anchorId && position === 'before') result.push(...newEntries);
+    result.push(entry.type === 'menu' && entry.children
+      ? { ...entry, children: insertEntriesNextToInTree(entry.children, anchorId, newEntries, position) }
+      : entry);
+    if (entry.id === anchorId && position !== 'before') result.push(...newEntries);
+  }
+  return result;
+}
+
+// Une histoire créée à la racine depuis un son porte un retour « racine ». Rangée
+// dans un dossier, elle finirait sur la première entrée du pack : elle prend
+// alors la fin commune du dossier, comme si elle y avait été créée.
+export function followNewFolder(project, entryIds, nextRootEntries) {
+  const left = new Set((project.rootEntries ?? [])
+    .filter((entry) => entryIds.includes(entry.id) && entry.type === 'story' && entry.returnAfterPlay === 'root')
+    .map((entry) => entry.id));
+  for (const entry of nextRootEntries) left.delete(entry.id);
+  let rootEntries = nextRootEntries;
+  for (const id of left) {
+    rootEntries = replaceEntryTree(rootEntries, id, (entry) => normalizeEntry({ ...entry, returnAfterPlay: null }));
+  }
+  return updateProjectRootEntries(project, rootEntries);
+}
+
+// Déplace des entrées juste avant ou après une ancre, dans l'ordre donné. Les
+// entrées sont retirées avant l'insertion : l'ancre garde sa place relative,
+// que les entrées viennent d'au-dessus d'elle, d'en dessous ou d'un autre
+// dossier. Une ancre déplacée elle-même ou introuvable ne déplace rien.
+export function moveEntriesNextTo(project, entryIds, anchorId, position) {
+  const ids = [...new Set(entryIds)];
+  if (ids.includes(anchorId)) return project;
+  const rootEntries = project.rootEntries ?? [];
+  const movedEntries = ids.map((id) => extractEntry(rootEntries, id)).filter(Boolean);
+  if (movedEntries.length === 0) return project;
+  const withoutEntries = removeEntriesTree(rootEntries, new Set(ids));
+  if (!extractEntry(withoutEntries, anchorId)) return project;
+  const moved = insertEntriesNextToInTree(
+    withoutEntries,
+    anchorId,
+    movedEntries.map(normalizeEntry),
+    position,
+  );
+  return followNewFolder(project, ids, moved);
+}
+
 export function moveEntryNextTo(project, entryId, anchorId, position) {
-  const movedEntry = extractEntry(project.rootEntries ?? [], entryId);
-  if (!movedEntry) return project;
-  const withoutEntry = removeEntryTree(project.rootEntries ?? [], entryId);
-  const moved = position === 'before'
-    ? insertEntryBeforeInTree(withoutEntry, anchorId, movedEntry)
-    : insertEntryAfterInTree(withoutEntry, anchorId, movedEntry);
-  return updateProjectRootEntries(project, moved);
+  return moveEntriesNextTo(project, [entryId], anchorId, position);
 }
 
 function appendEntriesToContainer(rootEntries, containerId, newEntries) {
@@ -193,8 +223,13 @@ function appendEntriesToContainer(rootEntries, containerId, newEntries) {
   });
 }
 
-export function appendEntries(project, containerId, entries) {
+export function appendEntries(project, containerId, entries, anchor = null) {
   const normalized = entries.map(normalizeEntry);
+  if (anchor) {
+    return updateProjectRootEntries(project, insertEntriesNextToInTree(
+      project.rootEntries, anchor.id, normalized, anchor.position,
+    ));
+  }
   return updateProjectRootEntries(project, appendEntriesToContainer(project.rootEntries ?? [], containerId, normalized));
 }
 
@@ -205,7 +240,7 @@ export function cutPasteEntries(project, sourceIds, targetMenuId) {
   const movedEntries = appendEntriesToContainer(withoutEntries, targetMenuId, entries);
   // Retrait et insertion forment une seule transaction : si la profondeur
   // finale est refusée, updateProjectRootEntries rend le projet original.
-  return updateProjectRootEntries(project, movedEntries);
+  return followNewFolder(project, sourceIds, movedEntries);
 }
 
 export function updateEntry(project, entryId, fields) {
@@ -214,22 +249,48 @@ export function updateEntry(project, entryId, fields) {
   return updateProjectRootEntries(project, nextRootEntries);
 }
 
+// Le Menu racine dans un geste groupé : ses médias sont portés par le projet, pas par une entrée.
+export function projectRootNode(project) {
+  return { ...project, id: 'root', type: 'root' };
+}
+
+// Plusieurs entrées en un passage, avec refus : `getFields(entry)` rend les champs à écrire, ou
+// rien pour laisser l'entrée intacte. `root` désigne le Menu racine (`projectRootNode`). Rend le
+// même projet si aucune n'est retenue.
+export function updateValidEntries(project, entryIds, getFields) {
+  const wanted = new Set(entryIds);
+  const updatedIds = [];
+  function visit(entries) {
+    let changed = false;
+    const next = entries.map((entry) => {
+      let current = entry;
+      const fields = wanted.has(entry.id) ? getFields(entry) : null;
+      if (fields) {
+        current = normalizeEntry({ ...entry, ...fields });
+        updatedIds.push(entry.id);
+      }
+      if (entry.type === 'menu' && entry.children?.length) {
+        const children = visit(entry.children);
+        if (children !== entry.children) current = { ...current, children };
+      }
+      if (current !== entry) changed = true;
+      return current;
+    });
+    return changed ? next : entries;
+  }
+  const rootFields = wanted.has('root') ? getFields(projectRootNode(project)) : null;
+  if (rootFields) updatedIds.push('root');
+  const rootEntries = visit(project.rootEntries ?? []);
+  const base = rootFields ? { ...project, ...rootFields } : project;
+  const next = updatedIds.length ? updateProjectRootEntries(base, rootEntries) : base;
+  // Arbre refusé : rien n'est retenu, Menu racine compris.
+  return next === base ? { project, updatedIds: [] } : { project: next, updatedIds };
+}
+
 // Une coupe de champ ne retire que son emploi, même si le fichier est partagé.
 export function clearMediaField(project, source, path) {
   if (!source || !path) return project;
   const { kind, field, entryId, stepId } = source;
-  if (kind === 'nativeStage') {
-    if (source.workId !== project.storage?.workId) return project;
-    const owner = entryId ? findEntryById(project, entryId) : project;
-    const graph = owner?.nativeGraph;
-    const stages = graph?.document?.stageNodes ?? [];
-    const stage = stages.find((item) => (item.uuid || item.id) === source.stageId);
-    if (!isSameMediaPath(stage?.[field], path)) return project;
-    const nativeGraph = { ...graph, document: { ...graph.document,
-      stageNodes: stages.map((item) => item === stage ? { ...item, [field]: null } : item),
-    } };
-    return entryId ? updateEntry(project, entryId, { nativeGraph }) : { ...project, nativeGraph };
-  }
   const entry = kind === 'rootStory'
     ? project.rootEntries?.find((item) => item.type === 'story')
     : findEntryById(project, entryId);
@@ -340,7 +401,7 @@ export function moveEntryToContainer(project, entryId, toContainerId) {
   if (!movedEntry) return project;
   const withoutEntry = removeEntryTree(project.rootEntries ?? [], entryId);
   const moved = appendEntryToTree(withoutEntry, toContainerId, movedEntry);
-  return updateProjectRootEntries(project, moved);
+  return followNewFolder(project, [entryId], moved);
 }
 
 export function moveEntriesToContainer(project, entryIds, toContainerId) {

@@ -37,10 +37,6 @@ pub(crate) const DEFAULT_TOOL_DEADLINE: Duration = Duration::from_secs(600);
 const POLL_INTERVAL: Duration = Duration::from_millis(20);
 
 #[cfg(test)]
-/// Queue de `stderr` reprise dans le `detail` d'un refus.
-const STDERR_TAIL_BYTES: usize = 2048;
-
-#[cfg(test)]
 /// Plafond des diagnostics. Les mesures ont besoin du flux complet.
 const STDERR_MAX_BYTES: usize = 8 * 1024 * 1024;
 
@@ -84,15 +80,6 @@ pub(crate) struct ToolRun {
 impl ToolRun {
     pub(crate) fn produced_data(&self) -> bool {
         self.produced_bytes > 0
-    }
-
-    /// Ce qu'un refus porte dans `detail` : la queue du flux, comme **donnée**.
-    pub(crate) fn detail(&self) -> String {
-        let wanted = self.stderr.len().saturating_sub(STDERR_TAIL_BYTES);
-        let start = (wanted..=self.stderr.len())
-            .find(|index| self.stderr.is_char_boundary(*index))
-            .unwrap_or(self.stderr.len());
-        self.stderr[start..].trim().to_string()
     }
 }
 

@@ -113,12 +113,13 @@ export async function createDiskHarness({ commands = {} } = {}) {
   };
 
   window.__TAURI_INTERNALS__.invoke = async (cmd, args, options) => {
-    if (cmd === 'plugin:fs|write_text_file') {
+    if (cmd === 'plugin:fs|write_text_file' || cmd === 'plugin:fs|write_file') {
       const path = decodeURIComponent(options?.headers?.path ?? '');
       calls.push({ cmd, target: path });
       const failure = failureFor(cmd, path);
       if (failure) throw new Error(failure);
-      await fs.writeFile(path, decoder.decode(Uint8Array.from(args)));
+      const bytes = Uint8Array.from(args);
+      await fs.writeFile(path, cmd === 'plugin:fs|write_file' ? bytes : decoder.decode(bytes));
       return null;
     }
     const target = firstPath(args);

@@ -79,13 +79,14 @@ fn recordings(workspace: &Path) -> Vec<String> {
     names
 }
 
-/// Attend, par les événements de progression, que `target` échantillons soient écrits.
-fn wait_samples(events: &mpsc::Receiver<MicrophoneEvent>, target: u64) {
+/// Attend, par les événements de progression, que `target` échantillons soient écrits ;
+/// rend le nombre annoncé.
+fn wait_samples(events: &mpsc::Receiver<MicrophoneEvent>, target: u64) -> u64 {
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {
         let left = deadline.saturating_duration_since(Instant::now());
         match events.recv_timeout(left) {
-            Ok(MicrophoneEvent::Progress { samples, .. }) if samples >= target => return,
+            Ok(MicrophoneEvent::Progress { samples, .. }) if samples >= target => return samples,
             Ok(_) => {}
             Err(_) => panic!("délai dépassé : {target} échantillons"),
         }
@@ -387,7 +388,7 @@ fn writer_fixture(
     (
         WriterInput {
             journal,
-            ring: ring.clone(),
+            gate: PauseGate::new(ring.clone()),
             stream: Arc::new(StreamState::default()),
             stop: Arc::new(AtomicBool::new(false)),
             sample_rate,
@@ -741,6 +742,174 @@ fn start_needs_a_workspace_and_stop_needs_a_recording() {
         .stop()
         .unwrap_err()
         .contains_any_code(&[codes::AUDIO_MICROPHONE_NOT_RECORDING]));
+}
+
+/// Joue les gestes dans l'ordre : `true` met en pause, `false` reprend, puis du son arrive.
+fn play_gestures(gate: &PauseGate, ring: &SampleRing, steps: &[(bool, &[i16])]) {
+    for (paused, sound) in steps {
+        gate.set_paused(*paused);
+        assert!(ring.push(sound));
+    }
+}
+
+fn journal_samples(mut journal: RecordingJournal) -> Vec<i16> {
+    let bytes = journal.read_locked_bytes_for_test().unwrap();
+    journal.cancel();
+    // En-tête : 16 octets, nom, CRC32 ; puis des blocs « nombre, CRC32, échantillons ».
+    let mut at = 20 + usize::from(u16::from_le_bytes([bytes[14], bytes[15]]));
+    let mut samples = Vec::new();
+    while at < bytes.len() {
+        let count = u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
+        at += 8;
+        samples.extend(
+            bytes[at..at + count * 2]
+                .chunks_exact(2)
+                .map(|pair| i16::from_le_bytes([pair[0], pair[1]])),
+        );
+        at += count * 2;
+    }
+    samples
+}
+
+#[test]
+fn pauses_keep_exactly_the_sound_outside_them_even_with_a_late_writer() {
+    let workspace = scratch("pause");
+    let (input, ring) = writer_fixture(&workspace, RATE, 100_000, fast_config());
+    let stop = input.stop.clone();
+    // Même niveau de part et d'autre : le raccord n'a rien à adoucir.
+    play_gestures(
+        &input.gate,
+        &ring,
+        &[
+            (false, &[5; 20_000]),
+            (true, &[99; 3_000]),
+            // Double clic : la seconde demande ne change rien.
+            (true, &[98; 10]),
+            (false, &[5; 700]),
+            (false, &[5; 1]),
+            (true, &[97; 15_000]),
+            (false, &[]),
+            (true, &[96; 5]),
+            (false, &[5; 40]),
+        ],
+    );
+    stop.store(true, Ordering::Release);
+    let outcome = writer::run(input, &mut |_| {});
+    assert!(outcome.interruption.is_none());
+    assert_eq!(outcome.journal.sample_count(), 20_741);
+    assert_eq!(journal_samples(outcome.journal), vec![5_i16; 20_741]);
+    let _ = fs::remove_dir_all(&workspace);
+}
+
+#[test]
+fn the_joint_after_a_pause_has_no_step_and_only_touches_five_milliseconds() {
+    let workspace = scratch("pause-joint");
+    let (input, ring) = writer_fixture(&workspace, RATE, 100_000, fast_config());
+    play_gestures(
+        &input.gate,
+        &ring,
+        &[
+            (false, &[12_000; 1_000]),
+            (true, &[i16::MIN; 1_000]),
+            (false, &[-12_000; 1_000]),
+        ],
+    );
+    input.stop.store(true, Ordering::Release);
+    let samples = journal_samples(writer::run(input, &mut |_| {}).journal);
+    assert_eq!(samples.len(), 2_000);
+    assert_eq!(samples[..1_000], [12_000; 1_000]);
+    assert_eq!(samples[1_240..], [-12_000; 760]);
+    let step = samples
+        .windows(2)
+        .map(|pair| (i32::from(pair[0]) - i32::from(pair[1])).abs())
+        .max();
+    assert!(step <= Some(101), "{step:?}");
+    let _ = fs::remove_dir_all(&workspace);
+}
+
+#[test]
+fn a_microphone_lost_during_a_pause_ends_the_take_as_usual() {
+    for (unplugged, code) in [
+        (true, codes::AUDIO_MICROPHONE_DISCONNECTED),
+        (false, codes::AUDIO_MICROPHONE_SIGNAL_LOST),
+    ] {
+        let workspace = scratch("pause-lost");
+        let (input, ring) = writer_fixture(&workspace, RATE, 10_000, fast_config());
+        play_gestures(&input.gate, &ring, &[(false, &[5; 600]), (true, &[9; 500])]);
+        if unplugged {
+            input.stream.report(Failure::Disconnected);
+        }
+        let outcome = writer::run(input, &mut |_| {});
+        assert_eq!(outcome.interruption.map(|m| m.code).as_deref(), Some(code));
+        assert_eq!(journal_samples(outcome.journal), vec![5_i16; 600]);
+        let _ = fs::remove_dir_all(&workspace);
+    }
+}
+
+#[test]
+fn a_crash_during_a_pause_recovers_everything_before_it() {
+    let ffmpeg = get_ffmpeg_path().expect("FFmpeg de test");
+    let workspace = scratch("pause-crash");
+    let durable = scratch("pause-crash-durable");
+    let (input, ring) = writer_fixture(&workspace, RATE, 100_000, fast_config());
+    let tone: Vec<i16> = (0..24_000).map(|i| tone_sample(i, RATE)).collect();
+    play_gestures(&input.gate, &ring, &[(false, &tone), (true, &[9; 9_600])]);
+    input.stop.store(true, Ordering::Release);
+    // Le journal n'est ni terminé ni annulé : l'état que laisse un plantage.
+    drop(writer::run(input, &mut |_| {}));
+    let notice = take_notice(&RecoveryState::default(), Some(&workspace), &durable, None);
+    assert_eq!(notice.recovered.len(), 1);
+    assert_eq!(
+        decode(&ffmpeg, Path::new(&notice.recovered[0].path)),
+        cleaned_tone(24_000)
+    );
+    let _ = fs::remove_dir_all(&workspace);
+    let _ = fs::remove_dir_all(&durable);
+}
+
+#[test]
+fn a_paused_take_stops_counting_resumes_and_can_be_stopped_or_cancelled() {
+    get_ffmpeg_path().expect("FFmpeg de test");
+    /// Dernier nombre d'échantillons annoncé pendant 200 ms.
+    fn last_count(events: &mpsc::Receiver<MicrophoneEvent>) -> Option<u64> {
+        std::thread::sleep(Duration::from_millis(200));
+        events.try_iter().fold(None, |_, event| match event {
+            MicrophoneEvent::Progress { samples, .. } => Some(samples),
+            MicrophoneEvent::Interrupted { message } => panic!("{message:?}"),
+        })
+    }
+    let workspace = scratch("pause-recorder");
+    let recorder = recorder(SyntheticSource::tone(RATE));
+    let refused = |result: Result<(), String>| {
+        result
+            .unwrap_err()
+            .contains_any_code(&[codes::AUDIO_MICROPHONE_NOT_RECORDING])
+    };
+    assert!(refused(recorder.set_paused(true)));
+
+    let events = start_collecting(&recorder, &workspace);
+    let seen = wait_samples(&events, 4_800);
+    recorder.set_paused(true).unwrap();
+    let kept = last_count(&events).unwrap_or(seen);
+    assert_eq!(last_count(&events), None, "plus rien ne bouge en pause");
+    recorder.set_paused(false).unwrap();
+    let seen = wait_samples(&events, kept + 4_800);
+    recorder.set_paused(true).unwrap();
+    let kept = last_count(&events).unwrap_or(seen);
+    // Arrêter pendant la pause donne la prise normale, de la durée affichée.
+    let take = recorder.stop().unwrap();
+    assert_eq!(take.samples, kept);
+    assert!(take.interruption.is_none());
+    // Reprendre une prise finie : refusé, la prise reste là.
+    assert!(refused(recorder.set_paused(false)));
+    assert!(Path::new(&take.path).is_file());
+
+    let events = start_collecting(&recorder, &workspace);
+    wait_samples(&events, 480);
+    recorder.set_paused(true).unwrap();
+    recorder.cancel();
+    assert!(recordings(&workspace).is_empty(), "l'abandon supprime tout");
+    let _ = fs::remove_dir_all(&workspace);
 }
 
 /// Journal laissé par un plantage : écrit, jamais terminé, verrou libéré.

@@ -1,13 +1,16 @@
 import { useTreeTranslation } from "../../i18n/useTreeTranslation.jsx";
 import { presentTree, translateTree as t } from "../../i18n/treePresentation.js";
-import { memo, useMemo, useState } from 'react';
+import { lazy, memo, Suspense, useMemo, useState } from 'react';
+import { useOptionalErrorDialog } from '../common/Dialog.jsx';
 import { Toggle } from '../common/Toggle';
 import { Tooltip } from '../common/Tooltip';
 import { findEntryById } from '../../store/projectModel';
 import { useProjectContext } from '../../store/ProjectContext';
 import { batchTitleVoice, isTtsAvailable } from '../../store/xttsSettings';
+import { rootTitle } from '../../store/packMetadataModel.js';
+import { titleText } from '../../store/titleText.js';
 import { generateTextImage } from '../TextImageGenerator/generateTextImage';
-import { CircleStop, Moon, Pause, Sparkles, Speech, Trash2 } from '../icons/LucideLocal';
+import { CircleStop, Moon, PawPrint, Pause, Sparkles, Speech, Trash2 } from '../icons/LucideLocal';
 import {
   navigationTargetLabel,
   generatedTargetIdToSelectValue,
@@ -22,10 +25,25 @@ import { getGeneratedMenuControls } from '../../store/generatedPlayback';
 import { isStoryNavigationTarget } from '../../store/navigationTargets';
 import {
   canShowTextImageBatchAction,
+  chooseTitleBatch,
+  titleImageUpdate,
+  titleAudioTarget,
+  getStoryEndModeTargetIds,
+  getStoryHomeDestinationTargetIds,
   getTextImageBatchTargets,
+  selectionFollowsAutoNext,
+  storyEndModeUpdate,
 } from './multiEditorBatchTargets';
 import { TREE_COLOR_PALETTE } from '../tree/treeOperations';
+import { pictogramBatchTargets, withSuggestionContext } from '../../pictograms/batchTargets.js';
+import { writeEntryPictograms } from '../../pictograms/pictogramBatchAssignment.js';
 
+// La fenêtre de relecture, le catalogue et le moteur de suggestion ne se chargent qu'à l'ouverture.
+const PictogramBatchDialog = lazy(() => import('../Pictograms/PictogramBatchDialog')
+  .then((m) => ({ default: m.PictogramBatchDialog })));
+
+// Valeur interne : la réaction Accueil de fin de l'histoire remplace sa destination Accueil.
+const HOME_END_REACTION_VALUE = '__end_home_reaction__';
 const STORY_DEFAULTS = { autoplay: false, pause: true, wheel: false, home: true };
 const MENU_DEFAULTS = { autoplay: false, pause: false, wheel: true };
 
@@ -53,6 +71,7 @@ export const MultiEditor = memo(function MultiEditor({
   onBulkDeleteItems,
 }) {
   useTreeTranslation();
+  const dialog = useOptionalErrorDialog();
   const ids = useMemo(() => [...selectedIds], [selectedIds]);
 
   const nodes = useMemo(
@@ -61,7 +80,7 @@ export const MultiEditor = memo(function MultiEditor({
         return {
           id: 'root',
           type: 'root',
-          name: project?.rootName || project?.packMetadata?.title || project?.projectName || t("tree:navigation.root.label"),
+          name: rootTitle(project) || t("tree:navigation.root.label"),
         };
       }
       if (id === 'end-node') {
@@ -83,10 +102,19 @@ export const MultiEditor = memo(function MultiEditor({
     savePath,
     workspaceDir,
     mediaStorage,
+    pathAudit,
+    pictograms,
   } = useProjectContext();
   const [batchImageGenerating, setBatchImageGenerating] = useState(false);
   const [batchAudioGenerating, setBatchAudioGenerating] = useState(false);
   const [batchError, setBatchError] = useState('');
+  // Relecture des pictogrammes : demande figée à l'ouverture (null : fermée), puis confirmation,
+  // montrée tant que ni la sélection ni le projet n'ont changé (Annuler la retire).
+  const [pictogramRequest, setPictogramRequest] = useState(null);
+  const [pictogramNotice, setPictogramNotice] = useState(null);
+  const selectionKey = ids.join(' ');
+  const pictogramsApplied = pictogramNotice?.selectionKey === selectionKey && pictogramNotice.project === project
+    ? pictogramNotice.count : 0;
 
   const editableNodes = nodes.filter((n) => n.type === 'story' || n.type === 'menu');
   const textImageNodes = getTextImageBatchTargets(nodes);
@@ -97,6 +125,8 @@ export const MultiEditor = memo(function MultiEditor({
     || n.type === 'root'
     || n.type === 'end-node'
   ));
+  // Indépendant de la voix et des conditions d'Images-titres : une cible admissible suffit.
+  const canIllustrate = !!pictograms?.updateValidItems && pictogramBatchTargets(project, ids).targets.length > 0;
   const editableIds = editableNodes.map((n) => n.id);
   const storyCount = nodes.filter((n) => n.type === 'story').length;
   const zipCount = nodes.filter((n) => n.type === 'zip').length;
@@ -107,6 +137,11 @@ export const MultiEditor = memo(function MultiEditor({
   const onlyMenus = menuCount === nodes.length && menuCount > 0;
   const allSameType = onlyStories || onlyMenus;
   const hasEndNode = !!project?.nightModeAudio || !!project?.globalOptions?.nightMode || !!project?.globalOptions?.endNode;
+  // Auto-next prime sur le message de fin des histoires, comme dans la fiche individuelle
+  // (`AfterPlaySection.jsx`) : leur carte « Après la lecture » est alors celle d'Auto-next.
+  const afterPlayUsesEndNode = onlyStories ? hasEndNode && !project?.globalOptions?.autoNext : hasEndNode;
+  // Une fin personnelle part seule : la bascule ne règle que les autres histoires.
+  const storyEndModeEditableIds = onlyStories ? getStoryEndModeTargetIds(editableNodes, project) : [];
   const forcedLinearRootMenuIds = new Set(
     onlyMenus
       ? editableNodes
@@ -158,14 +193,7 @@ export const MultiEditor = memo(function MultiEditor({
   }
 
   function handleStoryAutoContinuationChange(value) {
-    onBulkUpdateItems(editableIds, (entry) => ({
-      controlSettings: {
-        ...entry.controlSettings,
-        autoplay: value,
-        ok: !value,
-      },
-      ...(value ? {} : { returnAfterPlay: null }),
-    }));
+    onBulkUpdateItems(storyEndModeEditableIds, storyEndModeUpdate(value));
   }
 
   function handleNavChange(field, rawValue) {
@@ -183,7 +211,12 @@ export const MultiEditor = memo(function MultiEditor({
     return parentId ? projectIndex?.entryById?.get(parentId) ?? null : null;
   }
 
+  // Une réaction Accueil de fin remplace la destination Accueil : le réglage groupé ne vaut
+  // que pour les autres histoires.
+  const homeDestinationIds = onlyStories ? getStoryHomeDestinationTargetIds(editableNodes, getParentMenu, project) : [];
+
   function getHomeSelectValue(entry) {
+    if (!homeDestinationIds.includes(entry.id)) return HOME_END_REACTION_VALUE;
     if (entry.returnOnHome) return entry.returnOnHome;
     const navigation = getGeneratedStoryNavigation(entry, getParentMenu(entry), project, project?.rootEntries ?? []);
     // Accueil sans destination : la Lunii revient à l'Écran d'entrée.
@@ -240,7 +273,7 @@ export const MultiEditor = memo(function MultiEditor({
     || (storyAfterPlaySummary?.hasDifferentDestinations
       ? t("tree:navigation.storySpecific.label")
       : t("tree:navigation.storyDefault.label"));
-  const usesStorySpecificEndReturn = onlyStories && hasEndNode && !project?.nightModeReturn;
+  const usesStorySpecificEndReturn = onlyStories && afterPlayUsesEndNode && !project?.nightModeReturn;
 
   const batchBusy = batchImageGenerating || batchAudioGenerating;
   const playbackControlKeys = onlyMenus ? MENU_CONTROL_KEYS : SHARED_DURING_CONTROL_KEYS;
@@ -250,7 +283,14 @@ export const MultiEditor = memo(function MultiEditor({
     : t("tree:multi.generation.audioDescription");
 
   function getNodeTitle(node) {
-    return (node.name && node.name.trim()) ? node.name.trim() : t("tree:story.title.fallback");
+    return titleText(node.name) || t("tree:story.title.fallback");
+  }
+
+  function openPictogramBatch() {
+    const live = pictograms.host.readProject();
+    const { targets, ignored } = pictogramBatchTargets(live, ids);
+    if (targets.length === 0) return;
+    setPictogramRequest({ work: pictograms.captureWork(), targets: withSuggestionContext(live, targets), ignored });
   }
 
   async function handleGenerateTextImagesFromNames() {
@@ -261,20 +301,16 @@ export const MultiEditor = memo(function MultiEditor({
     const errors = [];
 
     try {
-      for (const node of textImageNodes) {
+      const batch = await chooseTitleBatch(textImageNodes, project, 'image', dialog, t);
+      if (!batch) return;
+      for (const node of batch.nodes) {
         const text = getNodeTitle(node);
-        const isMenu = node.type === 'menu';
 
         try {
           const imagePath = await generateTextImage(text, workspaceDir, { mediaStorage });
           if (imagePath) {
             onMediaCreated?.(imagePath);
-            imageUpdates.set(
-              node.id,
-              isMenu
-                ? { image: imagePath, autoGenerateImage: false }
-                : { itemImage: imagePath, autoGenerateImage: false },
-            );
+            imageUpdates.set(node.id, imagePath);
           }
         } catch {
           errors.push({ key: "tree:multi.image.failed", params: { name: text } });
@@ -284,7 +320,7 @@ export const MultiEditor = memo(function MultiEditor({
       if (imageUpdates.size > 0) {
         onBulkUpdateItems(
           [...imageUpdates.keys()],
-          (entry) => imageUpdates.get(entry.id) || {},
+          (entry) => titleImageUpdate(entry, imageUpdates.get(entry.id), batch.onlyMissing),
         );
       }
 
@@ -311,17 +347,13 @@ export const MultiEditor = memo(function MultiEditor({
     const errors = [];
 
     try {
-      for (const node of titleAudioNodes) {
+      const batch = await chooseTitleBatch(titleAudioNodes, project, 'audio', dialog, t);
+      if (!batch) return;
+      for (const node of batch.nodes) {
         const text = getNodeTitle(node);
-        const isMenu = node.type === 'menu';
-        const target = (() => {
-          if (node.type === 'root') return { kind: 'root', field: 'rootAudio' };
-          if (node.type === 'end-node') return { kind: 'root', field: 'nightModeAudio' };
-          if (isMenu) return { kind: 'menu', entryId: node.id, field: 'audio' };
-          return { kind: 'story', entryId: node.id, field: 'itemAudio' };
-        })();
+        const target = titleAudioTarget(node, batch.onlyMissing);
         // La requête garde le texte choisi ; le repli de destination reste vivant.
-        const targetName = node.type === 'root' && !(project?.rootName || project?.packMetadata?.title || project?.projectName)
+        const targetName = node.type === 'root' && !rootTitle(project)
           ? { key: "tree:navigation.root.label" }
           : node.type === 'end-node' && !project?.endNodeName
             ? { key: "tree:endNode.card.title" }
@@ -382,6 +414,17 @@ export const MultiEditor = memo(function MultiEditor({
                   {batchImageGenerating ? t("tree:multi.image.progress") : t("tree:multi.image.action")}
                 </button>
               ) : null}
+              {canIllustrate ? (
+                <button
+                  type="button"
+                  className="batch-generate-btn"
+                  onClick={openPictogramBatch}
+                  disabled={batchBusy}
+                >
+                  <PawPrint className="batch-generate-btn-icon" strokeWidth={2} absoluteStrokeWidth />
+                  {t("tree:multi.pictograms.action")}
+                </button>
+              ) : null}
               {isTtsAvailable(xttsSettings) && titleAudioNodes.length > 0 && (
                 <button
                   type="button"
@@ -395,6 +438,11 @@ export const MultiEditor = memo(function MultiEditor({
               )}
             </div>
           </div>
+          {pictogramsApplied > 0 ? (
+            <div role="status" className="batch-generate-done">
+              {t("tree:multi.pictograms.applied", { count: pictogramsApplied })}
+            </div>
+          ) : null}
           {batchError && (
             <div role="alert" aria-label={t("tree:multi.audio.title")} style={{ marginTop: 8, fontSize: 12, color: 'var(--danger)' }}>
               {presentTree(batchError)}
@@ -402,6 +450,21 @@ export const MultiEditor = memo(function MultiEditor({
           )}
         </div>
       )}
+
+      {pictogramRequest ? (
+        <Suspense fallback={null}>
+          <PictogramBatchDialog
+            request={pictogramRequest}
+            host={pictograms.host}
+            write={(items) => writeEntryPictograms(items, pictograms.updateValidItems)}
+            isMissing={(path) => pathAudit?.[path] === false}
+            onClose={(applied) => {
+              setPictogramRequest(null);
+              setPictogramNotice({ count: applied, selectionKey, project: pictograms.host.readProject() });
+            }}
+          />
+        </Suspense>
+      ) : null}
 
       {editableNodes.length > 0 && (
         onlyStories ? (() => {
@@ -474,22 +537,26 @@ export const MultiEditor = memo(function MultiEditor({
                       <>
                         <span className="during-play-destination-label">{t("tree:navigation.destination.label")}</span>
                         <div className="during-play-home-select">
-                          <NavigationTargetSelect
-                            value={homeSelectValue}
-                            onChange={(target) => {
-                              if (target === '__mixed__') return;
-                              onBulkUpdateItems(editableIds, () => (target === '__none__'
-                                ? { returnOnHome: null, returnOnHomeNone: true }
-                                : { returnOnHome: target || null, returnOnHomeNone: false }));
-                            }}
-                            allMenus={allMenus}
-                            allStories={allStories.filter((s) => !ids.includes(s.id))}
-                            currentStoryId={null}
-                            emptyLabel={t("tree:navigation.parent.direct")}
-                            includeNone
-                            includeStoryPlay={false}
-                            size="compact"
-                          />
+                          {homeSelectValue === HOME_END_REACTION_VALUE ? (
+                            <span className="card-copy">{t("tree:story.home.reactionInherited")}</span>
+                          ) : (
+                            <NavigationTargetSelect
+                              value={homeSelectValue}
+                              onChange={(target) => {
+                                if (target === '__mixed__') return;
+                                onBulkUpdateItems(homeDestinationIds, () => (target === '__none__'
+                                  ? { returnOnHome: null, returnOnHomeNone: true }
+                                  : { returnOnHome: target || null, returnOnHomeNone: false }));
+                              }}
+                              allMenus={allMenus}
+                              allStories={allStories.filter((s) => !ids.includes(s.id))}
+                              currentStoryId={null}
+                              emptyLabel={t("tree:navigation.parent.direct")}
+                              includeNone
+                              includeStoryPlay={false}
+                              size="compact"
+                            />
+                          )}
                         </div>
                       </>
                     ) : null}
@@ -580,7 +647,7 @@ export const MultiEditor = memo(function MultiEditor({
         )
       )}
 
-      {allSameType && hasEndNode && (onlyStories || onlyMenus) && (
+      {allSameType && afterPlayUsesEndNode && (onlyStories || onlyMenus) && (
         onlyStories ? (
           <div className="card">
             <div className="card-title-row">
@@ -666,14 +733,15 @@ export const MultiEditor = memo(function MultiEditor({
         )
       )}
 
-      {allSameType && !hasEndNode && (allMenus.length > 0 || onlyStories) && (
+      {allSameType && !afterPlayUsesEndNode && (allMenus.length > 0 || onlyStories) && (
         onlyStories ? (() => {
             const {
               isMixed,
               autoContinuation: value,
-              showDestination,
               hasDifferentDestinations,
             } = storyAfterPlaySummary;
+            const autoNextApplies = selectionFollowsAutoNext(editableNodes, getParentMenu, project);
+            const showDestination = !autoNextApplies && storyAfterPlaySummary.showDestination;
 
             return (
               <div className="card">
@@ -682,30 +750,34 @@ export const MultiEditor = memo(function MultiEditor({
                   <div className="card-copy card-copy--inline">{t("tree:multi.after.description")}</div>
                 </div>
 
-                <div className="after-play-main-row">
-                  <div className="after-play-end-row">
-                    <span className="after-play-end-label">{t("tree:story.end.label")}</span>
-                    <div className="story-end-mode" role="group" aria-label={t("tree:multi.end.aria")}>
-                      <button
-                        type="button"
-                        className={`story-end-mode-btn ${!isMixed && !value ? 'is-active' : ''}`}
-                        aria-pressed={!isMixed && !value}
-                        onClick={() => handleStoryAutoContinuationChange(false)}
-                      >{t("tree:story.end.stay")}</button>
-                      <button
-                        type="button"
-                        className={`story-end-mode-btn ${!isMixed && value ? 'is-active' : ''}`}
-                        aria-pressed={!isMixed && value}
-                        onClick={() => handleStoryAutoContinuationChange(true)}
-                      >{t("tree:story.end.continue")}</button>
+                {storyEndModeEditableIds.length > 0 ? (
+                  <div className="after-play-main-row">
+                    <div className="after-play-end-row">
+                      <span className="after-play-end-label">{t("tree:story.end.label")}</span>
+                      <div className="story-end-mode" role="group" aria-label={t("tree:multi.end.aria")}>
+                        <button
+                          type="button"
+                          className={`story-end-mode-btn ${!isMixed && !value ? 'is-active' : ''}`}
+                          aria-pressed={!isMixed && !value}
+                          onClick={() => handleStoryAutoContinuationChange(false)}
+                        >{t("tree:story.end.stay")}</button>
+                        <button
+                          type="button"
+                          className={`story-end-mode-btn ${!isMixed && value ? 'is-active' : ''}`}
+                          aria-pressed={!isMixed && value}
+                          onClick={() => handleStoryAutoContinuationChange(true)}
+                        >{t("tree:story.end.continue")}</button>
+                      </div>
                     </div>
                   </div>
-                </div>
+                ) : null}
 
                 <div className="after-play-route">
                   <div className="after-play-route-head">
                     <div className="after-play-route-title">{t("tree:story.route.title")}</div>
-                    {isMixed ? <div className="after-play-route-context">{t("tree:multi.end.mixed")}</div> : null}
+                    {autoNextApplies
+                      ? <div className="after-play-route-context">{t("tree:story.autoNext.badge")}</div>
+                      : isMixed ? <div className="after-play-route-context">{t("tree:multi.end.mixed")}</div> : null}
                   </div>
                   <div className="after-play-route-list">
                     <span className="after-play-route-chip">

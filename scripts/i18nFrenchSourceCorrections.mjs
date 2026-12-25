@@ -43,6 +43,7 @@ function restore(text, kept) {
 // L’ordre compte : les fragments les plus longs d’abord.
 export const FRENCH_SOURCE_REPLACEMENTS = [
   ['Les fichiers sources restent dans la médiathèque. Ils pourront ensuite être retirés ou supprimés depuis l’onglet Médias.', 'Les fichiers sources restent dans l’onglet Médias. Ils pourront ensuite y être retirés ou supprimés.'],
+  ['Cliquer pour choisir une image', 'Cliquer ou déposer une image'],
   ['de la médiathèque', 'de l’onglet Médias'],
   ['dans la médiathèque', 'dans l’onglet Médias'],
   ['média lié au document', 'média lié au projet'],
@@ -208,6 +209,8 @@ export const FRENCH_GRAPH_REPLACEMENTS = [
   ['"Suite "', '"Suite du parcours"'],
   [/^Suite $/, 'Suite du parcours'],
   [' Nom Suite Destination finale ', ' Nom Suite du parcours Destination finale '],
+  // Génération groupée : la description cite aussi les pictogrammes.
+  ['Crée d’un coup une image-titre ou un audio (le nom prononcé) pour 1 Écran nommé. Chacun remplace le média de son Écran.', 'Choisis des pictogrammes, ou crée d’un coup une image-titre ou un audio (le nom prononcé) pour 1 Écran nommé. L’image-titre et l’audio remplacent ceux de l’Écran.'],
 ];
 
 // Valeur structurée (fixture rendue, objet de présentation).
@@ -217,6 +220,9 @@ export function applyFrenchSourceCorrectionsDeep(value, extra = []) {
 
 // Éditeur par menus : « racine » y désigne le Menu racine (premier niveau).
 export const FRENCH_TREE_REPLACEMENTS = [
+  // Génération groupée : les deux descriptions citent aussi les pictogrammes.
+  ['Crée d’un coup une image-titre pour chaque histoire ou dossier avec image sélectionné, ou un audio (le nom prononcé) pour les éléments sélectionnés compatibles. Les packs ZIP importés sont ignorés.', 'Choisis des pictogrammes, ou crée d’un coup des images-titres et des audios (le nom prononcé) pour les éléments sélectionnés compatibles. Les packs ZIP importés sont ignorés.'],
+  ['Les images-titres ne sont proposées que pour les histoires et les dossiers avec image.', 'Les images-titres et les pictogrammes sont réservés au Menu racine, aux histoires et aux dossiers avec image.'],
   [/^Racine$/, 'Menu racine'],
   ['Menu Racine', 'Menu racine'],
   ['Sortir de la racine', 'Sortir du Menu racine'],
@@ -249,18 +255,12 @@ export const FRENCH_TREE_REPLACEMENTS = [
   ['Attente sur l’écran', 'Attente sur l’Écran'],
   [/^Stage$/, 'Écran'],
   [/^stage$/, 'Écran'],
-  ['Filtrer les stages', 'Filtrer les Écrans'],
-  ['Stages du graphe importé', 'Écrans du graphe importé'],
-  ['Image du stage', 'Image de l’Écran'],
-  ['Audio du stage', 'Audio de l’Écran'],
-  ['Ce pack utilise une structure interactive avec convergences et retours Accueil explicites. Les stages ci-dessous sont ceux qui seront utilisés pour le round-trip fidèle.', 'Ce pack utilise une structure interactive, avec des parcours qui se rejoignent et des retours Accueil explicites. Les Écrans ci-dessous seront conservés à l’identique lors d’un nouvel export.'],
   ['Joué à la fin de l’histoire, avant la destination auto-next', 'Ignoré tant qu’Auto-next est activé : l’histoire passe directement à la destination auto-next.'],
   ['Retour au menu d’accueil', 'Retour au menu parent'],
   ['Continuation native importée depuis', 'Suite du parcours importée depuis'],
-  ['Graphe interactif natif attaché à ce pack extrait', 'Graphe interactif d’origine inclus dans ce pack extrait'],
   [' : job XTTS non ajouté', ' : impossible d’ajouter la synthèse vocale XTTS à la file'],
-  ['Graphe interactif natif actif pour le round-trip.', 'Graphe interactif d’origine utilisé pour conserver le pack à l’identique lors d’un nouvel export.'],
-  ['Graphe interactif natif préservé pour le round-trip.', 'Graphe interactif d’origine conservé pour réexporter le pack sans changer sa structure.'],
+  ['Graphe interactif natif actif pour le round-trip.', 'Graphe interactif d’origine, gardé dans ce projet créé par une ancienne version. Il sert seulement à vérifier que le pack généré reste fidèle à l’original.'],
+  ['Graphe interactif natif préservé pour le round-trip.', 'Graphe interactif d’origine, gardé dans ce projet créé par une ancienne version. Il n’est plus utilisé pour générer le pack.'],
   ['Appuie sur le bouton Accueil du message de fin', 'Appuie sur le bouton Accueil pendant le message de fin'],
   ['Auto-next activé. Cliquer pour ouvrir', 'Auto-next activé. Clique pour ouvrir'],
   [/"([01])","stages"/g, '"$1","Écran"'],

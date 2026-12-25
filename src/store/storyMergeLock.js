@@ -1,15 +1,17 @@
-// Une seule fusion d'histoires à la fois, partagée par l'arbre et le graphe (deux surfaces peuvent être
+// Une seule fusion ou coupe groupée à la fois. La coupe affiche sa propre progression (notice: false).
+// Le verrou est partagé par l'arbre et le graphe (deux surfaces peuvent être
 // montées ensemble). Le verrou vit hors React : la surface qui a lancé la fusion peut être démontée
 // pendant le rendu, la fusion continue.
 //
 // La notice « Fusion en cours… » n'est affichée que par une surface à la fois : la première montée.
 let running = false;
+let showNotice = true;
 const hosts = [];
 const listeners = new Set();
 let snapshot = '0:';
 
 function publish() {
-  snapshot = `${running ? 1 : 0}:${hosts[0] ?? ''}`;
+  snapshot = `${running ? 1 : 0}:${showNotice ? hosts[0] ?? '' : ''}`;
   for (const listener of [...listeners]) listener();
 }
 
@@ -18,8 +20,9 @@ export function isStoryMergeRunning() {
 }
 
 /** Prend le verrou ; `null` si une fusion est déjà en cours. La prise rendue se relâche une fois. */
-export function acquireStoryMergeLock() {
+export function acquireStoryMergeLock({ notice = true } = {}) {
   if (running) return null;
+  showNotice = notice;
   running = true;
   publish();
   let released = false;
@@ -28,6 +31,7 @@ export function acquireStoryMergeLock() {
       if (released) return;
       released = true;
       running = false;
+      showNotice = true;
       publish();
     },
   };

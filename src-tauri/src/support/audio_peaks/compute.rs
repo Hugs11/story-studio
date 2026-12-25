@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use super::{PeakAccumulator, Peaks, PEAK_SAMPLE_RATE, WINDOW_SAMPLES};
-use crate::support::ffmpeg::apply_no_window;
+use crate::support::ffmpeg::{apply_no_window, audio_stream_specifier};
 use crate::support::user_message::{codes, UserMessage};
 
 /// Un décodage plus long que cela est abandonné (processus tué).
@@ -34,6 +34,11 @@ fn ffmpeg_args(input: &Path) -> Vec<String> {
         "-i".into(),
         input.to_string_lossy().into_owned(),
         "-vn".into(),
+        // La même piste que l'écoute et la génération : sans choix, ffmpeg prend celle
+        // qui a le plus de canaux (le son spatial d'un iPhone, qu'il ne sait pas décoder).
+        // « ? » : sans piste son, l'erreur reste « does not contain any stream ».
+        "-map".into(),
+        format!("{}?", audio_stream_specifier(None)),
         "-ac".into(),
         "2".into(),
         "-ar".into(),

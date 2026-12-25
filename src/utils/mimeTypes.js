@@ -19,4 +19,13 @@ export const MIME = {
   webm: 'audio/webm',
   aac: 'audio/aac',
   opus: 'audio/ogg',
+  oga: 'audio/ogg',
+  m4b: 'audio/mp4',
+  mp4: 'audio/mp4',
+  mov: 'audio/mp4',
+  '3gp': 'audio/3gpp',
+  wma: 'audio/x-ms-wma',
+  amr: 'audio/amr',
+  aiff: 'audio/aiff',
+  aif: 'audio/aiff',
 };

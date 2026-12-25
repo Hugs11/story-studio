@@ -17,6 +17,7 @@ registerHooks({
 });
 const { LuniiShell } = await import('../src/tabs/EmulatorTab/LuniiShell.jsx');
 const { FloatingSimulator } = await import('../src/components/FloatingSimulator/FloatingSimulator.jsx');
+const { DocumentSimulationPanel } = await import('../src/components/AdvancedWorkspace/DocumentSimulationPanel.jsx');
 
 const source = readFileSync(
   new URL('../src/components/AdvancedWorkspace/DocumentSimulationPanel.jsx', import.meta.url),
@@ -55,4 +56,20 @@ test('les boutons physiques évidents de la Lunii restent nommés sans tooltip',
   assert.match(html, /aria-label="Pause"/);
   assert.match(mountSurface(createElement(LuniiShell, { paused: true })).html, /aria-label="Reprendre"/);
   assert.match(html, /lunii-btn-ok[^>]*>\s*OK\s*<\/button>/);
+});
+
+// « Simuler depuis ici » sur une liste : l'occurrence choisie (liste et rang)
+// doit atteindre le simulateur avec l'Écran de départ, sinon la molette
+// repartirait de la première place de cet Écran.
+test('l’occurrence de départ choisie atteint le simulateur avec son Écran', () => {
+  const graph = { stages: new Map(), actions: new Map(), entryId: null };
+  const origin = { actionNodeId: '/actionNodes/@id=a1#0', optionIdx: 2 };
+  const { elements } = mountSurface(createElement(DocumentSimulationPanel, {
+    simulation: { graph, startId: '/stageNodes/@uuid=s1#0', startOrigin: origin },
+    onClose: () => {},
+  }));
+  const simulator = elements.find((element) => element.props?.source?.kind === 'document');
+  assert.ok(simulator, 'le simulateur reçoit le document');
+  assert.equal(simulator.props.source.startId, '/stageNodes/@uuid=s1#0');
+  assert.equal(simulator.props.source.startOrigin, origin);
 });

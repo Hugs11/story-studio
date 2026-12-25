@@ -597,13 +597,13 @@
     }
   },
   "save.error.message": {
-    "context": "Production > save ; message (« Le projet n'a pas pu être enregistré : {{reason}} »). Enregistrement du projet sur disque (pas enregistrement au microphone). Phrase complète, largeur souple ; paramètres auteur ou techniques conservés.",
+    "context": "Échec manuel, projet ouvert. {{reason}} contient la cause lisible si disponible. Diagnostic replié et bouton Enregistrer sous…",
     "en": {
-      "sourceHash": "cddf91799c8c",
+      "sourceHash": "8a4cd3dcb975",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "cddf91799c8c",
+      "sourceHash": "8a4cd3dcb975",
       "status": "ai-reviewed"
     }
   },
@@ -1111,13 +1111,13 @@
     }
   },
   "refusal.verification.message": {
-    "context": "Production > garde médias des deux éditeurs ; vérification disque indéterminée après délai ou erreur de transport. Invite à réessayer, sans déclarer le fichier introuvable.",
+    "context": "Génération bloquée dans les deux éditeurs quand la présence de fichiers reste incertaine.",
     "en": {
-      "sourceHash": "0f9aa1c4ed61",
+      "sourceHash": "daaf2a5dccae",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "0f9aa1c4ed61",
+      "sourceHash": "daaf2a5dccae",
       "status": "ai-reviewed"
     }
   },
@@ -1151,6 +1151,72 @@
     },
     "it": {
       "sourceHash": "eaae9117c7b0",
+      "status": "ai-reviewed"
+    }
+  },
+  "report.ready": {
+    "context": "Production > File de génération. Succès au-dessus du fichier ZIP.",
+    "en": {
+      "sourceHash": "9be5d1ee7d09",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9be5d1ee7d09",
+      "status": "ai-reviewed"
+    }
+  },
+  "report.sendHint": {
+    "context": "Production > File de génération. Sous le pack prêt : comment l’envoyer sur la Lunii. Reprend le libellé exact du bouton common:toolbar.sendLunii.send.",
+    "en": {
+      "sourceHash": "f43c2036dfdc",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f43c2036dfdc",
+      "status": "ai-reviewed"
+    }
+  },
+  "report.preparing": {
+    "context": "Production > File de génération. Génération en cours et nom accessible de la barre.",
+    "en": {
+      "sourceHash": "5301f8d4f9a0",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5301f8d4f9a0",
+      "status": "ai-reviewed"
+    }
+  },
+  "report.readyCount": {
+    "context": "Production > File de génération. Médias préparés sur le total des médias.",
+    "en": {
+      "sourceHash": "cb0c3020c0f7",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "cb0c3020c0f7",
+      "status": "ai-reviewed"
+    }
+  },
+  "report.technical": {
+    "context": "Production > File de génération. Repli du journal et des contrôles d’archive.",
+    "en": {
+      "sourceHash": "a4676b7e17df",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a4676b7e17df",
+      "status": "ai-reviewed"
+    }
+  },
+  "report.retry": {
+    "context": "Production > File de génération. Conseil après l’échec de la génération.",
+    "en": {
+      "sourceHash": "e0d653e8e844",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e0d653e8e844",
       "status": "ai-reviewed"
     }
   }

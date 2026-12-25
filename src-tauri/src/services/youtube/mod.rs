@@ -11,6 +11,7 @@
 use crate::support::user_message::codes;
 use serde::Serialize;
 
+mod chapters;
 mod download;
 mod error;
 mod info_cache;
@@ -39,6 +40,7 @@ pub struct YoutubeVideo {
     /// playlist plate ; elles sont analysées à la demande après sélection.
     pub audio_languages: Vec<String>,
     pub audio_languages_resolved: bool,
+    pub chapters: Vec<YoutubeChapter>,
 }
 
 /// Langues audio résolues pour une vidéo sélectionnée dans une playlist.
@@ -47,6 +49,7 @@ pub struct YoutubeVideo {
 pub struct YoutubeAudioLanguages {
     pub id: String,
     pub languages: Vec<String>,
+    pub chapters: Vec<YoutubeChapter>,
 }
 
 /// Résultat d'une URL YouTube, miroir de `PodcastFeed`.
@@ -66,9 +69,12 @@ pub struct YoutubeList {
     pub tools: Option<ToolStatus>,
 }
 
+pub use chapters::{split_audio, YoutubeChapter};
 pub use download::download_audio;
 pub use error::YoutubeError;
-pub use metadata::{fetch_audio_languages, fetch_list, fetch_list_named};
+#[cfg(test)]
+pub use metadata::fetch_list;
+pub use metadata::{fetch_audio_languages, fetch_list_named, ListLanguage};
 pub(crate) use provision::update_ytdlp as update_ytdlp_binary;
 pub use tool::{ToolMode, ToolStatus};
 

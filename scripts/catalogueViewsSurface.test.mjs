@@ -31,6 +31,12 @@ test('two views, menus and read-only fiche render accessible FR/EN/IT surfaces',
         assert.match(html, /data-exemplar-id="p"/);
         assert.match(html, /project.mbah/);
       }
+      // Les deux vues montrent quelle fiche est déjà sur la Lunii.
+      for (const component of views) {
+        const html = render(component, { items: memoizePipeline()(cards, { filters: { availability: 'all' } }).items, view: { ...view, luniiFicheIds: new Set(['b']) } });
+        assert.equal(html.split(`aria-label="${engine.t('catalogue:lunii.already')}"`).length - 1, 1);
+        assert.ok(html.indexOf(engine.t('catalogue:lunii.already')) > html.indexOf('data-card-id="b"'));
+      }
       for (const count of [0,1,2]) {
         const items = memoizePipeline()(cards.slice(0, count), { filters: { availability: 'all' } }).items;
         const orders = views.map(component => {

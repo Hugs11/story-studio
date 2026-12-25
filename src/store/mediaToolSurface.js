@@ -31,6 +31,13 @@ export function mediaToolLanding(workspaceMode) {
   return workspaceMode === WORKSPACE_MODE_ADVANCED ? MEDIA_LANDING_LIBRARY : MEDIA_LANDING_TREE;
 }
 
+export function selectedMediaMenuId(projectIndex, selectedId) {
+  if (!selectedId || selectedId === 'root') return null;
+  const entry = projectIndex.entryById.get(selectedId);
+  if (!entry) return null;
+  return entry.type === 'menu' ? selectedId : projectIndex.parentMenuById.get(selectedId) ?? null;
+}
+
 // Les actions de la barre. Les identifiants sont ceux que la barre peint ;
 // l'ordre du côté Libre est celui d'origine, au bouton près.
 export const MEDIA_TOOL_ACTIONS = Object.freeze({

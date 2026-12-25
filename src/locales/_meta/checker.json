@@ -2483,6 +2483,86 @@
       "status": "ai-reviewed"
     }
   },
+  "funnel.done.failed": {
+    "context": "Échec de la seconde analyse après la création du pack.",
+    "en": {
+      "sourceHash": "22539ea59544",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "22539ea59544",
+      "status": "ai-reviewed"
+    }
+  },
+  "funnel.done.viewReport": {
+    "context": "Bouton qui ouvre le rapport du pack corrigé.",
+    "en": {
+      "sourceHash": "4cb79aa8619c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "4cb79aa8619c",
+      "status": "ai-reviewed"
+    }
+  },
+  "funnel.done.saturated_one": {
+    "context": "Bilan du pack corrigé : noms des sons déjà saturés dans le pack d’origine, que rien ne répare.",
+    "en": {
+      "sourceHash": "160d63bd45e3",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "160d63bd45e3",
+      "status": "ai-reviewed"
+    }
+  },
+  "funnel.done.saturated_many": {
+    "context": "Bilan du pack corrigé : noms des sons déjà saturés dans le pack d’origine, que rien ne répare.",
+    "it": {
+      "sourceHash": "a736c3e165b3",
+      "status": "ai-reviewed"
+    }
+  },
+  "funnel.done.saturated_other": {
+    "context": "Bilan du pack corrigé : noms des sons déjà saturés dans le pack d’origine, que rien ne répare.",
+    "en": {
+      "sourceHash": "a736c3e165b3",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a736c3e165b3",
+      "status": "ai-reviewed"
+    }
+  },
+  "funnel.done.remaining_one": {
+    "context": "Bilan du pack corrigé, hors suggestions facultatives.",
+    "en": {
+      "sourceHash": "d230f6680bb7",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d230f6680bb7",
+      "status": "ai-reviewed"
+    }
+  },
+  "funnel.done.remaining_many": {
+    "context": "Bilan du pack corrigé, hors suggestions facultatives.",
+    "it": {
+      "sourceHash": "ceb83fb97184",
+      "status": "ai-reviewed"
+    }
+  },
+  "funnel.done.remaining_other": {
+    "context": "Bilan du pack corrigé, hors suggestions facultatives.",
+    "en": {
+      "sourceHash": "ceb83fb97184",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "ceb83fb97184",
+      "status": "ai-reviewed"
+    }
+  },
   "funnel.done.openFolder": {
     "context": "Vérificateur de pack (parcours « Vérifier / corriger un pack ») > bouton de l’écran final : ouvre le dossier de sortie. Court.",
     "maxLength": 22,
@@ -2846,46 +2926,46 @@
   "metadata.uuidPrompt.title": {
     "context": "Fiche des métadonnées > titre du dialogue de confirmation à l’ouverture.",
     "en": {
-      "sourceHash": "7e51a2534048",
+      "sourceHash": "86ffcb3ca456",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "7e51a2534048",
+      "sourceHash": "86ffcb3ca456",
       "status": "ai-reviewed"
     }
   },
   "metadata.uuidPrompt.message": {
     "context": "Fiche des métadonnées > message du dialogue de confirmation.",
     "en": {
-      "sourceHash": "0d69127be057",
+      "sourceHash": "6dce7ef936fa",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "0d69127be057",
+      "sourceHash": "6dce7ef936fa",
       "status": "ai-reviewed"
     }
   },
   "metadata.uuidPrompt.confirm": {
     "context": "Fiche des métadonnées > bouton de confirmation du dialogue.",
-    "maxLength": 26,
+    "maxLength": 40,
     "en": {
-      "sourceHash": "f2e9bd454796",
+      "sourceHash": "2141b5879379",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "f2e9bd454796",
+      "sourceHash": "2141b5879379",
       "status": "ai-reviewed"
     }
   },
   "metadata.uuidPrompt.keep": {
     "context": "Fiche des métadonnées > bouton d’annulation du dialogue : garde l’UUID.",
-    "maxLength": 26,
+    "maxLength": 40,
     "en": {
-      "sourceHash": "e5ab52478640",
+      "sourceHash": "67193131606f",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "e5ab52478640",
+      "sourceHash": "67193131606f",
       "status": "ai-reviewed"
     }
   },
@@ -4034,6 +4114,17 @@
     "it": {
       "sourceHash": "7d04a06833a3",
       "status": "ai-reviewed"
+    }
+  },
+  "pill.relink": {
+    "context": "Pastille de validation, rouvrir la recherche des fichiers manquants.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "372c1fdf10df"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "372c1fdf10df"
     }
   }
 }

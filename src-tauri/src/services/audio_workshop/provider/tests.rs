@@ -737,6 +737,138 @@ fn a_changed_source_is_refused_by_the_composed_provider() {
     assert_eq!(cache.productions_started(), 0);
 }
 
+/// Ouverture dans l'atelier, en-tête d'écoute et lecture au milieu du son, pour chaque
+/// format commun : les échantillons sont ceux du décodage intégral.
+#[test]
+fn every_common_format_opens_and_reads_like_the_full_decode() {
+    use super::super::listen::ListenSource;
+    use crate::support::media_formats::{tests as formats, AUDIO_EXTENSIONS};
+    let ffmpeg = ffmpeg();
+    let scratch = Scratch::new();
+    let cancelled = AtomicBool::new(false);
+    let mut verified = 0;
+    for ext in AUDIO_EXTENSIONS {
+        let dir = scratch.file(ext);
+        fs::create_dir_all(&dir).unwrap();
+        let Some(path) = formats::make_real_audio(&dir, ext, 2.0) else {
+            continue;
+        };
+        let source = inspect(&ffmpeg, ext, &path);
+        let seconds = source.length as f64 / 44_100.0;
+        assert!((1.9..2.2).contains(&seconds), "{ext} : {seconds}");
+        let pcm = reference(&ffmpeg, &source, &path);
+        assert!(pcm.iter().any(|sample| *sample > 0.05), "{ext} muet");
+        let listen = ListenSource::probe(&path, &ffmpeg, &cancelled)
+            .unwrap_or_else(|error| panic!("{ext} : {error:?}"));
+        assert_eq!(listen.source.native_rate, source.native_rate, "{ext}");
+        assert_eq!(listen.source.channels, source.channels, "{ext}");
+        let mut provider = DirectProvider::new(&ffmpeg, |_| Some(path.clone()), &cancelled);
+        let channels = v1_channels(source.channels);
+        let window = read_window(&mut provider, "b", &source, 60_000, 4_096, true);
+        assert_eq!(
+            bits(&window),
+            bits(&pcm[60_000 * channels..64_096 * channels]),
+            "{ext}"
+        );
+        verified += 1;
+    }
+    assert!(verified >= formats::PRODUCED_FORMATS_MIN, "{verified}");
+}
+
+/// Dans une vidéo dont le son commence après l'image, une lecture au milieu tombe sur
+/// les mêmes échantillons que le décodage intégral.
+#[test]
+fn a_video_whose_sound_starts_late_is_read_at_the_right_place() {
+    let ffmpeg = ffmpeg();
+    let scratch = Scratch::new();
+    let path = scratch.file("retard.mov");
+    let args = [
+        "-itsoffset",
+        "0.3",
+        "-f",
+        "lavfi",
+        "-i",
+        MONO_44K,
+        "-map",
+        "0:v",
+        "-map",
+        "1:a",
+        "-c:v",
+        "mpeg4",
+        "-c:a",
+        "pcm_s16le",
+    ];
+    generate(
+        &ffmpeg,
+        "testsrc=size=176x144:rate=10:duration=4",
+        &args,
+        &path,
+    );
+    let source = inspect(&ffmpeg, "s", &path);
+    let cancelled = AtomicBool::new(false);
+    let mut provider = DirectProvider::new(&ffmpeg, |_| Some(path.clone()), &cancelled);
+    let window = read_window(&mut provider, "b", &source, 88_200, 4_096, true);
+    assert_eq!(
+        bits(&window),
+        bits(&reference(&ffmpeg, &source, &path)[88_200..92_296])
+    );
+}
+
+/// La même vidéo, plus longue que la fenêtre de 30 s : la lecture ne s'arrête pas au bord.
+#[test]
+fn a_long_video_whose_sound_starts_late_is_read_past_the_window() {
+    let ffmpeg = ffmpeg();
+    let scratch = Scratch::new();
+    let path = scratch.file("long.mov");
+    let args = [
+        "-itsoffset",
+        "0.3",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:sample_rate=44100:duration=36",
+        "-map",
+        "0:v",
+        "-map",
+        "1:a",
+        "-c:v",
+        "mpeg4",
+        "-c:a",
+        "pcm_s16le",
+    ];
+    generate(
+        &ffmpeg,
+        "testsrc=size=64x48:rate=2:duration=36",
+        &args,
+        &path,
+    );
+    let source = inspect(&ffmpeg, "s", &path);
+    let cancelled = AtomicBool::new(false);
+    let mut provider = DirectProvider::new(&ffmpeg, |_| Some(path.clone()), &cancelled);
+    let frames = 32 * 44_100;
+    let window = read_window(&mut provider, "b", &source, 0, frames, true);
+    assert_eq!(
+        bits(&window),
+        bits(&reference(&ffmpeg, &source, &path)[..frames as usize])
+    );
+}
+
+#[test]
+fn a_video_without_sound_is_refused_when_opened() {
+    let ffmpeg = ffmpeg();
+    let scratch = Scratch::new();
+    let dir = scratch.file("muet");
+    fs::create_dir_all(&dir).unwrap();
+    let path = crate::support::media_formats::tests::make_silent_video(&dir);
+    let cancelled = AtomicBool::new(false);
+    let opened = Source::inspect("s".into(), &path, 0, &ffmpeg, &cancelled);
+    assert_eq!(
+        opened.unwrap_err().user_message().code,
+        "AUDIO_WORKSHOP_CHECK_FAILED"
+    );
+    assert!(super::super::listen::ListenSource::probe(&path, &ffmpeg, &cancelled).is_err());
+}
+
 #[test]
 fn a_path_with_spaces_quotes_and_accents_is_passed_as_one_argument() {
     let ffmpeg = ffmpeg();

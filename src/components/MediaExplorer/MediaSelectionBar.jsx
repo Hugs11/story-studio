@@ -10,6 +10,7 @@ export function MediaSelectionBar({
   onCopyAudio,
   onCutAudio,
   onOpenAssembly,
+  onOpenTrim,
   onAddMediaTag,
   bulkTag,
   onBulkTagChange,
@@ -50,9 +51,14 @@ export function MediaSelectionBar({
             {t('media:selection.audio.cut', { count: selectedAudioItems.length })}
           </Button>
           {selectedAudioItems.length >= 2 && (
-            <Button variant="primary" className="media-selection-btn" onClick={onOpenAssembly}>
-              {t('media:selection.audio.assemble')}
-            </Button>
+            <>
+              <Button className="media-selection-btn" onClick={onOpenTrim}>
+                {t('workshop:entry.trim')}
+              </Button>
+              <Button variant="primary" className="media-selection-btn" onClick={onOpenAssembly}>
+                {t('media:selection.audio.assemble')}
+              </Button>
+            </>
           )}
         </>
       ) : null}

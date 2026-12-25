@@ -997,14 +997,14 @@
   },
   "save.auto.description": {
     "en": {
-      "sourceHash": "52d428ee4022",
+      "sourceHash": "51e9ccb015f6",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "52d428ee4022",
+      "sourceHash": "51e9ccb015f6",
       "status": "ai-reviewed"
     },
-    "context": "Préférences > Enregistrement ; description : « Activé par défaut : enregistre le projet toutes les 5 minutes si des modifications sont en attente. Un projet jamais enregistré est copié dans le dossier sauvegardes/ de l'emplacement de travail. ». Texte de présentation, ne pas traduire les noms auteur ni les identifiants techniques interpolés."
+    "context": "Préférences > Enregistrement ; description : « Activé par défaut : enregistre le projet toutes les 5 minutes si des modifications sont en attente. Un projet jamais enregistré est gardé dans sa session temporaire, proposée en reprise au lancement suivant ; si l'emplacement de travail est utilisé pour les nouveaux projets, il est copié dans le dossier sauvegardes/. ». Texte de présentation, ne pas traduire les noms auteur ni les identifiants techniques interpolés."
   },
   "save.backups.label": {
     "en": {

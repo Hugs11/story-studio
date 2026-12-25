@@ -53,6 +53,7 @@ export function useImageCanvasInteractions({ transform, setTransform, canvasRef,
       const ratio = newScale / currentScale;
       if (!Number.isFinite(ratio)) return t;
       return {
+        ...t,
         scale: newScale,
         offsetX: cursorX - (cursorX - t.offsetX) * ratio,
         offsetY: cursorY - (cursorY - t.offsetY) * ratio,

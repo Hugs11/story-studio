@@ -8,6 +8,103 @@ public version; this file stays as the concise project history.
 
 ---
 
+## [0.9.15] - 2026-12-26
+
+Story Studio 0.9.15 adds a library of pictograms suggested from your story names, podcast search by name, YouTube
+compilations split into stories by chapter, and drag and drop from your computer almost everywhere. Images are no
+longer stretched in packs.
+
+### Added
+
+**Pictograms**
+
+- A library of 1,595 pictograms (Microsoft Fluent Emoji, white on black, 320×240) with search in French, English and
+  Italian, themes, favourites and recent choices. It opens from the image field of a story, a folder, the top menu,
+  a Screen, a pack cover or a Catalogue card (#20).
+- Suggestions based on the name of the story.
+- "Pictograms…" for several stories, folders or Screens at once, in the Menu and Graph editors: review the
+  suggestions, then apply them in a single undoable step. Existing images are only replaced when you ask for it.
+- "Story images", when importing a podcast or YouTube videos, replaces thumbnails with pictograms; "Review…" lets you
+  change them before the import.
+
+**Imports**
+
+- Search for a podcast by its name.
+- A YouTube video with chapters can become several stories, one per selected chapter (#18).
+- "Try again" restarts only the episodes or videos that failed, and "Back to my selection" returns to your choices.
+- Choose the folder where imported episodes go; the choice is remembered for a podcast you follow.
+- Use the sound of .mp4, .mov, .3gp, .m4b, .wma, .amr, .aiff and .oga files.
+
+**Drag and drop from your computer**
+
+- Onto the home screen: sounds, images, a folder, a pack or a project.
+- Onto an image or sound field, or onto a story in the tree.
+- Onto the Catalogue to add a pack, or onto a connected Lunii to add it and send it.
+
+**Sound, voice and images**
+
+- "Trim the start or end…" in the Media library removes an intro or outro from several sounds at once, without
+  touching the originals.
+- Listen to a generated voice before choosing it.
+- Microphone: pause a recording, move straight on to the next story, and confirm before a take is deleted.
+- "Rotate" in the image editor.
+
+**Lunii and Catalogue**
+
+- The size of each story on the Lunii, and the space freed when you remove one.
+- A reminder and a button to eject the Lunii after sending.
+- "View in catalogue" from a story on the Lunii, and help when the Lunii does not appear.
+
+### Changed
+
+- Images that are not 4:3 are kept whole on black bars instead of being stretched, and phone photos are upright. The
+  preview shows what the Lunii shows. Create an existing pack again to benefit; 4:3 images do not change.
+- "Create clips…" is now "Open in the audio workshop…".
+- A custom name now only names the ZIP file: the pack keeps its own title. A pack already shared with a custom name
+  different from its title takes that title the next time it is created.
+- When you modify a pack made with Story Studio, replacing the old one on the Lunii is now offered first.
+- The home screen shows up to eight recent projects and every recoverable session; a project that cannot be found
+  stays listed until you remove it.
+- The end of a pack creation is easier to read, and common errors say what to do.
+- First save of a project: a single question for unused media, "Keep" or "Delete".
+- Menu editor: the "Imported interactive graph" card, limited to projects saved with 0.9.0 to 0.9.2, is gone; if such
+  a project cannot be created faithfully, a message explains why.
+
+### Fixed
+
+**Editors**
+
+- Menu editor: a custom ending added to an imported story plays by itself on the Lunii, and the pack opens again in
+  the Menu editor with its ending.
+- Menu editor: dragged stories and folders land exactly where the line shows.
+- Menu editor: a story created in the top menu then moved into a folder returns to that folder at the end.
+- Copying two linked stories together links the copies to each other.
+- "Convert to an end sequence" keeps the sound, controls and destinations of the end message.
+- "Merge stories" is no longer offered when the result could not be created.
+- Diagram: Ctrl+click and Shift+click add to the selection.
+- Graph editor: a duplicated or pasted Screen keeps its colour; "Preview from here" starts at the chosen position.
+- "Continue in the graph editor…" keeps tags, spare sounds and editable montages.
+- A pack title containing a hyphen ("Arc-en-ciel") is no longer cut when the pack is opened again.
+- A custom file name is no longer lost when you edit the description, title or version.
+
+**Audio and voices**
+
+- A story whose title contains "...", "/" or ":" can get a generated voice.
+- Audio workshop: a cut sound can be pasted after another one was added; pasting several blocks is all or nothing;
+  deleting the first sound during playback no longer stops it.
+
+**Projects, Catalogue and Lunii**
+
+- An exported Catalogue backup can always be imported again, including backups already made; covers chosen from a file
+  are left out of those older backups.
+- Spaces typed while completing a Catalogue card are kept.
+- Consolidating twice no longer overwrites the first copy, and the copy keeps tags, spare sounds, original photos and
+  crops.
+- A failed first save no longer duplicates the media.
+- Pack assembly waits until every added pack has been read.
+- Imported YouTube channels and playlists keep their titles in the language of the interface.
+- Preferences no longer overflow in a small window.
+
 ## [0.9.14] - 2026-12-16
 
 Story Studio 0.9.14 brings a new audio workshop that replaces the old audio tools, sending to the Lunii straight from

@@ -28,14 +28,8 @@ use std::io;
 use super::render::RenderError;
 use super::units::TIMELINE_RATE;
 
-// Consommateur : le producteur Rust du banc natif.
-#[allow(unused_imports)]
-pub(crate) use cache::{CacheConfig, CacheKey, FreeSpace, WorkCache};
-#[allow(unused_imports)]
-pub(crate) use copy::CopyReader;
-#[allow(unused_imports)]
+pub(crate) use cache::{CacheConfig, WorkCache};
 pub(crate) use direct::{DirectProvider, ReadOutcome, StreamEnd};
-#[allow(unused_imports)]
 pub(crate) use work::{PreparedCopies, WorkProvider};
 
 pub(super) const PCM_BYTES: usize = size_of::<f32>();
@@ -49,7 +43,9 @@ pub(crate) enum ProviderError {
     /// La source ne correspond plus à l'empreinte rapide de la recette : l'appelant
     /// relance la vérification de la source.
     SourceChanged(String),
-    /// Fenêtre au-delà de la longueur utile de la source.
+    /// Fenêtre au-delà de la longueur utile de la source. Bornes lues par `Debug` seulement
+    /// (détail des erreurs de rendu et d'écoute), que le compilateur ne compte pas.
+    #[allow(dead_code)]
     OutOfRange {
         first: u64,
         frames: u64,

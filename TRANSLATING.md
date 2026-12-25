@@ -160,6 +160,11 @@ You never change:
 
 Only these four values are accepted.
 
+Pictogram names (`pictograms` namespace) in French, English and Italian are
+imported from Unicode CLDR. They carry the `human` status because CLDR is a
+translation written by people; the project does not review them. A new CLDR
+import regenerates them with `scripts/pictograms/names.mjs`.
+
 ### A `stale` key
 
 `npm run check:i18n` reports an error when a translation is `stale` or when its

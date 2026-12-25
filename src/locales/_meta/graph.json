@@ -3986,58 +3986,58 @@
     "context": "Éditeur graphe > GraphSelectionEditor et authoringPlans ; aide de génération groupée des noms auteur. Catégorie CLDR one, sélectionnée par count ; ne pas remplacer le compteur par une concaténation.",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "9d802fed0151"
+      "sourceHash": "c0624d5ac3bd"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "9d802fed0151"
+      "sourceHash": "c0624d5ac3bd"
     }
   },
   "selection.generate.description_many": {
     "context": "Éditeur graphe > GraphSelectionEditor et authoringPlans ; aide de génération groupée des noms auteur. Catégorie CLDR many, sélectionnée par count ; ne pas remplacer le compteur par une concaténation.",
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "77efd63d1a47"
+      "sourceHash": "2c18003b3b6b"
     }
   },
   "selection.generate.description_other": {
     "context": "Éditeur graphe > GraphSelectionEditor et authoringPlans ; aide de génération groupée des noms auteur. Catégorie CLDR other, sélectionnée par count ; ne pas remplacer le compteur par une concaténation.",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "77efd63d1a47"
+      "sourceHash": "2c18003b3b6b"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "77efd63d1a47"
+      "sourceHash": "2c18003b3b6b"
     }
   },
   "selection.generate.ignored_one": {
     "context": "Éditeur graphe > GraphSelectionEditor et authoringPlans ; note après l’aide ; espace initial historique conservé. Catégorie CLDR one, sélectionnée par count ; ne pas remplacer le compteur par une concaténation.",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "2c65c545addb"
+      "sourceHash": "52489dbf195f"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "2c65c545addb"
+      "sourceHash": "52489dbf195f"
     }
   },
   "selection.generate.ignored_many": {
     "context": "Éditeur graphe > GraphSelectionEditor et authoringPlans ; note après l’aide ; espace initial historique conservé. Catégorie CLDR many, sélectionnée par count ; ne pas remplacer le compteur par une concaténation.",
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "ef16028f7674"
+      "sourceHash": "5c5c80680b4f"
     }
   },
   "selection.generate.ignored_other": {
     "context": "Éditeur graphe > GraphSelectionEditor et authoringPlans ; note après l’aide ; espace initial historique conservé. Catégorie CLDR other, sélectionnée par count ; ne pas remplacer le compteur par une concaténation.",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "ef16028f7674"
+      "sourceHash": "5c5c80680b4f"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "ef16028f7674"
+      "sourceHash": "5c5c80680b4f"
     }
   },
   "selection.controls.description_one": {
@@ -4206,11 +4206,11 @@
     "context": "Éditeur graphe > GraphSelectionEditor ; état vide de génération.",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "1d2846880111"
+      "sourceHash": "31f00a319410"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "1d2846880111"
+      "sourceHash": "31f00a319410"
     }
   },
   "selection.images.busy": {
@@ -8277,6 +8277,72 @@
     },
     "it": {
       "sourceHash": "31281e7bcc09",
+      "status": "ai-reviewed"
+    }
+  },
+  "selection.pictograms.label": {
+    "context": "Éditeur graphe > GraphSelectionEditor > Génération groupée > bouton qui ouvre la relecture des pictogrammes des Écrans sélectionnés.",
+    "maxLength": 30,
+    "en": {
+      "sourceHash": "2b71cd8ee0fd",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2b71cd8ee0fd",
+      "status": "ai-reviewed"
+    }
+  },
+  "selection.pictograms.applied_one": {
+    "context": "Éditeur graphe > GraphSelectionEditor > Génération groupée > confirmation après l’application d’un lot de pictogrammes. Forme plurielle « one » (count transmis). Clé selection.pictograms.applied_one.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "841dc11665fb",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "841dc11665fb",
+      "status": "ai-reviewed"
+    }
+  },
+  "selection.pictograms.applied_many": {
+    "context": "Éditeur graphe > GraphSelectionEditor > Génération groupée > confirmation après l’application d’un lot de pictogrammes. Forme plurielle « many » (count transmis). Clé selection.pictograms.applied_many.",
+    "maxLength": 60,
+    "it": {
+      "sourceHash": "0754e8c4f7a9",
+      "status": "ai-reviewed"
+    }
+  },
+  "selection.pictograms.applied_other": {
+    "context": "Éditeur graphe > GraphSelectionEditor > Génération groupée > confirmation après l’application d’un lot de pictogrammes. Forme plurielle « other » (count transmis). Clé selection.pictograms.applied_other.",
+    "maxLength": 60,
+    "en": {
+      "sourceHash": "0754e8c4f7a9",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "0754e8c4f7a9",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.stagePictograms.undone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Annulé : » + description de l’étape (lot de pictogrammes sur des Écrans), phrase complète, sans nombre.",
+    "en": {
+      "sourceHash": "7642aa137691",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7642aa137691",
+      "status": "ai-reviewed"
+    }
+  },
+  "history.stagePictograms.redone": {
+    "context": "Éditeur graphe > notification d’annulation/rétablissement : « Rétabli : » + description de l’étape (lot de pictogrammes sur des Écrans), phrase complète, sans nombre.",
+    "en": {
+      "sourceHash": "1496c004df7d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1496c004df7d",
       "status": "ai-reviewed"
     }
   }

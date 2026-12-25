@@ -259,6 +259,14 @@ const caseUpperNode = [
   ['path', { d: 'M3.304 13h6.392' }],
 ];
 
+// Lucide « paw-print » (lucide 1.8.0, ISC) : la patte qui ouvre la bibliothèque de pictogrammes.
+const pawPrintNode = [
+  ['circle', { cx: '11', cy: '4', r: '2' }],
+  ['circle', { cx: '18', cy: '8', r: '2' }],
+  ['circle', { cx: '20', cy: '16', r: '2' }],
+  ['path', { d: 'M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z' }],
+];
+
 // Lucide « square-pen » : ouvrir un pack ou un projet dans un éditeur.
 const squarePenNode = [
   ['path', { d: 'M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7' }],
@@ -657,6 +665,7 @@ export const ArrowRightLeft = createLocalLucideIcon(arrowRightLeftNode);
 export const SquarePen = createLocalLucideIcon(squarePenNode);
 export const Pencil = createLocalLucideIcon(pencilNode);
 export const CaseUpper = createLocalLucideIcon(caseUpperNode);
+export const PawPrint = createLocalLucideIcon(pawPrintNode);
 export const RotateCcw = createLocalLucideIcon(rotateCcwNode);
 export const IterationCcw = createLocalLucideIcon(iterationCcwNode);
 export const Focus = createLocalLucideIcon(focusNode);
@@ -835,6 +844,12 @@ export const ListMusic = createLocalLucideIcon([
 // Entrée / Sortie : un crochet de borne et la flèche qui entre ou sort.
 export const MarkIn = createLocalLucideIcon([['path', { d: 'M15 4H8v16h7' }], ['path', { d: 'M8 12h11' }]]);
 export const MarkOut = createLocalLucideIcon([['path', { d: 'M9 4h7v16H9' }], ['path', { d: 'M5 12h11' }]]);
+
+// Accès à l'atelier audio, le même partout ; les ciseaux restent à « Couper ».
+export const AudioLines = createLocalLucideIcon([
+  ['path', { d: 'M2 10v3' }], ['path', { d: 'M6 6v11' }], ['path', { d: 'M10 3v18' }],
+  ['path', { d: 'M14 8v7' }], ['path', { d: 'M18 5v13' }], ['path', { d: 'M22 10v3' }],
+]);
 
 export const ScissorsLineDashed = createLocalLucideIcon(scissorsLineDashedNode);
 // Couper la plage : les crochets de la plage et la croix qui la retire.

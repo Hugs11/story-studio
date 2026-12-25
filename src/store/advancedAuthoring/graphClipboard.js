@@ -73,6 +73,14 @@ function sharedMedia(slot, bindings) {
   };
 }
 
+// La couleur d'auteur suit la carte comme ses autres réglages. Elle n'est pas
+// portée par le nœud du dialecte mais par le contexte du document, ancrée par
+// **chemin** : c'est pourquoi la copie doit l'emporter explicitement, et le
+// collage la reposer sur le chemin du nœud qu'il crée.
+function personalColorOf(node) {
+  return typeof node?.personalColor === 'string' && node.personalColor ? node.personalColor : null;
+}
+
 function layoutOf(node) {
   const { x, y } = node?.layout ?? {};
   return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
@@ -120,6 +128,7 @@ export function describeGraphSelection(index, paths, project = null) {
     controls: completeControls(node.controls),
     audio: sharedMedia(node.audio, bindings),
     image: sharedMedia(node.image, bindings),
+    color: personalColorOf(node),
     offset: offsetOf(node),
   }));
 
@@ -132,6 +141,7 @@ export function describeGraphSelection(index, paths, project = null) {
       const rank = stageRank.get(option.target?.stagePath);
       return rank === undefined ? { target: 'null' } : { target: 'stage', stage: rank };
     }),
+    color: personalColorOf(node),
     offset: offsetOf(node),
   }));
 

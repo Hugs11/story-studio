@@ -49,18 +49,19 @@ async function surfaces(s) {
   return { runtime, render: () => scenarios.map(([name, props]) => renderToStaticMarkup(React.createElement(I18nextProvider, { i18n: runtime }, React.createElement(components[name], props)))) };
 }
 
-// Évolution volontaire : l’adresse accepte aussi les liens Apple Podcasts.
-// La fixture historique reste intacte ; seules ces attentes de texte changent.
+// Recherche par nom ou adresse. La fixture historique reste intacte.
 function applePodcastCopy(text) {
   return text
-    .replace('Choisis un flux RSS, puis les épisodes à transformer en histoires.', 'Choisis un podcast via son lien Apple Podcasts ou son flux RSS, puis les épisodes à transformer en histoires.')
-    .replace('1Flux RSS2Épisodes', '1Adresse2Épisodes')
-    .replace('Colle l’URL du flux RSS pour afficher les épisodes disponibles.', 'Colle un lien Apple Podcasts ou l’URL d’un flux RSS pour afficher les épisodes disponibles.')
-    .replace('Adresse du flux RSS', 'Lien Apple Podcasts ou flux RSS')
-    .replace('Colle l’URL du flux RSS du podcast.', 'Colle un lien Apple Podcasts ou l’URL du flux RSS du podcast.');
+    .replace('Choisis un flux RSS, puis les épisodes à transformer en histoires.', 'Cherche un podcast par son nom ou colle son adresse, puis choisis les épisodes à transformer en histoires.')
+    .replace('1Flux RSS2ÉpisodesAdresse du podcast', '1Podcast2ÉpisodesQuel podcast ?')
+    .replace('Colle l’URL du flux RSS pour afficher les épisodes disponibles.', 'Tape son nom pour le chercher, ou colle son adresse (lien Apple Podcasts ou flux RSS).La recherche utilise l’annuaire d’Apple Podcasts.')
+    .replace('Adresse du flux RSS', 'Nom du podcast ou adresseLa recherche utilise l’annuaire d’Apple Podcasts.')
+    .replace('Colle l’URL du flux RSS du podcast. Tu pourras choisir les épisodes à télécharger avant qu’ils ne deviennent des histoires.', 'Cherche le podcast par son nom ou colle son adresse (lien Apple Podcasts ou flux RSS), puis choisis les épisodes à transformer en histoires.')
+    .replace('Charger les épisodes', 'Chercher');
 }
 
 test('Imports : comparaison FR avec source indépendante et surfaces pseudo réellement rendues', async () => {
+  for (const catalogue of [fr, en, it]) assert.equal(catalogue['podcast.feed.step'], 'Podcast');
   assert.equal(fixture.base, '033ca57c929cc284b109ba37e694078044d923c4');
   const s = await server(false), original = await server(true);
   try {

@@ -32,6 +32,35 @@ export function extractOutputStem(typed, fallbackName) {
   return stripAudioExtension(String(typed ?? '').trim()).trim() || fallbackName;
 }
 
+export async function publishExtract({ source, sourcePath, range, requested, env, requestId, invoke, runWithOutput, signal }) {
+  // Une seule recette de départ : la source posée au début de l'unique piste.
+  const { recipe } = await invoke('audio_workshop_apply_gesture', {
+    recipe: emptyWorkshopRecipe(),
+    gesture: {
+      kind: 'place',
+      track: WORKSHOP_TRACK_ID,
+      id: WORKSHOP_EXTRACT_BLOCK_ID,
+      source,
+      sourceIn: range.inFrame,
+      sourceOut: range.outFrame,
+      placement: { kind: 'append' },
+    },
+  });
+  signal?.throwIfAborted();
+  const context = env.mediaStorage ?? { root: env.workspaceDir, ephemeral: true };
+  const result = await runWithOutput(context, async (output) => invoke('audio_workshop_publish', {
+    requestId,
+    recipe,
+    sources: { [source.id]: sourcePath },
+    kind: 'extract',
+    outputStem: requested,
+    project: workshopProjectKey({ savePath: env.savePath, workspaceDir: env.workspaceDir }),
+    ...await output.arguments(),
+  }));
+  const path = result.output;
+  return { path, recipe };
+}
+
 const refusal = (key, extra = {}) => ({ ok: false, error: { key }, ...extra });
 
 /**
@@ -111,30 +140,9 @@ export function createExtractor({
 
     const requestId = newRequestId();
     try {
-      // Une seule recette de départ : la source posée au début de l'unique piste.
-      const { recipe } = await invoke('audio_workshop_apply_gesture', {
-        recipe: emptyWorkshopRecipe(),
-        gesture: {
-          kind: 'place',
-          track: WORKSHOP_TRACK_ID,
-          id: WORKSHOP_EXTRACT_BLOCK_ID,
-          source,
-          sourceIn: range.inFrame,
-          sourceOut: range.outFrame,
-          placement: { kind: 'append' },
-        },
+      const { path, recipe } = await publishExtract({
+        source, sourcePath, range, requested, env, requestId, invoke, runWithOutput,
       });
-      const context = env.mediaStorage ?? { root: env.workspaceDir, ephemeral: true };
-      const result = await runWithOutput(context, async (output) => invoke('audio_workshop_publish', {
-        requestId,
-        recipe,
-        sources: { [source.id]: sourcePath },
-        kind: 'extract',
-        outputStem: requested,
-        project: workshopProjectKey({ savePath: env.savePath, workspaceDir: env.workspaceDir }),
-        ...await output.arguments(),
-      }));
-      const path = result.output;
       // La recette suit le fichier produit ; l'ajout à la médiathèque vient ensuite.
       env.addAudioRecipe?.(path, recipe);
       env.onMediaCreated?.(path, { projectEpoch });

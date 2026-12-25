@@ -5,6 +5,8 @@ use std::path::Path;
 
 use image::{guess_format, ImageFormat};
 
+use crate::native_pack::{decode_upright, fit_320x240};
+
 use super::models::{
     issue, FixDisposition, ImageValidationItem, PackValidationIssue, PackValidationSeverity,
     IMAGE_TARGET_HEIGHT, IMAGE_TARGET_WIDTH,
@@ -244,7 +246,7 @@ pub(crate) fn analyze_image_bytes(
 }
 
 pub(crate) fn fix_image_bytes(bytes: &[u8]) -> Result<Vec<u8>, String> {
-    let img = image::load_from_memory(bytes).map_err(|e| {
+    let img = decode_upright(bytes).map_err(|e| {
         let _msg_error = (e).to_string();
         user_message::UserMessage::new(codes::CHECKER_IMAGE_CORRECTION_UNREADABLE)
             .param("error", user_message::transport_param(_msg_error.clone()))
@@ -254,17 +256,9 @@ pub(crate) fn fix_image_bytes(bytes: &[u8]) -> Result<Vec<u8>, String> {
             ))
             .into_transport()
     })?;
-    // Ne redimensionne que si nécessaire (une image déjà au bon format n'a
-    // alors qu'à être réencodée en PNG, sans rééchantillonnage inutile).
-    let normalized = if img.width() == IMAGE_TARGET_WIDTH && img.height() == IMAGE_TARGET_HEIGHT {
-        img
-    } else {
-        img.resize_exact(
-            IMAGE_TARGET_WIDTH,
-            IMAGE_TARGET_HEIGHT,
-            image::imageops::FilterType::Lanczos3,
-        )
-    };
+    // Même règle que la génération : jamais déformée. Une image déjà à la bonne taille n'est que
+    // réencodée en PNG.
+    let normalized = fit_320x240(img);
     let mut output = Vec::new();
     normalized
         .write_to(&mut Cursor::new(&mut output), ImageFormat::Png)
@@ -279,4 +273,33 @@ pub(crate) fn fix_image_bytes(bytes: &[u8]) -> Result<Vec<u8>, String> {
                 .into_transport()
         })?;
     Ok(output)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// La correction d'un pack tiers ne déforme pas une image carrée.
+    #[test]
+    fn a_square_image_is_fixed_without_being_stretched() {
+        let source = image::RgbImage::from_fn(512, 512, |x, y| {
+            let inside = (156..356).contains(&x) && (156..356).contains(&y);
+            image::Rgb(if inside { [255; 3] } else { [60; 3] })
+        });
+        let mut bytes = Vec::new();
+        image::DynamicImage::ImageRgb8(source)
+            .write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png)
+            .unwrap();
+        let fixed = image::load_from_memory(&fix_image_bytes(&bytes).unwrap())
+            .unwrap()
+            .to_rgb8();
+        assert_eq!(fixed.dimensions(), (320, 240));
+        let width = (0..320)
+            .filter(|x| fixed.get_pixel(*x, 120)[0] > 128)
+            .count();
+        let height = (0..240)
+            .filter(|y| fixed.get_pixel(160, *y)[0] > 128)
+            .count();
+        assert!(width.abs_diff(height) <= 2, "carré {width}x{height}");
+    }
 }

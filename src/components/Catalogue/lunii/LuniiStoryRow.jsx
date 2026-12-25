@@ -17,6 +17,9 @@ export function LuniiStoryRow({ story, selected, onSelect, disabledReason: refus
   // A story about to leave takes no other gesture: its cross cancels the removal first.
   const disabledReason = refusal || (removing ? t('catalogue:lunii.queue.removingReason') : null);
   const title = story.title || t('catalogue:lunii.untitled');
+  const official = story.kind === 'official';
+  // What to remove when the Lunii is full: every listed story shows the room it takes.
+  const meta = story.orphan ? '' : [story.hidden && t('catalogue:lunii.hidden'), story.sizeBytes != null && cell(bytesCell(story.sizeBytes))].filter(Boolean).join(' · ');
   return <div className={`lunii-story ${story.hidden ? 'is-hidden' : ''} ${story.orphan ? 'is-orphan' : ''} ${selected ? 'is-selected' : ''} ${removing ? 'is-removing' : ''}`} role="row" aria-selected={selected} aria-busy={device?.pendingKeys?.includes(story.key) || undefined} data-insertion={insertion || undefined} data-lunii-drop={story.orphan ? 'orphan' : 'row'} data-device-id={device?.id} data-row-key={story.orphan ? undefined : story.key}>
     <span role="gridcell"><LuniiGrip story={story} device={device} disabledReason={disabledReason} dragging={dragging} /></span>
     <span role="gridcell" className="lunii-number"><input className="lunii-checkbox" type="checkbox" checked={!!selected} aria-label={t('catalogue:lunii.selectStory', { title: story.title || t('catalogue:lunii.untitled') })} onChange={event => onSelect({ ctrlKey: true, shiftKey: event.shiftKey })} /><span>{story.position}</span></span>
@@ -25,8 +28,8 @@ export function LuniiStoryRow({ story, selected, onSelect, disabledReason: refus
       <span className="lunii-story-text"><span className={!story.title ? 'lunii-untitled' : undefined}>{story.title || t('catalogue:lunii.untitled')}</span>
         {story.orphan && story.duplicateOfListed ? <Tooltip text={t('catalogue:lunii.duplicateCopyHelp')} asChild wrap><small className="lunii-orphan-note">{t('catalogue:lunii.duplicateCopy', { size: cell(bytesCell(story.sizeBytes)) })}</small></Tooltip>
           : story.orphan ? <Tooltip text={t('catalogue:lunii.orphanHelp')} asChild wrap><small className="lunii-orphan-note">{(story.complete ? t('catalogue:lunii.orphan', { size: cell(bytesCell(story.sizeBytes)) }) : t('catalogue:lunii.incomplete', { size: cell(bytesCell(story.sizeBytes)) }))}</small></Tooltip>
-          : story.hidden ? <small>{t('catalogue:lunii.hidden')}</small> : null}
-        {story.kind === 'official' && <small className="catalogue-official-tag lunii-official"><BadgeCheck width={11} height={11} aria-hidden="true" />{t('catalogue:lunii.officialTag')}</small>}
+          : null}
+        {(official || meta) && <small className="lunii-story-meta">{meta}{official && <span className="catalogue-official-tag lunii-official"><BadgeCheck width={11} height={11} aria-hidden="true" />{t('catalogue:lunii.officialTag')}</span>}</small>}
         {queued.map(mark => <small key={mark.entryId} id={`lunii-queued-${mark.entryId}-${story.key}`} className="lunii-queued-note">{queuedActionLabel(t, mark.action)}</small>)}
       </span>
     </button></span>

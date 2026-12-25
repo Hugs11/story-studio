@@ -14,10 +14,10 @@ export const HELP_NEUTRAL_KEYS = { en: new Set(['keyboard.tooltip.withShortcut',
 export const GRAPH_NEUTRAL_KEYS = new Set(["surface.structure.label","search.identifier.occurrence","exit.ok.label","remove.stage.references","remove.reference.row","remove.selection.row","selection.counts.list","selection.images.busy","stage.id.occurrence","stage.media.image","stage.layout.position","action.arrivals.caption","diagnostics.media.image","diagnostics.media.audio","diagnostics.opaque.member","diagnostics.opaque.occurrence","search.summary.counts"]);
 // Filtres natifs : termes identiques et nom officiel du workflow ComfyUI.
 const HOME_NEUTRAL_KEYS = new Set(['modeSelector.documentation.label', 'aggregate.step.audio', 'aggregate.step.image','packName.description.annotation', 'packName.bonus.label', 'packName.version.label', 'packName.description.label']);
-const IMPORT_NATIVE_NEUTRAL_KEYS = new Set(['native:file.image.filterLabel', 'native:file.audio.filterLabel', 'native:file.comfyApi.filterLabel', 'import:podcast.default.title', 'import:youtube.audio.step', 'import:youtube.url.placeholder', 'import:youtube.page.label', 'import:youtube.failure.known', 'import:format.value.supportedVersion', 'import:format.value.absent']);
-const TREE_NEUTRAL_KEYS = new Set(["color.orange.label","diagram.focus.short","nodeType.zip", "display.option.aria", "context.disabled.aria","control.ok.short","root.image.badge","nativeGraph.counts.summary","nativeGraph.stage.name","endPlayback.mixed.summary", "media.image.label", "navigation.destination.label", "multi.image.progress", "media.native.audio", "media.native.image"]);
-// mots identiques dans une seule langue cible (IT « l’audio », EN « Pause », « OK »).
-const TREE_LANGUAGE_NEUTRAL_KEYS = { en: new Set(["nativeGraph.control.pause", "nativeGraph.control.ok"]), it: new Set(["context.file.audio", "nativeGraph.control.ok"]) };
+const IMPORT_NATIVE_NEUTRAL_KEYS = new Set(['native:file.image.filterLabel', 'native:file.audio.filterLabel', 'native:file.comfyApi.filterLabel', 'import:podcast.default.title', 'import:podcast.feed.step', 'import:youtube.audio.step', 'import:youtube.url.placeholder', 'import:youtube.page.label', 'import:youtube.failure.known', 'import:format.value.supportedVersion', 'import:format.value.absent']);
+const TREE_NEUTRAL_KEYS = new Set(["color.orange.label","diagram.focus.short","nodeType.zip", "display.option.aria", "context.disabled.aria","root.image.badge","endPlayback.mixed.summary", "media.image.label", "navigation.destination.label", "multi.image.progress", "media.native.audio", "media.native.image"]);
+// mots identiques dans une seule langue cible (IT « l’audio »).
+const TREE_LANGUAGE_NEUTRAL_KEYS = { en: new Set(), it: new Set(["context.file.audio"]) };
 // mots et gabarits identiques en EN/IT (termes techniques, marques,
 // gabarits sans prose) ; liste nominative, pas d’exemption par motif.
 const MEDIA_NEUTRAL_KEYS = new Set([
@@ -42,6 +42,7 @@ const PLURAL = /_(zero|one|two|few|many|other)$/;
 export const DYNAMIC_FAMILIES = {
   'tree:nodeType.': ['root', 'menu', 'story', 'zip'],
   'rust:': [], // Alimentée par le registre Rust versionné obligatoire.
+  'pictograms:name.': [], // Alimentée par le registre généré des pictogrammes, obligatoire.
   'settings:interface.language.': ['french', 'english', 'italian', 'pseudo'],
   'settings:interface.theme.': ['system', 'dark', 'light'],
   'settings:navigation.': ['general', 'ai', 'advanced', 'save', 'projectsMedia', 'xtts', 'comfyui', 'silences', 'youtube', 'diagnostic'].map((key) => `${key}.label`),
@@ -145,8 +146,7 @@ const TABLE_CALLS = {
 "src/hooks/useAiJobUsage.js:AUDIO_FIELD_LABELS[field]": ["ai:usage.audio.root", "ai:usage.audio.end", "ai:usage.audio.selection", "ai:usage.audio.playback", "ai:usage.audio.after", "ai:usage.audio.sequence", "ai:usage.audio.home", "ai:usage.audio.cover"],
 
   'src/hooks/useImportSession.js:MENU_DEPTH_LIMIT_REACHED_REF': ['tree:depth.limit.reached'],
-  "src/hooks/useMediaImport.js:source === 'youtube'\n            ? youtubeImportFailureRef(result, copy.allFailedRef)\n            : copy.allFailedRef": ['import:podcast.import.failure', 'import:youtube.import.failure', 'import:youtube.failure.known'],
-  'src/hooks/useMediaImport.js:youtubeImportFailureRef(result, copy.allFailedRef)': ['import:youtube.import.failure', 'import:youtube.failure.known'],
+  'src/hooks/useMediaImport.js:mediaImportFailureRef(result, copy.allFailedRef)': ['import:podcast.import.failure', 'import:youtube.import.failure', 'import:youtube.failure.known'],
   'src/components/common/ImportNoticeToast.jsx:message.key': ['import:landing.graphOnly.notice'],
   'src/components/PodcastImport/PodcastImportFunnel.jsx:step.labelKey': ['import:podcast.feed.step', 'import:podcast.episodes.step'],
   'src/components/YoutubeImport/YoutubeImportFunnel.jsx:step.labelKey': ['import:youtube.address.step', 'import:youtube.videos.step', 'import:youtube.audio.step'],
@@ -220,7 +220,6 @@ const TABLE_CALLS = {
   "src/components/editors/MenuEditor.jsx:desc": ["tree:menu.wheel.description","tree:menu.autoplay.description","tree:menu.pause.description"],
   "src/components/editors/MultiEditor.jsx:label": ["tree:control.pause.title","tree:control.wheel.selection","tree:control.autoplay.label","tree:control.pause.label"],
   "src/components/editors/MultiEditor.jsx:desc": ["tree:multi.pause.description","tree:multi.wheel.description","tree:multi.autoplay.description","tree:multi.titlePause.description"],
-  "src/components/editors/NativeGraphEditor.jsx:CONTROL_LABELS[key]": ["tree:nativeGraph.control.wheel","tree:nativeGraph.control.autoplay","tree:nativeGraph.control.pause","tree:nativeGraph.control.ok","tree:nativeGraph.control.home"],
   "src/components/editors/RootEditor.jsx:AUTO_NEXT_TOOLTIP": ["tree:root.autoNext.description"],
   "src/components/editors/StoryEditor.jsx:NAV_ROOT_LABEL": ["tree:navigation.root.label"],
   "src/components/editors/story/AfterPlaySection.jsx:NAV_ROOT_LABEL": ["tree:navigation.root.label"],
@@ -236,26 +235,28 @@ const TABLE_CALLS = {
   'src/components/AggregatePacks/AggregatePacksFunnel.jsx:step.labelKey': ['home:aggregate.step.packs', 'home:aggregate.step.audio', 'home:aggregate.step.image', 'home:aggregate.step.metadata'],
   // Tables fermées du shell ; clés explicites validées même avant leur rendu.
   'src/components/common/ReleaseNotesModal.jsx:title': [
-    'common:releaseNotes.current.audioWorkshop.title',
-    'common:releaseNotes.current.luniiSend.title',
-    'common:releaseNotes.current.luniiV2.title',
-    'common:releaseNotes.current.microphone.title',
-    'common:releaseNotes.current.mergeStories.title',
-    'common:releaseNotes.current.audioLevels.title',
-    'common:releaseNotes.current.speed.title',
-    'common:releaseNotes.current.luniiNames.title',
-    'common:releaseNotes.current.notificationsUnified.title',
+    'common:releaseNotes.current.pictograms.title',
+    'common:releaseNotes.current.podcastSearch.title',
+    'common:releaseNotes.current.youtubeChapters.title',
+    'common:releaseNotes.current.dropFiles.title',
+    'common:releaseNotes.current.trimSeries.title',
+    'common:releaseNotes.current.voiceMicrophone.title',
+    'common:releaseNotes.current.wholeImages.title',
+    'common:releaseNotes.current.storyEndings.title',
+    'common:releaseNotes.current.catalogueBackup.title',
+    'common:releaseNotes.current.helpfulMessages.title',
   ],
   'src/components/common/ReleaseNotesModal.jsx:detail': [
-    'common:releaseNotes.current.audioWorkshop.detail',
-    'common:releaseNotes.current.luniiSend.detail',
-    'common:releaseNotes.current.luniiV2.detail',
-    'common:releaseNotes.current.microphone.detail',
-    'common:releaseNotes.current.mergeStories.detail',
-    'common:releaseNotes.current.audioLevels.detail',
-    'common:releaseNotes.current.speed.detail',
-    'common:releaseNotes.current.luniiNames.detail',
-    'common:releaseNotes.current.notificationsUnified.detail',
+    'common:releaseNotes.current.pictograms.detail',
+    'common:releaseNotes.current.podcastSearch.detail',
+    'common:releaseNotes.current.youtubeChapters.detail',
+    'common:releaseNotes.current.dropFiles.detail',
+    'common:releaseNotes.current.trimSeries.detail',
+    'common:releaseNotes.current.voiceMicrophone.detail',
+    'common:releaseNotes.current.wholeImages.detail',
+    'common:releaseNotes.current.storyEndings.detail',
+    'common:releaseNotes.current.catalogueBackup.detail',
+    'common:releaseNotes.current.helpfulMessages.detail',
   ],
   // Libellés d'étapes d'historique : table fermée de clés littérales (tree:history.* et graph:history.*), résolues par `key`.
   'src/store/historyActions.js:key': ['tree:history.generic.undone', 'tree:history.generic.redone'],
@@ -349,8 +350,10 @@ export const SETTINGS_NEUTRAL_KEYS = new Set(['interface.section.title', 'interf
 
 // Sans options, conserver le contrat historique des tests de catalogues.
 // Le contrôle de projet applique la sévérité selon les langues publiques.
-export function checkCatalogues(resources, metadata, rustMessages, messageFixtures = [], { publicLanguages } = {}) {
+export function checkCatalogues(resources, metadata, rustMessages, messageFixtures = [], { publicLanguages, pictogramRegistry } = {}) {
   const errors = [], warnings = [];
+  // Noms CLDR identiques au français (« dragon », « train ») : liste nominative générée.
+  const pictogramSame = (language, key) => pictogramRegistry?.sameAsSource?.[language]?.includes(key) === true;
   const report = (message) => errors.push(message);
   const namespaces = new Set(LANGUAGES.flatMap((language) => Object.keys(resources[language] ?? {})));
   for (const namespace of namespaces) {
@@ -384,7 +387,7 @@ export function checkCatalogues(resources, metadata, rustMessages, messageFixtur
         const required = !category || new Intl.PluralRules(language).resolvedOptions().pluralCategories.includes(category);
         if (value === undefined && required) report(`${language}/${namespace}:${key} clé absente`);
         if (value === undefined) continue;
-        if (['home', 'tree', 'graph', 'import', 'native', 'media', 'ai', 'production', 'checker', 'settings', 'help', 'examples', 'catalogue', 'workshop'].includes(namespace) && language !== 'fr' && value === source && !(namespace === 'help' && HELP_NEUTRAL_KEYS[language]?.has(key)) && !(namespace === 'examples' && EXAMPLES_NEUTRAL_KEYS[language]?.has(key)) && !(namespace === 'settings' && SETTINGS_NEUTRAL_KEYS.has(key)) && !(namespace === 'checker' && CHECKER_NEUTRAL_KEYS[language]?.has(base)) && !(namespace === 'production' && ['native.title.qualified', 'report.measurement.gain'].includes(key)) && !(namespace === 'ai' && AI_NEUTRAL_KEYS[language]?.has(key)) && !(namespace === 'tree' && (TREE_NEUTRAL_KEYS.has(key) || TREE_LANGUAGE_NEUTRAL_KEYS[language]?.has(key))) && !(namespace === 'graph' && GRAPH_NEUTRAL_KEYS.has(key)) && !(namespace === 'home' && HOME_NEUTRAL_KEYS.has(key)) && !(namespace === 'media' && MEDIA_NEUTRAL_KEYS.has(key)) && !(namespace === 'catalogue' && CATALOGUE_NEUTRAL_KEYS[language]?.has(key)) && !(namespace === 'workshop' && WORKSHOP_NEUTRAL_KEYS[language]?.has(key)) && !IMPORT_NATIVE_NEUTRAL_KEYS.has(`${namespace}:${key}`)) report(`${language}/${namespace}:${key} règle d’or : texte français`);
+        if (['home', 'tree', 'graph', 'import', 'native', 'media', 'ai', 'production', 'checker', 'settings', 'help', 'examples', 'catalogue', 'workshop', 'pictograms'].includes(namespace) && language !== 'fr' && value === source && !(namespace === 'pictograms' && pictogramSame(language, key)) && !(namespace === 'help' && HELP_NEUTRAL_KEYS[language]?.has(key)) && !(namespace === 'examples' && EXAMPLES_NEUTRAL_KEYS[language]?.has(key)) && !(namespace === 'settings' && SETTINGS_NEUTRAL_KEYS.has(key)) && !(namespace === 'checker' && CHECKER_NEUTRAL_KEYS[language]?.has(base)) && !(namespace === 'production' && ['native.title.qualified', 'report.measurement.gain'].includes(key)) && !(namespace === 'ai' && AI_NEUTRAL_KEYS[language]?.has(key)) && !(namespace === 'tree' && (TREE_NEUTRAL_KEYS.has(key) || TREE_LANGUAGE_NEUTRAL_KEYS[language]?.has(key))) && !(namespace === 'graph' && GRAPH_NEUTRAL_KEYS.has(key)) && !(namespace === 'home' && HOME_NEUTRAL_KEYS.has(key)) && !(namespace === 'media' && MEDIA_NEUTRAL_KEYS.has(key)) && !(namespace === 'catalogue' && CATALOGUE_NEUTRAL_KEYS[language]?.has(key)) && !(namespace === 'workshop' && WORKSHOP_NEUTRAL_KEYS[language]?.has(key)) && !IMPORT_NATIVE_NEUTRAL_KEYS.has(`${namespace}:${key}`)) report(`${language}/${namespace}:${key} règle d’or : texte français`);
         if (typeof value !== 'string' || !value.trim()) { report(`${language}/${namespace}:${key} valeur vide ou non textuelle`); continue; }
         if (typeof source === 'string') {
           if (!same(tokens(source, /{{\s*([^}]+)\s*}}/g), tokens(value, /{{\s*([^}]+)\s*}}/g))) report(`${language}/${namespace}:${key} paramètres différents`);
@@ -506,7 +509,40 @@ function walk(node, visit) {
   }
 }
 
-export function checkSource(source, file, resources, rustMessages) {
+// Registre des pictogrammes : seule liste des suffixes de `pictograms:name.`, générée avec les
+// catalogues par scripts/pictograms/names.mjs. Chaque clé existe dans les trois langues, aucune
+// clé du catalogue n'est hors registre, et les noms déclarés identiques au français le sont.
+export function checkPictogramRegistry(resources, registry) {
+  const errors = [];
+  const present = LANGUAGES.some((language) => resources[language]?.pictograms);
+  if (!registry) {
+    if (present) errors.push('pictograms: registre obligatoire absent');
+    return errors;
+  }
+  if (registry.format !== 1 || registry.family !== 'pictograms:name.' || !Array.isArray(registry.keys)) {
+    errors.push('pictograms: schéma du registre invalide');
+    return errors;
+  }
+  const declared = new Set();
+  for (const key of registry.keys) {
+    if (typeof key !== 'string' || !/^[0-9a-f]{4,6}(?:-[0-9a-f]{4,6})*$/.test(key)) { errors.push(`pictograms: clé de registre invalide ${key}`); continue; }
+    if (declared.has(key)) errors.push(`pictograms: clé dupliquée ${key}`);
+    declared.add(key);
+  }
+  for (const language of LANGUAGES) {
+    const catalogue = resources[language]?.pictograms ?? {};
+    for (const key of declared) if (typeof catalogue[`name.${key}`] !== 'string') errors.push(`${language}/pictograms:name.${key} clé du registre absente`);
+    for (const key of Object.keys(catalogue)) if (!key.startsWith('name.') || !declared.has(key.slice(5))) errors.push(`${language}/pictograms:${key} clé hors registre`);
+  }
+  for (const [language, keys] of Object.entries(registry.sameAsSource ?? {})) {
+    for (const key of keys) {
+      if (resources[language]?.pictograms?.[key] !== resources.fr?.pictograms?.[key]) errors.push(`${language}/pictograms:${key} déclaré identique au français à tort`);
+    }
+  }
+  return errors;
+}
+
+export function checkSource(source, file, resources, rustMessages, pictogramRegistry) {
   const errors = [], used = new Set();
   const ast = parse(source, { ecmaVersion: 'latest', sourceType: 'module', ecmaFeatures: { jsx: true }, loc: true });
   let defaultNamespace = 'common';
@@ -558,7 +594,8 @@ export function checkSource(source, file, resources, rustMessages) {
     }
     if (keyNode.type === 'TemplateLiteral' && keyNode.expressions.length === 1 && keyNode.quasis[1].value.cooked === '') {
       const prefix = keyNode.quasis[0].value.cooked;
-      const values = prefix === 'rust:' ? (rustMessages?.messages ?? rustMessages ?? []).map((entry) => entry.code) : DYNAMIC_FAMILIES[prefix];
+      const values = prefix === 'rust:' ? (rustMessages?.messages ?? rustMessages ?? []).map((entry) => entry.code)
+        : prefix === 'pictograms:name.' ? pictogramRegistry?.keys : DYNAMIC_FAMILIES[prefix];
       if (values?.length) { values.forEach((value) => checkKey(prefix + value, node)); return; }
     }
     errors.push(`${file}:${node.loc.start.line} clé dynamique non déclarée (${expression})`);
@@ -589,10 +626,16 @@ export async function checkProject(root = resolve('.'), { publicLanguages = PUBL
   let messageFixtures = [];
   try { messageFixtures = JSON.parse(await readFile(resolve(root, 'scripts/fixtures/rust-core-fr.json'), 'utf8')); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
-  const result = checkCatalogues(resources, metadata, rustMessages, messageFixtures, { publicLanguages });
+  let pictogramRegistry;
+  try { pictogramRegistry = JSON.parse(await readFile(resolve(root, 'src/locales/_generated/pictograms.json'), 'utf8')); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+  const result = checkCatalogues(resources, metadata, rustMessages, messageFixtures, { publicLanguages, pictogramRegistry });
   result.statusCounts = checkPublicLanguageCoverage(resources, metadata, publicLanguages).counts;
   if (!rustMessages) result.errors.push('rust-messages: fichier obligatoire absent');
+  result.errors.push(...checkPictogramRegistry(resources, pictogramRegistry));
   const used = new Set((rustMessages?.messages ?? rustMessages ?? []).map(({ code }) => `rust:${code}`));
+  // Les noms des pictogrammes sont résolus par la famille `pictograms:name.` du registre.
+  for (const key of pictogramRegistry?.keys ?? []) used.add(`pictograms:name.${key}`);
   used.add('common:error.fallback.unexpected');
   // Titres historiques reconnus via les catalogues dans advancedExamples/transaction.js.
   used.add('graph:creation.pack.defaultName');
@@ -600,7 +643,7 @@ export async function checkProject(root = resolve('.'), { publicLanguages = PUBL
   for (const key of ['import:folder.read.prefix', 'import:project.recent.prefix', 'import:media.follow.pending', 'import:media.follow.active', 'import:media.follow.pauseOnSave', 'import:media.follow.resumeOnSave', 'import:media.follow.paused', 'import:media.follow.initial']) used.add(key);
   for (const path of await filesUnder(resolve(root, 'src'))) {
     if (!/\.(js|jsx)$/.test(path) || /\.(test|spec)\./.test(path) || (path.replaceAll('\\', '/').includes('/i18n/') && relative(root, path).replaceAll('\\', '/') !== 'src/i18n/graphPresentation.js')) continue;
-    const checked = checkSource(await readFile(path, 'utf8'), relative(root, path).replaceAll('\\', '/'), resources, rustMessages);
+    const checked = checkSource(await readFile(path, 'utf8'), relative(root, path).replaceAll('\\', '/'), resources, rustMessages, pictogramRegistry);
     result.errors.push(...checked.errors);
     checked.used.forEach((key) => used.add(key));
   }

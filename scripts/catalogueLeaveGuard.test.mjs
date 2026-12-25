@@ -91,7 +91,7 @@ test('both assembly launch paths refuse invalid drafts, await saving and protect
   const driverUrl = new URL('./reactHookDriver.mjs', import.meta.url).href;
   const reactModuleUrl = new URL('../node_modules/react/index.js', import.meta.url).href;
   const reactUrl = `data:text/javascript,${encodeURIComponent(`export * from '${reactModuleUrl}'; export { default } from '${reactModuleUrl}'; export { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, useReducer, useContext, useId } from '${driverUrl}'; export function useSyncExternalStore(_subscribe, snapshot) { return snapshot(); }`)}`;
-  const fixture = { state: { phase: 'idle' }, starts: [], removals: [], start(selection) { this.starts.push(selection); }, close() {} };
+  const fixture = { state: { phase: 'idle' }, starts: [], titles: [], removals: [], start(selection, titles) { this.starts.push(selection); this.titles.push(titles); }, close() {} };
   globalThis.__assemblyLaunchTest = fixture;
   const hooks = registerHooks({
     resolve(specifier, context, next) {
@@ -163,6 +163,7 @@ test('both assembly launch paths refuse invalid drafts, await saving and protect
       saved(true); await tick();
       assert.equal(fixture.starts.length, before + 1);
       assert.deepEqual(fixture.starts.at(-1).map(item => item.ficheId), ['a', 'b']);
+      assert.deepEqual(fixture.titles.at(-1), { a: 'A', b: 'B' }, 'excluded fiches are named by their catalogue title');
       const assistant = find(render(), e => e.type?.name === 'CatalogueAssembly');
       assert.equal(assistant.props.returnFocus.current.trigger, launch === menuLaunch ? menuTrigger : trigger);
     }

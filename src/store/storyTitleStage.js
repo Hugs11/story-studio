@@ -6,7 +6,7 @@ export const TITLE_CONTROL_DEFAULTS = Object.freeze({
   wheel: true,
 });
 
-function hasPath(value) {
+export function hasPath(value) {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
@@ -38,4 +38,14 @@ export function createStorySelectionAudioUpdate(itemAudio) {
     itemAudio: itemAudio || null,
     silentTitleStage: false,
   };
+}
+
+export function missingTitleMedia(node, kind = node?.type) {
+  if (kind === 'root') return { audio: !hasPath(node.rootAudio), image: !hasPath(node.rootImage) };
+  if (kind === 'menu') return {
+    audio: !node.importedContinuation && !hasPath(node.audio),
+    image: !node.autoBlackImage && !hasPath(node.image),
+  };
+  if (kind === 'story') return { audio: isStorySelectionAudioRequired(node), image: !hasPath(node.itemImage) };
+  return { audio: false, image: false };
 }

@@ -112,12 +112,14 @@ async function mountEditor(t) {
     },
     // Fiche du pack (PackNameModal) : son brouillon part de la fiche du projet,
     // l'auteur saisit ses champs puis choisit « Enregistrer et générer ».
-    async saveAndGenerate(fields) {
+    // `naming` remplace le choix « Convention » par celui de la fiche
+    // (« Nom libre » et son champ).
+    async saveAndGenerate(fields, naming = { namingMode: 'convention' }) {
       const draft = {
         ...store.project.packMetadata,
         ...fields,
         minAge: '3',
-        namingMode: 'convention',
+        ...naming,
       };
       await generation.handleSavePackMetadata(draft, { generate: true });
       app.render();
@@ -219,6 +221,62 @@ test('un projet de l’éditeur par menus, rempli par ses champs, part à la gé
   const project = exportedProject(editor);
   assert.equal(project.projectType, 'pack');
   checkFixture('menus', project);
+});
+
+// Le menu racine et une histoire à sa racine, par les mêmes champs que
+// ci-dessus : le plus petit pack par menus que la fiche peut générer.
+async function fillSmallMenuProject(editor) {
+  editor.newProject('pack');
+  editor.mutations.handleUpdateRoot({ rootName: 'Menu de test' });
+  const sameImage = !!editor.store.project.sameImage;
+  editor.store.updateRootMedia('rootImage', `${MEDIA}/couverture.png`);
+  if (sameImage) editor.store.updateRootMedia('thumbnailImage', `${MEDIA}/couverture.png`);
+  editor.store.updateRootMedia('autoGenerateRootImage', false);
+  editor.store.updateRootMedia('rootAudio', `${MEDIA}/titre.wav`);
+  editor.render();
+  await editor.session.dispatchFiles(null, [`${MEDIA}/histoire-1.wav`]);
+  editor.render();
+  const [story] = editor.store.project.rootEntries;
+  assert.equal(story?.type, 'story');
+  editor.mutations.handleUpdateItem({ itemImage: `${MEDIA}/histoire-1.png`, autoGenerateImage: false }, story.id);
+  editor.mutations.handleUpdateItem(createStorySelectionAudioUpdate(`${MEDIA}/histoire-1-titre.wav`), story.id);
+  editor.render();
+}
+
+// Fiche du pack : « Titre du pack », puis « Nom libre » et son champ. Le nom
+// libre ne nomme que le fichier ; le titre part à part, comme dans l'éditeur
+// graphe (generation_ui_projects_tests.rs le génère et relit l'archive).
+test('le nom libre de la fiche nomme le fichier, le titre du pack reste le titre', async (t) => {
+  const editor = await mountEditor(t);
+  await fillSmallMenuProject(editor);
+
+  await editor.saveAndGenerate(
+    { title: 'Les histoires de Léa', author: 'Auteur de test', version: 1 },
+    { namingMode: 'legacy', legacyExportName: 'cadeau_noel' },
+  );
+
+  const project = exportedProject(editor);
+  assert.equal(project.name, 'cadeau_noel');
+  assert.equal(project.packTitle, 'Les histoires de Léa');
+  checkFixture('menus-nom-libre', project);
+});
+
+// Nom libre sans titre saisi : le titre retombe sur le nom du projet, puis sur
+// « Sans titre » côté moteur, jamais sur le nom du fichier — la règle de
+// l'éditeur graphe (native_pack/preparation.rs).
+test('le nom libre sans titre saisi ne devient pas le titre du pack', async (t) => {
+  const editor = await mountEditor(t);
+  await fillSmallMenuProject(editor);
+
+  await editor.saveAndGenerate(
+    { title: '', author: 'Auteur de test', version: 1 },
+    { namingMode: 'legacy', legacyExportName: 'cadeau_noel' },
+  );
+
+  const project = exportedProject(editor);
+  assert.equal(project.name, 'cadeau_noel');
+  assert.equal(project.packTitle, String(editor.store.project.projectName ?? '').trim());
+  checkFixture('menus-nom-libre-sans-titre', project);
 });
 
 test('Appliquer les métadonnées écrit le traitement audio dans globalOptions seulement', async (t) => {

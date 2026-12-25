@@ -37,6 +37,9 @@ export function useAppPreferences({
   setXttsSettings,
   showErrorDialog,
   showConfirmDialog,
+  // Catalogue de la médiathèque (sons gardés en réserve compris), lu au moment
+  // de consolider : la copie le garde comme un enregistrement.
+  mediaLibraryPathsRef = null,
 }) {
   async function handlePickWorkspaceDir() {
     const chosen = await pickWorkspaceDir();
@@ -105,7 +108,10 @@ export function useAppPreferences({
     try {
       const result = await consolidateProject(store.project, store.savePath, destinationDir, (step) => {
         setSaveProgress(prev => prev ? { ...prev, lines: [...prev.lines, step] } : { lines: [step], complete: false });
-      }, store.readAudioRecipes());
+      }, store.readAudioRecipes(), {
+        mediaTags: store.readMediaTags?.() ?? store.mediaTags ?? {},
+        mediaLibraryPaths: mediaLibraryPathsRef?.current ?? [],
+      });
       const files = result.copiedCount === 0
         ? { key: 'settings:consolidate.files.noneCopied' }
         : { key: 'settings:consolidate.files.count', params: { count: result.copiedCount } };

@@ -256,6 +256,7 @@ impl ExportReadiness {
     /// Les diagnostics de décodage conservés, y compris quand le document est
     /// refusé : ils doivent rester accessibles pour produire `blocked=true`
     /// sans qualification fictive.
+    #[cfg(test)]
     pub(crate) fn decode_diagnostics(&self) -> impl Iterator<Item = &ImportDiagnostic> {
         self.diagnostics
             .iter()

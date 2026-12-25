@@ -1,4 +1,5 @@
 import { createEntryMediaUpdate } from '../../../store/mediaFieldUpdates.js';
+import { createFirstEndSequenceStep } from '../../../store/endPromptConversion.js';
 import { Trans } from 'react-i18next';
 import { TreeText, useTreeTranslation } from "../../../i18n/useTreeTranslation.jsx";
 import { translateTree as t } from "../../../i18n/treePresentation.js";
@@ -24,7 +25,6 @@ import {
 import {
   packStartReturnLabel,
   CONTROL_DEFS,
-  SEQUENCE_CONTROL_DEFAULTS,
   NavigationTargetSelect,
   generatedTargetIdToSelectValue,
   getNavigationSelectHint,
@@ -291,10 +291,10 @@ export function AfterPlaySection({
   }
 
   function startSequence() {
-    const firstStep = normalizeSequenceStep({
+    const firstStep = createFirstEndSequenceStep(node, {
       name: t("tree:story.sequence.firstName"),
-      controlSettings: { ...SEQUENCE_CONTROL_DEFAULTS, autoplay: true, ok: true },
-    }, 0);
+      siblings: parentMenu?.children ?? project?.rootEntries ?? [],
+    });
     onUpdate({
       afterPlaybackSequence: [firstStep],
       afterPlaybackPromptAudio: null,

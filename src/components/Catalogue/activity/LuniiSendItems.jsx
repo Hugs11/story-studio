@@ -4,6 +4,7 @@ import { useMessageLanguage } from '../../../i18n/useMessageLanguage.js';
 import { presentCatalogueError } from '../../../store/catalogue/catalogueApi.js';
 import { bytesCell } from '../../../store/catalogue/detailsRow.js';
 import { operationView } from '../../../store/catalogue/operationView.js';
+import { canEject } from '../../../store/catalogue/luniiGestures.js';
 import { queueCoversSend, reportPositions, sendBilanKind, sendNowKey, sendProgress, sendReport, sendStepKey, sendTerminal } from '../../../store/catalogue/luniiSend.js';
 import { Button } from '../../common/Button.jsx';
 import { Loader2 } from '../../icons/LucideLocal.jsx';
@@ -33,7 +34,7 @@ export function LuniiSendTracker({ snapshot, context, onCancel }) {
 }
 
 /** Bilan: what left and where, what did not and why, then a cut and its leftovers. */
-export function LuniiSendBilan({ report, handlers }) {
+export function LuniiSendBilan({ report, handlers, devices }) {
   const { t } = useCatalogueTranslation();
   useMessageLanguage();
   // Match the catalogue's French fallback before i18next is initialized;
@@ -46,6 +47,7 @@ export function LuniiSendBilan({ report, handlers }) {
   const positions = list(reportPositions(report), language);
   const titles = items => list(items.map(item => item.title || untitled), language);
   const notSent = report.refused.length + report.failed.length;
+  const device = devices?.find(d => d.id === report.deviceId);
   const after = [];
   if (report.interrupted) after.push(t('catalogue:lunii.sendBilan.cut', { title: report.interrupted.title || untitled, name }));
   if (report.cancelled) after.push(t('catalogue:lunii.sendBilan.notStarted', { count: report.cancelled, titles: titles(report.notStarted) }));
@@ -59,6 +61,12 @@ export function LuniiSendBilan({ report, handlers }) {
     {notSent > 0 && <LuniiSendRefusals report={report} handlers={handlers} />}
     {after.map(line => <p key={line} className="validation-pill-details-text">{line}</p>)}
     {report.warning && <p className="validation-pill-details-text">{t('catalogue:lunii.sendBilan.warning')}</p>}
+    {report.done.length > 0 && canEject(device) && <>
+      <p className="validation-pill-details-text">{t('catalogue:lunii.sendBilan.ejectHint')}</p>
+      <div className="validation-pill-details-actions">
+        <Button size="sm" onClick={() => handlers.eject(device)}>{t('catalogue:lunii.sendBilan.eject')}</Button>
+      </div>
+    </>}
   </div>;
 }
 
@@ -101,7 +109,7 @@ export function luniiSendEntries(t, line, input) {
     const key = `send-bilan:${id}`;
     items.push({ key, kind: 'summary', tone: bilan.tone, signature, onDismiss, label: line({ key: bilan.titleKey, params: {} }),
       luniiAttentionKey: report.warning || bilan.tone === 'issue' ? key : null,
-      detail: <LuniiSendBilan report={{ ...report, deviceId: context.deviceId }} handlers={sends.handlers} /> });
+      detail: <LuniiSendBilan report={{ ...report, deviceId: context.deviceId }} handlers={sends.handlers} devices={sends.devices} /> });
   };
   for (const snapshot of input.summaries ?? []) {
     if (snapshot.operationKind !== 'luniiSend' || !sendTerminal(snapshot)) continue;

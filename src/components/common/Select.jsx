@@ -43,7 +43,7 @@ const Option = memo(function Option({ option, index, id, selected, active, onPic
  * referme, sans valider le parent : un second Entrée valide.
  */
 export function Select({
-  value, onChange, options, disabled = false, readOnly = false, invalid = false, id, placeholder = '', variant, className = '', autoFocus = false, ...rest
+  value, onChange, options, disabled = false, readOnly = false, invalid = false, id, placeholder = '', variant, className = '', autoFocus = false, wrapLabels = false, ...rest
 }) {
   const listId = useId();
   const triggerRef = useRef(null);
@@ -179,6 +179,7 @@ export function Select({
       id={listId}
       role="listbox"
       className="project-submenu select-list"
+      data-wrap-labels={wrapLabels || undefined}
       aria-label={rest['aria-label']}
       aria-labelledby={rest['aria-labelledby']}
       style={placement ? { left: placement.left, top: placement.top, maxHeight: placement.maxHeight, minWidth: placement.minWidth } : { left: 0, top: 0, visibility: 'hidden', minWidth: triggerRef.current?.offsetWidth }}

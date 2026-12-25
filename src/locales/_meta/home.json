@@ -144,14 +144,14 @@
     }
   },
   "modeSelector.podcast.description": {
-    "context": "components/ModeSelector/ModeSelector.jsx > podcast ; desc « Importe les épisodes d’un flux RSS ». Aide explicative de la surface, conserver le sens et les termes métier. Contrainte : libellé concis, une ligne si possible.",
+    "context": "components/ModeSelector/ModeSelector.jsx > podcast ; desc « Cherche un podcast et choisis ses épisodes ». Aide explicative de la surface, conserver le sens et les termes métier. Contrainte : libellé concis, une ligne si possible.",
     "maxLength": 59,
     "en": {
-      "sourceHash": "12d9ff479bfb",
+      "sourceHash": "47b02df6e057",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "12d9ff479bfb",
+      "sourceHash": "47b02df6e057",
       "status": "ai-reviewed"
     }
   },
@@ -296,6 +296,28 @@
     },
     "it": {
       "sourceHash": "76227a7c745c",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.recent.forget": {
+    "context": "components/ModeSelector/ModeSelector.jsx > projets récents ; infobulle de la croix. Retire le raccourci, jamais le fichier du projet.",
+    "en": {
+      "sourceHash": "f6c1e861d51c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "f6c1e861d51c",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.recent.forgetNamed": {
+    "context": "components/ModeSelector/ModeSelector.jsx > projets récents ; nom accessible de la croix. {{name}} : nom du projet. Retire le raccourci, jamais le fichier.",
+    "en": {
+      "sourceHash": "718b5e7157fa",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "718b5e7157fa",
       "status": "ai-reviewed"
     }
   },
@@ -2476,6 +2498,273 @@
     },
     "it": {
       "sourceHash": "e31b11f3a8e2",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.drop.accepted": {
+    "context": "Avis après un dépôt inutilisable sur l’accueil, et message pendant le glisser. Garder les extensions.",
+    "maxLength": 140,
+    "en": {
+      "sourceHash": "7e4977580765",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7e4977580765",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.drop.title": {
+    "context": "Accueil, carte de dépôt : titre de la carte cliquable.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "02969f10e19d",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "02969f10e19d",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.drop.description": {
+    "context": "Accueil, carte de dépôt : ce qu’on peut y déposer ; le clic ouvre un sélecteur de fichiers.",
+    "maxLength": 120,
+    "en": {
+      "sourceHash": "a4dcffb82a0c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a4dcffb82a0c",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.drop.sounds_one": {
+    "context": "Message pendant le glisser de fichiers audio sur l’accueil ; la question de l’éditeur suit le dépôt.",
+    "maxLength": 80,
+    "en": {
+      "sourceHash": "3bda1c788760",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3bda1c788760",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.drop.sounds_many": {
+    "context": "Message pendant le glisser de fichiers audio sur l’accueil ; la question de l’éditeur suit le dépôt.",
+    "maxLength": 80,
+    "it": {
+      "sourceHash": "bafecab82471",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.drop.sounds_other": {
+    "context": "Message pendant le glisser de fichiers audio sur l’accueil ; la question de l’éditeur suit le dépôt.",
+    "maxLength": 80,
+    "en": {
+      "sourceHash": "bafecab82471",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "bafecab82471",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.drop.images_one": {
+    "context": "Message pendant le glisser d’images sur l’accueil ; la question de l’éditeur suit le dépôt.",
+    "maxLength": 80,
+    "en": {
+      "sourceHash": "02b9a73d8fb2",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "02b9a73d8fb2",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.drop.images_many": {
+    "context": "Message pendant le glisser d’images sur l’accueil ; la question de l’éditeur suit le dépôt.",
+    "maxLength": 80,
+    "it": {
+      "sourceHash": "7ca6d8bdc028",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.drop.images_other": {
+    "context": "Message pendant le glisser d’images sur l’accueil ; la question de l’éditeur suit le dépôt.",
+    "maxLength": 80,
+    "en": {
+      "sourceHash": "7ca6d8bdc028",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7ca6d8bdc028",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.drop.soundsAndImages": {
+    "context": "Message pendant le glisser de sons et d’images ensemble sur l’accueil.",
+    "maxLength": 80,
+    "en": {
+      "sourceHash": "6f7319132463",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "6f7319132463",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.drop.folder": {
+    "context": "Message pendant le glisser d’un dossier sur l’accueil : son contenu n’est lu qu’au dépôt.",
+    "maxLength": 80,
+    "en": {
+      "sourceHash": "e628bab1dd2a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "e628bab1dd2a",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.drop.packs": {
+    "context": "Message pendant le glisser de plusieurs packs, ou d’un pack avec d’autres fichiers.",
+    "maxLength": 80,
+    "en": {
+      "sourceHash": "a5981b4e36cc",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a5981b4e36cc",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.drop.project": {
+    "context": "Message pendant le glisser d’un seul projet .mbah sur l’accueil.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "7ab893e32357",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "7ab893e32357",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.drop.projectAlone": {
+    "context": "Pendant le glisser et après le dépôt : un projet .mbah accompagné d’autres fichiers, ou plusieurs projets ; rien n’est créé.",
+    "maxLength": 90,
+    "en": {
+      "sourceHash": "2ad48613232a",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2ad48613232a",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.drop.leftOutTitle": {
+    "context": "Titre de l’avis après un dépôt sur l’accueil dont certains fichiers n’ont pas été repris.",
+    "maxLength": 40,
+    "en": {
+      "sourceHash": "37a2e24ae079",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "37a2e24ae079",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.drop.leftOut": {
+    "context": "Noms des fichiers ou dossiers non repris ; le reste du dépôt a été importé.",
+    "en": {
+      "sourceHash": "d6b986b8e325",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d6b986b8e325",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.drop.leftOutMore_one": {
+    "context": "Phrase ajoutée après les premiers noms de fichiers non repris : nombre des suivants. Le reste du dépôt a été importé.",
+    "en": {
+      "sourceHash": "1faf5aaf5432",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "1faf5aaf5432",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.drop.leftOutMore_many": {
+    "context": "Phrase ajoutée après les premiers noms de fichiers non repris : nombre des suivants. Le reste du dépôt a été importé.",
+    "it": {
+      "sourceHash": "52e2b3377335",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.drop.leftOutMore_other": {
+    "context": "Phrase ajoutée après les premiers noms de fichiers non repris : nombre des suivants. Le reste du dépôt a été importé.",
+    "en": {
+      "sourceHash": "52e2b3377335",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "52e2b3377335",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.drop.soundsChoice": {
+    "context": "Question de l’éditeur après un dépôt de sons sur l’accueil : ce que chaque éditeur fait des sons.",
+    "en": {
+      "sourceHash": "14807679876f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "14807679876f",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.drop.soundChoice": {
+    "context": "Question de l’éditeur après le dépôt d’un seul son : trois éditeurs possibles.",
+    "en": {
+      "sourceHash": "868a7cb67534",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "868a7cb67534",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.drop.imagesChoice": {
+    "context": "Question de l’éditeur après un dépôt d’images seules sur l’accueil.",
+    "en": {
+      "sourceHash": "a87330aef8d8",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "a87330aef8d8",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.drop.soundsWithImages": {
+    "context": "Question de l’éditeur, dernier paragraphe : des images accompagnent les sons déposés.",
+    "en": {
+      "sourceHash": "9f4d5e195cac",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "9f4d5e195cac",
+      "status": "ai-reviewed"
+    }
+  },
+  "modeSelector.drop.soundWithImage": {
+    "context": "Question de l’éditeur, dernier paragraphe : une image accompagne le seul son déposé.",
+    "en": {
+      "sourceHash": "29aba73cf650",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "29aba73cf650",
       "status": "ai-reviewed"
     }
   }

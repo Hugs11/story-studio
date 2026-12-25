@@ -2,7 +2,7 @@ import { translateTree as t } from '../../../i18n/treePresentation.js';
 import { findEntryById, findParentMenuId } from '../../../store/projectModel';
 import { audioClipboard, imageClipboard } from '../../../store/fieldClipboard';
 import { TREE_COLOR_PALETTE } from '../../tree/treeOperations';
-import { Copy, Scissors, ClipboardPaste, Trash2, FolderPlus, Music, Image as ImageIcon, Moon, House, FilePen, Play } from '../../icons/LucideLocal';
+import { AudioLines, Copy, ListMusic, Scissors, ClipboardPaste, Trash2, FolderPlus, Music, Image as ImageIcon, Moon, House, FilePen, Play } from '../../icons/LucideLocal';
 import { END_NODE_ID } from '../flowDiagramLayout';
 import { hasVisibleEndNode } from '../../../store/generatedNavigation.js';
 import { getAssemblyReplacementEligibility, resolveAudioStoriesInProjectOrder } from '../../../store/mediaToolContext';
@@ -161,8 +161,8 @@ export function buildDiagramContextActions({
     actions.push('sep');
     if (audioContext.stories.length === 1) {
       actions.push({
-        icon: <Scissors />,
-        label: t("workshop:entry.extracts"),
+        icon: <AudioLines />,
+        label: t("workshop:entry.open"),
         fn: () => {
           closeContextMenu();
           onOpenMediaAudioTool({
@@ -184,7 +184,7 @@ export function buildDiagramContextActions({
       });
     } else {
       actions.push({
-        icon: <Music />,
+        icon: <ListMusic />,
         label: t("tree:context.audio.assembleCount", { count: audioContext.stories.length }),
         fn: () => {
           closeContextMenu();

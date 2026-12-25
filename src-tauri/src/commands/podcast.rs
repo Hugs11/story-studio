@@ -3,6 +3,17 @@ use crate::support::user_message::UserMessage;
 use tauri::AppHandle;
 
 #[tauri::command]
+pub async fn search_podcasts(
+    term: String,
+    country: String,
+) -> Result<Vec<podcast::search::Podcast>, UserMessage> {
+    tauri::async_runtime::spawn_blocking(move || podcast::search::search(&term, &country))
+        .await
+        .map_err(|e| UserMessage::from(e.to_string()))?
+        .map_err(UserMessage::from)
+}
+
+#[tauri::command]
 pub async fn fetch_podcast_feed(
     url: String,
     proposed_episode_name: Option<String>,

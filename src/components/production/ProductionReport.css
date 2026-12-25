@@ -72,7 +72,9 @@
 .production-report__path {
   margin: 0;
   font-size: 12px;
-  word-break: break-all;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .production-report__warnings {
@@ -203,4 +205,38 @@
 .production-report__gate-path {
   opacity: 0.8;
   word-break: break-all;
+}
+
+.production-report__technical summary {
+  cursor: pointer;
+  font-size: 12px;
+  padding-block: 4px;
+}
+
+.production-report__technical .production-report__progress {
+  margin-block: 6px;
+}
+
+.production-report__bar {
+  height: 5px;
+  border-radius: 4px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.production-report__bar > span {
+  display: block;
+  width: 35%;
+  height: 100%;
+  background: var(--accent-2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .production-report__bar:not([aria-valuenow]) > span {
+    animation: production-progress 1.4s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes production-progress {
+  to { transform: translateX(185%); }
 }

@@ -2,6 +2,7 @@ import { openEditorPack } from './store/editorDestination.js';
 import { ReleaseNotice } from './components/ReleaseNotice.jsx';
 import { ReleaseNotesStartup } from './components/common/ReleaseNotesModal';
 import { AppModals } from './components/AppModals.jsx';
+import { Upload } from './components/icons/LucideLocal';
 import { presentStoredError, presentUserMessage } from './i18n/userMessage.js';
 import { useCommonTranslation } from './i18n/commonPresentation.js';
 import { MediaSubscriptionsToast } from './components/MediaSubscriptions/MediaSubscriptionsToast.jsx';
@@ -19,6 +20,7 @@ import {
   MEDIA_LANDING_LIBRARY,
   mediaToolLanding,
   planProducedMediaLanding,
+  selectedMediaMenuId,
 } from './store/mediaToolSurface';
 import { ADVANCED_PRODUCTION, runAdvancedProduction } from './store/production/advancedProduction';
 import { ADVANCED_WORK } from './store/production/advancedRenderWork';
@@ -40,6 +42,7 @@ import {
   freePackRecap,
   METADATA_SAVE_CLOSED,
   metadataSaveDecision,
+  packTitleBarName,
 } from './store/packMetadataModel';
 import { createWorkSnapshot } from './store/projectHelpers';
 import { useSdStore } from './store/sdStore';
@@ -164,6 +167,7 @@ function AppContent() {
   const [youtubeFunnelMode, setYoutubeFunnelMode] = useState(null);
   // « Modifier un pack » : ZIP à simuler une fois l'éditeur monté
   // (l'ouverture du funnel est portée par la disclosure `editPack`).
+  const [editPackSource, setEditPackSource] = useState(null);
   const [pendingSimulateZip, setPendingSimulateZip] = useState(null);
   // Les commandes propres au graphe partent de la barre unique et sont
   // acquittées par l'espace avancé — même grain que `pendingSimulateZip`.
@@ -188,6 +192,11 @@ function AppContent() {
   // cette correspondance, un identifiant d'Écran reste lisible mais ne conduit
   // plus au nœud. `null` tant que la vue n'est pas lue.
   const [advancedStagePaths, setAdvancedStagePaths] = useState(null);
+  // Lectures vivantes après le rendu des sons ou des pictogrammes.
+  const advancedMediaUsagesRef = useRef(null);
+  advancedMediaUsagesRef.current = advancedMediaUsages;
+  const advancedStagePathsRef = useRef(null);
+  advancedStagePathsRef.current = advancedStagePaths;
   // Atteindre un média dans la médiathèque depuis l'emplacement d'un
   // Écran — pour le révéler (sélection et défilement). Une demande
   // acquittée, comme les deux précédentes. Elle **n'emporte aucun contexte de
@@ -618,6 +627,7 @@ function AppContent() {
     mediaLibraryCountRef,
     setSaveToast,
     showErrorDialog,
+    saveAsHandlerRef,
     setRecentProjects,
     maybeOfferTransferIntoProject,
     // The save's captured session, destination and saveToken reach the triage
@@ -654,7 +664,7 @@ function AppContent() {
     (result) => graphCopyRouteRef.current?.(result) ?? false,
     [],
   );
-  const { applyLoadedProject, handleLoad, handleLoadRecent, openProjectFromPath } = useProjectLoading({
+  const { applyLoadedProject, handleLoad, handleLoadRecent, handleForgetRecent, openProjectFromPath } = useProjectLoading({
     confirmBackgroundWork: confirmBackgroundWorkBeforeClose,
     store,
     sdStore,
@@ -692,6 +702,9 @@ function AppContent() {
   const graphCopy = useGraphCopy({
     projectRef,
     savePathRef,
+    mediaTagsRef,
+    mediaLibraryPathsRef,
+    readAudioRecipes,
     handleSave,
     confirmSaveBeforeLeaveCurrent,
     applyLoadedProject,
@@ -735,6 +748,7 @@ function AppContent() {
     unpackZipIntoBlankProject,
     handleImportMediaLibrary,
     handleImportMediaLibraryFolder,
+    homeFiles,
     importing,
     unpacking,
     handlePodcastFunnelImport,
@@ -742,8 +756,16 @@ function AppContent() {
     handleYoutubeFunnelImport,
     handleYoutubeEditorImport,
   } = useMediaImport({
+    homeDrop: modals.anyOpen || youtubeFunnelMode ? null : {
+      confirm: () => confirmProjectReplacement(),
+      ask: (question) => showChoiceDialog(Object.assign(question, { icon: Upload })),
+      startAdvanced: (options) => startAdvancedProject(options),
+      openProjectFromPath,
+      editPack: (source) => { setEditPackSource(source); modals.open('editPack'); },
+    },
     mediaStorageRef,
     sessionModeRef,
+    mediaLibraryPathsRef,
     store,
     subscriptions,
     projectIndex,
@@ -763,7 +785,7 @@ function AppContent() {
   backgroundWorkActiveRef.current = renderQueue.activeCount > 0
     || sdStore.pendingCount > 0
     || xttsStore.pendingCount > 0
-    || importing
+    || (importing && !importing.reading)
     || unpacking;
 
   // Cycle de vie du projet : nouveau projet (reset vers l'accueil), choix du type
@@ -923,6 +945,7 @@ function AppContent() {
     setXttsSettings,
     showErrorDialog,
     showConfirmDialog,
+    mediaLibraryPathsRef,
   });
 
   // Modèle de lecture du shell : sélection courante, validation, statut, dirty
@@ -998,7 +1021,7 @@ function AppContent() {
   // que la pastille affiche : elle est dérivée du payload courant, et s'en servir
   // périmée reviendrait à refuser — ou à laisser passer — sur la foi d'une
   // révision que l'auteur a quittée.
-  const handleAdvancedProduce = useCallback(async () => {
+  const handleAdvancedProduce = useCallback(async (validatedTitle) => {
     let readinessSummary = null;
     // Un refus peut encore tomber à la capture — un projet sans document
     // d'auteur, un dossier perdu entre le sélecteur et l'envoi. Il se rapporte
@@ -1038,7 +1061,7 @@ function AppContent() {
         renderQueue.addJob({
           nature: WORK_NATURE.ADVANCED,
           ...(prepared.onGenerated ? { onGenerated: prepared.onGenerated } : {}),
-          projectName: store.readProject()?.projectName || '',
+          projectName: packTitleBarName(validatedTitle, store.readProject()?.projectName),
           savePath: store.savePath ?? null,
           outputFolder,
           request: prepared.request,
@@ -1077,10 +1100,13 @@ function AppContent() {
     readWorkspaceMode: () => authoringMode,
     startFree: handleGenerate,
     startAdvanced: () => packMetadata.openPackMetadata(),
-    startAdvancedDirect: handleAdvancedProduce,
+    startAdvancedDirect: () => {
+      const title = advancedDocumentInfo?.metadata?.title;
+      return handleAdvancedProduce(title?.presence === 'value' ? title.value : '');
+    },
     readProject: store.readProject,
     readImportedPackPendingMeta: () => importedPackPendingMetaRef.current,
-  }), [authoringMode, handleGenerate, packMetadata, store, handleAdvancedProduce]);
+  }), [authoringMode, handleGenerate, packMetadata, store, handleAdvancedProduce, advancedDocumentInfo]);
 
   const catalogueEditorHost = useCatalogueEditorHost({
     onGenerate: handleProduce, editorReady: projectOpen, onRecoverSession: handleRecoverSession,
@@ -1096,11 +1122,7 @@ function AppContent() {
   }
 
   function toolbarTargetMenuId() {
-    const selId = store.selectedId;
-    const entry = selId && selId !== 'root' ? projectIndex.entryById.get(selId) : null;
-    if (!entry) return null;
-    if (entry.type === 'menu') return selId;
-    return projectIndex.parentMenuById.get(selId) ?? null;
+    return selectedMediaMenuId(projectIndex, store.selectedId);
   }
 
   // ── Le point d'arrivée des outils de son ─────────────────────────────────
@@ -1121,7 +1143,8 @@ function AppContent() {
     modals.open('tts');
   }
 
-  function handleToolbarRecordSaved(path) {
+  // Côté menus, la fenêtre donne le titre de l'histoire ; `next` la garde ouverte pour la suivante.
+  function handleToolbarRecordSaved(path, { name, next } = {}) {
     const plan = planProducedMediaLanding({
       landing: mediaToolsLanding,
       audioPath: path,
@@ -1134,9 +1157,9 @@ function AppContent() {
       // signe que quoi que ce soit a été produit.
       handleRevealMediaInLibrary({ paths: plan.paths });
     } else if (plan) {
-      store.addStory(plan.menuId, plan.audioPath);
+      store.addStory(plan.menuId, plan.audioPath, { name });
     }
-    modals.close('record');
+    if (!next) modals.close('record');
   }
 
   // ── La barre unique ──────────────────────────────────────────────────────
@@ -1290,7 +1313,7 @@ function AppContent() {
     // La fiche vient d'aboutir ; ce qui bloque est demandé maintenant, puis la
     // destination, puis le travail part. L'ordre est celui de la chaîne Libre,
     // et le refus arrive **avant** que l'auteur choisisse un dossier.
-    if (generate) await handleAdvancedProduce();
+    if (generate) await handleAdvancedProduce(draft?.title);
     return decision;
   }, [advancedDocumentInfo, advancedAuthoring, packMetadata, store, handleAdvancedProduce, showChoiceDialog]);
   // La raison de la suspension est dite **à côté** des commandes tenues, jamais
@@ -1390,7 +1413,10 @@ function AppContent() {
     advancedMediaUsages,
     advancedAuthoring,
     advancedStages: advancedStagePaths,
+    readAdvancedMediaUsages: () => advancedMediaUsagesRef.current,
+    readAdvancedStages: () => advancedStagePathsRef.current,
     mediaStorage,
+    readMediaStorage: () => mediaStorageRef.current,
     savePath: store.savePath,
     projectName: effectiveProjectFilePrefix,
     workspaceDir: mediaWorkspaceDir,
@@ -1410,9 +1436,10 @@ function AppContent() {
     readAudioRecipes,
     audioRecipes: store.audioRecipes,
     setAudioRecipes: store.setAudioRecipes,
+    replaceTrimmedSounds: store.replaceTrimmedSounds,
     replaceAudioEverywhere: store.replaceAudioEverywhere,
     assignAudioToField: store.assignAudioToField,
-    mediaMutations: { updateGlobalEndMessage: store.updateGlobalEndMessage, updateItem: store.updateItem, updateMenu: store.updateMenu, updateRootMedia: store.updateRootMedia, readProject: store.readProject },
+    mediaMutations: { updateGlobalEndMessage: store.updateGlobalEndMessage, updateItem: store.updateItem, updateValidItems: store.updateValidItems, updateMenu: store.updateMenu, updateRootMedia: store.updateRootMedia, readProject: store.readProject },
     selectedId: store.selectedId,
     mediaLibraryPaths,
     mediaTags: store.mediaTags,
@@ -1421,6 +1448,8 @@ function AppContent() {
   // Mur de props d'`AppModals` (~45 clés) : spread tel quel dans le shell, sans
   // renommer aucune clé pour éviter les fautes de frappe silencieuses.
   const appModalsProps = {
+    projectIndex,
+    defaultMenuId: toolbarTargetMenuId(),
     modals,
     subscriptionImportSource,
     onSubscriptionImportClosed: () => setSubscriptionImportSource(null),
@@ -1450,6 +1479,8 @@ function AppContent() {
     onLandAggregate: handleLandAggregate,
     onLandEditablePack: handleLandEditablePack,
     onLandAdvancedPack: landAdvancedPack,
+    editPackSource,
+    onCloseEditPack: () => { setEditPackSource(null); modals.close('editPack'); },
     onBeforeReplacePack: confirmProjectReplacement,
     onSimulatePackReady: handleSimulatePackReady,
     onPodcastFunnelImport: handlePodcastFunnelImport,
@@ -1561,6 +1592,7 @@ function AppContent() {
       selectedId: store.selectedId,
       onSetProjectType: handleSelectProjectType,
       onStartAdvancedProject: handleStartAdvancedProject,
+      homeFiles,
       onEditPack: commands.openPack,
       onPodcastFunnel: () => modals.open('podcastFunnel'),
       onYoutubeFunnel: () => setYoutubeFunnelMode('home'),
@@ -1573,6 +1605,7 @@ function AppContent() {
       onOpenPreferences: optionsTabProps.openPreferences,
       recentProjects,
       onOpenRecentProject: commands.openRecentProject,
+      onForgetRecentProject: handleForgetRecent,
       sessionRecoveries,
       onRecoverSession: handleRecoverSession,
       onIgnoreSessionRecovery: handleIgnoreSessionRecovery,

@@ -198,6 +198,8 @@ export function useDiagramNodeDrag({
     };
     dragPointerRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
     setDragPointerId(event.pointerId);
+    // Ctrl/Maj + clic : la sélection change au relâchement, dans le clic de la vignette.
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
     const currentIds = selectedIdsRef.current;
     if (currentIds?.has(entryId) && currentIds?.size > 1) {
       onSelectionChangeRef.current?.(currentIds);

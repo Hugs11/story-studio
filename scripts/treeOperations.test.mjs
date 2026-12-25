@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { buildProjectIndex } from '../src/store/projectModel/index.js';
-import { moveEntryToContainer } from '../src/store/projectModel/operations.js';
+import { cutPasteEntries, moveEntriesNextTo, moveEntryToContainer } from '../src/store/projectModel/operations.js';
 import {
   TREE_COLOR_PALETTE,
   buildTopLevelMovePlan,
@@ -300,4 +300,29 @@ test('resolveDropContainerId reads containerId, root prefix, or falls back to pa
     resolveDropContainerId({ id: 'story-1' }, null, { id: 'story-1', type: 'story' }, false, getParentId),
     'menu-b',
   );
+});
+
+test('une histoire de la racine rangée dans un dossier perd son retour « racine »', () => {
+  const story = (id, returnAfterPlay) => ({ id, type: 'story', name: id, returnAfterPlay });
+  const start = {
+    rootEntries: [
+      { id: 'first', type: 'menu', name: 'Premier', children: [] },
+      { id: 'second', type: 'menu', name: 'Second', children: [story('inside', 'root')] },
+      story('a', 'root'), story('b', 'story:a'), story('c', 'root'),
+    ],
+  };
+  const returnOf = (result, id) => buildProjectIndex(result).entryById.get(id).returnAfterPlay ?? null;
+  for (const moved of [
+    moveEntryToContainer(start, 'a', 'second'),
+    moveEntriesNextTo(start, ['a'], 'inside', 'after'),
+    cutPasteEntries(start, ['a'], 'second'),
+  ]) {
+    assert.equal(buildProjectIndex(moved).parentMenuById.get('a'), 'second');
+    assert.equal(returnOf(moved, 'a'), null);
+    assert.equal(returnOf(moved, 'c'), 'root', 'restée à la racine');
+    assert.equal(returnOf(moved, 'inside'), 'root', 'choisi dans un dossier');
+  }
+  assert.equal(returnOf(moveEntryToContainer(start, 'b', 'second'), 'b'), 'story:a', 'autre destination gardée');
+  assert.equal(returnOf(moveEntriesNextTo(start, ['a'], 'c', 'after'), 'a'), 'root', 'déplacée dans la racine');
+  assert.equal(returnOf(moveEntryToContainer(start, 'inside', 'first'), 'inside'), 'root', 'd’un dossier à l’autre');
 });

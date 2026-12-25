@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fixture from './fixtures/catalogue/assembly-preparation.json' with { type: 'json' };
-import { assemblySelection, assemblyPacks } from '../src/store/catalogue/assemblySelection.js';
+import { assemblySelection, assemblyPacks, assemblyTitles, withExcludedTitles } from '../src/store/catalogue/assemblySelection.js';
 import { INITIAL_ASSEMBLY, assemblyReducer, followAssemblyOperation } from '../src/store/catalogue/assemblyState.js';
 import { createCatalogueAssemblyApi } from '../src/store/catalogue/catalogueAssemblyApi.js';
 test('selection freezes visible displayed order and fiche revisions', () => {
@@ -11,6 +11,15 @@ test('selection freezes visible displayed order and fiche revisions', () => {
   cards.reverse(); cards[2].ficheRevision=9;
   assert.equal(selection[0].expectedFicheRevision,3);
   assert.deepEqual(assemblySelection([],cards),[]);
+});
+test('excluded fiches keep the title shown at the click, the id only as a last resort', () => {
+  const cards = [{id:'zip',title:'Titre corrigé'},{id:'project',title:'Brut',displayTitle:'La forêt bleue'},{id:'untitled',title:null},{id:'other',title:'Non choisi'}];
+  const titles = assemblyTitles(['zip','project','untitled'], cards);
+  assert.deepEqual(titles,{zip:'Titre corrigé',project:'La forêt bleue',untitled:null});
+  const named = withExcludedTitles({...fixture,excluded:[{ficheId:'project',reason:'generateFirst'},{ficheId:'untitled',reason:'assemblyUnavailable'}]}, titles);
+  assert.deepEqual(named.excluded,[{ficheId:'project',reason:'generateFirst',title:'La forêt bleue'},{ficheId:'untitled',reason:'assemblyUnavailable'}]);
+  assert.deepEqual(named.entries,fixture.entries);
+  assert.equal(withExcludedTitles(fixture,{}).excluded[0].title,undefined);
 });
 test('preparation preserves corrected names, covers and provenance', () => {
   const [pack] = assemblyPacks(fixture);

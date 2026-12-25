@@ -61,6 +61,7 @@ export const HISTORY_ACTION_TYPES = Object.freeze({
   'media-follow': { undo: 'tree:history.mediaFollow.undone', redo: 'tree:history.mediaFollow.redone' },
   'pack-import': { undo: 'tree:history.packImport.undone', redo: 'tree:history.packImport.redone' },
   // --- Atelier audio : « remplacer ce son partout » (nombre d'endroits) et « Associer à… » (nom de l'histoire)
+  'audio-trim': { undo: 'tree:history.audioTrim.undone', redo: 'tree:history.audioTrim.redone' },
   'audio-replace-all': { undo: 'tree:history.audioReplaceAll.undone', redo: 'tree:history.audioReplaceAll.redone', plural: true },
   'audio-assign-recit': { undo: 'tree:history.audioAssignRecit.undone', redo: 'tree:history.audioAssignRecit.redone' },
   // Valider dans l'atelier : le son produit remplace celui du champ (récit ou audio de sélection d'une histoire).
@@ -78,6 +79,8 @@ export const HISTORY_ACTION_TYPES = Object.freeze({
   'remove-action-option': { undo: 'graph:history.removeActionOption.undone', redo: 'graph:history.removeActionOption.redone' },
   'repoint-media': { undo: 'graph:history.repointMedia.undone', redo: 'graph:history.repointMedia.redone' },
   'set-stage-media': { undo: 'graph:history.setStageMedia.undone', redo: 'graph:history.setStageMedia.redone' },
+  // Lot de pictogrammes : plusieurs `set-stage-media` fondus en une étape, donc un libellé sans nombre.
+  'stage-pictograms': { undo: 'graph:history.stagePictograms.undone', redo: 'graph:history.stagePictograms.redone' },
   'create-stage': { undo: 'graph:history.createStage.undone', redo: 'graph:history.createStage.redone' },
   'create-action': { undo: 'graph:history.createAction.undone', redo: 'graph:history.createAction.redone' },
   'create-construction': { undo: 'graph:history.createConstruction.undone', redo: 'graph:history.createConstruction.redone' },
@@ -151,7 +154,9 @@ export function translateHistoryStep(action, direction) {
 
 const total = (...lists) => lists.reduce((sum, list) => sum + (Array.isArray(list) ? list.length : 0), 0);
 
+// `intent.historyType` : l'étape porte un travail plus large que son premier geste (lot de pictogrammes).
 export function graphHistoryAction(gesture, intent = null) {
+  if (intent?.historyType) return historyAction(intent.historyType);
   const name = gesture?.gesture ?? (intent?.kind === 'insert-example' ? 'insert-example' : null);
   switch (name) {
     case 'set-stages-controls': return historyAction(name, { count: total(gesture.stageUuids) });
