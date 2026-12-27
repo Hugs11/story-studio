@@ -56,7 +56,7 @@ GitHub issues.
 >
 > Have an idea for Story Studio, a bug to discuss quickly, want access to beta
 > releases, or simply need help?
-> [Join the Story Studio Discord server](https://discord.gg/jeC6Qk4NS) to talk
+> [Join the Story Studio Discord server](https://discord.gg/XrpRm5PTG7) to talk
 > directly with users and the people building the project.
 
 ## Using Story Studio with your Lunii
@@ -329,7 +329,7 @@ Contributions are welcome, especially:
 
 To discuss an idea before opening an issue or quickly share beta-test feedback,
 you can also join the
-[Story Studio Discord server](https://discord.gg/jeC6Qk4NS).
+[Story Studio Discord server](https://discord.gg/XrpRm5PTG7).
 
 Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 

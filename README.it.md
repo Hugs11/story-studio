@@ -40,7 +40,7 @@ Story Studio è in beta: è utilizzabile, ma può ancora presentare bug, casi pa
 
 > ### Unisciti alla community su Discord
 >
-> Hai un'idea, un bug da discutere, vuoi accedere alle versioni beta o hai bisogno di aiuto? [Unisciti al server Discord di Story Studio](https://discord.gg/jeC6Qk4NS) per parlare con chi usa e sviluppa il progetto.
+> Hai un'idea, un bug da discutere, vuoi accedere alle versioni beta o hai bisogno di aiuto? [Unisciti al server Discord di Story Studio](https://discord.gg/XrpRm5PTG7) per parlare con chi usa e sviluppa il progetto.
 
 ## Usare Story Studio con la tua Lunii
 
@@ -265,7 +265,7 @@ Sono benvenuti in particolare:
 - Per correggere una traduzione su GitHub, apri una issue o proponi una pull request: vedi [TRANSLATING.md](TRANSLATING.md).
 - Pull request mirate con note di test chiare.
 
-Per discutere un'idea o condividere un riscontro sulla beta, unisciti al [server Discord di Story Studio](https://discord.gg/jeC6Qk4NS). Leggi [CONTRIBUTING.md](CONTRIBUTING.md) prima di aprire una pull request.
+Per discutere un'idea o condividere un riscontro sulla beta, unisciti al [server Discord di Story Studio](https://discord.gg/XrpRm5PTG7). Leggi [CONTRIBUTING.md](CONTRIBUTING.md) prima di aprire una pull request.
 
 ## Sicurezza
 

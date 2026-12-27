@@ -58,7 +58,7 @@ issues.
 >
 > Une idée pour Story Studio, un bug à éclaircir rapidement, envie d'accéder
 > aux versions bêta ou simplement besoin d'aide ?
-> [Rejoins le serveur Discord de Story Studio](https://discord.gg/jeC6Qk4NS)
+> [Rejoins le serveur Discord de Story Studio](https://discord.gg/XrpRm5PTG7)
 > pour échanger directement avec les utilisateurs et le développement du projet.
 
 ## Utiliser Story Studio avec ta Lunii
@@ -343,7 +343,7 @@ Les contributions sont les bienvenues, en particulier :
 
 Pour discuter d'une idée avant d'ouvrir une issue ou partager rapidement un
 retour de bêta-test, tu peux aussi rejoindre le
-[serveur Discord de Story Studio](https://discord.gg/jeC6Qk4NS).
+[serveur Discord de Story Studio](https://discord.gg/XrpRm5PTG7).
 
 Merci de lire [CONTRIBUTING.md](CONTRIBUTING.md) avant d'ouvrir une pull
 request.

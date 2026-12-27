@@ -18,7 +18,7 @@ export const RELEASE_NOTES = Object.freeze({
     ['common:releaseNotes.current.helpfulMessages.title', 'common:releaseNotes.current.helpfulMessages.detail'],
   ],
   chores: [],
-  discordUrl: 'https://discord.gg/jeC6Qk4NS',
+  discordUrl: 'https://discord.gg/XrpRm5PTG7',
   changelogUrl: 'https://github.com/Hugs11/story-studio/blob/main/CHANGELOG.md',
 });
 
