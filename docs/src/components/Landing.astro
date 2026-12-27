@@ -1,0 +1,379 @@
+---
+import '../styles/landing.css';
+import { content } from '../landing/content';
+
+interface Props {
+  lang: keyof typeof content;
+}
+
+interface Shot {
+  src: string;
+  width: number;
+  height: number;
+  portrait?: boolean;
+}
+
+const { lang } = Astro.props;
+const t = content[lang];
+
+// À changer à chaque version publiée ; le script de la page affiche ensuite la dernière version GitHub.
+const version = '0.9.15';
+const site = 'https://hugs11.github.io/story-studio/';
+const base = '/story-studio/';
+const repository = 'https://github.com/Hugs11/story-studio';
+const releases = `${repository}/releases/latest`;
+const discord = 'https://discord.gg/XrpRm5PTG7';
+
+const languages = [
+  { code: 'fr', name: 'Français', path: '' },
+  { code: 'en', name: 'English', path: 'en/' },
+  { code: 'it', name: 'Italiano', path: 'it/' },
+];
+const url = `${site}${languages.find((language) => language.code === lang)?.path}`;
+const card = `${site}${t.card}`;
+const shots = `${base}assets/readme/${lang}/`;
+const landing = `${base}assets/landing/${lang}/`;
+
+const images: Record<string, Shot> = {
+  youtube: { src: `${shots}youtube.webp`, width: 1676, height: 1107 },
+  pictograms: { src: `${shots}pictograms.webp`, width: 1640, height: 1146 },
+  audio: { src: `${shots}audio.webp`, width: 1676, height: 1012 },
+  graph: { src: `${shots}graph.webp`, width: 1676, height: 959 },
+  simulator: { src: `${shots}simulator.webp`, width: 1676, height: 1020 },
+  lunii: { src: `${landing}lunii.webp`, width: 653, height: 1284, portrait: true },
+  home: { src: `${landing}home.webp`, width: 1676, height: 1214 },
+};
+
+const packs = [
+  {
+    title: 'Léo la licorne',
+    cover: 'assets/landing/leo-la-licorne.webp',
+    href: 'https://drive.proton.me/urls/5ND49D487R#IxRa3Bd0Lm8L',
+  },
+  {
+    title: 'Toudou mon doudou + Cache-Cache',
+    cover: 'assets/landing/toudou-cache-cache.webp',
+    href: 'https://drive.proton.me/urls/H7ZTBC8S14#aj2WBn39jDRF',
+  },
+];
+
+const software = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'Story Studio',
+  description: t.description,
+  url,
+  downloadUrl: releases,
+  codeRepository: repository,
+  applicationCategory: 'MultimediaApplication',
+  inLanguage: ['fr', 'en', 'it'],
+  operatingSystem: 'Windows 10+, Linux x86_64, macOS 13.3+',
+  softwareVersion: version,
+  license: `${repository}/blob/main/LICENSE`,
+  author: { '@type': 'Person', name: 'Hugs11', url: 'https://github.com/Hugs11' },
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
+};
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{t.title}</title>
+    <meta name="description" content={t.description} />
+    <meta name="robots" content="index, follow" />
+    <meta name="google-site-verification" content="EW_r5pSDajA6Py5Z_duzkWnG2z-j_8UgUwk07VyOa4c" />
+    <meta name="theme-color" content="#0c1227" />
+    <link rel="canonical" href={url} />
+    {languages.map((language) => (
+      <link rel="alternate" hreflang={language.code} href={`${site}${language.path}`} />
+    ))}
+    <link rel="alternate" hreflang="x-default" href={`${site}en/`} />
+    <link rel="author" href="https://hugs11.github.io/" />
+
+    <meta property="og:title" content={t.cardTitle} />
+    <meta property="og:description" content={t.description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Story Studio" />
+    <meta property="og:locale" content={t.locale} />
+    <meta property="og:url" content={url} />
+    <meta property="og:image" content={card} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content={t.cardAlt} />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={t.cardTitle} />
+    <meta name="twitter:description" content={t.description} />
+    <meta name="twitter:image" content={card} />
+    <meta name="twitter:image:alt" content={t.cardAlt} />
+
+    <script type="application/ld+json" is:inline set:html={JSON.stringify(software)} />
+
+    <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
+  </head>
+  <body>
+    <header class="site">
+      <div class="container">
+        <img class="logo" src={`${base}logostory.svg`} alt="Story Studio" width="240" height="69" />
+        <nav aria-label={t.nav.main}>
+          <a href={`${base}docs/`}>{t.nav.docs}</a>
+          <a href={discord}>Discord</a>
+          <a href={repository}>GitHub</a>
+          <span class="languages">
+            {languages.filter((language) => language.code !== lang).map((language) => (
+              <a href={`${base}${language.path}`} lang={language.code} hreflang={language.code}>{language.name}</a>
+            ))}
+          </span>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="container">
+          <h1>{t.hero.title}</h1>
+          <p class="lead">{t.hero.lead}</p>
+          <p class="sublead">{t.hero.text} <strong>{t.hero.free}</strong></p>
+          <a id="download-btn" class="btn" href={releases}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span id="download-label">{t.download.all}</span>
+          </a>
+          <p class="cta-meta" id="download-meta">Windows x64 · Linux x86_64 · macOS Apple Silicon</p>
+          <p class="cta-meta">
+            <span id="version-text" aria-live="polite">Story Studio {version}</span>{' '}
+            · {t.hero.devices} · {t.hero.beta} · <a href={releases}>{t.hero.news}</a>
+          </p>
+          <a class="shot hero-shot" href={`${shots}catalogue.webp`}>
+            <img src={`${shots}catalogue.webp`} width="1676" height="775" alt={t.hero.alt} fetchpriority="high" />
+          </a>
+        </div>
+      </section>
+
+      <section class="packs" id="packs">
+        <div class="container">
+          <h2>{t.packs.title}</h2>
+          <div class="pack-list">
+            {packs.map((pack, index) => (
+              <a class="pack" href={pack.href} hreflang="fr">
+                <img src={`${base}${pack.cover}`} width="96" height="96" alt="" loading="lazy" />
+                <span>
+                  <strong>{pack.title}</strong>
+                  <span>{t.packs.items[index]}</span>
+                </span>
+              </a>
+            ))}
+          </div>
+          <p class="note" set:html={t.packs.note} />
+        </div>
+      </section>
+
+      <section id="features">
+        <div class="container features">
+          {t.features.map(({ title, paragraphs, image, alt }) => {
+            const { src, width, height, portrait } = images[image];
+            return (
+              <article class:list={['feature', { 'feature--portrait': portrait }]}>
+                <div class="feature-copy">
+                  <h2>{title}</h2>
+                  {paragraphs.map((paragraph) => <p set:html={paragraph} />)}
+                </div>
+                <a class="shot" href={src}>
+                  <img src={src} width={width} height={height} alt={alt} loading="lazy" />
+                </a>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      <section id="more">
+        <div class="container">
+          <h2>{t.extras.title}</h2>
+          <div class="extras">
+            {t.extras.items.map((extra) => (
+              <a href={`${base}docs/${extra.doc}/`}>
+                <strong>{extra.title}</strong>
+                <span>{extra.text}</span>
+              </a>
+            ))}
+          </div>
+          <p class="note">{t.extras.note}</p>
+        </div>
+      </section>
+
+      <section id="questions">
+        <div class="container">
+          <h2>{t.questions.title}</h2>
+          <div class="questions">
+            {t.questions.items.map((item) => (
+              <div>
+                <h3>{item.question}</h3>
+                <p set:html={item.answer} />
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="origin">
+        <div class="container origin">
+          <h2>{t.origin.title}</h2>
+          {t.origin.paragraphs.map((paragraph) => <p set:html={paragraph} />)}
+        </div>
+      </section>
+
+      <section id="install">
+        <div class="container install">
+          <div>
+            <h2>{t.install.title}</h2>
+            <dl>
+              {t.install.systems.map((install) => (
+                <div>
+                  <dt>{install.system} <span>{install.version}</span></dt>
+                  <dd>{install.text}</dd>
+                </div>
+              ))}
+            </dl>
+            <p>
+              <a href={releases}>{t.install.all}</a> ·{' '}
+              <a href={`${repository}/blob/main/${t.install.readme}`}>{t.install.details}</a>
+            </p>
+            <p class="warning"><strong>{t.install.backup}</strong> {t.install.beta}</p>
+          </div>
+          <a class="shot" href={images.home.src}>
+            <img src={images.home.src} width={images.home.width} height={images.home.height} alt={t.install.alt} loading="lazy" />
+          </a>
+        </div>
+      </section>
+
+      <section id="community">
+        <div class="container community">
+          <h2>{t.community.title}</h2>
+          <p>{t.community.text}</p>
+          <a class="btn btn--secondary" href={discord}>{t.community.join}</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site">
+      <div class="container">
+        <p>{t.footer.disclaimer}</p>
+        <nav aria-label={t.nav.project}>
+          <a href={`${base}docs/`}>{t.nav.docs}</a>
+          <a href={discord}>Discord</a>
+          <a href={repository}>{t.footer.source}</a>
+          <a href={`${repository}/issues`}>{t.footer.bug}</a>
+          <a href={`${repository}/blob/main/CHANGELOG.md`}>Changelog</a>
+          <a href={`${repository}/blob/main/LICENSE`}>{t.footer.license}</a>
+        </nav>
+      </div>
+    </footer>
+
+    <script is:inline define:vars={{ text: t.download, version }}>
+      (function () {
+        var REPO = "Hugs11/story-studio";
+        var API = "https://api.github.com/repos/" + REPO + "/releases/latest";
+        var RELEASES_URL = "https://github.com/" + REPO + "/releases/latest";
+
+        var btn = document.getElementById("download-btn");
+        var label = document.getElementById("download-label");
+        var meta = document.getElementById("download-meta");
+        var versionText = document.getElementById("version-text");
+
+        function formatSize(bytes) {
+          if (!bytes && bytes !== 0) return "";
+          var mb = bytes / (1024 * 1024);
+          return mb >= 1 ? mb.toFixed(1) + " " + text.megabytes : (bytes / 1024).toFixed(0) + " " + text.kilobytes;
+        }
+
+        function detectPlatform() {
+          var platform = (navigator.userAgentData && navigator.userAgentData.platform) ||
+            navigator.platform || navigator.userAgent || "";
+          // Android annonce « Linux » et l'iPad « MacIntel » : aucun paquet ne leur convient.
+          if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "") ||
+              (/Mac/i.test(platform) && navigator.maxTouchPoints > 1)) return "mobile";
+          if (/Mac/i.test(platform)) return "macos";
+          if (/Linux|X11/i.test(platform)) return "linux";
+          if (/Win/i.test(platform)) return "windows";
+          return "other";
+        }
+
+        function platformDetails(platform) {
+          if (platform === "macos") {
+            return {
+              label: text.macos,
+              meta: text.macosMeta,
+              pattern: /\.dmg$/i
+            };
+          }
+          if (platform === "linux") {
+            return {
+              label: text.linux,
+              meta: text.linuxMeta,
+              pattern: /\.AppImage$/i
+            };
+          }
+          if (platform === "windows") {
+            return {
+              label: text.windows,
+              meta: text.windowsMeta,
+              pattern: /\.exe$/i
+            };
+          }
+          return null;
+        }
+
+        function pickAsset(assets, details) {
+          if (!assets || !assets.length) return null;
+          if (!details) return null;
+          return assets.find(function (asset) {
+            return details.pattern.test(asset.name) && !/\.sig$/i.test(asset.name);
+          });
+        }
+
+        function setFallback(message) {
+          versionText.textContent = message || "Story Studio " + version;
+          label.textContent = text.all;
+          btn.setAttribute("href", RELEASES_URL);
+          meta.textContent = text.fallback;
+        }
+
+        fetch(API, { headers: { Accept: "application/vnd.github+json" } })
+          .then(function (res) {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.json();
+          })
+          .then(function (release) {
+            var latest = (release.tag_name || release.name || "").replace(/^v/i, "");
+            var versionLabel = latest ? text.version + " " + latest : "Story Studio " + version;
+            versionText.textContent = versionLabel;
+
+            var platform = detectPlatform();
+            if (platform === "mobile") {
+              meta.textContent = text.mobile;
+              return;
+            }
+            var details = platformDetails(platform);
+            var asset = pickAsset(release.assets || [], details);
+            if (asset && asset.browser_download_url) {
+              btn.setAttribute("href", asset.browser_download_url);
+              label.textContent = details.label;
+              var size = formatSize(asset.size);
+              meta.textContent = details.meta + (size ? " · " + size : "");
+            } else {
+              setFallback(versionLabel);
+            }
+          })
+          .catch(function () {
+            setFallback();
+          });
+      })();
+    </script>
+  </body>
+</html>
