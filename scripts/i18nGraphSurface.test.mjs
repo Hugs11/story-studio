@@ -24,10 +24,18 @@ test('FR : surfaces comparées au rendu indépendant de la base, attentes histor
     'canvas.anchors.ignoredCount_many': '{{count}} ancrages mémorisés ne désignent plus rien : ignorés, non supprimés.',
     'canvas.anchors.ignoredCount_other': '{{count}} ancrages mémorisés ne désignent plus rien : ignorés, non supprimés.',
   };
-  for (const fixture of originalGraphLiteralFixtures) assert.equal(fr[fixture.key], frenchPluralCorrections[fixture.key] ?? applyFrenchSourceCorrections(fixture.expectedFrench, FRENCH_GRAPH_REPLACEMENTS), `${fixture.source}:${fixture.line} ${fixture.key}`);
+  // Removed message: a refused arrangement is announced by the common refused-gesture notification.
+  const retiredKeys = new Set(['arrangement.arrangementWasRefusedNothingWasChanged.label']);
+  for (const key of retiredKeys) assert.equal(fr[key], undefined, key);
+  for (const fixture of originalGraphLiteralFixtures.filter(entry => !retiredKeys.has(entry.key))) assert.equal(fr[fixture.key], frenchPluralCorrections[fixture.key] ?? applyFrenchSourceCorrections(fixture.expectedFrench, FRENCH_GRAPH_REPLACEMENTS), `${fixture.source}:${fixture.line} ${fixture.key}`);
+  // View notices moved from the stage to the notification stack (graphCanvasNotices.test.mjs).
+  const movedToToasts = ' Caméra mémorisée inutilisable : vue recadrée. 2 ancrage(s) mémorisé(s) ne désignent plus rien : ignorés, non supprimés. Vue précédente illisible : vue reconstruite. Mémorisation de la vue indisponible (désarmée pour la session).';
+  assert.ok(originalGraphSurfaces.canvas.text.endsWith(movedToToasts));
+  const surfaces = { ...originalGraphSurfaces,
+    canvas: { ...originalGraphSurfaces.canvas, text: originalGraphSurfaces.canvas.text.slice(0, -movedToToasts.length) } };
   const h = await graphSurfaceHarness();
   try {
-    for (const [name, expected] of Object.entries(originalGraphSurfaces)) assert.deepEqual(graphVisibleSurface(h.render(name)), applyFrenchSourceCorrectionsDeep(collapseSurface('surface', name, expected), FRENCH_GRAPH_REPLACEMENTS), name);
+    for (const [name, expected] of Object.entries(surfaces)) assert.deepEqual(graphVisibleSurface(h.render(name)), applyFrenchSourceCorrectionsDeep(collapseSurface('surface', name, expected), FRENCH_GRAPH_REPLACEMENTS), name);
   } finally { await h.close(); }
 });
 
@@ -175,11 +183,7 @@ test('IPC : commande initiale localisée, codes/paramètres conservés et détai
       assert.equal(await flow.continueInGraph(), false);
       assert.equal(dialog[0].technicalDetail, '_RAW_TECHNICAL_DETAIL_');
       assert.doesNotMatch(dialog[0].message, /_RAW_TECHNICAL_DETAIL_|\[object Object\]/);
-      // Le canvas de cache affiche le message d’état et conserve le diagnostic dans <details> fermé.
-      h.scenarios.canvas[1].view.notices = session.state.notices;
-      const html = h.render('canvas');
-      assert.match(html, /<details>/); assert.doesNotMatch(html, /<details[^>]*open|\[object Object\]/);
-      assert.ok(html.includes('_RAW_TECHNICAL_DETAIL_'));
+      // The collapsed diagnostic of this notice is checked in its notification (graphCanvasNotices.test.mjs).
       await session.close();
     }
   } finally { await h.close(); }

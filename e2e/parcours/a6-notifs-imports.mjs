@@ -260,7 +260,7 @@ async function raccord(ctx, page) {
   const a = await graphPath(page, 'Écran 1');
   const b = await graphPath(page, 'Écran 2');
   const panel = page.locator('.advanced-panel--inspector');
-  const refusal = page.locator('.advanced-canvas__status--warning');
+  const refusal = page.locator('.notification-toast--warning');
   for (const open of [false, true]) {
     if (await panel.isVisible() !== open) await page.locator('[data-toolbar-id="toggle-inspector"]').click();
     await panel.waitFor({ state: open ? 'visible' : 'hidden', timeout: 5000 });
@@ -272,8 +272,10 @@ async function raccord(ctx, page) {
     if (!drop.ok) throw new Error(drop.why);
     await refusal.waitFor({ timeout: 3000 });
     ctx.check('Écran vers écran, inspecteur ' + (open ? 'ouvert' : 'fermé'),
-      await panel.isVisible() === open && await refusal.innerText() === 'Un Écran se raccorde à une liste de choix.'
-      && !await page.locator('.notification-toast--warning, .advanced-feedback--refusal, [role="alertdialog"]').count());
+      await panel.isVisible() === open && await refusal.count() === 1
+      && await refusal.locator('.notification-toast__detail').innerText() === 'Un Écran se raccorde à une liste de choix.'
+      && await refusal.getAttribute('data-auto-close-ms') === '6000'
+      && !await page.locator('.advanced-canvas__status, .advanced-feedback--refusal, [role="alertdialog"]').count());
     await ctx.shot(page, open ? 'ouvert' : 'ferme');
   }
 }

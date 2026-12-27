@@ -193,10 +193,9 @@ const TABLE_CALLS = {
   "src/components/AdvancedWorkspace/NewStageDefaultsDialog.jsx:group.titleKey": ["graph:edge.route.label","graph:edge.boutonAccueil.label","graph:creationControls.wheel.groupTitle","graph:creationControls.pause.groupTitle"],
   "src/components/AdvancedWorkspace/NewStageDefaultsDialog.jsx:CREATION_CONTROL_LABELS[control]": ["graph:creationControls.ok.phrase","graph:creationControls.autoplay.phrase","graph:edge.boutonAccueil.label","graph:creationControls.pause.label","graph:creationControls.wheel.label"],
   "src/components/AdvancedWorkspace/NewStageDefaultsDialog.jsx:CREATION_CONTROL_SHORT_LABELS[key]": ["graph:creationControls.wheel.label","graph:creationControls.ok.label","graph:edge.boutonAccueil.label","graph:creationControls.pause.label","graph:creationControls.autoplay.label"],
-  "src/components/AdvancedGraphCanvas/GraphCanvasStage.jsx:linkNotice": ["graph:canvas.link.entryRefused","graph:canvas.link.stageNeedsList","graph:canvas.link.listNeedsStage"],
+  "src/components/AdvancedGraphCanvas/GraphCanvasNotices.jsx:linkNotice": ["graph:canvas.link.entryRefused","graph:canvas.link.stageNeedsList","graph:canvas.link.listNeedsStage"],
   // Tables fermées de la surface graphe : seules ces clés sont admissibles.
-  "src/components/AdvancedGraphCanvas/GraphCanvasStage.jsx:NOTICE_TEXT[notice.kind]": ["graph:canvas.savedCameraPositionCannotBeUsedViewFittedAgain.label","graph:canvas.anchors.ignoredCount","graph:canvas.previousViewCannotBeReadViewRebuilt.label","graph:canvas.cache.armed"],
-  "src/components/AdvancedGraphCanvas/GraphSurfaceControls.jsx:failure": ["graph:arrangement.arrangementWasRefusedNothingWasChanged.label"],
+  "src/components/AdvancedGraphCanvas/GraphCanvasNotices.jsx:NOTICE_TEXT[notice.kind]": ["graph:canvas.savedCameraPositionCannotBeUsedViewFittedAgain.label","graph:canvas.anchors.ignoredCount","graph:canvas.previousViewCannotBeReadViewRebuilt.label","graph:canvas.cache.armed"],
   "src/components/AdvancedWorkspace/CreateConstructionDialog.jsx:label": ["graph:construction.scene.label","graph:construction.kind.choice","graph:construction.sequence.label","graph:construction.kind.random"],
   "src/hooks/graphCopyFlow.js:GRAPH_COPY_TITLE_KEY": ["graph:copy.continueInTheGraphEditor.label"],
   "src/hooks/graphCopyFlow.js:SAVE_ORIGINAL_FIRST_KEY": ["graph:copy.saveYourProjectFirstTheGraphCopyWillBe.label"],

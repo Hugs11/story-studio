@@ -685,10 +685,10 @@
 .advanced-layout-control__trigger svg,
 .advanced-graph-tools__overview svg { width: 16px; height: 16px; }
 
-.advanced-layout-control__trigger:hover:not(:disabled),
+.advanced-layout-control__trigger:hover:not(:disabled, [aria-disabled='true']),
 .advanced-graph-tools__overview:hover { background: var(--bg3); color: var(--text); }
 
-.advanced-layout-control__trigger:disabled { opacity: .45; cursor: default; }
+.advanced-layout-control__trigger:is(:disabled, [aria-disabled='true']) { opacity: .45; cursor: default; }
 
 .advanced-layout-control__trigger:focus-visible,
 .advanced-graph-tools__overview:focus-visible {
@@ -749,23 +749,6 @@
 
 .advanced-layout-control__fold:disabled { opacity: .5; cursor: default; }
 .advanced-layout-control__fold svg { width: 13px; height: 13px; }
-
-/* Le refus d'un rangement : le document est resté intact, et le dire vaut
-   mieux qu'un bouton sans effet. */
-.advanced-layout-control__warning {
-  position: absolute;
-  top: 100%;
-  left: calc(100% + 8px);
-  width: 220px;
-  margin: 0;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--control-bg);
-  color: var(--warning-text);
-  font-size: 10px;
-  line-height: 1.35;
-}
 
 .advanced-graph-legend {
   position: absolute;
@@ -949,10 +932,6 @@
   border-radius: 4px;
   background: rgb(0 0 0 / 62%);
   font-size: 12px;
-}
-
-.advanced-canvas__status--warning {
-  background: rgb(179 38 30 / 82%);
 }
 
 /* ── Recherche ─────────────────────────────────────────────────────────── */

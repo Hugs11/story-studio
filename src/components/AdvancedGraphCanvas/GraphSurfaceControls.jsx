@@ -216,7 +216,7 @@ function Overview({ engineRef, index, viewport, hostSize, livePositions, onClose
 // déclencher.
 function LayoutControls({ arrangement, shortcut = '' }) {
   useTranslation('graph', { i18n: graphTranslationEngine() });
-  const { busy, failure, disabled, arrange } = arrangement;
+  const { busy, disabled, duplicatesOnly = false, arrange } = arrangement;
   const press = (fold) => { void arrange(fold); };
 
   // Les replis offerts. Ils ne corrigent pas le rangement — sa forme est celle
@@ -242,12 +242,19 @@ function LayoutControls({ arrangement, shortcut = '' }) {
   // séparé.
   return (
     <div className="advanced-layout-control" role="group" aria-label={t("graph:surface.rangerLeGraphe.label")}>
-      <Tooltip text={withShortcut(t('graph:surface.arrange.help'), shortcut)} asChild wrap>
+      <Tooltip
+        text={duplicatesOnly ? t('graph:surface.arrange.duplicatesOnly') : withShortcut(t('graph:surface.arrange.help'), shortcut)}
+        asChild
+        wrap
+      >
         <button
           type="button"
           className="advanced-layout-control__trigger"
           onClick={() => press(NO_FOLD)}
-          disabled={disabled || busy}
+          // Kept focusable when it has a reason to explain: a natively disabled
+          // button would not open its tooltip.
+          disabled={!duplicatesOnly && (disabled || busy)}
+          aria-disabled={duplicatesOnly ? 'true' : undefined}
           aria-busy={busy ? 'true' : undefined}
           aria-label={busy ? t("graph:surface.rangement.label") : t('graph:surface.rangerLeGraphe.label')}
         >
@@ -270,9 +277,6 @@ function LayoutControls({ arrangement, shortcut = '' }) {
           </Tooltip>
         ))}
       </div>
-      {failure && (
-        <p className="advanced-layout-control__warning" role="alert">{t(failure)}</p>
-      )}
     </div>
   );
 }
@@ -286,7 +290,7 @@ export function GraphSurfaceControls({
   onEdgeVisibilityChange = () => {},
   history = null,
   // Le rangement, tenu par l'hôte (`useGraphArrangement`) pour que le bouton
-  // et le clavier partagent son état : `{ busy, failure, disabled, arrange }`.
+  // et le clavier partagent son état : `{ busy, disabled, duplicatesOnly, arrange }`.
   arrangement = null,
   overviewOpen = true,
   onToggleOverview = null,

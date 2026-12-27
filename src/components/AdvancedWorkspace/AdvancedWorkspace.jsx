@@ -1248,6 +1248,8 @@ export function AdvancedWorkspace({
         panelViewState.toggleOverview();
         return true;
       case 'graphArrange':
+        // Swallowed, not handed back to the web view: Ctrl+Shift+R reloads there.
+        if (arrangement.duplicatesOnly) return true;
         if (arrangement.disabled || arrangement.busy) return false;
         void arrangement.arrange();
         return true;
@@ -1510,16 +1512,18 @@ export function AdvancedWorkspace({
         onClose={panelViewState?.toggleInspector}
         dragHandleProps={dragHandleProps}
       />
+      {/* Outside the scrolling area: a refusal is visible wherever the author
+          has scrolled, and showing it never moves that position. */}
+      <RefusalNotice
+        refusal={authoring.refusal}
+        index={view.index}
+        onDismiss={authoring.clearRefusal}
+      />
       <aside
         ref={inspectorScrollRef}
         className="advanced-inspector advanced-inspector--editor"
         onScroll={onInspectorScroll}
       >
-        <RefusalNotice
-          refusal={authoring.refusal}
-          index={view.index}
-          onDismiss={authoring.clearRefusal}
-        />
         {lastReport && lastReport !== reportSeen && (
           <ReportNotice
             entry={lastReport}

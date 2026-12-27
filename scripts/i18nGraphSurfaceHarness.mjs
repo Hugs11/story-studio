@@ -6,7 +6,7 @@ import { sampleView } from './advancedViewFixtures.mjs';
 
 export const GRAPH_BASE = '92de5a35fa8417a392a6ca719d449aafefb7e801';
 export const GRAPH_FILES = [
-  ...['GraphCanvasStage', 'GraphNodeOverlays', 'GraphSearchPanel', 'GraphSurfaceControls'].map(f => `src/components/AdvancedGraphCanvas/${f}.jsx`),
+  ...['GraphCanvasNotices', 'GraphCanvasStage', 'GraphNodeOverlays', 'GraphSearchPanel', 'GraphSurfaceControls'].map(f => `src/components/AdvancedGraphCanvas/${f}.jsx`),
   ...['AdvancedDialog', 'AdvancedWorkspace', 'CreateConstructionDialog', 'NewStageDefaultsDialog'].map(f => `src/components/AdvancedWorkspace/${f}.jsx`),
   'src/components/AdvancedWorkspace/useGraphArrangement.js', 'src/hooks/graphCopyFlow.js', 'src/hooks/useAdvancedProjectEntry.js',
   'src/store/advancedAuthoring/constructions.js', 'src/store/advancedAuthoring/defaultNodeNames.js',
@@ -34,7 +34,7 @@ export async function graphSurfaceHarness({ originalSources = null } = {}) {
   const { default: Canvas } = await load('src/components/AdvancedGraphCanvas/GraphCanvasStage.jsx');
   const noop = () => {};
   const scenarios = {
-    controls: [Controls, { engineRef: { current: null }, index, viewport: { x: 0, y: 0, zoom: 1 }, hostRef: { current: null }, arrangement: { disabled: false, busy: false, failure: null, arrange: noop }, history: { canBack: false, canForward: true }, onToggleOverview: noop }],
+    controls: [Controls, { engineRef: { current: null }, index, viewport: { x: 0, y: 0, zoom: 1 }, hostRef: { current: null }, arrangement: { disabled: false, busy: false, arrange: noop }, history: { canBack: false, canForward: true }, onToggleOverview: noop }],
     search: [Search, { search: () => ({ results: index.entries, total: index.entries.length }), onFocusPath: noop, counts: { stages: 2, actions: 1, edges: 2 }, searchActive: true }],
     defaults: [Defaults, { draft: { wheel: true, ok: true, home: false, pause: false, autoplay: false }, onChange: noop, selectedStage: index.entries[0] }],
     defaultsDialog: [NewStageDefaultsDialog, { onClose: noop }],
