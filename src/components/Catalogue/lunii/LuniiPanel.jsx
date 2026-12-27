@@ -82,7 +82,7 @@ export function LuniiPanel({ lunii, onSelect, onDeviceChange, dnd = null, width 
       <span className="catalogue-visually-hidden" role="status">{devices.some(d => d.unresponsive) && t('catalogue:lunii.queue.unresponsive')} {collapsedWaiting > 0 && t('catalogue:lunii.queue.count', { count: collapsedWaiting })} {queueReports(lunii.luniiQueue).length > 0 && t('catalogue:lunii.queueReport.announce')}</span></>
       : <>
         {devices.length >= 2 && <div className="lunii-tabs" role="tablist" aria-label={t('catalogue:lunii.panel')}>
-          {devices.map((d, index) => <button type="button" role="tab" key={d.id} id={`lunii-tab-${d.id}`} aria-controls="lunii-tabpanel" aria-selected={d.id === device.id} tabIndex={d.id === device.id ? 0 : -1}
+          {devices.map((d, index) => <button type="button" className="lunii-tab" role="tab" key={d.id} id={`lunii-tab-${d.id}`} aria-controls="lunii-tabpanel" aria-selected={d.id === device.id} tabIndex={d.id === device.id ? 0 : -1}
             data-lunii-drop="tab" data-device-id={d.id} onClick={() => onDeviceChange(d.id)} onKeyDown={event => {
               const next = event.key === 'ArrowRight' ? (index + 1) % devices.length : event.key === 'ArrowLeft' ? (index + devices.length - 1) % devices.length : event.key === 'Home' ? 0 : event.key === 'End' ? devices.length - 1 : null;
               if (next !== null) { event.preventDefault(); onDeviceChange(devices[next].id); document.getElementById(`lunii-tab-${devices[next].id}`)?.focus(); }

@@ -150,6 +150,8 @@ test('panel tabs expose selection and arrow navigation; collapsed panel offers e
     const tree = render(LuniiPanel, { lunii: { ...state, store: {} }, onDeviceChange: id => changed = id });
     const tabs = elements(tree).filter(e => e.props?.role === 'tab');
     assert.equal(tabs.length, 2); assert.equal(tabs[0].props['aria-selected'], true); assert.equal(tabs[1].props.tabIndex, -1);
+    // A classless button takes the generic catalogue button style, which hides the active tab.
+    assert.ok(tabs.every(tab => tab.props.className === 'lunii-tab'));
     tabs[0].props.onKeyDown({ key: 'ArrowRight', preventDefault() {} }); assert.equal(changed, 'b');
     let collapsed;
     const compact = render(LuniiPanel, { lunii: { ...state, luniiPanelCollapsed: true, store: { collapse: v => collapsed = v } } });
