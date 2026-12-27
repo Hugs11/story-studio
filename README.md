@@ -7,343 +7,155 @@
 </p>
 
 <p align="center">
-  A modern desktop editor for creating, combining, testing and generating Lunii-compatible audiobooks.
-</p>
-
-<p align="center">
   <a href=".github/workflows/ci.yml"><img alt="CI: desktop builds" src="https://img.shields.io/badge/CI-desktop%20builds-2ea44f.svg"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
-  <a href="#requirements"><img alt="Platforms: Windows, Linux and macOS" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D4.svg"></a>
+  <a href="#install-story-studio"><img alt="Platforms: Windows, Linux and macOS" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D4.svg"></a>
   <a href="CHANGELOG.md"><img alt="Version 0.9.15" src="https://img.shields.io/badge/version-0.9.15-2F80ED.svg"></a>
-  <a href="#beta-status"><img alt="Status: beta" src="https://img.shields.io/badge/status-beta-f59e0b.svg"></a>
+  <a href="#before-you-write-to-your-lunii"><img alt="Status: beta" src="https://img.shields.io/badge/status-beta-f59e0b.svg"></a>
   <a href="https://tauri.app/"><img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24C8DB.svg"></a>
   <a href="https://react.dev/"><img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB.svg"></a>
 </p>
 
-## Looking to create stories for My Fabulous Storyteller?
+<h1 align="center">You choose the stories their Lunii tells</h1>
 
-The [online user documentation](https://hugs11.github.io/story-studio/docs/) is currently available in French.
+<p align="center">
+  Their bedtime podcast, their favorite songs, a YouTube channel,<br>
+  a fairy tale read by Grandma, or a quiz you made up together.
+</p>
 
-Story Studio lets you create and edit audiobooks for **My Fabulous Storyteller by Lunii**. It includes audio and image
-editing tools, so you can build your audiobook without switching between Audacity and other
-applications. Everything stays local: images, audio, navigation, simulation and ZIP generation.
+<p align="center">
+  Story Studio prepares the sound and pictures, then transfers your stories to My Fabulous Storyteller by Lunii.<br>
+  <strong>Free and open source software.</strong>
+</p>
 
-Three editors adapt the workspace to your project:
+<p align="center">
+  <a href="https://github.com/Hugs11/story-studio/releases/latest"><img src="docs/public/assets/readme/en/download.svg" alt="Download Story Studio" width="300"></a>
+</p>
 
-- the **Simple editor** offers a more guided starting point for a single story;
-- the **Menu editor** organizes folders and stories in a straightforward tree;
-- the **Graph editor** exposes Screens, choice lists and all their connections for branching stories, quizzes and intersecting paths. [Read the guide (in French)](https://hugs11.github.io/story-studio/docs/editeur-graphe/).
+<p align="center">
+  Windows · Linux · macOS &nbsp;|&nbsp; Lunii V2 and V3 &nbsp;|&nbsp; Beta<br>
+  <a href="#two-free-audiobooks-to-get-you-started">Two free audiobooks to try</a> · <a href="https://hugs11.github.io/story-studio/docs/">Documentation (in French)</a> · <a href="https://discord.gg/XrpRm5PTG7">Discord</a>
+</p>
 
-Import your media, assemble and trim audio, crop images, organize menus and
-story paths, then generate a Lunii-compatible ZIP without juggling between
-several tools.
+![Audiobook catalogue with two Lunii devices connected](docs/public/assets/readme/en/catalogue.webp)
 
-From any of the three editors, choose **Send to Lunii** to transfer your audiobook or **Update on the Lunii** to keep an existing audiobook in the same position.
-
-> Story Studio is a community tool. It is not affiliated with, endorsed by, or
-> sponsored by Lunii.
-
-> **Story Studio is designed and developed with the assistance of AI tools. Design decisions, project direction, and final validation remain human-led.**
-
-## Beta Status
-
-Story Studio is currently in beta. The app is usable, but it may still contain
-bugs, edge cases and compatibility issues with some community audiobooks. Please keep
-backup copies of important projects and report reproducible problems through
-GitHub issues.
-
-> ### Join the community on Discord
->
-> Have an idea for Story Studio, a bug to discuss quickly, want access to beta
-> releases, or simply need help?
-> [Join the Story Studio Discord server](https://discord.gg/XrpRm5PTG7) to talk
-> directly with users and the people building the project.
-
-## Using Story Studio with your Lunii
-
-Writing to the device (sending, deleting, reordering and retrieving audiobooks) has been tested on a **Lunii V3 with firmware 3.1.5 and 3.3.4**, on Windows, Linux and macOS. Other models and firmware versions have not been verified on a real device, and a firmware update may change how the device stores audiobooks. A **Lunii V2 with firmware 2.22** is supported too: sending, deleting, reordering, hiding, naming and retrieving have been tested on a real device, on Windows. Thanks to nicorominet for adding Lunii V2 support.
-
-- Back up your Lunii before writing to it for the first time, and keep copies of your packs.
-- Official Lunii audiobooks are never copied back to your computer.
-- Story Studio is provided "as is", without warranty of any kind (see [LICENSE](LICENSE)). **You use it with your device at your own risk**: the authors cannot be held responsible for data loss or a device malfunction.
-
-## Version 0.9.15
-
-Version 0.9.15 adds a library of pictograms suggested from your story names. You can search for a podcast by name, turn a YouTube video with chapters into several stories, and drop files from your computer onto the home screen, a story, the Catalogue or the Lunii. Images are no longer stretched in packs.
-
-Since 0.9.10, Story Studio has a local audiobook catalogue and manages your Lunii directly. You can browse, send and retrieve audiobooks, manage the device list and eject it. Official titles and covers are optional and require your consent.
-
-The interface is available in French, English and Italian. English and Italian translations were produced and reviewed with AI; corrections are welcome. On an existing installation without a language preference, the interface remains in French; change it in Preferences. New installations use the system language when available, otherwise English.
-
-- [Download the latest public release](https://github.com/Hugs11/story-studio/releases/latest)
-- [See the full changelog](CHANGELOG.md)
-
-## Demo audiobooks
-
-Discover Story Studio with two ready-to-open audiobooks that you can explore in the
-Simulator and adapt in the editor:
+## Two free audiobooks to get you started
 
 <table>
   <tr>
-    <td align="center" width="50%">
-      <a href="https://drive.proton.me/urls/5ND49D487R#IxRa3Bd0Lm8L"><img src="docs/public/assets/demo-packs/leo-la-licorne.png" width="130" alt="Léo la licorne cover"></a><br>
-      <strong>Léo la licorne</strong><br>
-      <a href="https://drive.proton.me/urls/5ND49D487R#IxRa3Bd0Lm8L">Download from Proton Drive</a>
-    </td>
-    <td align="center" width="50%">
-      <a href="https://drive.proton.me/urls/H7ZTBC8S14#aj2WBn39jDRF"><img src="docs/public/assets/demo-packs/toudou-cache-cache.png" width="130" alt="Toudou mon doudou and Cache-Cache cover"></a><br>
-      <strong>Toudou mon doudou + Cache-Cache — complete collection</strong><br>
-      <a href="https://drive.proton.me/urls/H7ZTBC8S14#aj2WBn39jDRF">Download from Proton Drive</a>
-    </td>
+    <td width="110"><a href="https://drive.proton.me/urls/5ND49D487R#IxRa3Bd0Lm8L"><img src="docs/public/assets/demo-packs/leo-la-licorne.png" width="96" alt="Cover of Léo la licorne"></a></td>
+    <td><strong><a href="https://drive.proton.me/urls/5ND49D487R#IxRa3Bd0Lm8L">Léo la licorne</a></strong><br>Anger, the first day of school, learning to say no… (in French)</td>
+    <td width="110"><a href="https://drive.proton.me/urls/H7ZTBC8S14#aj2WBn39jDRF"><img src="docs/public/assets/demo-packs/toudou-cache-cache.png" width="96" alt="Cover of Toudou mon doudou + Cache-Cache"></a></td>
+    <td><strong><a href="https://drive.proton.me/urls/H7ZTBC8S14#aj2WBn39jDRF">Toudou mon doudou + Cache-Cache</a></strong><br>The train, the swimming pool, being afraid of the dark… (in French)</td>
   </tr>
 </table>
 
-To explore an audiobook in Story Studio:
+Download the ZIP, then open it in Story Studio with **Edit an existing audiobook**.
 
-1. Download its ZIP file from Proton Drive.
-2. Launch Story Studio and click **Edit an existing audiobook**.
-3. Select the downloaded `.zip` file.
+## “What if we put it on your Lunii?”
 
-These audiobooks are distributed separately from the software. Their stories, audio
-files and illustrations are not covered by Story Studio's MIT license.
+Search for a podcast by name or paste the address of a YouTube channel, then pick your episodes: each one becomes a story. A long video with chapters can even be split into several stories:
 
-## At a Glance
+![A YouTube video split into six stories, one per chapter](docs/public/assets/readme/en/youtube.webp)
 
-| | |
-|---|---|
-| **Status** | Beta |
-| **Target platforms** | Windows x64, Linux x86_64 and macOS Apple Silicon |
-| **Interface languages** | French, English and Italian |
-| **Project format** | `.mbah` |
-| **Generation format** | Lunii-compatible ZIP audiobooks |
-| **Main stack** | React 19, Vite, Tauri 2, Rust |
-| **Workflow** | Guided home workflows, Menu editor, Graph editor, combining audiobooks from ZIP files, Media, Simulator and controlled ZIP generation, Simple editor, audio workshop and direct transfer to your Lunii |
-| **Privacy model** | Local app, no hosted backend, no telemetry |
+Already have the files? Drop in their favorite songs, turn on **Auto-advance**, and the tracks play one after another: the Lunii becomes their music player.
 
-## From first import to finished audiobook
+For the pictures, Story Studio suggests one based on each title, from a library of nearly 1,600 pictograms.
 
-Story Studio keeps the complete workflow in one local application: start from
-your own files or an existing audiobook, prepare the media, build the navigation,
-test the result and generate an audiobook ready for your Lunii.
+![Pictograms suggested from the title of each episode](docs/public/assets/readme/en/pictograms.webp)
 
-### 1. Start a project or import existing stories
+## Or tell the story yourself
 
-Start however you like, reopen saved work, edit an existing ZIP/7z audiobook, or
-start from a podcast or YouTube source. Dedicated guided flows also let you
-combine several audiobooks or inspect a community audiobook.
+Record yourself with a microphone, cut out the hesitations, add music on a second track and adjust the fades.
 
-![Story Studio home screen with the three editors and guided workflows](docs/public/assets/screenshots/home-dark.png)
+![Audio workshop with several voice takes, a sound effect and music](docs/public/assets/readme/en/audio.webp)
 
-### 2. Manage your collection and transfer audiobooks to your Lunii
+## Make up a story where your child decides what happens next
 
-Add your source folders, browse audiobooks in grid or list view, and organize
-favorites and tags. Connect your Lunii to browse its stories, send audiobooks,
-retrieve them into your catalogue and safely eject the device.
+In the Graph editor, you connect the scenes: each choice opens a path, and two paths can meet again.
 
-![Catalogue grid with a connected Lunii and audiobook details](docs/public/assets/screenshots/catalogue-lunii-dark.png)
+![A branching story in the Graph editor](docs/public/assets/readme/en/graph.webp)
 
-<details>
-<summary>See the catalogue in list view</summary>
+## Try your audiobook before you send it
 
-![Catalogue list showing audiobook metadata, formats and copies](docs/public/assets/screenshots/catalogue-lunii-list-dark.png)
+Open the simulator, turn the wheel, press OK: you see and hear what your child will get on their Lunii. It is available in every editor and from the catalogue.
 
-</details>
+![The Léo la licorne audiobook in the Menu editor, with the simulator open](docs/public/assets/readme/en/simulator.webp)
 
-### 3. Audio workshop
+## Two children, two Lunii devices, one library
 
-Choose **Edit audio** in the field that contains your recording. Drag music from the media library onto a second track. Trim the clips, fade the music in or out and use crossfades between takes. Preview the mix, then choose **Apply** to save it to the audio field you opened it from. The original files stay intact.
+Find all your audiobooks by their covers, with your favorites and tags. Plug in one Lunii, or two, and send your stories to whichever you like. When you fix a story, it updates without losing its place.
 
-![Audio workshop showing the source waveform and separate tracks for a story and music](docs/public/assets/screenshots/audio-workshop-dark.png)
+## And also
 
-### 4. Create voices, generate artwork and adapt images
+- Three editors: Simple for a single story, Menu to sort your stories into folders and subfolders, Graph for branching paths
+- Editing an existing audiobook, and combining several audiobooks into one
+- Checking and repairing an audiobook that does not work properly
+- Following a podcast or a channel to spot new episodes
+- Synthetic voices generated on your computer
+- Cropping pictures, and creating pictures from a title
+- Copying your own audiobooks from the Lunii back to your computer
+- Reordering, hiding and deleting stories on the Lunii
 
-Generate voices locally with zero-config Piper or use XTTS for advanced voice
-cloning. ComfyUI can produce illustrations through a local service, with both
-voice and image jobs followed from Story Studio's generation queues.
-
-| Generate a voice locally with Piper or XTTS | Generate an illustration with ComfyUI |
-|---|---|
-| ![Local voice generation with Piper](docs/public/assets/screenshots/voice-generation-dark.png) | ![Illustration generation with a ComfyUI workflow](docs/public/assets/screenshots/comfyui-generation-dark.png) |
-
-Images can then be cropped, resized and adjusted for the 320x240 Lunii
-format.
-
-![Cropping and adjusting an image for your Lunii](docs/public/assets/screenshots/image-editor-dark.png)
-
-### 5. Build and test the navigation
-
-With the **Menu editor**, build a tree of Folders and Stories, assign their
-images and audio, and define what the buttons do during and after playback.
-The Diagram lets you review the resulting path while preserving its
-level-by-level organization.
-
-![Unified workspace with the tree, story settings and Diagram](docs/public/assets/screenshots/workspace-dark.png)
-
-With the **Graph editor**, work directly with Screens, choice lists and their
-connections. It supports branching stories, quizzes, random selection and
-paths that reuse the same Screens in several places.
-
-![Graph editor overview with the node list and Inspector](docs/public/assets/screenshots/graph-editor-overview-dark.png)
-
-Both editors share the media library, audio workshop, generation queue and the same
-floating Simulator. You can play through the navigation before ZIP generation as it
-will behave on your Lunii.
-
-![Full project Diagram tested with the built-in Simulator](docs/public/assets/screenshots/diagram-simulator-dark.png)
-
-### 6. Review the settings and generate the ZIP
-
-Review the public metadata, catalog thumbnail, output filename, and the audiobook's
-audio or navigation settings. Story Studio checks the structure, identity and
-media, then rereads the resulting ZIP before completing ZIP generation.
-
-![Audiobook metadata with the catalog thumbnail, UUID and ZIP filename](docs/public/assets/screenshots/pack-metadata-dark.png)
-
-![Audiobook audio and navigation settings](docs/public/assets/screenshots/Pack-settings.png)
-
-Existing community audiobooks can also be analyzed separately. The checker groups
-structural, image and audio findings, proposes safe corrections and can export
-a detailed report.
-
-![Community audiobook checker with proposed corrections](docs/public/assets/screenshots/pack-checker-dark.png)
-
-## Features
-
-- **Lunii V2 and V3**: send or update audiobooks from all three editors. The catalogue lets you organize, reorder and retrieve them.
-- **Menu editor**: Folders, Stories, nested menus, multi-select, drag-and-drop and a Diagram.
-- **Graph editor**: Screens, choice lists, connections, multi-selection, clipboard operations and automatic layout.
-- **Guided home workflows**: edit an existing audiobook, create from a podcast or YouTube, combine audiobooks from ZIP files, and check/correct a community audiobook.
-- **Lunii audiobook import (ZIP)**: choose between the two editors when possible, open complex structures in the graph, and select an audiobook from files containing several audiobooks.
-- **Audio workshop**: mix several tracks, save reusable clips and merge consecutive stories. The native recorder captures lossless audio from your microphone and reduces background noise automatically.
-- **Built-in image workflow**: automatic 320×240 cropping, text-image generation from node names.
-- **Local voice generation**: Piper by default and XTTS as an advanced opt-in backend.
-- **Media**: tags, filters, usage counters and quick previews.
-- **Built-in Simulator**: test navigation and end nodes before ZIP generation.
-- **Validation and generation queue**: compatibility checks and serial generation with log tracking.
-- **Optional local integrations**: YouTube via yt-dlp, XTTS (voice) and ComfyUI (images).
-- **Project comfort**: optional-save sessions, autosave, recovery snapshots, safety versions, configurable shortcuts, light/dark themes, full Diagram view.
+Your projects and files stay on your computer, with no telemetry.
 
 ## Why Story Studio?
 
-I was looking for a simple tool to create audio stories for my child. As a
-former video editor, I could never find in existing tools what felt essential
-to me: a visual and straightforward interface that makes building a narrative
-fluid and frictionless, without relying on command-line tools or dealing with
-complex folder structures.
+I was looking for a simple tool to create audio stories for my child. As a former video editor, I could not find what felt essential to me: a visual, direct and fluid interface, with no command line and no complicated folders.
 
-Story Studio was born from that need: bringing import, images, audio,
-navigation, simulation and ZIP generation into one clear local workspace.
+So I made it, **with the help of artificial intelligence tools**. People still make the design decisions, guide the project and give the final approval.
 
-## Requirements
+## Install Story Studio
 
-| Platform | Requirements and limits |
+[Download the latest version](https://github.com/Hugs11/story-studio/releases/latest), then:
+
+| Your computer | What to do |
 |---|---|
-| Windows x64 | Windows 10 or later with WebView2 |
-| Linux x86_64 | A glibc-based distribution with WebKitGTK 4.1 and the usual GStreamer codecs; AppImage, DEB and RPM packages are available |
-| macOS Apple Silicon | macOS 13.3 or later on an M1-or-newer Mac; Intel Macs are not supported |
+| **Windows** 10 or later | Run the EXE installer. |
+| **Apple Silicon Mac** (M1 or later), macOS 13.3 or later | Open the DMG and drag Story Studio into Applications. |
+| **Linux** x86_64 | Install the DEB or RPM package, or use the AppImage. |
 
-Bundled third-party binaries keep their own licenses and pinned provenance —
-see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the
-[corresponding-source offer](THIRD_PARTY_SOURCE_OFFER.md).
+The interface is available in English, French and Italian.
 
-## Installation
+<details>
+<summary>macOS blocks the app, Linux commands and other details</summary>
 
-Download the package for your platform from the
-[GitHub Releases page](https://github.com/Hugs11/story-studio/releases/latest):
+**macOS.** The app is not notarized by Apple. The first time you open it, Control-click the app and choose **Open**, or go to **System Settings → Privacy & Security → Open Anyway**. Do not disable Gatekeeper. Intel Macs are not supported.
 
-- **Windows x64:** use the EXE installer, or the MSI package for managed
-  deployments.
-- **AppImage:** make the file executable with `chmod +x Story-Studio*.AppImage`,
-  then run it.
-- **Debian/Ubuntu:** install the downloaded DEB with
-  `sudo apt install ./Story-Studio*.deb`.
-- **Fedora:** install the downloaded RPM with
-  `sudo dnf install ./Story-Studio*.rpm`.
-- **macOS Apple Silicon:** open the DMG, drag Story Studio into Applications,
-  then launch the app.
+**Linux.** You need a glibc-based distribution with WebKitGTK 4.1 and the usual GStreamer codecs.
 
-The macOS build has no Developer ID certificate and is not notarized. Gatekeeper
-may therefore block its first launch. In Finder, Control-click the app and
-choose **Open**, or use **System Settings → Privacy & Security → Open Anyway**.
-Do not disable Gatekeeper globally.
+- Debian, Ubuntu: `sudo apt install ./Story-Studio*.deb`
+- Fedora: `sudo dnf install ./Story-Studio*.rpm`
+- AppImage: `chmod +x Story-Studio*.AppImage`, then run the file.
 
-AI integrations are optional. XTTS was tested on Linux in CPU mode; GPU mode
-was not validated for 0.9.9. ComfyUI is manually validated on Windows only: manual Linux tests have not been run.
+**Windows.** WebView2 is required. An MSI package is also available for managed deployments.
 
-To build from source or contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
+**Podcasts and YouTube.** Only import content you have the right to use.
 
-## Project Files and Workspace
+**AI.** XTTS voices and ComfyUI images are optional: see the guides, in French, for [local voices](https://hugs11.github.io/story-studio/docs/voix-locales-piper-xtts/) and [ComfyUI](https://hugs11.github.io/story-studio/docs/comfyui/).
 
-Story Studio saves projects as `.mbah` files. Runtime assets are organized in
-managed workspace folders:
+</details>
 
-| Folder | Purpose |
-|---|---|
-| `fichiers-importes/` | Imported media files when copy-on-import is enabled |
-| `enregistrements/` | Microphone recordings |
-| `voix-generees/` | XTTS-generated voice clips |
-| `images-generees/` | ComfyUI-generated and edited images |
-| `zips-extraits/` | Unpacked ZIP collections |
-| `sauvegardes/` | Default save folder and safety versions |
-| `exports/` | Suggested output folder for generated audiobooks |
+## Before you write to your Lunii
 
-Files in managed media folders use a `{project-name}__` prefix so multiple
-projects can share the same workspace more safely.
+> **Back up your Lunii before you send anything for the first time, and keep a copy of your audiobooks.** Story Studio is still in beta: some bugs may remain.
 
-Application data is stored under `%LOCALAPPDATA%\com.hugs11.story-studio` on
-Windows, `${XDG_DATA_HOME:-~/.local/share}/com.hugs11.story-studio` on Linux,
-and `~/Library/Application Support/com.hugs11.story-studio` on macOS.
-User-selected files remain accessible outside these folders, including on
-external macOS volumes under `/Volumes`.
+Story Studio works with Lunii V2 and V3. A Lunii update may change the way it stores stories. Official audiobooks are never copied back to your computer. The software is provided without warranty, and you use it with your device at your own risk (see the [license](LICENSE)).
 
-When Story Studio offers to delete media from disk, it only deletes files inside
-managed workspace media folders. Files stored elsewhere are only removed from the project or the Media,
-never deleted from disk.
+## An idea, a bug, a helping hand?
 
-## Documentation
+- [Documentation](https://hugs11.github.io/story-studio/docs/), in French
+- [Discord](https://discord.gg/XrpRm5PTG7) to chat, ask for help or try beta versions
+- [GitHub issues](https://github.com/Hugs11/story-studio/issues) to report a bug
+- [Contribute](CONTRIBUTING.md) to the code or [the translations](TRANSLATING.md): the English and Italian ones are produced and reviewed with AI, and corrections are welcome
+- [Changelog](CHANGELOG.md) to see what's new
 
-- [Online user documentation](https://hugs11.github.io/story-studio/docs/) — currently available in French
-- [Piper and XTTS local voices](https://hugs11.github.io/story-studio/docs/voix-locales-piper-xtts/) — French
-- [ComfyUI integration](https://hugs11.github.io/story-studio/docs/comfyui/) — French
-- [Security model](SECURITY.md)
-- [Third-party notices](THIRD_PARTY_NOTICES.md)
-- [Changelog](CHANGELOG.md)
+What's next: fix the last bugs, leave beta, then add support for other audio story players.
 
-The security model, third-party notices and changelog are currently available only in English.
+Thanks to nicorominet for adding Lunii V2 support.
 
-## Roadmap
+---
 
-- Fix the remaining bugs.
-- Get out of beta with a finished v1.
-- Make the app work with other story boxes.
+Story Studio is a community tool. It is not affiliated with, endorsed by, or sponsored by Lunii.
 
-## Contributing
-
-Contributions are welcome, especially:
-
-- Reproducible bug reports.
-- Compatibility notes for community audiobooks.
-- Documentation improvements.
-- Translation corrections are welcome on GitHub: open an issue or propose a pull request; see [TRANSLATING.md](TRANSLATING.md).
-- Focused pull requests with clear testing notes.
-
-To discuss an idea before opening an issue or quickly share beta-test feedback,
-you can also join the
-[Story Studio Discord server](https://discord.gg/XrpRm5PTG7).
-
-Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
-
-## Security
-
-Story Studio is a local desktop file editor. Optional XTTS and ComfyUI features
-connect to local services configured by the user.
-
-See [SECURITY.md](SECURITY.md) for the permissions model and vulnerability
-reporting process.
-
-## License
-
-Story Studio source code is licensed under the [MIT License](LICENSE).
-
-Bundled third-party binaries and copied third-party assets remain under their
-respective licenses. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Source code under the [MIT License](LICENSE) · [Third-party components](THIRD_PARTY_NOTICES.md) · [Corresponding source](THIRD_PARTY_SOURCE_OFFER.md) · [Security](SECURITY.md)
