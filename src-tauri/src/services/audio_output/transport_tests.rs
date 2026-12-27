@@ -1519,7 +1519,8 @@ fn a_deferred_reload_never_releases_the_reloaded_page() {
 #[test]
 fn a_late_release_of_an_old_page_epoch_leaves_the_new_claim_alone() {
     let witness = paced_witness();
-    let output = AudioOutput::new(Arc::new(witness.clone()));
+    // No guard thread: its tick may hold the lock and defer the release.
+    let output = AudioOutput::with_guard(Arc::new(witness.clone()), false);
     assert!(output.claim("a", "main").0);
     // Rechargement : l'époque passe à 1 sans que la libération ne s'exécute encore.
     output.pages.lock().unwrap().insert("main".into(), 1);
@@ -1844,7 +1845,8 @@ fn opening_publishes_loading_before_installed() {
 #[test]
 fn a_play_finishing_its_open_after_a_reload_starts_no_sound() {
     let witness = paced_witness();
-    let output = AudioOutput::new(Arc::new(witness.clone()));
+    // No guard thread: its tick may hold the lock and defer the release.
+    let output = AudioOutput::with_guard(Arc::new(witness.clone()), false);
     assert!(output.claim("a", "main").0);
     output
         .load_for("a", Box::new(Tone::new(0.3, 440.0, 4_000_000)))
