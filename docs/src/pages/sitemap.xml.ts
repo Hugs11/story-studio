@@ -25,7 +25,7 @@ function documentationUrl(id: string) {
 
 export async function GET() {
   const documents = await getCollection('docs');
-  const urls = new Set([new URL(`${base}/`, site).href]);
+  const urls = new Set(['', 'en/', 'it/'].map((path) => new URL(`${base}/${path}`, site).href));
 
   for (const document of documents) {
     if (document.id === '404') continue;
