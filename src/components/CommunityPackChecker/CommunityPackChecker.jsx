@@ -546,11 +546,21 @@ export function FixableCorrectionsList({ report, selectedOptionalSilences, onTog
   );
 }
 
+// Outcome of an export or a copy, next to the buttons that started it.
+// `technicalLog`: the buttons are those of the technical log, not of the report.
+export function ExportFeedback({ feedback, technicalLog = false }) {
+  if (!feedback || (feedback.kind !== 'report') !== technicalLog) return null;
+  return feedback.failed
+    ? <div className="funnel-error" role="alert">{feedback.message}</div>
+    : <div className="checker-export-notice" role="status">{feedback.message}</div>;
+}
+
 export function ReportView({
   report,
   busy,
   canFix,
   onExportReport,
+  exportFeedback = null,
   onFixPack,
   onStartFix,
   showFixButton = true,
@@ -650,6 +660,7 @@ export function ReportView({
           </button>
         ) : null}
       </div>
+      <ExportFeedback feedback={exportFeedback} />
 
       {metadataOpen && !onStartFix ? (
         <CommunityPackMetadataModal
@@ -666,7 +677,7 @@ export function ReportView({
   );
 }
 
-export function TechnicalLog({ report, onCopyLog, onExportLog, onExportJson }) {
+export function TechnicalLog({ report, onCopyLog, onExportLog, onExportJson, exportFeedback = null }) {
   const { t } = useCheckerTranslation();
   if (!report) return null;
   return (
@@ -677,6 +688,7 @@ export function TechnicalLog({ report, onCopyLog, onExportLog, onExportJson }) {
         <Button size="sm" onClick={() => onExportLog('log')}>{t('checker:log.export.action')}</Button>
         <Button size="sm" onClick={() => onExportJson('json')}>{t('checker:log.exportJson.action')}</Button>
       </div>
+      <ExportFeedback feedback={exportFeedback} technicalLog />
       <pre>{(report.technicalLog || []).join('\n')}</pre>
     </details>
   );

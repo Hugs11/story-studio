@@ -59,7 +59,25 @@ export function useCommunityPackChecker(initialEntry = null, preparationLifetime
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState('');
   const [technicalDetail, setTechnicalDetail] = useState('');
-  const [exportNotice, setExportNotice] = useState('');
+  // Outcome of the last export or copy: { kind, failed, message }. A single state,
+  // so a success and a failure can never be shown together.
+  const [exportFeedback, setExportFeedback] = useState(null);
+  // Only the latest operation may report, and only on the screen it was started from.
+  const exportRun = useRef(0);
+  const exportScreen = useRef(0);
+  const clearExportFeedback = useCallback(() => {
+    exportScreen.current += 1;
+    exportRun.current += 1;
+    setExportFeedback(null);
+  }, []);
+  // Starts an operation and returns the function that reports its outcome.
+  const startExport = useCallback((screen) => {
+    if (screen !== exportScreen.current) return () => {};
+    exportRun.current += 1;
+    const run = exportRun.current;
+    setExportFeedback(null);
+    return (feedback) => { if (run === exportRun.current) setExportFeedback(feedback); };
+  }, []);
   const [liveLog, setLiveLog] = useState([]);
   const statusRef = useRef(status);
   const [preparation] = useState(() => preparationLifetime ?? (initialEntry ? createCheckerPreparationLifetime(
@@ -101,7 +119,7 @@ export function useCommunityPackChecker(initialEntry = null, preparationLifetime
     setFixedResult(null);
     setError('');
     setTechnicalDetail('');
-    setExportNotice('');
+    clearExportFeedback();
     statusRef.current = 'analyzing';
     setStatus('analyzing');
     if (options.appendLog) {
@@ -146,7 +164,7 @@ export function useCommunityPackChecker(initialEntry = null, preparationLifetime
       return null;
     }
     finally { finishTask?.(); }
-  }, [appendLiveLog, preparation, initialEntry]);
+  }, [appendLiveLog, clearExportFeedback, preparation, initialEntry]);
 
   const pickPack = useCallback(async () => {
     const selected = await open({
@@ -169,7 +187,7 @@ export function useCommunityPackChecker(initialEntry = null, preparationLifetime
     const finishTask = preparation?.beginTask();
     setError('');
     setTechnicalDetail('');
-    setExportNotice('');
+    clearExportFeedback();
     statusRef.current = 'fixing';
     setStatus('fixing');
     setLiveLog([checkerRef('checker:log.fix.requested')]);
@@ -219,34 +237,40 @@ export function useCommunityPackChecker(initialEntry = null, preparationLifetime
       return null;
     }
     finally { finishTask?.(); }
-  }, [analyzePath, appendLiveLog, zipPath, report, sourceFolder, preparation, initialEntry]);
+  }, [analyzePath, appendLiveLog, clearExportFeedback, zipPath, report, sourceFolder, preparation, initialEntry]);
 
   const exportReport = useCallback(async (kind) => {
     if (!report || !EXPORTS[kind]) return;
     const config = EXPORTS[kind];
     const defaultName = `${reportBaseName(report)} - ${kind}.${config.extension}`;
-    const target = await save({
-      defaultPath: defaultName,
-      filters: [{ name: translateChecker(config.filterKey), extensions: config.extensions }],
-    });
-    if (!target) return;
+    const screen = exportScreen.current;
+    let finish = null;
     try {
+      const target = await save({
+        defaultPath: defaultName,
+        filters: [{ name: translateChecker(config.filterKey), extensions: config.extensions }],
+      });
+      // Giving up in the dialog is not an operation: what is shown stays.
+      if (!target) return;
+      finish = startExport(screen);
       await writeTextFile(target, config.content(report));
-      setExportNotice(checkerRef(config.noticeKey));
+      finish({ kind, failed: false, message: checkerRef(config.noticeKey) });
     } catch (err) {
-      setError(checkerRef('checker:export.error.failed', { message: { userMessage: err } }));
+      finish ??= startExport(screen);
+      finish({ kind, failed: true, message: checkerRef('checker:export.error.failed', { message: { userMessage: err } }) });
     }
-  }, [report]);
+  }, [report, startExport]);
 
   const copyLog = useCallback(async () => {
     if (!report) return;
+    const finish = startExport(exportScreen.current);
     try {
       await navigator.clipboard.writeText(formatTechnicalLog(report));
-      setExportNotice(checkerRef('checker:log.copy.done'));
+      finish({ kind: 'copy', failed: false, message: checkerRef('checker:log.copy.done') });
     } catch {
-      setError(checkerRef('checker:log.copy.failed'));
+      finish({ kind: 'copy', failed: true, message: checkerRef('checker:log.copy.failed') });
     }
-  }, [report]);
+  }, [report, startExport]);
 
   const openFixedLocation = useCallback(async () => {
     if (!fixedResult?.fixedZipPath) return;
@@ -263,7 +287,8 @@ export function useCommunityPackChecker(initialEntry = null, preparationLifetime
     fixedResult,
     status,
     error: presentStoredError(error),
-    exportNotice: presentStoredError(exportNotice),
+    exportFeedback: exportFeedback && { ...exportFeedback, message: presentStoredError(exportFeedback.message) },
+    clearExportFeedback,
     liveLog: liveLog.map((line) => presentStoredError(line)),
     analyzePath,
     sourceFolder,

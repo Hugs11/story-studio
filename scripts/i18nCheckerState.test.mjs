@@ -98,10 +98,10 @@ test('Vérificateur : journal, ligne de correction et notices suivent la langue,
       const correction = t('log.fix.applied', { automatic: plural('log.fix.automaticCount', 1), optional: plural('log.fix.optionalCount', 1000000) });
       assert.equal(formatTechnicalLog(checker.report), `_RAW_RUST_LINE_\n${correction}`);
       assert.equal(JSON.parse(formatDiagnosticJson(checker.report)).technicalLog.at(-1), correction);
-      assert.equal(checker.error, t('log.copy.failed'));
+      assert.deepEqual(checker.exportFeedback, { kind: 'copy', failed: true, message: t('log.copy.failed') });
       assert.equal(checker.liveLog[1], t('log.fix.created', { path: '/_AUTHOR_OUT_.zip' }));
       assert.ok(checker.liveLog.every((line) => typeof line === 'string' && !line.includes('checker:') && !line.includes('[object Object]')));
-      seen.push([formatTechnicalLog(checker.report), checker.error, checker.liveLog.join('\n')]);
+      seen.push([formatTechnicalLog(checker.report), checker.exportFeedback.message, checker.liveLog.join('\n')]);
     }
     assert.match(seen[0][0], /\[OK\] Correction appliquée : 1 automatique, 1000000 suggestions facultatives sélectionnées\./);
     for (let i = 0; i < 3; i++) { assert.notEqual(seen[0][i], seen[1][i]); assert.notEqual(seen[0][i], seen[2][i]); }
@@ -163,4 +163,26 @@ test('Vérificateur : échec de correction présenté par code et paramètres, d
     }
     hook.unmount();
   } finally { await disk.dispose(); await i18next.changeLanguage('fr'); }
+});
+
+test('pack checker: an export started before a new analysis does not report on the new pack', async () => {
+  let chooseFile;
+  const disk = await createDiskHarness({ commands: {
+    analyze_community_pack: async ({ zipPath }) => ({ ...structuredClone(report), packName: zipPath }),
+    'plugin:dialog|save': () => new Promise(resolve => { chooseFile = resolve; }),
+  } });
+  let checker;
+  const hook = runner(() => { checker = useCommunityPackChecker(); });
+  try {
+    hook.render();
+    await checker.analyzePath('/first.zip'); hook.render();
+    const target = disk.dir('first.html');
+    const exporting = checker.exportReport('report');
+    await checker.analyzePath('/second.zip'); hook.render();
+    chooseFile(target);
+    await exporting; hook.render();
+    assert.match(await disk.readFile(target), /first\.zip/, 'the file asked for is still written');
+    assert.equal(checker.report.packName, '/second.zip');
+    assert.equal(checker.exportFeedback, null);
+  } finally { hook.unmount(); await disk.dispose(); }
 });

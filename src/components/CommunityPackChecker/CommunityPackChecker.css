@@ -819,6 +819,26 @@
   padding: 0 10px 8px;
 }
 
+.checker-export-notice {
+  padding: 7px 10px;
+  border-left: 2px solid var(--accent-2);
+  border-radius: var(--border-radius-md);
+  background: var(--bg2);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.checker-report > .checker-export-notice,
+.checker-report > .funnel-error {
+  margin: 12px 16px;
+}
+
+.checker-log .checker-export-notice,
+.checker-log .funnel-error {
+  margin: 0 10px 10px;
+}
+
 .checker-log pre {
   max-height: 220px;
   margin: 0;
