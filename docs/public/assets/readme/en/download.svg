@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="60" viewBox="0 0 340 60" role="img" aria-label="Download Story Studio">
+  <rect width="340" height="60" rx="12" fill="#f5ae23"/>
+  <g fill="none" stroke="#112c61" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M41 18v18"/>
+    <path d="M33 29l8 8 8-8"/>
+    <path d="M29 43h24"/>
+  </g>
+  <text x="190" y="37" text-anchor="middle" fill="#112c61" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="19" font-weight="700">Download Story Studio</text>
+</svg>

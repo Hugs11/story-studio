@@ -7,359 +7,155 @@
 </p>
 
 <p align="center">
-  Éditeur desktop moderne pour créer, agréger, tester et générer des packs d'histoires compatibles Lunii.
-</p>
-
-<p align="center">
   <a href=".github/workflows/ci.yml"><img alt="CI : builds desktop" src="https://img.shields.io/badge/CI-desktop%20builds-2ea44f.svg"></a>
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
-  <a href="#configuration-requise"><img alt="Plateformes : Windows, Linux et macOS" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D4.svg"></a>
+  <a href="LICENSE"><img alt="Licence : MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
+  <a href="#installer-story-studio"><img alt="Plateformes : Windows, Linux et macOS" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D4.svg"></a>
   <a href="CHANGELOG.md"><img alt="Version 0.9.15" src="https://img.shields.io/badge/version-0.9.15-2F80ED.svg"></a>
-  <a href="#statut-bêta"><img alt="Statut : bêta" src="https://img.shields.io/badge/status-beta-f59e0b.svg"></a>
+  <a href="#avant-décrire-sur-ta-lunii"><img alt="Statut : bêta" src="https://img.shields.io/badge/status-beta-f59e0b.svg"></a>
   <a href="https://tauri.app/"><img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24C8DB.svg"></a>
   <a href="https://react.dev/"><img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB.svg"></a>
 </p>
 
-## Tu cherches à créer des histoires pour la Lunii ?
+<h1 align="center">À toi de choisir ce que raconte sa Lunii</h1>
 
-La [documentation utilisateur en ligne](https://hugs11.github.io/story-studio/docs/) est actuellement disponible en français.
+<p align="center">
+  Son podcast du soir, ses musiques préférées, une chaîne YouTube,<br>
+  un conte lu par mamie ou un quiz inventé ensemble.
+</p>
 
-Story Studio est un logiciel pour créer et modifier des packs pour les boîtes à histoires Lunii.
-Il intègre des outils pour éditer le son et les images, et évite de devoir jongler avec Audacity
-ou d'autres logiciels pour créer son pack d'histoires.
-Tout reste local : images, audio, navigation, simulation et génération du ZIP.
+<p align="center">
+  Story Studio prépare le son et les images, puis transfère tes histoires sur la Lunii.<br>
+  <strong>Logiciel gratuit et open source.</strong>
+</p>
 
-Trois éditeurs adaptent l'espace de travail au projet :
+<p align="center">
+  <a href="https://github.com/Hugs11/story-studio/releases/latest"><img src="docs/public/assets/readme/fr/download.svg" alt="Télécharger Story Studio" width="300"></a>
+</p>
 
-- l'**Éditeur simplifié** propose un point de départ plus guidé pour une histoire unique ;
-- l'**Éditeur par menus** organise simplement les Dossiers et les Histoires sous forme d'arborescence ;
-- l'**[Éditeur graphe](https://hugs11.github.io/story-studio/docs/editeur-graphe/)** donne accès aux Écrans, aux Listes de choix et à tous leurs raccords pour créer des histoires à choix multiples, des quiz ou des parcours croisés.
+<p align="center">
+  Windows · Linux · macOS &nbsp;|&nbsp; Lunii V2 et V3 &nbsp;|&nbsp; Bêta<br>
+  <a href="#deux-packs-dhistoires-gratuits-pour-commencer">Deux packs gratuits à essayer</a> · <a href="https://hugs11.github.io/story-studio/docs/">Documentation</a> · <a href="https://discord.gg/XrpRm5PTG7">Discord</a>
+</p>
 
-Importe tes médias, assemble et découpe l'audio, recadre les images,
-organise tes menus et tes récits, puis génère un ZIP compatible Lunii sans
-jongler entre plusieurs outils.
+![Catalogue de packs avec deux Lunii connectées](docs/public/assets/readme/fr/catalogue.webp)
 
-Dans chacun des trois éditeurs, choisis **Envoyer sur la Lunii** pour transférer ton pack ou **Mettre à jour sur la Lunii** pour conserver la place d’un pack déjà présent.
-
-> Story Studio est un outil communautaire. Il n'est pas affilié à Lunii, ni
-> soutenu ou sponsorisé par Lunii.
-
-> **Story Studio est conçu et développé avec l'aide d'outils d'intelligence artificielle. Les choix de conception, la direction du projet et la validation finale reviennent à un humain.**
-
-## Statut bêta
-
-Story Studio est actuellement en bêta. L'app est utilisable, mais elle peut
-encore contenir des bugs, des cas limites et des problèmes de compatibilité
-avec certains packs communautaires. Garde des copies de sauvegarde de tes
-projets importants et signale les problèmes reproductibles via les GitHub
-issues.
-
-> ### Rejoindre la communauté sur Discord
->
-> Une idée pour Story Studio, un bug à éclaircir rapidement, envie d'accéder
-> aux versions bêta ou simplement besoin d'aide ?
-> [Rejoins le serveur Discord de Story Studio](https://discord.gg/XrpRm5PTG7)
-> pour échanger directement avec les utilisateurs et le développement du projet.
-
-## Utiliser Story Studio avec ta Lunii
-
-L'écriture sur la conteuse (envoi, suppression, réorganisation et rapatriement de packs) a été testée sur une **Lunii V3 en firmware 3.1.5 et 3.3.4**, sous Windows, Linux et macOS. Les autres modèles et versions de firmware n'ont pas été vérifiés sur un vrai appareil, et une mise à jour du firmware peut changer la façon dont la conteuse range les packs. Une **Lunii V2 en firmware 2.22** est aussi prise en charge : envoi, suppression, réorganisation, masquage, nommage et rapatriement ont été testés sur un vrai appareil, sous Windows. Merci à nicorominet pour la prise en charge de la Lunii V2.
-
-- Sauvegarde ta Lunii avant la première écriture et garde des copies de tes packs.
-- Les packs officiels Lunii ne sont jamais recopiés sur ton ordinateur.
-- Story Studio est fourni « en l'état », sans aucune garantie (voir la [licence](LICENSE)). **Tu l'utilises avec ta conteuse à tes propres risques** : les auteurs ne peuvent pas être tenus responsables d'une perte de données ou d'un dysfonctionnement de l'appareil.
-
-## Version 0.9.15
-
-La 0.9.15 ajoute une bibliothèque de pictogrammes proposés d’après le nom de tes histoires. Tu peux chercher un podcast par son nom, transformer une vidéo YouTube à chapitres en plusieurs histoires, et déposer tes fichiers depuis ton ordinateur sur l’accueil, une histoire, le catalogue ou la Lunii. Les images ne sont plus étirées dans les packs.
-
-Depuis la 0.9.10, Story Studio a un catalogue local et gère directement la Lunii. Tu peux consulter, envoyer et rapatrier des packs, gérer la liste de la conteuse et l’éjecter. Les titres et jaquettes officiels sont facultatifs et demandent ton accord.
-
-L’interface est disponible en français, anglais et italien. Les traductions anglaise et italienne sont produites puis relues par IA ; les corrections sont bienvenues. Sur une installation existante sans préférence de langue, l’interface reste en français ; tu peux la changer dans les Préférences. Une nouvelle installation utilise la langue du système si elle est disponible, sinon l’anglais.
-
-- [Télécharger la dernière version publique](https://github.com/Hugs11/story-studio/releases/latest)
-- [Consulter le changelog complet](CHANGELOG.md)
-
-## Packs de démonstration
-
-Découvre Story Studio avec deux packs prêts à ouvrir, parcourir dans le
-Simulateur et adapter dans l'éditeur :
+## Deux packs d'histoires gratuits pour commencer
 
 <table>
   <tr>
-    <td align="center" width="50%">
-      <a href="https://drive.proton.me/urls/5ND49D487R#IxRa3Bd0Lm8L"><img src="docs/public/assets/demo-packs/leo-la-licorne.png" width="130" alt="Couverture de Léo la licorne"></a><br>
-      <strong>Léo la licorne</strong><br>
-      <a href="https://drive.proton.me/urls/5ND49D487R#IxRa3Bd0Lm8L">Télécharger sur Proton Drive</a>
-    </td>
-    <td align="center" width="50%">
-      <a href="https://drive.proton.me/urls/H7ZTBC8S14#aj2WBn39jDRF"><img src="docs/public/assets/demo-packs/toudou-cache-cache.png" width="130" alt="Couverture de Toudou mon doudou et Cache-Cache"></a><br>
-      <strong>Toudou mon doudou + Cache-Cache — intégrale</strong><br>
-      <a href="https://drive.proton.me/urls/H7ZTBC8S14#aj2WBn39jDRF">Télécharger sur Proton Drive</a>
-    </td>
+    <td width="110"><a href="https://drive.proton.me/urls/5ND49D487R#IxRa3Bd0Lm8L"><img src="docs/public/assets/demo-packs/leo-la-licorne.png" width="96" alt="Couverture de Léo la licorne"></a></td>
+    <td><strong><a href="https://drive.proton.me/urls/5ND49D487R#IxRa3Bd0Lm8L">Léo la licorne</a></strong><br>La colère, le premier jour d'école, apprendre à dire non…</td>
+    <td width="110"><a href="https://drive.proton.me/urls/H7ZTBC8S14#aj2WBn39jDRF"><img src="docs/public/assets/demo-packs/toudou-cache-cache.png" width="96" alt="Couverture de Toudou mon doudou et Cache-Cache"></a></td>
+    <td><strong><a href="https://drive.proton.me/urls/H7ZTBC8S14#aj2WBn39jDRF">Toudou mon doudou + Cache-Cache</a></strong><br>Le train, la piscine, la peur du noir…</td>
   </tr>
 </table>
 
-Pour découvrir un pack dans Story Studio :
+Télécharge le ZIP, puis ouvre-le dans Story Studio avec **Modifier un pack existant**.
 
-1. Télécharge son fichier ZIP depuis Proton Drive.
-2. Lance Story Studio et clique sur **Modifier un pack existant**.
-3. Sélectionne le fichier `.zip` téléchargé.
+## « Et si on le mettait sur ta Lunii ? »
 
-Ces packs sont distribués séparément du logiciel. Leurs histoires, fichiers
-audio et illustrations ne sont pas couverts par la licence MIT de Story Studio.
+Cherche un podcast par son nom ou colle l'adresse d'une chaîne YouTube, puis choisis tes épisodes : chacun devient une histoire. Une longue vidéo à chapitres peut même être découpée en plusieurs histoires :
 
-## En un coup d'œil
+![Une vidéo YouTube découpée en six histoires, une par chapitre](docs/public/assets/readme/fr/youtube.webp)
 
-| | |
-|---|---|
-| **Statut** | Bêta |
-| **Plateformes cibles** | Windows x64, Linux x86_64 et macOS Apple Silicon |
-| **Langues de l’interface** | Français, anglais et italien |
-| **Format projet** | `.mbah` |
-| **Format de génération** | Packs ZIP compatibles Lunii |
-| **Stack principale** | React 19, Vite, Tauri 2, Rust |
-| **Workflow** | Accueil guidé, Éditeur par menus, Éditeur graphe, agrégation de packs ZIP, Médias, Simulateur et génération du ZIP contrôlée, Éditeur simplifié, atelier audio et envoi direct sur la Lunii |
-| **Vie privée** | App locale, aucun backend hébergé, aucune télémétrie |
+Tu as déjà les fichiers ? Dépose ses musiques préférées, active **Auto-next** et les morceaux s'enchaînent tout seuls : la Lunii devient son lecteur de musique.
 
-## Du premier import au pack prêt à jouer
+Pour les images, Story Studio t'en propose une d'après chaque titre, parmi près de 1 600 pictogrammes.
 
-Story Studio rassemble tout le parcours dans une application locale : partir
-de ses propres fichiers ou d'un pack existant, préparer les médias, construire
-la navigation, tester le résultat et générer un pack prêt pour la boîte à
-histoires.
+![Pictogrammes proposés d'après le titre de chaque épisode](docs/public/assets/readme/fr/pictograms.webp)
 
-### 1. Démarrer un projet ou importer des histoires
+## Ou raconte-la toi-même
 
-Crée selon tes envies, reprends un travail enregistré, modifie un pack ZIP/7z
-existant ou pars d'un podcast ou de YouTube. Des parcours guidés
-permettent aussi d'agréger plusieurs packs ou d'analyser un pack communautaire.
+Enregistre-toi au micro, enlève les hésitations, pose une musique sur une deuxième piste et règle les fondus.
 
-![Accueil de Story Studio avec les trois éditeurs et les parcours guidés](docs/public/assets/screenshots/home-dark.png)
+![Atelier audio avec plusieurs prises de voix, un bruitage et une musique](docs/public/assets/readme/fr/audio.webp)
 
-### 2. Gère ta collection et transfère tes packs sur ta Lunii
+## Invente une histoire dont ton enfant choisit la suite
 
-Ajoute tes dossiers sources, parcours tes packs en vignettes ou en liste et
-organise tes favoris et tes étiquettes. Connecte ta Lunii pour consulter ses
-histoires, envoyer des packs, les rapatrier dans ton catalogue et éjecter l’appareil.
+Dans l'éditeur graphe, tu relies les scènes entre elles : chaque choix ouvre un chemin, et deux chemins peuvent se rejoindre.
 
-![Catalogue en vignettes avec la Lunii connectée et le détail d’un pack](docs/public/assets/screenshots/catalogue-lunii-dark.png)
+![Une histoire à embranchements dans l'éditeur graphe](docs/public/assets/readme/fr/graph.webp)
 
-<details>
-<summary>Voir aussi le catalogue en liste</summary>
+## Essaie ton pack avant de l'envoyer
 
-![Catalogue en liste avec les métadonnées, formats et exemplaires des packs](docs/public/assets/screenshots/catalogue-lunii-list-dark.png)
+Ouvre le simulateur, tourne la molette, appuie sur OK : tu vois et tu entends ce que ton enfant aura sur sa Lunii. Il est disponible dans tous les éditeurs et depuis le catalogue.
 
-</details>
+![Le pack Léo la licorne dans l'éditeur par menus, avec le simulateur ouvert](docs/public/assets/readme/fr/simulator.webp)
 
-### 3. Atelier audio
+## Deux enfants, deux Lunii, une seule bibliothèque
 
-Dans le champ de ton récit, clique sur **Éditer l’audio**. Fais glisser une musique de la médiathèque vers une deuxième piste. Ajuste les coupes, fais disparaître la musique en douceur et relie deux prises par un fondu enchaîné. Écoute un aperçu, puis clique sur **Valider** pour enregistrer le montage dans le champ audio de départ. Les fichiers d’origine restent intacts.
+Retrouve tous tes packs par leur couverture, avec tes favoris et tes étiquettes. Branche une Lunii, ou deux, et envoie tes histoires sur celle que tu veux. Une histoire corrigée se met à jour sans changer de place.
 
-![Atelier audio avec la forme d’onde de la source et les pistes du récit et de la musique](docs/public/assets/screenshots/audio-workshop-dark.png)
+## Et aussi
 
-### 4. Créer les voix, générer les illustrations et adapter les images
+- Trois éditeurs : simplifié pour une seule histoire, par menus pour classer tes histoires en dossiers et sous-dossiers, en graphe pour les parcours à embranchements
+- Modification d'un pack existant, et regroupement de plusieurs packs en un seul
+- Vérification et correction d'un pack qui fonctionne mal
+- Suivi d'un podcast ou d'une chaîne pour repérer les nouveaux épisodes
+- Voix de synthèse générées sur ton ordinateur
+- Recadrage des images et création d'images à partir d'un titre
+- Copie de tes propres packs de la Lunii vers ton ordinateur
+- Rangement, masquage et suppression des histoires sur la Lunii
 
-Génère des voix localement avec Piper, prêt à l'emploi, ou utilise XTTS pour
-le clonage vocal avancé. ComfyUI peut produire des illustrations via un service
-local ; les tâches vocales et visuelles restent suivies dans les files de
-génération de Story Studio.
-
-| Générer une voix localement avec Piper ou XTTS | Générer une illustration avec ComfyUI |
-|---|---|
-| ![Génération vocale locale avec Piper](docs/public/assets/screenshots/voice-generation-dark.png) | ![Génération d'une illustration avec un workflow ComfyUI](docs/public/assets/screenshots/comfyui-generation-dark.png) |
-
-Les images peuvent ensuite être recadrées, redimensionnées et ajustées au
-format 320×240 de la boîte à histoires.
-
-![Recadrage et ajustement d'une image pour la boîte à histoires](docs/public/assets/screenshots/image-editor-dark.png)
-
-### 5. Construire et tester la navigation
-
-Avec l'**Éditeur par menus**, construis une arborescence de Dossiers et
-d'Histoires, attribue leurs images et leurs sons, puis définis le rôle des
-boutons pendant et après la lecture. Le Diagramme permet de relire le parcours
-obtenu sans perdre l'organisation par niveaux.
-
-![Espace unifié avec l'arbre, les réglages de l'histoire et le Diagramme](docs/public/assets/screenshots/workspace-dark.png)
-
-Avec l'**Éditeur graphe**, travaille directement sur les Écrans, les Listes de
-choix et leurs raccords. Il permet de construire des choix multiples, des quiz,
-des tirages aléatoires et des parcours qui réutilisent les mêmes Écrans à
-plusieurs endroits.
-
-![Vue générale de l'Éditeur graphe avec la liste des nœuds et l'Inspecteur](docs/public/assets/screenshots/graph-editor-overview-dark.png)
-
-Les deux éditeurs partagent la médiathèque, l’atelier audio, la file de génération
-et le même Simulateur flottant. Tu peux parcourir la navigation avant
-la génération du ZIP comme sur la boîte à histoires.
-
-![Diagramme complet du projet testé dans le Simulateur intégré](docs/public/assets/screenshots/diagram-simulator-dark.png)
-
-### 6. Vérifier les réglages et générer le ZIP
-
-Contrôle les métadonnées publiques, la Vignette catalogue, le nom du fichier
-et les options audio ou de navigation du pack. Story Studio vérifie la
-structure, l'identité et les médias, puis relit le ZIP produit avant de terminer
-la génération du ZIP.
-
-![Métadonnées du pack avec la Vignette catalogue, l'UUID et le nom du ZIP](docs/public/assets/screenshots/pack-metadata-dark.png)
-
-![Réglages audio et navigation du pack](docs/public/assets/screenshots/Pack-settings.png)
-
-Les packs communautaires existants peuvent également être analysés séparément.
-Le vérificateur regroupe les problèmes de structure, d'image et d'audio,
-propose des corrections sûres et peut exporter un rapport détaillé.
-
-![Vérificateur de pack communautaire et corrections proposées](docs/public/assets/screenshots/pack-checker-dark.png)
-
-## Fonctionnalités
-
-- **Lunii V2 et V3** : envoie ou mets à jour tes packs depuis les trois éditeurs. Le catalogue te permet de les classer, de les réordonner et de les rapatrier.
-- **Éditeur par menus** : Dossiers, Histoires, menus imbriqués, multi-sélection, glisser-déposer et Diagramme.
-- **Éditeur graphe** : Écrans, Listes de choix, raccords, sélection multiple, presse-papier et disposition automatique.
-- **Flux guidés depuis l'accueil** : modifier un pack existant, créer depuis un podcast ou YouTube, agréger des ZIP et vérifier/corriger un pack communautaire.
-- **Import de packs ZIP Lunii** : choix entre les deux éditeurs lorsque c'est possible, ouverture des structures complexes dans le graphe et sélection d'un pack dans les archives qui en contiennent plusieurs.
-- **Atelier audio** : mixe plusieurs pistes, enregistre des extraits réutilisables et fusionne des histoires consécutives. L’enregistreur natif capte le son du micro sans perte et réduit automatiquement le bruit de fond.
-- **Workflow image intégré** : recadrage 320×240 automatique, génération d'images textuelles depuis les noms.
-- **Génération vocale locale** : Piper par défaut et XTTS en option avancée.
-- **Médias** : tags, filtres, compteurs d'utilisation et aperçus rapides.
-- **Simulateur intégré** : tester la navigation et les nœuds de fin avant génération du ZIP.
-- **Validation et file de génération** : vérifications de compatibilité et génération en série avec suivi des logs.
-- **Intégrations locales optionnelles** : YouTube via yt-dlp, XTTS (voix) et ComfyUI (images).
-- **Confort projet** : sessions non enregistrées, enregistrement automatique, reprise après crash, versions de sécurité, raccourcis configurables, thèmes clair/sombre, vue Diagramme.
+Tes projets et tes fichiers restent sur ton ordinateur, sans télémétrie.
 
 ## Pourquoi Story Studio ?
 
-Je cherchais un outil simple pour créer des histoires audio pour mon enfant. En
-tant qu'ancien monteur vidéo, je ne retrouvais pas dans les outils existants ce
-qui me semblait essentiel : une interface visuelle, directe et fluide,
-permettant de construire une narration sans friction, sans ligne de commande ni
-structures de dossiers complexes.
+Je cherchais un outil simple pour créer des histoires audio pour mon enfant. En tant qu'ancien monteur vidéo, je ne retrouvais pas ce qui me semblait essentiel : une interface visuelle, directe et fluide, sans ligne de commande ni dossiers compliqués.
 
-Story Studio est né de ce besoin : rassembler l'import, les images, l'audio, la
-navigation, la simulation et la génération du ZIP dans un même espace clair, local et
-compréhensible.
+Alors je l'ai fait, **avec l'aide d'outils d'intelligence artificielle**. Les choix de conception, la direction du projet et la validation finale restent humains.
 
-## Configuration requise
+## Installer Story Studio
 
-| Plateforme | Prérequis et limites |
+[Télécharge la dernière version](https://github.com/Hugs11/story-studio/releases/latest), puis :
+
+| Ton ordinateur | Quoi faire |
 |---|---|
-| Windows x64 | Windows 10 ou plus récent avec WebView2 |
-| Linux x86_64 | Distribution basée sur glibc avec WebKitGTK 4.1 et les codecs GStreamer usuels ; paquets AppImage, DEB et RPM disponibles |
-| macOS Apple Silicon | macOS 13.3 ou plus récent sur Mac M1 ou ultérieur ; les Mac Intel ne sont pas pris en charge |
+| **Windows** 10 ou plus récent | Lance l'installeur EXE. |
+| **Mac Apple Silicon** (M1 ou plus récent), macOS 13.3 ou plus | Ouvre le DMG et glisse Story Studio dans Applications. |
+| **Linux** x86_64 | Installe le DEB ou le RPM, ou utilise l'AppImage. |
 
-Les binaires tiers embarqués conservent leurs licences et une provenance
-épinglée — voir [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) et
-[l'offre de sources correspondantes](THIRD_PARTY_SOURCE_OFFER.md).
+L'interface existe en français, en anglais et en italien.
 
-## Installation
+<details>
+<summary>macOS bloque l'ouverture, commandes Linux et autres précisions</summary>
 
-Télécharge le paquet adapté à ta plateforme depuis la
-[page GitHub Releases](https://github.com/Hugs11/story-studio/releases/latest) :
+**macOS.** L'application n'est pas notarisée par Apple. Au premier lancement, fais un Contrôle-clic sur l'app puis choisis **Ouvrir**, ou passe par **Réglages Système → Confidentialité et sécurité → Ouvrir quand même**. Ne désactive pas Gatekeeper. Les Mac Intel ne sont pas pris en charge.
 
-- **Windows x64 :** utilise l'installeur EXE, ou le paquet MSI pour un
-  déploiement administré.
-- **AppImage :** rends le fichier exécutable avec
-  `chmod +x Story-Studio*.AppImage`, puis lance-le.
-- **Debian/Ubuntu :** installe le DEB téléchargé avec
-  `sudo apt install ./Story-Studio*.deb`.
-- **Fedora :** installe le RPM téléchargé avec
-  `sudo dnf install ./Story-Studio*.rpm`.
-- **macOS Apple Silicon :** ouvre le DMG, glisse Story Studio dans
-  Applications, puis lance l'app.
+**Linux.** Il faut une distribution basée sur glibc, avec WebKitGTK 4.1 et les codecs GStreamer usuels.
 
-Le build macOS n'a pas de certificat Developer ID et n'est pas notarisé.
-Gatekeeper peut donc bloquer le premier lancement. Dans Finder, fais un
-Contrôle-clic sur l'app puis choisis **Ouvrir**, ou utilise
-**Réglages Système → Confidentialité et sécurité → Ouvrir quand même**.
-Ne désactive pas Gatekeeper globalement.
+- Debian, Ubuntu : `sudo apt install ./Story-Studio*.deb`
+- Fedora : `sudo dnf install ./Story-Studio*.rpm`
+- AppImage : `chmod +x Story-Studio*.AppImage`, puis lance le fichier.
 
-Les intégrations IA sont optionnelles. XTTS a été testé sous Linux en mode CPU ;
-le mode GPU n'a pas été validé pour la 0.9.9. ComfyUI est validé manuellement uniquement sous
-Windows : les tests manuels Linux n'ont pas été exécutés.
+**Windows.** WebView2 est nécessaire. Un paquet MSI est aussi disponible pour les déploiements administrés.
 
-Pour compiler depuis les sources ou contribuer, voir
-[CONTRIBUTING.md](CONTRIBUTING.md).
+**Podcasts et YouTube.** Importe uniquement des contenus que tu as le droit d'utiliser.
 
-## Fichiers projet et espace de travail
+**IA.** Les voix XTTS et les images ComfyUI sont facultatives : voir les guides [Voix locales](https://hugs11.github.io/story-studio/docs/voix-locales-piper-xtts/) et [ComfyUI](https://hugs11.github.io/story-studio/docs/comfyui/).
 
-Story Studio enregistre les projets sous forme de fichiers `.mbah`. Les
-assets d'exécution sont organisés dans des dossiers d'espace de travail
-gérés :
+</details>
 
-| Dossier | Rôle |
-|---|---|
-| `fichiers-importes/` | Médias importés quand la copie à l'import est activée |
-| `enregistrements/` | Enregistrements micro |
-| `voix-generees/` | Clips vocaux générés par XTTS |
-| `images-generees/` | Images générées par ComfyUI et images éditées |
-| `zips-extraits/` | Collections ZIP décompressées |
-| `sauvegardes/` | Dossier de sauvegarde par défaut + versions de sécurité |
-| `exports/` | Dossier de sortie suggéré pour les packs générés |
+## Avant d'écrire sur ta Lunii
 
-Les fichiers dans les dossiers médias gérés utilisent un préfixe
-`{nom-du-projet}__` pour que plusieurs projets puissent partager le même
-espace de travail plus sûrement.
+> **Sauvegarde ta Lunii avant le premier envoi, et garde une copie de tes packs.** Story Studio est encore en bêta : il peut rester des bugs.
 
-Les données applicatives sont stockées dans
-`%LOCALAPPDATA%\com.hugs11.story-studio` sous Windows,
-`${XDG_DATA_HOME:-~/.local/share}/com.hugs11.story-studio` sous Linux et
-`~/Library/Application Support/com.hugs11.story-studio` sous macOS.
-Les fichiers choisis par l'utilisateur restent accessibles hors de ces
-dossiers, y compris sur les volumes macOS externes sous `/Volumes`.
+Story Studio fonctionne avec les Lunii V2 et V3. Une mise à jour de la Lunii peut changer la façon dont elle range les histoires. Les packs officiels ne sont jamais recopiés sur ton ordinateur. Le logiciel est fourni sans garantie et tu l'utilises avec ta conteuse à tes propres risques (voir la [licence](LICENSE)).
 
-Quand Story Studio te propose de supprimer un média du disque, il ne
-supprime que les fichiers à l'intérieur des dossiers médias gérés de
-l'espace de travail. Les fichiers rangés ailleurs sont seulement retirés du projet ou de la
-Médias, jamais supprimés du disque.
+## Une idée, un bug, un coup de main ?
 
-## Documentation
+- [Documentation](https://hugs11.github.io/story-studio/docs/) en français
+- [Discord](https://discord.gg/XrpRm5PTG7) pour discuter, demander de l'aide ou essayer les versions bêta
+- [Issues GitHub](https://github.com/Hugs11/story-studio/issues) pour signaler un bug
+- [Contribuer](CONTRIBUTING.md) au code ou [aux traductions](TRANSLATING.md)
+- [Changelog](CHANGELOG.md) pour suivre les nouveautés
 
-- [Documentation utilisateur en français](https://hugs11.github.io/story-studio/docs/)
-- [Voix locales : Piper et XTTS](https://hugs11.github.io/story-studio/docs/voix-locales-piper-xtts/)
-- [Configurer ComfyUI](https://hugs11.github.io/story-studio/docs/comfyui/)
-- [Modèle de sécurité](SECURITY.md)
-- [Mentions tierces](THIRD_PARTY_NOTICES.md)
-- [Changelog](CHANGELOG.md)
+La suite : corriger les derniers bugs, sortir de bêta, puis ouvrir Story Studio à d'autres boîtes à histoires.
 
-> ℹ️ Les trois derniers documents (SECURITY, THIRD_PARTY_NOTICES, CHANGELOG) sont uniquement en anglais pour le moment.
+Merci à nicorominet pour la prise en charge de la Lunii V2.
 
-## Roadmap
+---
 
-- Corriger les bugs restants.
-- Sortir de la bêta avec une v1 finalisée.
-- Rendre le logiciel compatible avec d'autres types de boîtes à histoires.
+Story Studio est un outil communautaire. Il n'est ni affilié à Lunii, ni soutenu ou sponsorisé par Lunii.
 
-## Contribuer
-
-Les contributions sont les bienvenues, en particulier :
-
-- Rapports de bugs reproductibles.
-- Notes de compatibilité pour les packs communautaires.
-- Améliorations de la documentation.
-- Pour corriger une traduction sur GitHub, ouvre une issue ou propose une pull request : voir [TRANSLATING.md](TRANSLATING.md) (en anglais).
-- Pull requests ciblées avec des notes de test claires.
-
-Pour discuter d'une idée avant d'ouvrir une issue ou partager rapidement un
-retour de bêta-test, tu peux aussi rejoindre le
-[serveur Discord de Story Studio](https://discord.gg/XrpRm5PTG7).
-
-Merci de lire [CONTRIBUTING.md](CONTRIBUTING.md) avant d'ouvrir une pull
-request.
-
-## Sécurité
-
-Story Studio est un éditeur de fichiers desktop local. Les fonctionnalités
-optionnelles XTTS et ComfyUI se connectent à des services locaux configurés
-par l'utilisateur.
-
-Voir [SECURITY.md](SECURITY.md) pour le modèle de permissions et la
-procédure de signalement des vulnérabilités.
-
-## Licence
-
-Le code source de Story Studio est sous licence [MIT](LICENSE).
-
-Les binaires tiers embarqués et les assets tiers copiés restent sous leurs
-licences respectives. Voir [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Code source sous [licence MIT](LICENSE) · [Composants tiers](THIRD_PARTY_NOTICES.md) · [Sources correspondantes](THIRD_PARTY_SOURCE_OFFER.md) · [Sécurité](SECURITY.md)
