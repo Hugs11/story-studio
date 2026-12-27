@@ -72,8 +72,9 @@ export function useCatalogueOpenSimulation({ api, active, cardsById, revision, f
     }
     const previous = shownItems.current;
     shownItems.current = items;
-    if (previous === items || !previous.length) return;
-    dispatchChoice({ type: 'refresh', items, revision, activeId: previous[choice.activeIndex]?.id ?? null });
+    // Same files, newer catalogue: the revision still has to follow. On opening, the
+    // reference copy is the active row, whatever the order the action was taken from.
+    dispatchChoice({ type: 'refresh', items, revision, activeId: (previous.length ? previous[choice.activeIndex]?.id : choiceCard?.referenceExemplarId) ?? null });
   // reason: seule une nouvelle liste ou révision déclenche l'actualisation ;
   // la ligne active est lue au moment de celle-ci.
   // eslint-disable-next-line react-hooks/exhaustive-deps

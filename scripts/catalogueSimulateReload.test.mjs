@@ -15,14 +15,14 @@ const CHANGED = 'CATALOG_TARGET_REVISION_CHANGED';
 
 /** The simulator wired to the real list, over an engine that refuses any revision but its own. */
 async function bench(ids, { open = null } = {}) {
-  const engine = { revision: 1, ids, held: null, reads: 0, live: new Set() };
+  const engine = { revision: 1, ids, reference: null, held: null, reads: 0, live: new Set() };
   const requests = [], closed = [];
   const listApi = {
     subscribeChanges: () => () => {},
     // The revision is read when the load starts, the answer may come later.
     listAllEntries: async () => {
       engine.reads += 1;
-      const answer = { revision: engine.revision, cards: [{ id: 'c', exemplars: engine.ids.map(exemplar) }] };
+      const answer = { revision: engine.revision, cards: [{ id: 'c', referenceExemplarId: engine.reference, exemplars: engine.ids.map(exemplar) }] };
       if (engine.held) await engine.held.promise;
       return answer;
     },
@@ -188,6 +188,37 @@ test('with several files nothing is retried: the choice is offered again', async
   assert.equal(b.choice.items.length, 2);
   b.choice.choose(b.choice.items[1]); await b.done();
   assert.deepEqual(b.requests, [['b', 1], ['b', 2]]);
+  assert.equal(b.state.status, 'ready');
+  b.unmount();
+});
+
+test('a choice left open follows the catalogue when another card changes', async () => {
+  const b = await bench(['a', 'b']);
+  b.click(); await b.done();
+  assert.equal(b.choice.state.open, true);
+  b.choice.dispatch({ type: 'last' }); await b.done();
+  b.engine.revision = 2;
+  await b.entries.refresh(); await b.done();
+  assert.equal(b.choice.state.activeIndex, 1, 'the active row is kept');
+  b.choice.choose(b.choice.items[1]); await b.done();
+  assert.deepEqual(b.requests, [['b', 2]]);
+  assert.equal(b.state.status, 'ready');
+  b.unmount();
+});
+
+test('a choice opened from an older display follows the list it shows and keeps the reference copy active', async () => {
+  const b = await bench(['a', 'b']);
+  b.engine.reference = 'b';
+  await b.entries.refresh(); await b.done();
+  const shown = { card: b.entries.cards[0], revision: b.entries.revision };
+  b.engine.revision = 2;
+  b.engine.ids = ['b', 'a'];
+  await b.entries.refresh(); await b.done();
+  b.hook.simulate(shown); await b.done();
+  assert.deepEqual(b.choice.items.map(item => item.id), ['b', 'a']);
+  assert.equal(b.choice.items[b.choice.state.activeIndex].id, 'b');
+  b.choice.choose(b.choice.items[0]); await b.done();
+  assert.deepEqual(b.requests, [['b', 2]]);
   assert.equal(b.state.status, 'ready');
   b.unmount();
 });
