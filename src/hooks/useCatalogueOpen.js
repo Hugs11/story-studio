@@ -6,11 +6,11 @@ import { editWarning } from '../store/catalogue/editWarning.js';
 
 const STALE_TARGET = ['CATALOG_TARGET_REVISION_CHANGED', 'CATALOG_TARGET_REVISION_STALE'];
 // The engine may commit several changes in a row: a single file is retried a few times.
-const ONLY_FILE_RETRIES = 3;
+export const ONLY_FILE_RETRIES = 3;
 // A slow reload must not hold the button.
 const RELOAD_LIMIT_MS = 5000;
 
-function withinReloadLimit(reload) {
+export function withinReloadLimit(reload) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(resolve, RELOAD_LIMIT_MS);
     Promise.resolve(reload).then(resolve, reject).finally(() => clearTimeout(timer));

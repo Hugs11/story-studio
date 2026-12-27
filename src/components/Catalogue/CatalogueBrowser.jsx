@@ -126,7 +126,7 @@ export function CatalogueBrowser({ landing = null, abandonGuard, lunii, sendBrid
   const cardsById = useMemo(() => new Map(cards.map((card) => [card.id, card])), [cards]);
   const [trashCard, setTrashCard] = useState(null);
   const ficheCard = trashCard ?? (ficheId ? (data.targets.length === 1 ? data.targets[0] : cardsById.get(ficheId)) ?? null : null);
-  const simulation = useCatalogueOpenSimulation({ api: openApi, active, cardsById, revision, ficheId, setFicheId, menus, onError });
+  const simulation = useCatalogueOpenSimulation({ api: openApi, active, cardsById, revision, ficheId, setFicheId, menus, onError, onRefresh });
 
   const editor = useCatalogueOpen({ api: openApi, cardsById, revision, onOpen: onOpenEditor, onWarning, onError, onRefresh });
   const sendUi = useCatalogueSendUi({ lunii, targets: data.targets });

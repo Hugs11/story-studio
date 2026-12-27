@@ -5,7 +5,8 @@
 // celui du lancement courant est ignoré, et l'appelant le referme côté moteur.
 // Une consultation expirée (fichier changé pendant l'écoute) propose une
 // relance, jamais un mélange de l'ancien graphe et de nouveaux médias. Une
-// cible périmée propose de choisir à nouveau, jamais un autre fichier.
+// cible périmée propose de choisir à nouveau (de relancer quand la fiche n'a
+// qu'un fichier), jamais un autre fichier.
 //
 // Aucun état de projet, de session ou de reprise : la consultation n'en a pas.
 
@@ -22,11 +23,16 @@ export const IDLE_CONSULTATION = Object.freeze({
   retry: null,
 });
 
+/** The catalogue moved since the target was displayed. */
+export function isStaleTarget(error) {
+  return TARGET_CHANGED.has(error?.code);
+}
+
 /** Suite proposée après un échec : relancer, choisir à nouveau, ou rien. */
-export function retryKind(error) {
+export function retryKind(error, { onlyFile = false } = {}) {
   const code = error?.code ?? null;
   if (code === CONSULTATION_EXPIRED) return 'relaunch';
-  if (TARGET_CHANGED.has(code)) return 'choose';
+  if (isStaleTarget(error)) return onlyFile ? 'relaunch' : 'choose';
   return null;
 }
 
@@ -56,7 +62,7 @@ export function consultationReducer(state = IDLE_CONSULTATION, action) {
       return { ...state, status: 'ready', handle: action.handle };
     case 'failed':
       if (action.token !== state.token || (state.status !== 'preparing' && state.status !== 'ready')) return state;
-      return { ...state, status: 'failed', handle: null, error: action.error, retry: retryKind(action.error) };
+      return { ...state, status: 'failed', handle: null, error: action.error, retry: retryKind(action.error, { onlyFile: state.target?.onlyFile }) };
     case 'expired':
       if (action.token !== state.token || state.status !== 'ready') return state;
       return { ...state, status: 'failed', handle: null, error: { code: CONSULTATION_EXPIRED, params: {} }, retry: 'relaunch' };
