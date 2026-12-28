@@ -385,6 +385,8 @@ for (const mode of ['free', 'advanced']) {
     c.render();
     await c.transfers.handleCopyImportedFilesChange(true);
     c.render();
+    const immediate = await loadProjectFromPath(c.target);
+    assert.deepEqual(portableTags(immediate.mediaTags), portableTags(c.store.readMediaTags()));
     const auto = await c.saves.handleSaveProject({ silent: true });
     assert.deepEqual([auto.status, auto.path], ['saved', c.target]);
     await fs.rename(c.disk.dir('externe'), c.disk.dir('debranche'));
@@ -472,3 +474,23 @@ test('le premier enregistrement emporte les sources de recette venues d’une se
   assert.equal(await c.disk.readFile(sourcePath), 'source');
   assert.notEqual(portable(sourcePath), source);
 }));
+
+test('a save rewritten after a media transfer keeps tags, reserve sounds and audio edits', () => withProject(async c => {
+  const sound = await c.disk.writeFile('ext/son.wav', 'son');
+  const reserve = await c.disk.writeFile('ext/pluie.wav', 'pluie');
+  c.store.updateRootMedia('rootAudio', sound);
+  c.store.setSavePath(c.target);
+  c.store.addMediaTag(sound, 'voix');
+  c.store.setAudioRecipes({ [sound]: validAudioRecipe() });
+  c.library.current = [sound, reserve];
+  c.render();
+  assert.equal(await c.saves.handleSaveProject({ quiet: true }), c.target);
+  const saved = await loadProjectFromPath(c.target);
+  const copied = portable(saved.data.rootAudio);
+  assert.notEqual(copied, portable(sound));
+  assert.deepEqual(portableTags(saved.mediaTags)[copied], ['voix']);
+  assert.deepEqual(portableTags(saved.audioRecipes)[copied], validAudioRecipe());
+  const copiedReserve = saved.mediaLibraryPaths.find((path) => path.endsWith('pluie.wav'));
+  assert.ok(copiedReserve && portable(copiedReserve) !== portable(reserve));
+  assert.equal(await c.disk.readFile(copiedReserve), 'pluie');
+}, { confirmTransfer: true }));
