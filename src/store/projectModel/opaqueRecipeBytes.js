@@ -80,6 +80,20 @@ function recipeTableFields(text) {
   return span && text[span[0]] === '{' ? objectFields(text, span[0]) : [];
 }
 
+/** Applies `mapText` to the JSON text of each recipe this version can read; every other byte is kept. */
+export function mapKnownRecipeText(text, recipes, mapText) {
+  if (!isAudioRecipeTable(recipes)) return text;
+  let previous = 0;
+  const chunks = [];
+  for (const [path, start, end] of recipeTableFields(text)) {
+    if (!readAudioRecipe(recipes[path])) continue;
+    chunks.push(text.slice(previous, start), mapText(text.slice(start, end)));
+    previous = end;
+  }
+  chunks.push(text.slice(previous));
+  return chunks.join('');
+}
+
 export function rememberOpaqueRecipeBytes(text, recipes) {
   if (!hasOpaqueAudioRecipes(recipes)) return;
   if (!isAudioRecipeTable(recipes)) {

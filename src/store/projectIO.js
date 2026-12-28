@@ -50,7 +50,7 @@ import {
 } from './workspaceDirs';
 import { chooseCompatibleProjectPath, storedFolderCandidateForLegacyPath, workspaceFallbackForProjectRelativePath } from './projectPathCompatibility';
 import { audioRecipePaths, audioRecipeProductPaths, hasAudioRecipes, mapAudioRecipePaths } from './audioRecipes.js';
-import { prepareOpaqueRecipeActivation } from './projectModel/opaqueRecipeBytes.js';
+import { mapKnownRecipeText, prepareOpaqueRecipeActivation } from './projectModel/opaqueRecipeBytes.js';
 import { reconcileMediaLibraryPaths } from './mediaLibrary';
 import { collectSessionBoundReferences } from './sessionMediaTriage';
 import { isAudioExtension } from '../utils/mediaFormats';
@@ -505,12 +505,19 @@ async function rebaseProjectTextForBackup(text, projectDir, backupDir) {
     const fromBackup = await resolveLoadedProjectPath(path, backupDir, workspaceDir, cache);
     if (pathKey(fromProject) !== pathKey(fromBackup)) replacements.set(path, fromProject);
   }
-  if (replacements.size === 0) return null;
-  return text.replace(/"(?:[^"\\]|\\.)*"/g, (token) => {
+  // The source of an audio edit is read at its own address, never through the workspace fallback:
+  // inside its recipe, it is always written as the address it has from the project.
+  const products = new Set(audioRecipeProductPaths(raw.audioRecipes).map(pathKey));
+  const sources = new Map(audioRecipePaths(raw.audioRecipes)
+    .filter((path) => relative.has(path) && !products.has(pathKey(path)))
+    .map((path) => [path, fromProjectRelativeMediaPath(path, projectDir)]));
+  if (replacements.size === 0 && sources.size === 0) return null;
+  const rewrite = (part, paths) => part.replace(/"(?:[^"\\]|\\.)*"/g, (token) => {
     if (!token.startsWith('"./') && !token.startsWith('"../')) return token;
     const value = JSON.parse(token);
-    return replacements.has(value) ? JSON.stringify(replacements.get(value)) : token;
+    return paths.has(value) ? JSON.stringify(paths.get(value)) : token;
   });
+  return rewrite(mapKnownRecipeText(text, raw.audioRecipes, (recipe) => rewrite(recipe, sources)), replacements);
 }
 
 async function backupProjectFile(path, limit = 0, backupDirOverride = null) {
