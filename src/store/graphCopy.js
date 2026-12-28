@@ -90,6 +90,7 @@ export function graphCopyProject(original, acquired) {
       mediaBindings: acquired.mediaBindings ?? [],
       thumbnailImage: sameImage ? null : original.thumbnailImage,
     }),
+    ...(original?.mediaSubscriptions?.length ? { mediaSubscriptions: original.mediaSubscriptions } : {}),
     globalOptions: {
       ...readPackAudioProcessing(original?.globalOptions),
       ...edgeSilenceOverrides,
