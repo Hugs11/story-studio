@@ -74,7 +74,24 @@ export function TreePanel({
   const { merge: onMergeStories, running: mergeRunning } = useStoryMerge({ project });
   const osDropHover = activeDropZone === 'treepanel';
 
-  const isExpanded = useCallback((id) => !collapsedIds.has(id), [collapsedIds]);
+  const {
+    searchActive,
+    setSearchActive,
+    searchTerm,
+    setSearchTerm,
+    searchInputRef,
+    visibleIds,
+    matchingIds,
+    usedColors,
+    selectedColors: selectedSearchColors,
+    toggleColor: toggleSearchColor,
+    clearSearch,
+  } = useTreeSearch({ project, projectIndex, projectType, treeSearchFocusTrigger });
+
+  const isExpanded = useCallback(
+    (id) => visibleIds !== null || !collapsedIds.has(id),
+    [visibleIds, collapsedIds],
+  );
   const treeScrollRef = useRef(null);
   useEffect(() => {
     const tree = treeScrollRef.current;
@@ -87,7 +104,7 @@ export function TreePanel({
   const rootEntries = project.rootEntries ?? [];
   const validationIssues = validationIssuesProp ?? [];
 
-  const flatNodes = useMemo(() => {
+  const allNodes = useMemo(() => {
     const nodes = [{ id: 'root', type: 'root', level: 0 }];
     if (projectType === 'pack') {
       nodes.push(...projectIndex.flatEntries.map((entry) => ({
@@ -101,6 +118,22 @@ export function TreePanel({
     }
     return nodes;
   }, [project, projectIndex, projectType]);
+  const flatNodes = useMemo(() => {
+    if (visibleIds) {
+      return allNodes
+        .filter(node => node.level === 0 || visibleIds.has(node.id))
+        .map(node => node.type === 'menu' && !matchingIds.has(node.id)
+          ? { ...node, pathOnly: true }
+          : node);
+    }
+    if (!collapsedIds.size) return allNodes;
+    let collapsedLevel = Infinity;
+    return allNodes.filter(node => {
+      if (node.level > collapsedLevel) return false;
+      collapsedLevel = node.type === 'menu' && !isExpanded(node.id) ? node.level : Infinity;
+      return true;
+    });
+  }, [allNodes, collapsedIds, isExpanded, matchingIds, visibleIds]);
   const flatNodeIndexById = useMemo(
     () => new Map(flatNodes.map((node, index) => [node.id, index])),
     [flatNodes],
@@ -208,19 +241,6 @@ export function TreePanel({
     validationIssues,
   });
 
-  const {
-    searchActive,
-    setSearchActive,
-    searchTerm,
-    setSearchTerm,
-    searchInputRef,
-    visibleIds,
-    usedColors,
-    selectedColors: selectedSearchColors,
-    toggleColor: toggleSearchColor,
-    clearSearch,
-  } = useTreeSearch({ project, projectIndex, projectType, treeSearchFocusTrigger });
-
   const lastRevealRequestRef = useRef(null);
   useEffect(() => {
     const requestId = selectionRevealRequest?.requestId;
@@ -317,7 +337,7 @@ export function TreePanel({
     project,
     projectIndex,
     selectedIds,
-    flatNodes,
+    flatNodes: allNodes,
     getEntry,
     getParentId,
     getContainerEntries,
@@ -334,21 +354,27 @@ export function TreePanel({
 
   function handleKeyDown(e) {
     if (!selectedId) return;
-    const idx = flatNodeIndexById.get(selectedId) ?? -1;
-    if (idx === -1) return;
-
     // Navigation a11y standard — non configurable.
-    if (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey)) {
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Tab') {
+      const visibleIndex = flatNodeIndexById.get(selectedId);
+      const nodes = visibleIndex === undefined ? allNodes : flatNodes;
+      const start = visibleIndex ?? allNodes.findIndex(node => node.id === selectedId);
+      if (start < 0) return;
       e.preventDefault();
-      if (idx > 0) handleNodeSelect(flatNodes[idx - 1].id, e.shiftKey ? e : null);
-      return;
-    }
-    if (e.key === 'ArrowDown' || e.key === 'Tab') {
-      e.preventDefault();
-      if (idx < flatNodes.length - 1) handleNodeSelect(flatNodes[idx + 1].id, e.shiftKey ? e : null);
+      const backwards = e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey);
+      const step = backwards ? -1 : 1;
+      for (let i = start + step; nodes[i]; i += step) {
+        const index = flatNodeIndexById.get(nodes[i].id);
+        if (index === undefined) continue;
+        const target = flatNodes[index];
+        if (e.shiftKey && target.pathOnly && target.id !== anchorIdRef.current) continue;
+        handleNodeSelect(target.id, e.shiftKey ? e : null);
+        break;
+      }
       return;
     }
 
+    if (!flatNodeIndexById.has(selectedId) && !allNodes.some(node => node.id === selectedId)) return;
     // Les commandes de sélection, partagées avec le diagramme et le graphe :
     // une touche reconfigurée l'est pour les trois surfaces. Un champ ouvert
     // dans l'arbre — le renommage en place — garde ses frappes.
@@ -425,7 +451,7 @@ export function TreePanel({
               containerDroppableId={sortable && entry.type === 'menu' ? `container:${entry.id}` : null}
               navigationBadges={navigationBadgesById.get(entry.id) ?? EMPTY_BADGES}
               showNavigationBadgeColumn={showNavigationBadgeColumn}
-              expanded={visibleIds !== null || isExpanded(entry.id)}
+              expanded={isExpanded(entry.id)}
               onToggleExpand={handleToggleExpand}
               childCount={countDescendants(entry)}
               sortable={sortable}
@@ -439,7 +465,7 @@ export function TreePanel({
               hoverScopeEnabled={sortable && entry.type === 'menu'}
               onHoverScope={sortable ? handleHoverScope : undefined}
             />
-            {entry.type === 'menu' && (visibleIds !== null || isExpanded(entry.id))
+            {entry.type === 'menu' && isExpanded(entry.id)
               ? renderEntries(entry.children ?? [], level + 1, entry, { sortable })
               : null}
           </Fragment>

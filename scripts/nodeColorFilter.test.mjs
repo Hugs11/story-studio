@@ -8,7 +8,7 @@ import {
   toggleNodeColorFilter,
 } from '../src/components/tree/nodeColorFilter.js';
 import { buildProjectIndex } from '../src/store/projectModel/index.js';
-import { buildVisibleTreeSearchIds } from '../src/components/TreePanel/treeSearch.js';
+import { buildTreeSearchIds } from '../src/components/TreePanel/treeSearch.js';
 import {
   buildDiagramSearchContextIds,
   diagramEntryMatchesSearch,
@@ -57,19 +57,19 @@ test('tree color filtering keeps matching entries and their ancestors', () => {
   };
   const projectIndex = buildProjectIndex(project);
 
-  assert.deepEqual([...buildVisibleTreeSearchIds({
+  assert.deepEqual([...buildTreeSearchIds({
     projectIndex,
     projectType: 'pack',
     searchTerm: '',
     selectedColors: new Set([RED]),
-  })].sort(), ['folder', 'red-story']);
+  }).visibleIds].sort(), ['folder', 'red-story']);
 
-  assert.deepEqual([...buildVisibleTreeSearchIds({
+  assert.deepEqual([...buildTreeSearchIds({
     projectIndex,
     projectType: 'pack',
     searchTerm: 'bleu',
     selectedColors: new Set([RED]),
-  })], []);
+  }).visibleIds], []);
 });
 
 test('diagram combines text and color filters without truncating a color result set', () => {

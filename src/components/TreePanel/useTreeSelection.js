@@ -47,7 +47,9 @@ export function rangeTreeSelection({
     ? new Set(selectedIds)
     : new Set();
   for (let i = start; i <= end; i += 1) {
-    next.add(flatNodes[i].id);
+    const node = flatNodes[i];
+    if (node.pathOnly && i !== start && i !== end) continue;
+    next.add(node.id);
   }
   next.add(anchorId);
   if (next.size === 0) next.add(id);

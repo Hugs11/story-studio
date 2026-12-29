@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { buildVisibleTreeSearchIds } from './treeSearch.js';
+import { buildTreeSearchIds } from './treeSearch.js';
 import {
   collectProjectUsedNodeColors,
   toggleNodeColorFilter,
@@ -19,7 +19,7 @@ export function useTreeSearch({ project, projectIndex, projectType, treeSearchFo
     [project, projectIndex],
   );
 
-  const visibleIds = useMemo(() => buildVisibleTreeSearchIds({
+  const { visibleIds, matchingIds } = useMemo(() => buildTreeSearchIds({
     projectIndex,
     projectType,
     searchTerm,
@@ -66,6 +66,7 @@ export function useTreeSearch({ project, projectIndex, projectType, treeSearchFo
     setSearchTerm,
     searchInputRef,
     visibleIds,
+    matchingIds,
     usedColors,
     selectedColors,
     toggleColor,
