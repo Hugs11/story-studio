@@ -1,3 +1,4 @@
+import { commitNodeName } from '../store/advancedAuthoring/pendingNodeName.js';
 import { claimProjectAccess, installProjectAccess, releaseActiveProjectAccess, releaseProjectAccess } from '../store/projectSessionAccess.js';
 import { presentUserMessage } from '../i18n/userMessage.js';
 import { productionRef, translateProduction } from '../i18n/productionPresentation.js';
@@ -410,6 +411,8 @@ export function useSaveProgress({
     mediaLibraryPathsOverride = null,
     returnResult = false,
   } = {}) => {
+    const pending = !silent && !projectOverride && commitNodeName();
+    if (pending) await pending;
     // Serializes saves inside the app; external edits to the same .mbah remain
     // outside this guard and are handled by the next explicit load/save cycle.
     // Un enregistrement manuel attend la fin de l'écriture en cours ; un
@@ -582,6 +585,8 @@ export function useSaveProgress({
   ]);
 
   const handleSaveProjectAs = useCallback(async ({ targetPath = null, quiet = false } = {}) => {
+    const pending = commitNodeName();
+    if (pending) await pending;
     let storageTransaction = null;
     let storageWritten = false;
     let progressStarted = false;

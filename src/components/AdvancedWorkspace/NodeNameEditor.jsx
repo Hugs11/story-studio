@@ -1,7 +1,8 @@
 import { graphTranslationEngine } from '../../i18n/graphPresentation.js';
 import { useTranslation } from 'react-i18next';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
+import { commitNodeName, stageNodeName } from '../../store/advancedAuthoring/pendingNodeName.js';
 import { advancedGestures, graphNode, presence } from '../../store/projectModel/advancedGestures.js';
 
 // Champ commun aux Écrans et Actions. Il reprend les interactions du renommage
@@ -19,7 +20,9 @@ export function NodeNameEditor({
   const authored = node.name?.presence === 'value' ? String(node.name.value ?? '') : '';
   const [draft, setDraft] = useState(authored);
   const inputRef = useRef(null);
-  const cancelledRef = useRef(false);
+  const discardRef = useRef(null);
+
+  useLayoutEffect(() => () => discardRef.current?.(), [authored, node.path]);
 
   useEffect(() => { setDraft(authored); }, [authored, node.path]);
   useEffect(() => {
@@ -29,14 +32,13 @@ export function NodeNameEditor({
     onFocusHandled?.();
   }, [focusRequested, onFocusHandled]);
 
-  const commit = () => {
-    if (cancelledRef.current) {
-      cancelledRef.current = false;
-      return;
-    }
-    if (draft === authored) return;
+  const updateName = (value) => {
+    if (disabled || node.uniqueId !== true) return;
+    setDraft(value);
+    discardRef.current?.();
+    if (value === authored) return;
     const target = kind === 'stage' ? graphNode.stage(node.uuid) : graphNode.action(node.id);
-    void onGesture(advancedGestures.setNodeName(target, presence.value(draft)));
+    discardRef.current = stageNodeName(() => onGesture(advancedGestures.setNodeName(target, presence.value(value))));
   };
 
   return (
@@ -45,9 +47,10 @@ export function NodeNameEditor({
       className="field-input advanced-field__name-input"
       value={draft}
       aria-label={t("graph:name.field.aria")}
-      disabled={disabled || node.uniqueId !== true}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={commit}
+      readOnly={disabled}
+      disabled={node.uniqueId !== true}
+      onChange={(event) => updateName(event.target.value)}
+      onBlur={commitNodeName}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing) return;
         if (event.key === 'Enter') {
@@ -55,7 +58,7 @@ export function NodeNameEditor({
           event.currentTarget.blur();
         } else if (event.key === 'Escape') {
           event.preventDefault();
-          cancelledRef.current = true;
+          discardRef.current?.();
           setDraft(authored);
           event.currentTarget.blur();
         }

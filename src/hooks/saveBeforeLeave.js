@@ -1,3 +1,4 @@
+import { commitNodeName } from '../store/advancedAuthoring/pendingNodeName.js';
 import { translateCommon as t } from '../i18n/commonPresentation.js';
 import { hasUnsavedWork } from '../store/projectHelpers';
 
@@ -35,8 +36,10 @@ function leaveDialog(work) {
 }
 
 export async function askSaveBeforeLeave(readWork, onSave, showChoiceDialog) {
+  const pending = commitNodeName();
+  const nameNotApplied = pending && !await pending;
   const work = readWork();
-  if (!hasUnsavedWork(work)) return true;
+  if (!nameNotApplied && !hasUnsavedWork(work)) return true;
   const dialog = leaveDialog(work);
   const choice = await showChoiceDialog({
     get title() { return dialog.title; },
@@ -57,6 +60,8 @@ export async function askSaveBeforeLeave(readWork, onSave, showChoiceDialog) {
       return false;
     }
     if (!savedPath) return false;
+    // The choice covers the rejected name, but not edits made during the save.
+    if (nameNotApplied && !hasUnsavedWork(readWork())) return true;
     return askSaveBeforeLeave(readWork, onSave, showChoiceDialog);
   }
   return choice === 'discard';
