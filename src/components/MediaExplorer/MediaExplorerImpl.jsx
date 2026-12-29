@@ -12,6 +12,7 @@ import { UserMessage } from '../common/UserMessage.jsx';
 import { Copy, Scissors, FolderInput, Trash2, ListMusic, Download, Search } from '../icons/LucideLocal';
 import { findShortcutAction, getCurrentShortcuts } from '../../store/keyboardShortcuts';
 import { normalizeSearchText } from '../../utils/frenchText';
+import { surfaceShortcutsSuspended } from '../../utils/shortcutTarget';
 import { isModalSurfaceOpen } from '../../utils/modalSurfaces';
 import { useMediaTransfer } from '../../store/MediaTransferContext';
 import { isDeletableWorkspaceMediaPath } from '../../store/workspaceDirs';
@@ -66,8 +67,8 @@ export function MediaExplorer({
   onImportStories,
   onImportMedia,
   onImportMediaFolder,
-  onSelectNode,
-  onRevealGraphNode,
+  onSelectNode: selectNode,
+  onRevealGraphNode: revealGraphNode,
   mediaTags = {},
   onAddMediaTag,
   onRemoveMediaTag,
@@ -134,8 +135,6 @@ export function MediaExplorer({
     onInvalidateMediaToolRequest, setCreationNotice, setPendingSelectPaths, setActivePopover, getMeta,
   });
 
-
-
   function openPopoverAt(idx) {
     const el = containerRef.current?.querySelector(`[data-tile-idx="${idx}"]`);
     const rect = el?.getBoundingClientRect() ?? null;
@@ -175,6 +174,27 @@ export function MediaExplorer({
   const [association, setAssociation] = useState(null);
   const [associationNotice, setAssociationNotice] = useState(null);
   const [associationFailed, setAssociationFailed] = useState(false);
+
+  const layerOpen = Boolean(activePopover || renameItem || deleteConfirm
+    || workshop.session || imageEdit.editSession || trim || association);
+  const hadLayer = useRef(false);
+  useEffect(() => {
+    // The focused control can still be mounted during effect cleanup.
+    if (hadLayer.current && !layerOpen && document.activeElement === document.body && !isModalSurfaceOpen()) {
+      containerRef.current?.focus({ preventScroll: true });
+    }
+    hadLayer.current = layerOpen;
+  }, [layerOpen]);
+
+  function usageNavigation(navigate) {
+    return navigate && ((target) => {
+      hadLayer.current = false;
+      return navigate(target);
+    });
+  }
+  const onSelectNode = usageNavigation(selectNode);
+  const onRevealGraphNode = usageNavigation(revealGraphNode);
+
   // Les avis d'un projet ne passent pas au suivant, même si la médiathèque reste montée.
   useEffect(() => {
     setAssociation(null); setAssociationNotice(null); setAssociationFailed(false);
@@ -444,27 +464,6 @@ export function MediaExplorer({
     });
   }, [allTags]);
 
-  // Touche Suppr : la ref garde la sélection courante sans réenregistrer l'écouteur à chaque rendu.
-  const visibleSelectedRef = useRef(visibleSelectedItems);
-  useEffect(() => { visibleSelectedRef.current = visibleSelectedItems; }, [visibleSelectedItems]);
-  useEffect(() => {
-    if (!onDeleteMedia) return undefined;
-    function onKey(e) {
-      if (e.key !== 'Delete') return;
-      const t = e.target;
-      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable) return;
-      const items = visibleSelectedRef.current;
-      if (!items.length) return;
-      e.preventDefault();
-      setDeleteDisk(false);
-      setDeleteConfirm({ items });
-    }
-    const el = containerRef.current;
-    if (!el) return undefined;
-    el.addEventListener('keydown', onKey);
-    return () => el.removeEventListener('keydown', onKey);
-  }, [onDeleteMedia]);
-
   const handleDeleteRequest = useCallback((items) => {
     if (!items?.length) return;
     setDeleteDisk(false);
@@ -646,12 +645,16 @@ export function MediaExplorer({
   ) : null;
 
   return (
-    <div ref={containerRef} className="media-explorer" data-os-drop-zone="mediaexplorer" onKeyDownCapture={(event) => {
-      if (isModalSurfaceOpen() || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
-      if (findShortcutAction(event, getCurrentShortcuts(), 'selection') !== 'selectionRename') return;
+    <div ref={containerRef} tabIndex={-1} className="media-explorer" data-os-drop-zone="mediaexplorer" onKeyDownCapture={(event) => {
+      if (surfaceShortcutsSuspended(event)) return;
+      const action = findShortcutAction(event, getCurrentShortcuts(), 'selection');
+      if (!action) return;
       event.preventDefault();
       event.stopPropagation();
-      if (onRenameMedia && selectedCount === 1 && canRenameMedia(visibleSelectedItems[0])) setRenameItem(visibleSelectedItems[0]);
+      if (action === 'selectionDelete' && onDeleteMedia) handleDeleteRequest(visibleSelectedItems);
+      if (action === 'selectionRename' && onRenameMedia && selectedCount === 1 && canRenameMedia(visibleSelectedItems[0])) {
+        setRenameItem(visibleSelectedItems[0]);
+      }
     }}>
       <div className="media-toolbar">
         <div className="media-filter-pills">{filterPills}{tagPills}</div>
