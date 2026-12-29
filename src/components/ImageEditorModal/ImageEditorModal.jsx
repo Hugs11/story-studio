@@ -1,3 +1,4 @@
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useProjectContext } from '../../store/ProjectContext';
 import { useState, useRef, useEffect } from 'react';
 import { logger } from '../../utils/logger';
@@ -177,16 +178,7 @@ export function ImageEditorModal({
     return () => canvas.removeEventListener('wheel', handleWheel);
   });
 
-  useEffect(() => {
-    function handleKeyDown(event) {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onCancel?.();
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onCancel]);
+  useEscapeKey(true, onCancel);
 
   const { handleMouseDown, handleMouseMove, handleMouseUp, handleWheel } = useImageCanvasInteractions({
     transform,

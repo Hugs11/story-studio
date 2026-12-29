@@ -16,6 +16,7 @@ import { ImageField } from '../editors/ImageField';
 import { createPictogramDraftHolder } from '../../pictograms/pictogramDraftHolder.js';
 import { PackAudioProcessingFields } from './PackAudioProcessingFields';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { useBackdropClick } from '../../hooks/useBackdropClick.js';
 import { useLocalFile } from '../../hooks/useLocalFile';
 import { generateConventionName } from '../../utils/packConvention';
 import {
@@ -232,6 +233,7 @@ export function PackNameModal({
   const shownCover = catalogEditable ? (catalogDraft || fallbackImage) : coverImage;
   const coverUrl = useLocalFile(catalogEditable ? null : shownCover);
   useEscapeKey(open && !embedded, onClose);
+  const backdrop = useBackdropClick(onClose);
 
   // Pictogramme choisi pour la vignette : le PNG est prêt dans le projet, mais rien
   // n'est écrit dans le projet avant « Appliquer » ; les récents ne bougent qu'après son succès.
@@ -828,7 +830,7 @@ export function PackNameModal({
   if (embedded) return modalContent;
 
   return (
-    <div className="modal-overlay pack-meta-overlay" onClick={onClose}>
+    <div className="modal-overlay pack-meta-overlay" {...backdrop}>
       {modalContent}
     </div>
   );

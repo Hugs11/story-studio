@@ -3,6 +3,7 @@ import { useState, useRef, useEffect } from 'react';
 import { Button } from '../components/common/Button';
 import { KeyboardShortcutsModal } from '../components/StorySettingsModal/KeyboardShortcutsModal';
 import { useEscapeKey } from '../hooks/useEscapeKey';
+import { useBackdropClick } from '../hooks/useBackdropClick.js';
 import { OPTION_SECTION_IDS, OptionsSectionNav } from './OptionsTab/OptionsSectionNav';
 import { useOptionsSectionNav } from './OptionsTab/useOptionsSectionNav';
 import { SaveSection } from './OptionsTab/SaveSection';
@@ -58,6 +59,7 @@ export function OptionsTab({
   // En modale : Escape ferme les Préférences. La modale des raccourcis, montée
   // par-dessus, s'enregistre après et prend donc le dessus dans la pile Escape.
   useEscapeKey(asModal, onClose);
+  const backdrop = useBackdropClick(onClose);
   const screenRef = useRef(null);
   const {
     activeSectionId,
@@ -162,7 +164,7 @@ export function OptionsTab({
   if (asModal) {
     return (
       <>
-        <div className="modal-overlay" onClick={onClose}>
+        <div className="modal-overlay" {...backdrop}>
           <div role="dialog" aria-modal="true" aria-label={t('settings:preferences.dialog.title')} className="modal-box opts-modal-box" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <span>{t('settings:preferences.dialog.title')}</span>
