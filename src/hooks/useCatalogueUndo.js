@@ -15,15 +15,16 @@ export function useCatalogueUndo(revision, onError) {
         setNotice(token ? { token } : null);
       }
       latest.current = { loaded: true, token };
-      dispatch(token ? { type: 'outcome', outcome } : { type: 'undone' });
+      dispatch({ type: 'outcome', outcome });
     }, onError);
     return () => { active = false; };
   }, [revision, onError]);
   function remember(outcome) {
-    if (!outcome.undoToken) return;
-    latest.current = { loaded: true, token: outcome.undoToken };
+    if (outcome.report?.rejected?.length) return;
+    const token = outcome.undoToken ?? null;
+    latest.current = { loaded: true, token };
     dispatch({ type: 'outcome', outcome });
-    setNotice({ token: outcome.undoToken, count: outcome.affectedCardIds?.length });
+    setNotice(token ? { token, count: outcome.affectedCardIds?.length } : null);
   }
   function done() {
     latest.current = { loaded: true, token: null };

@@ -2,6 +2,25 @@ use super::*;
 use std::path::PathBuf;
 struct Fixture(PathBuf);
 
+pub(super) fn bulk_undo_token(store: &store::Store, id: &str) -> serde_json::Value {
+    let card = store.get_card(id).unwrap();
+    let edit = serde_json::json!({
+        "kind":"bulkSetMetadata", "requestKey":uuid::Uuid::new_v4().to_string(),
+        "ficheIds":[id], "expectedFicheRevisions":{id:card["ficheRevision"]},
+        "changes":{"language":{"state":"defined","value":"it"}}
+    });
+    let outcome = store
+        .mutate(
+            serde_json::from_value(edit).unwrap(),
+            card["catalogueRevision"].as_i64().unwrap(),
+        )
+        .unwrap();
+    let token = store.last_undo().unwrap()["undoToken"].clone();
+    assert!(token.is_string());
+    assert_eq!(token, outcome["undoToken"]);
+    token
+}
+
 #[test]
 fn releasing_extractions_after_cache_initialization_failure_is_a_noop() {
     let f = Fixture::new();

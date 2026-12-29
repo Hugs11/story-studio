@@ -272,8 +272,15 @@ pub(crate) fn record(
     if matches!(kind, "bulkSetMetadata") {
         tx.execute("INSERT OR REPLACE INTO undo_head VALUES (1,?1)", [&id])
             .map_err(error)?;
+    } else {
+        expire_undo(tx)?;
     }
     Ok(id)
+}
+
+pub(crate) fn expire_undo(tx: &rusqlite::Transaction<'_>) -> Result<()> {
+    tx.execute("DELETE FROM undo_head", []).map_err(error)?;
+    Ok(())
 }
 
 impl Store {

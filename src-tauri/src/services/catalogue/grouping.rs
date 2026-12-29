@@ -456,6 +456,19 @@ impl Store {
         })
     }
 
+    pub(super) fn publish_dropped_items(
+        &self,
+        source: &str,
+        items: &[Scanned],
+    ) -> Result<Published> {
+        let expected = self.sources_revision()?;
+        self.restore_trashed_items(items)?;
+        self.write(|tx| {
+            let current = check_sources_revision(tx, &expected.into())?;
+            publish_added_items(tx, current, source, items)
+        })
+    }
+
     pub(crate) fn publish_repatriated_items(
         &self,
         directory: &std::path::Path,
@@ -481,7 +494,7 @@ impl Store {
                 tx.execute("UPDATE catalogue SET sources_revision=sources_revision+1", []).map_err(error)?;
             }
             let current = tx.query_row("SELECT sources_revision FROM catalogue", [], |r| r.get(0)).map_err(error)?;
-            publish_targeted_tx(tx, &uuid::Uuid::new_v4().to_string(), current, source, &items, &[])
+            publish_added_items(tx, current, source, &items)
         })
     }
 
@@ -1351,6 +1364,26 @@ fn parse_cursor(cursor: &str, revision: i64, include: bool, limit: usize) -> Opt
         return None;
     }
     parts[3].parse().ok()
+}
+
+fn publish_added_items(
+    tx: &Transaction<'_>,
+    current: i64,
+    source: &str,
+    items: &[Scanned],
+) -> Result<Published> {
+    let result = publish_targeted_tx(
+        tx,
+        &uuid::Uuid::new_v4().to_string(),
+        current,
+        source,
+        items,
+        &[],
+    )?;
+    if result.changed {
+        super::data::journal::expire_undo(tx)?;
+    }
+    Ok(result)
 }
 
 fn publish_targeted_tx(

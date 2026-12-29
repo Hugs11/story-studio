@@ -1,3 +1,4 @@
+use super::super::tests::bulk_undo_token;
 use super::*;
 use crate::services::storyteller::Scratch;
 use serde_json::json;
@@ -101,6 +102,19 @@ fn dropped_pack_is_copied_published_and_left_untouched() {
     assert_eq!(sources.items.len(), 1);
     assert_eq!(sources.items[0].origin, "repatriated");
     assert_eq!(sources.catalogue_revision, added.catalogue_revision);
+    let token = bulk_undo_token(&f.store, &added.fiche_ids[0]);
+    let folder = f.root.0.join("downloads");
+    let stale = f
+        .store
+        .add_source(&folder, sources.sources_revision - 1)
+        .err()
+        .unwrap();
+    assert_eq!(stale.code, codes::CATALOG_REVISION_CONFLICT);
+    assert_eq!(f.store.last_undo().unwrap()["undoToken"], token);
+    f.store
+        .add_source(&folder, sources.sources_revision)
+        .unwrap();
+    assert!(f.store.last_undo().unwrap()["undoToken"].is_null());
 }
 
 #[test]
@@ -155,10 +169,15 @@ fn file_of_a_followed_folder_is_indexed_in_place() {
     let added = f.add(&dropped).unwrap();
     assert!(!added.already_present, "not indexed yet");
     assert_eq!(added.fiche_ids, f.cards());
+    let token = bulk_undo_token(&f.store, &added.fiche_ids[0]);
     let again = f.add(&dropped).unwrap();
+    assert_eq!(f.store.last_undo().unwrap()["undoToken"], token);
     assert!(again.already_present);
     assert_eq!(again.fiche_ids, added.fiche_ids);
     f.refused(&f.download("cassé.zip", b"not an archive"));
+    assert_eq!(f.store.last_undo().unwrap()["undoToken"], token);
+    f.add(&f.download("Autre.zip", &pack(ID_B, 1))).unwrap();
+    assert!(f.store.last_undo().unwrap()["undoToken"].is_null());
     assert!(!f.work().join(MANAGED).exists());
     assert_eq!(f.store.all_sources().unwrap().items.len(), 1);
 }
@@ -250,6 +269,7 @@ fn seven_zip_keeps_its_format() {
 #[test]
 fn forgotten_card_comes_back_with_its_pack() {
     let f = Fixture::new();
+    let other = f.add(&f.download("Autre.zip", &pack(ID_B, 1))).unwrap();
     let added = f.add(&f.download("Contes.zip", &pack(ID_A, 1))).unwrap();
     f.store
         .write(|tx| {
@@ -261,9 +281,13 @@ fn forgotten_card_comes_back_with_its_pack() {
             Ok(())
         })
         .unwrap();
+    bulk_undo_token(&f.store, &other.fiche_ids[0]);
+    let before = f.store.list_sources().unwrap().catalogue_revision;
+    assert_eq!(before, added.catalogue_revision + 1);
     let back = f.add(&f.download("Contes.zip", &pack(ID_A, 1))).unwrap();
+    assert!(f.store.last_undo().unwrap()["undoToken"].is_null());
     assert_eq!(back.fiche_ids, added.fiche_ids);
-    assert_eq!(back.catalogue_revision, added.catalogue_revision + 1);
+    assert_eq!(back.catalogue_revision, before + 1);
     assert_eq!(
         f.store.list_sources().unwrap().catalogue_revision,
         back.catalogue_revision
@@ -273,7 +297,8 @@ fn forgotten_card_comes_back_with_its_pack() {
 #[test]
 fn dropped_pack_and_repatriated_story_share_one_source() {
     let f = Fixture::new();
-    f.add(&f.download("Contes.zip", &pack(ID_A, 1))).unwrap();
+    let added = f.add(&f.download("Contes.zip", &pack(ID_A, 1))).unwrap();
+    bulk_undo_token(&f.store, &added.fiche_ids[0]);
     let before = f.store.list_sources().unwrap();
     let id = uuid::Uuid::parse_str(ID_B).unwrap();
     f.store
@@ -284,6 +309,7 @@ fn dropped_pack_and_repatriated_story_share_one_source() {
             "Contes",
         )
         .unwrap();
+    assert!(f.store.last_undo().unwrap()["undoToken"].is_null());
     let after = f.store.list_sources().unwrap();
     assert_eq!(after.items.len(), 1);
     assert_eq!(after.items[0].id, before.items[0].id);

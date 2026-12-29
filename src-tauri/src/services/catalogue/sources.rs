@@ -685,6 +685,7 @@ impl Store {
                 }
                 source_id.to_owned()
             };
+            super::data::journal::expire_undo(tx)?;
             advance_sources_revision(tx)?;
             Ok(SourceOutcome {
                 catalogue_revision: revision + 1,

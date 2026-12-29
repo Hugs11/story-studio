@@ -122,6 +122,28 @@ fn identified() -> Value {
     doc
 }
 #[test]
+fn only_a_committed_import_expires_bulk_undo() {
+    let f = Fixture::new();
+    f.local();
+    let card = f.store.get_card("local").unwrap();
+    let edit = json!({
+        "kind":"bulkSetMetadata","requestKey":"before-import","ficheIds":["local"],
+        "changes":{"language":{"state":"defined","value":"it"}},
+        "expectedFicheRevisions":{"local":card["ficheRevision"]}
+    });
+    let outcome = f
+        .store
+        .mutate(serde_json::from_value(edit).unwrap(), 0)
+        .unwrap();
+    let preview = f.prepare(&f.archive(&Fixture::document())).unwrap();
+    assert_eq!(
+        f.store.last_undo().unwrap()["undoToken"],
+        outcome["undoToken"]
+    );
+    f.apply(&preview, BTreeMap::new()).unwrap();
+    assert_eq!(f.store.last_undo().unwrap()["undoToken"], Value::Null);
+}
+#[test]
 fn unassociated_data_cleared_source_languages_retained_and_idempotent() {
     let f = Fixture::new();
     let path = f.archive(&Fixture::document());

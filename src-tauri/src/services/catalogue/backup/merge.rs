@@ -313,6 +313,7 @@ pub(super) fn apply(
         // Recreate only its receipt, without any forgotten personal snapshots.
         // It may also survive only as the anchor of unrelated restored decisions.
         tx.execute("INSERT INTO operation VALUES (?1,'importCatalogue','running',?2,?3,unixepoch(),NULL) ON CONFLICT(id) DO UPDATE SET request_key=excluded.request_key",params![operation,args.request_id,revision]).map_err(error)?;
+        super::super::data::journal::expire_undo(tx)?;
         tx.execute("UPDATE operation SET status='committed',recovery_json=?2 WHERE id=?1",params![operation,json!({"mutation":args,"outcome":result}).to_string()]).map_err(error)?;
         for (target,snapshot) in before {
             tx.execute("INSERT INTO operation_change VALUES (?1,'fiche',?2,?3,?4,COALESCE((SELECT revision FROM fiche WHERE id=?2),0))",params![operation,target,serde_json::to_string(&snapshot).map_err(error)?,serde_json::to_string(&card::snapshot(tx,&target).map_err(error)?).map_err(error)?]).map_err(error)?;
