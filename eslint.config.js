@@ -96,6 +96,7 @@ const config = [
       "src/store/packMetadataModel.js",
       "src/store/projectModel/index.js",
       "src/components/editors/AudioField.jsx",
+      "src/components/editors/AudioFieldDialogs.jsx",
       "src/components/editors/ImageField.jsx",
       "src/components/editors/RefEditor.jsx",
       "src/components/editors/ZipEditor.jsx",

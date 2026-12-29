@@ -76,6 +76,7 @@ export function useAiGeneration({
     if (job.target?.kind === 'mediaLibrary' && job.target.projectEpoch !== projectEpoch) return;
     const settings = { ...xttsSettings };
     const target = job.target ? { projectEpoch, ...job.target } : null;
+    if (target?.kind === 'newStory') target.selectionRevision ??= store.selectionRef.current.revision;
     const mediaOutput = await captureProjectMediaJob(mediaStorageRef.current);
     if (target?.onlyMissing && store.workEpochRef.current !== projectEpoch) return;
     const labelRef = job.targetLabelRef || (!job.targetLabel ? aiRef("ai:queue.audio.name") : null);

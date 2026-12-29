@@ -9,6 +9,8 @@
 const PUBLISH_COMMAND = 'audio_workshop_publish';
 const ROLL_BACK_COMMAND = 'audio_workshop_roll_back';
 
+export const FIELD_ASSIGN_REFUSED = Object.freeze({ status: 'refused' });
+
 /** Code de l'erreur levée quand l'affectation du champ n'a pas été appliquée. */
 export const FIELD_ASSIGN_REFUSED_CODE = 'WORKSHOP_FIELD_ASSIGN_REFUSED';
 

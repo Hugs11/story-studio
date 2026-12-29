@@ -161,6 +161,7 @@ export function useProjectStore() {
   const projectMutationRef = useRef(project);
   // Le choix du mode, pas le rendu de l’accueil, capture les noms proposés.
   const creationNamesPendingRef = useRef(true);
+  const selectionRef = useRef({ id: 'root', revision: 0 });
   const [selectedId, setSelectedIdRaw] = useState('root');
   const [savePath, setSavePathRaw] = useState(null); // chemin du .mbah sauvegardé
   const historyRef = useRef([]);
@@ -169,8 +170,9 @@ export function useProjectStore() {
   // Le geste qui a produit chaque étape, noté hors de l'historique (voir historyActions.js).
   const historyLabelsRef = useRef(null);
   historyLabelsRef.current ??= createHistoryLabels();
-  const setSelectedId = useCallback((id) => {
+  const setSelectedId = useCallback((id, { fromVoice = false } = {}) => {
     historyGroupRef.current = null;
+    if (selectionRef.current.id !== id) selectionRef.current = { id, revision: selectionRef.current.revision + (fromVoice ? 0 : 1) };
     setSelectedIdRaw(id);
   }, []);
   const setSavePath = useCallback((path) => {
@@ -233,6 +235,11 @@ export function useProjectStore() {
     setProjectRaw(next);
     setMutationError(null);
   }, []);
+
+  const reportMissingAudioTarget = useCallback(({ recordingKept = false } = {}) => setMutationError({
+    titleRef: { key: 'tree:audio.target.title' },
+    messageRef: recordingKept ? { key: 'tree:audio.target.recordingKept' } : { key: 'tree:audio.target.removed' },
+  }), []);
 
   const clearMutationError = useCallback(() => setMutationError(null), []);
 
@@ -656,7 +663,9 @@ export function useProjectStore() {
         : {}),
     });
     setProject(p => appendEntries(p, menuId, [newStory], options.anchor), { action: historyAction(HISTORY_TYPE.STORY_ADD, { name: newStory.name }) });
-    setSelectedId(newStory.id);
+    if (options.selectionRevision === undefined || options.selectionRevision === selectionRef.current.revision) {
+      setSelectedId(newStory.id, { fromVoice: options.selectionRevision !== undefined });
+    }
     return newStory.id;
   }, [setProject]);
 
@@ -874,9 +883,9 @@ export function useProjectStore() {
     project, setProject, setProjectWithDepthGuard, loadProject, resetProject, syncProjectWithoutHistory,
     markPristine, isPristine, readProject,
     workEpochRef,
-    mutationError, clearMutationError,
+    mutationError, clearMutationError, reportMissingAudioTarget,
     savePath, setSavePath,
-    selectedId, setSelectedId,
+    selectedId, setSelectedId, selectionRef,
     canUndo, undo, canRedo, redo, relocateHistory, readHistoryMark,
     setProjectType, updateStoryAudio,
     updateProjectName, updatePackMetadata, updateRootMedia, updateGlobalOption, updateGlobalEndMessage, updateGlobalEndPlayback, addGlobalEndMessage, attachStoryEndToGlobal, removeGlobalEndMessage,

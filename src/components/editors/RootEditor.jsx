@@ -287,7 +287,7 @@ export const RootEditor = memo(function RootEditor({
             elementName={simpleStoryName}
             // eslint-disable-next-line i18next/no-literal-string -- repli technique du nom de fichier audio, pas un libellé UI
             ttsFilenameHint={`histoire-complete-${simpleStoryName || 'histoire'}`}
-            xttsTarget={{ kind: 'rootStory', field: 'audio' }}
+            xttsTarget={{ kind: 'rootStory', entryId: node.rootEntries?.[0]?.id, field: 'audio' }}
             onPick={(f) => {
               const autoName = basename(f)
                 .replace(AUDIO_EXTENSION_SUFFIX, '')

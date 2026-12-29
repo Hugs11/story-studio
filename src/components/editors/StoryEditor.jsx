@@ -4,6 +4,7 @@ import { memo, useState } from 'react';
 import { AudioField } from './AudioField';
 import { ImageField } from './ImageField';
 import { TextImagePromptModal } from '../TextImageGenerator/TextImagePromptModal';
+import { FIELD_ASSIGN_REFUSED } from '../AudioWorkshop/fieldPublish.js';
 import { useProjectContext } from '../../store/ProjectContext';
 import { createStoryAudioUpdate, createEntryMediaUpdate } from '../../store/mediaFieldUpdates.js';
 import { entryPictogramSuggestion } from '../../pictograms/suggestionContext.js';
@@ -135,8 +136,9 @@ export const StoryEditor = memo(function StoryEditor({
   }
 
   async function handleStoryAudioPick(path, meta) {
-    onUpdate(await createStoryAudioUpdate(node, path, onExtractAudioEmbeddedImage),
-      node.id, workshopStep(meta, 'audio', node.name));
+    const update = await createStoryAudioUpdate(node, path, onExtractAudioEmbeddedImage);
+    if (meta?.check?.() === false) return FIELD_ASSIGN_REFUSED;
+    onUpdate(update, node.id, workshopStep(meta, 'audio', node.name));
   }
 
   return (

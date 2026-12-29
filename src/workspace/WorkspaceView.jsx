@@ -1,5 +1,6 @@
 import { useCommonTranslation } from '../i18n/commonPresentation.js';
 import { Fragment, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { AudioFieldDialogs } from '../components/editors/AudioFieldDialogs.jsx';
 import { DiagramPanel } from '../components/diagram/DiagramPanel';
 import { FloatingSimulator } from '../components/FloatingSimulator/FloatingSimulator';
 import { EDITOR_LAYOUT_SCOPE } from '../store/persistentSettings';
@@ -401,7 +402,9 @@ export function WorkspaceView({
       <div className="screen visible">
         <div className="workspace workspace--advanced">
           <Suspense fallback={<p className="workspace-advanced-loading">{t('common:workspace.graph.loading')}</p>}>
-            <AdvancedWorkspace {...advanced} project={project} />
+            <AudioFieldDialogs projectEpoch={projectEpoch}>
+              <AdvancedWorkspace {...advanced} project={project} />
+            </AudioFieldDialogs>
           </Suspense>
         </div>
       </div>
@@ -499,6 +502,7 @@ export function WorkspaceView({
   return (
     <div className="screen visible">
       <div className={workspaceClass} style={style}>
+        <AudioFieldDialogs projectEpoch={projectEpoch}>
         {!hasVisiblePanel ? (
           <WorkspaceEmptyState
             onShowTree={toggleTree}
@@ -550,6 +554,7 @@ export function WorkspaceView({
           onActiveNodeChange={handleSimulatorActiveNode}
           onClose={handleCloseSimulator}
         />
+        </AudioFieldDialogs>
       </div>
     </div>
   );

@@ -680,7 +680,8 @@ export function AudioWorkshop({
         // Une affectation refusée (graphe : statut rendu sans exception) lève et déclenche le roll_back.
         assign: mode === 'all'
           ? assignEverywhere({
-            from: field.file, replaceEverywhere: replaceAudioEverywhere, addRecipe: addAudioRecipe, onMediaCreated,
+            from: field.file, replaceEverywhere: (...args) => field.check?.() === false ? 0 : replaceAudioEverywhere?.(...args),
+            addRecipe: addAudioRecipe, onMediaCreated,
             onPartial: (info) => { partial = info; },
           })
           : async ({ output, recipe }) => {

@@ -11,6 +11,30 @@ function stillNeedsVoice(project, target) {
   return entry?.type === target.kind && missingTitleMedia(entry).audio;
 }
 
+export function checkAudioTarget(target, store, notify = true) {
+  if (!target) return true;
+  if (target.projectEpoch !== undefined && target.projectEpoch !== store.workEpochRef?.current) return false;
+  const { kind, entryId, stepId, menuId } = target;
+  const project = store.readProject?.();
+  if (!project) return true;
+  let valid = true;
+  if (kind === 'advancedStage') valid = target.checkStage?.() ?? true;
+  else if (kind === 'root' && target.field === 'nightModeAudio') {
+    valid = project.globalOptions?.endNode !== false || project.nightModeAudio || project.globalOptions.nightMode;
+  } else if (kind === 'newStory' && menuId) {
+    valid = findEntryById(project, menuId)?.type === 'menu';
+  } else if (kind === 'rootStory' && entryId) {
+    valid = project.rootEntries?.[0]?.id === entryId;
+  } else if (entryId) {
+    const entry = findEntryById(project, entryId);
+    if (kind === 'storySequence') valid = entry?.afterPlaybackSequence?.some(step => step.id === stepId);
+    else if (kind === 'storyHomeStep') valid = entry?.afterPlaybackHomeStep && (!stepId || entry.afterPlaybackHomeStep.id === stepId);
+    else valid = entry?.type === kind;
+  }
+  if (!valid && notify) store.reportMissingAudioTarget?.();
+  return Boolean(valid);
+}
+
 // Dispatch pur de l'audio genere vers sa cible. Seul le message de fin global
 // doit passer par la mutation de propagation, afin de garder ses projections
 // liees synchronisees.
@@ -25,7 +49,7 @@ export function applyGeneratedAudioToTarget({
   // Garde d'époque commune à toutes les cibles : une voix demandée pour un
   // travail et arrivée après l'ouverture d'un autre ne modifie pas ce dernier.
   // Le fichier produit reste le résultat du job, dans la file et la médiathèque.
-  if (target.projectEpoch !== undefined && target.projectEpoch !== store.workEpochRef?.current) return;
+  if (!checkAudioTarget(target, store)) return;
   if (target.onlyMissing && !stillNeedsVoice(store.readProject(), target)) return;
   switch (target.kind) {
     case 'root':
@@ -35,9 +59,12 @@ export function applyGeneratedAudioToTarget({
     case 'rootStory':
       store.updateStoryAudio(path);
       return;
-    case 'newStory':
-      store.addStory(target.menuId ?? null, path, { name: getStoryName(job?.request?.text) });
+    case 'newStory': {
+      const options = { name: getStoryName(job?.request?.text) };
+      if (target.selectionRevision !== undefined) options.selectionRevision = target.selectionRevision;
+      store.addStory(target.menuId ?? null, path, options);
       return;
+    }
     case 'mediaLibrary':
       // Cote graphe. Le depot en bibliotheque est deja fait par la file
       // elle-meme : tout audio genere y entre par `onMediaCreated`. Ce cas

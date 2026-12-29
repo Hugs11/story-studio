@@ -113,6 +113,7 @@ test('jobs audio réels : champ racine et sélection multiple conservent les ré
   try {
     const { initializeI18n } = await server.ssrLoadModule('/src/i18n/index.js'); const engine = initializeI18n('fr');
     const { RootEditor } = await server.ssrLoadModule('/src/components/editors/RootEditor.jsx');
+    const { AudioFieldDialogs } = await server.ssrLoadModule('/src/components/editors/AudioFieldDialogs.jsx');
     const { MultiEditor } = await server.ssrLoadModule('/src/components/editors/MultiEditor.jsx');
     const { ProjectContext } = await server.ssrLoadModule('/src/store/ProjectContext.js');
     const { ErrorDialogProvider } = await server.ssrLoadModule('/src/components/common/Dialog.jsx');
@@ -134,7 +135,8 @@ test('jobs audio réels : champ racine et sélection multiple conservent les ré
       const context = { workspaceDir: '/_AUTHOR_WORKSPACE_', mediaStorage: mediaStorageRef.current, xttsSettings: settings, pathAudit: {}, onQueueXttsGenerate: generation.handleQueueXttsGenerate };
       const failMutation = () => assert.fail('aucune mutation auteur par la génération ou la langue');
       return React.createElement(ProjectContext.Provider, { value: context }, React.createElement(ErrorDialogProvider, null,
-        React.createElement(RootEditor, { node: project, projectType: 'pack', onUpdateRoot: failMutation, onUpdateMedia: failMutation, onUpdateStoryAudio: failMutation, onUpdateOption: failMutation }),
+        React.createElement(AudioFieldDialogs, null,
+          React.createElement(RootEditor, { node: project, projectType: 'pack', onUpdateRoot: failMutation, onUpdateMedia: failMutation, onUpdateStoryAudio: failMutation, onUpdateOption: failMutation })),
         React.createElement(MultiEditor, { project, projectIndex, selectedIds: new Set(project.rootEntries.map(e => e.id)), allMenus: [], allStories: [], onBulkUpdateItems: failMutation, onBulkDeleteItems: failMutation }),
         React.createElement(SDQueuePanel, { audioJobs: jobs.jobs, embedded: true })));
     }

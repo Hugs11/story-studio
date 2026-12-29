@@ -1139,7 +1139,10 @@ function AppContent() {
     // demande en outre l'histoire, dans le dossier visé.
     setToolbarTtsTarget(mediaToolsLanding === MEDIA_LANDING_LIBRARY
       ? { kind: 'mediaLibrary', projectEpoch: store.workEpochRef.current }
-      : { kind: 'newStory', menuId: toolbarTargetMenuId() });
+      : {
+        kind: 'newStory', menuId: toolbarTargetMenuId(),
+        projectEpoch: store.workEpochRef.current, selectionRevision: store.selectionRef.current.revision,
+      });
     modals.open('tts');
   }
 
@@ -1439,7 +1442,7 @@ function AppContent() {
     replaceTrimmedSounds: store.replaceTrimmedSounds,
     replaceAudioEverywhere: store.replaceAudioEverywhere,
     assignAudioToField: store.assignAudioToField,
-    mediaMutations: { updateGlobalEndMessage: store.updateGlobalEndMessage, updateItem: store.updateItem, updateValidItems: store.updateValidItems, updateMenu: store.updateMenu, updateRootMedia: store.updateRootMedia, readProject: store.readProject },
+    mediaMutations: { reportMissingAudioTarget: store.reportMissingAudioTarget, updateGlobalEndMessage: store.updateGlobalEndMessage, updateItem: store.updateItem, updateValidItems: store.updateValidItems, updateMenu: store.updateMenu, updateRootMedia: store.updateRootMedia, readProject: store.readProject },
     selectedId: store.selectedId,
     mediaLibraryPaths,
     mediaTags: store.mediaTags,

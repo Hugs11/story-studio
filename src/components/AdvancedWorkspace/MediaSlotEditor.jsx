@@ -34,6 +34,9 @@ export function MediaSlotEditor({
   // Le statut du geste est rendu tel quel : l'atelier audio s'en sert pour savoir si le champ a été affecté.
   const assign = (path) => assignSlotMedia({ path, disabled, onAssignMedia, stageUuid: stage.uuid, field });
 
+  // A dialog can outlive the inspector. The live authoring session checks the export lock.
+  const assignDialogAudio = path => assignSlotMedia({ path, onAssignMedia, stageUuid: stage.uuid, field });
+
   const clear = () => {
     if (disabled) return;
     void onGesture(advancedGestures.setStageMedia(stage.uuid, field, presence.null()));
@@ -74,7 +77,7 @@ export function MediaSlotEditor({
           required={false}
           ttsTextSuggestion={stageName}
           ttsFilenameHint={`ecran-${stage.uuid}`}
-          xttsTarget={{ kind: 'advancedStage', projectEpoch, apply: assign }}
+          xttsTarget={{ kind: 'advancedStage', projectEpoch, apply: assignDialogAudio }}
           onPick={assign}
           onClear={clear}
         />

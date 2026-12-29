@@ -1,6 +1,6 @@
 import { useTranslation, Trans } from 'react-i18next';
 import { useProjectMediaDirectory } from '../../hooks/useProjectMediaDirectory';
-import { lazy, Suspense, useRef, useState, useEffect } from 'react';
+import { useContext, lazy, Suspense, useRef, useState, useEffect } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { revealOrNotify } from '../../utils/openOrNotify.js';
 import { audioClipboard } from '../../store/fieldClipboard';
@@ -9,6 +9,8 @@ import { pickAudio } from '../../hooks/useFileDialog';
 import { useFileRevision } from '../../hooks/useFileRevision';
 import { useMediaMetadata } from '../../hooks/useMediaMetadata';
 import { FILE_CHANGED_EVENT, notifyFileChanged } from '../../store/fileMetadataCache';
+import { AudioDialogContext } from './AudioFieldDialogs.jsx';
+import { FIELD_ASSIGN_REFUSED } from '../AudioWorkshop/fieldPublish.js';
 import { useProjectContext } from '../../store/ProjectContext';
 import { readPackAudioProcessing } from '../../config/audioProcessing';
 import { isTtsAvailable } from '../../store/xttsSettings';
@@ -90,15 +92,18 @@ export function AudioField({
     onQueueXttsGenerate,
     onMediaCreated,
     isAudioShared,
+    readWorkEpoch,
+    checkAudioTarget,
+    checkAudioStage,
+    keepUnassignedRecording,
+    applyStepAudio,
   } = useProjectContext();
-  const [showRecord, setShowRecord] = useState(false);
-  const [showTts, setShowTts] = useState(false);
+  const setDialog = useContext(AudioDialogContext);
   const [showNoSaveWarning, setShowNoSaveWarning] = useState(false);
   const [savingGeneratedAudio, setSavingGeneratedAudio] = useState(false);
-  const [generatedAudioSavePath, setGeneratedAudioSavePath] = useState(null);
   const [pendingGeneratedSource, setPendingGeneratedSource] = useState(null);
+  const pendingOpen = useRef(null);
 
-  const [showWorkshop, setShowWorkshop] = useState(false);
   const [ctxMenu, setCtxMenu] = useState(null);
   const [originalAvailable, setOriginalAvailable] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -193,11 +198,11 @@ export function AudioField({
 
   function ensureProjectSavedForGeneratedAudio(source) {
     if (!savePath && !workspaceDir) {
+      pendingOpen.current = source === 'record' ? openRecorder : openVoice;
       setPendingGeneratedSource(source);
       setShowNoSaveWarning(true);
       return false;
     }
-    setGeneratedAudioSavePath(null);
     return true;
   }
 
@@ -212,8 +217,83 @@ export function AudioField({
     else next();
   }
 
+  function dialogTarget() {
+    const target = { projectEpoch: readWorkEpoch?.(), ...xttsTarget };
+    if (target.kind === 'advancedStage') target.checkStage = () => checkAudioStage(mediaTarget.stageId);
+    return target;
+  }
+
+  function applyResult(target, path, meta, notify = true) {
+    const check = () => checkAudioTarget?.(target, notify) !== false;
+    if (!check()) return FIELD_ASSIGN_REFUSED;
+    if (target.kind === 'advancedStage') return target.apply(path);
+    if (target.kind === 'storySequence' || target.kind === 'storyHomeStep') return applyStepAudio(target, path);
+    return onPick?.(path, { ...meta, check });
+  }
+
+  function closeDialog() {
+    setDialog(null);
+  }
+
   function openRecorder() {
-    afterPlaybackStopped(() => setShowRecord(true));
+    const target = dialogTarget();
+    afterPlaybackStopped(() => setDialog(
+      <RecordModal
+        workspaceDir={workspaceDir}
+        projectName={projectName}
+        defaultName={fieldRecordingName({ elementName, levelLabel, labelRef, fallbackName: ttsTextSuggestion })}
+        onSaved={async (path) => {
+          closeDialog();
+          let outcome;
+          try {
+            outcome = await applyResult(target, path, null, !keepUnassignedRecording);
+          } catch {
+            outcome = FIELD_ASSIGN_REFUSED;
+          }
+          if (outcome?.status && outcome.status !== 'applied') keepUnassignedRecording?.(path, target, outcome);
+          return outcome;
+        }}
+        onClose={closeDialog}
+      />
+    ));
+  }
+
+  function openVoice(path = savePath) {
+    setDialog(
+      <GenerateVoiceModal
+        savePath={path}
+        xttsSettings={xttsSettings}
+        label={label}
+        labelRef={labelRef}
+        initialText={ttsTextSuggestion}
+        filenameHint={ttsFilenameHint}
+        target={dialogTarget()}
+        onUpdateXttsSettings={onUpdateXttsSettings}
+        onQueueGenerate={onQueueXttsGenerate}
+        onClose={closeDialog}
+      />
+    );
+  }
+
+  function openWorkshop() {
+    const target = dialogTarget();
+    afterPlaybackStopped(() => setDialog(
+      <Suspense fallback={null}>
+        <AudioWorkshop
+          field={{
+            file,
+            check: () => checkAudioTarget?.(target) !== false,
+            onPick: path => applyResult(target, path, { fromWorkshop: true }),
+            origin: {
+              kind: fieldOriginKind(labelRef?.key),
+              name: generationLevelLabel(levelLabel, t, label || filename),
+              ...(mediaTarget?.kind === 'advancedStage' ? { stageId: mediaTarget.stageId } : {}),
+            },
+          }}
+          onClose={closeDialog}
+        />
+      </Suspense>
+    ));
   }
 
   function handleMic() {
@@ -223,7 +303,7 @@ export function AudioField({
 
   function handleTts() {
     if (!ensureProjectSavedForGeneratedAudio('tts')) return;
-    setShowTts(true);
+    openVoice();
   }
 
   async function handleSaveAndContinue() {
@@ -232,9 +312,8 @@ export function AudioField({
     setSavingGeneratedAudio(false);
     if (path) {
       setShowNoSaveWarning(false);
-      setGeneratedAudioSavePath(path);
-      if (pendingGeneratedSource === 'record') openRecorder();
-      if (pendingGeneratedSource === 'tts') setShowTts(true);
+      pendingOpen.current?.(path);
+      pendingOpen.current = null;
       setPendingGeneratedSource(null);
     }
   }
@@ -252,11 +331,6 @@ export function AudioField({
     // gestionnaire de médias (filtre « Non utilisés ») plutôt que de le rendre
     // orphelin invisible sur le disque.
     if (previous && pathKey(previous) !== pathKey(importedPath)) onMediaCreated?.(previous);
-  }
-
-  function handleRecorded(path) {
-    setShowRecord(false);
-    if (onPick) void onPick(path);
   }
 
   function stopPlayback(reset = false) {
@@ -543,7 +617,7 @@ export function AudioField({
                 <Button
                   variant="icon"
                   size="sm"
-                  onClick={() => afterPlaybackStopped(() => setShowWorkshop(true))}
+                  onClick={openWorkshop}
                   aria-label={t("tree:audio.edit.action")}
                 >
                   <AudioLines className="audio-action-icon" strokeWidth={2} absoluteStrokeWidth />
@@ -590,52 +664,6 @@ export function AudioField({
             </div>
           </div>
         </div>
-      )}
-
-      {/* Atelier audio */}
-      {showWorkshop && file && (
-        <Suspense fallback={null}>
-          <AudioWorkshop
-            field={{
-              file,
-              // L'issue du geste d'affectation est rendue : le graphe refuse sans lever (statut), l'atelier s'en sert.
-              onPick: async (path) => { stopPlayback(true); return onPick?.(path, { fromWorkshop: true }); },
-              origin: {
-                kind: fieldOriginKind(labelRef?.key),
-                name: generationLevelLabel(levelLabel, t, label || filename),
-                // Écran du graphe : « Associer à… » interdit exactement cet Écran (son nom n'est pas une identité).
-                ...(mediaTarget?.kind === 'advancedStage' ? { stageId: mediaTarget.stageId } : {}),
-              },
-            }}
-            onClose={() => setShowWorkshop(false)}
-          />
-        </Suspense>
-      )}
-
-      {/* Modal d'enregistrement */}
-      {showRecord && (
-        <RecordModal
-          workspaceDir={workspaceDir}
-          projectName={projectName}
-          defaultName={fieldRecordingName({ elementName, levelLabel, labelRef, fallbackName: ttsTextSuggestion })}
-          onSaved={handleRecorded}
-          onClose={() => setShowRecord(false)}
-        />
-      )}
-
-      {showTts && ttsAvailable && (
-        <GenerateVoiceModal
-          savePath={generatedAudioSavePath || savePath}
-          xttsSettings={xttsSettings}
-          label={label}
-          labelRef={labelRef}
-          initialText={ttsTextSuggestion}
-          filenameHint={ttsFilenameHint}
-          target={xttsTarget}
-          onUpdateXttsSettings={onUpdateXttsSettings}
-          onQueueGenerate={onQueueXttsGenerate}
-          onClose={() => setShowTts(false)}
-        />
       )}
 
       {ctxMenu && (
