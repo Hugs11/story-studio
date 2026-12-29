@@ -169,7 +169,7 @@ impl Reapable {
         self.prepared.store(prepared, Ordering::Release);
     }
 
-    fn prepared(&self) -> bool {
+    pub(super) fn prepared(&self) -> bool {
         self.prepared.load(Ordering::Acquire)
     }
 

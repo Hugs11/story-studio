@@ -780,8 +780,8 @@ fn a_blocked_archive_reader_does_not_freeze_engine_commands() {
     let kill = transport.entry_kill("entry").unwrap();
     transport.play("entry", None).unwrap();
     let pipe = transport_entry_pipe(&transport);
-    wait_for("reader did not reach the gate after 64 KiB", || {
-        blocked.load(Ordering::Acquire)
+    wait_for("expected a blocked reader and an active decoder", || {
+        blocked.load(Ordering::Acquire) && !pipe.prepared()
     });
     let (done, finished) = std::sync::mpsc::channel();
     {
