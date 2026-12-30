@@ -157,7 +157,7 @@ function entryNameIn(project, id) {
   return typeof name === 'string' ? name : '';
 }
 
-export function useProjectStore() {
+export function useProjectStore(importedPackPendingMetaRef) {
   const [project, setProjectRaw] = useState(() => ensureProjectStorage({ ...DEFAULT_PROJECT, rootName: t('home:project.creation.rootName'), endNodeName: t('home:project.creation.endName') }));
   const projectMutationRef = useRef(project);
   // Le choix du mode, pas le rendu de l’accueil, capture les noms proposés.
@@ -343,6 +343,7 @@ export function useProjectStore() {
     historyGroupRef.current = null;
     creationNamesPendingRef.current = true;
     workEpochRef.current += 1;
+    if (importedPackPendingMetaRef) importedPackPendingMetaRef.current = false;
     setMutationError(null);
     historyRef.current = [];
     redoRef.current = [];
@@ -354,7 +355,7 @@ export function useProjectStore() {
     setSavePath(null);
     setMediaTagsRaw({});
     setAudioRecipes({});
-  }, [setAudioRecipes]);
+  }, [setAudioRecipes, importedPackPendingMetaRef]);
 
   // Installation d'un projet acquis ou relu. L'historique est vidé : une identité
   // générée à l'initialisation ne peut donc pas disparaître au premier undo, et
@@ -364,6 +365,7 @@ export function useProjectStore() {
     if (!diagnostic.allowed) return rejectMenuDepthMutation(diagnostic);
     historyGroupRef.current = null;
     workEpochRef.current += 1;
+    if (importedPackPendingMetaRef) importedPackPendingMetaRef.current = false;
     setBackupPath(null);
     setMutationError(null);
     historyRef.current = [];
@@ -375,7 +377,7 @@ export function useProjectStore() {
     setProjectRaw(normalized);
     setSelectedId('root');
     return { ...diagnostic, project: normalized };
-  }, [rejectMenuDepthMutation]);
+  }, [rejectMenuDepthMutation, importedPackPendingMetaRef]);
 
   const setMediaTags = useCallback((tags) => {
     setMediaTagsRaw(tags && typeof tags === 'object' ? tags : {});

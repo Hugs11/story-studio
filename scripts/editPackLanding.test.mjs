@@ -380,3 +380,20 @@ test('menus : une histoire seule sans nom reprend le titre du nom visible', asyn
     assert.equal(c.store.project.rootEntries[0].name, 'Le Renard');
   } finally { c.restore(); }
 });
+
+for (const action of ['loadProject', 'resetProject']) {
+  test(`${action} clears the pending revision after saving an imported pack`, () => {
+    const pending = { current: false };
+    const app = runner(() => useProjectStore(pending));
+    const store = app.render();
+    store.loadProject(filledProject());
+    for (const origin of [true, OWN_PACK]) {
+      pending.current = origin;
+      store.setSavePath('C:/ws/saved.mbah');
+      app.render();
+      assert.equal(pending.current, origin);
+      store[action](filledProject());
+      assert.equal(pending.current, false);
+    }
+  });
+}

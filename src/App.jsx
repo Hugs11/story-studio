@@ -127,7 +127,10 @@ import './components/RenderQueuePanel/RenderQueuePanel.css';
 
 function AppContent() {
   const { t, language } = useCommonTranslation();
-  const store = useProjectStore();
+  // Force la modal de métadonnées (version suggérée) à la 1re génération d'un
+  // pack importé. Ref (pas state) : lu/écrit synchronement dans le flux de génération.
+  const importedPackPendingMetaRef = useRef(false);
+  const store = useProjectStore(importedPackPendingMetaRef);
   const advancedAuthoring = useAdvancedAuthoring({ store });
   const { showErrorDialog, showConfirmDialog, showChoiceDialog } = useErrorDialog();
   const menuMutationNotice = useMenuMutationNotice(store);
@@ -205,9 +208,6 @@ function AppContent() {
   // le contraire par un canal de contexte serait fabriquer une différence
   // entre les deux éditeurs.
   const [pendingMediaReveal, setPendingMediaReveal] = useState(null);
-  // Force la modal de métadonnées (version suggérée) à la 1re génération d'un
-  // pack importé. Ref (pas state) : lu/écrit synchronement dans le flux de génération.
-  const importedPackPendingMetaRef = useRef(false);
   const [importNotice, setImportNotice] = useState(null);
   const [activeDropZone, setActiveDropZone] = useState(null);
   const projectIndex = useMemo(() => buildProjectIndex(store.project), [store.project]);
