@@ -259,7 +259,7 @@ export function WorkspaceView({
   }, []);
 
   const handleSimulatorActiveNodeChange = useCallback((id) => {
-    const sync = buildSimulatorSelectionSync(id, ++revealRequestIdRef.current);
+    const sync = buildSimulatorSelectionSync(id, ++revealRequestIdRef.current, projectType);
     if (!sync) return;
     commitSelectionChange(sync.selectedIds);
     pendingInternalSelectedIdRef.current = getPendingInternalSelectedId({
@@ -269,7 +269,7 @@ export function WorkspaceView({
     onSelect(id);
     setTreeRevealRequest(sync.revealRequest);
     setDiagramRevealRequest(sync.revealRequest);
-  }, [commitSelectionChange, onSelect]);
+  }, [commitSelectionChange, onSelect, projectType]);
 
   // L'Écran qui joue désigne le nœud d'auteur dont il vient. Un Écran qui n'en
   // désigne aucun — le générateur en produit qui n'appartiennent à aucune

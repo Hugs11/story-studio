@@ -6,7 +6,8 @@ export function getPendingInternalSelectedId({
   return nextSelectedId;
 }
 
-export function buildSimulatorSelectionSync(activeNodeId, requestId) {
+export function buildSimulatorSelectionSync(activeNodeId, requestId, projectType) {
+  if (projectType === 'simple') return null;
   if (!activeNodeId || !requestId) return null;
   return {
     selectedIds: new Set([activeNodeId]),
