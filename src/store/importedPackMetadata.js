@@ -8,8 +8,8 @@ export function resolveImportedPackMetadata({ pack = {}, catalogue = null, fileN
   const present = value => value != null && String(value).trim() !== '';
   const choose = (...values) => values.find(present) ?? '';
   const card = catalogue ?? {};
-  const filename = basename(String(fileName).replace(/[/\\]+$/, '')).replace(/\.(zip|7z)$/i, '');
-  const rawTitle = String(pack.title ?? '').trim();
+  const filename = basename(String(card.deviceSourceName || fileName).replace(/[/\\]+$/, '')).replace(/\.(zip|7z)$/i, '');
+  const rawTitle = card.deviceSourceName ? '' : String(pack.title ?? '').trim();
   const titleConvention = parseConventionName(rawTitle);
   const fileConvention = parseConventionName(filename);
   const convention = titleConvention ?? fileConvention;

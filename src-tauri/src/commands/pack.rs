@@ -344,9 +344,9 @@ pub async fn extract_pack_bundle_child(
     )?;
     tauri::async_runtime::spawn_blocking(move || {
         let output = extract_bundle_child_routed(&path, &container_fingerprint, &child_id, &cache_dir, || {
-            crate::services::catalogue::open_store(&app).map_err(|error| error.into_transport())?;
+            let store = crate::services::catalogue::open_store(&app).map_err(|error| error.into_transport())?;
             let registry = crate::services::catalogue::open::editor_extractions(&app).map_err(|error| error.into_transport())?;
-            crate::services::catalogue::open::editor_entry::extract_child(&path, &container_fingerprint, &child_id, &registry, owner_id.as_deref().unwrap_or_default(), app.try_state::<crate::services::catalogue::CatalogueState>().as_deref().map(|state| state as &dyn crate::services::official_packs::OfficialCatalogue<Error = UserMessage>)).map_err(|e| e.into_transport())
+            crate::services::catalogue::open::editor_entry::extract_child(&path, &container_fingerprint, &child_id, &registry, owner_id.as_deref().unwrap_or_default(), Some(&store)).map_err(|e| e.into_transport())
         })
         .inspect_err(|err| log::error!(target: "pack", "extract_pack_bundle_child failed for '{}': {}", path_for_log, err));
         if let Ok(output) = &output {

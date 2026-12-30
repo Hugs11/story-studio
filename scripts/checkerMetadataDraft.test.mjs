@@ -176,3 +176,19 @@ test('D16: heading and preview use the same font to render U+0027', () => {
     assert.match(rule, /font-family: var\(--font-mono\)/);
   }
 });
+
+test('catalogue titles precede archive naming conventions', () => {
+  for (const packTitle of ['', 'Le vrai titre']) {
+    const tree = modal({ packName: '6+]Archive[by_Auteur.zip', packTitle, catalogueTitle: 'Fiche' }).render();
+    assert.equal(titleInput(tree).props.value, packTitle || 'Fiche');
+  }
+});
+
+test('studio markers yield to catalogue and file titles', () => {
+  for (const packTitle of ['MISSING_PACK_TITLE', 'MISSING PACK TITLE', 'MISSING_NAME', 'MISSING NAME 2']) {
+    const report = { packName: 'Contes.zip', packTitle };
+    assert.equal(titleInput(modal({ ...report, catalogueTitle: 'Fiche' }).render()).props.value, 'Fiche');
+    assert.equal(titleInput(modal(report).render()).props.value, 'Contes');
+  }
+  assert.equal(titleInput(modal({ packTitle: 'My MISSING NAME' }).render()).props.value, 'My MISSING NAME');
+});

@@ -165,6 +165,15 @@ pub(crate) fn advanced_document_from_imported_pack_with_catalogue(
     });
     let official_provenance = decoded.context.official_provenance;
     let official_origin_uuid = decoded.context.official_origin_uuid.clone();
+    let document = &mut decoded.document;
+    for name in std::iter::once(&mut document.title)
+        .chain(document.stage_nodes.iter_mut().map(|node| &mut node.name))
+        .chain(document.action_nodes.iter_mut().map(|node| &mut node.name))
+    {
+        if matches!(name, crate::native_pack::Presence::Value(s) if super::studio_placeholder(s)) {
+            *name = crate::native_pack::Presence::Absent;
+        }
+    }
     let payload = initialize_advanced_document(decoded, identities)
         .map_err(|error| user_message::UserMessage::from(error).into_transport())?;
     // La vignette catalogue voyage hors du document, par le même extracteur que
@@ -372,7 +381,7 @@ fn unpack_zip_to_entries_unchecked_named(
     })?;
 
     let story_json = read_story_json_from_zip(&zip_path)?;
-    let decoded = decode_imported_pack(&imported, &story_json).map_err(|error| {
+    let mut decoded = decode_imported_pack(&imported, &story_json).map_err(|error| {
         let _msg_error = user_message::UserMessage::from(error).into_transport();
         user_message::UserMessage::new(codes::IMPORT_INVALID_STORY_JSON)
             .param("error", user_message::transport_param(_msg_error.clone()))
@@ -383,7 +392,22 @@ fn unpack_zip_to_entries_unchecked_named(
             .into_transport()
     })?;
     decoded.context.log_warnings();
-    let doc = &decoded.source_value;
+    let doc = &mut decoded.source_value;
+    if doc["title"].as_str().is_some_and(super::studio_placeholder) {
+        doc.as_object_mut().unwrap().remove("title");
+    }
+    for key in ["stageNodes", "actionNodes"] {
+        for node in doc
+            .get_mut(key)
+            .and_then(|v| v.as_array_mut())
+            .into_iter()
+            .flatten()
+        {
+            if node["name"].as_str().is_some_and(super::studio_placeholder) {
+                node.as_object_mut().unwrap().remove("name");
+            }
+        }
+    }
 
     let asset_map = extract_all_zip_assets(&zip_path, dest)?;
     let thumbnail_path = extract_zip_thumbnail(&zip_path, dest)?;
@@ -2320,6 +2344,37 @@ mod tests {
         assert_eq!(raw["stageNodes"], story["stageNodes"]);
         assert_eq!(raw["actionNodes"], story["actionNodes"]);
         fs::remove_dir_all(dir).expect("cleanup");
+    }
+
+    #[test]
+    fn studio_title_markers_are_missing_in_both_editors() {
+        use crate::native_pack::persistence::decode_authoring_payload;
+        let dir = temp_dir("studio_names");
+        let mut story = editable_story_json();
+        story["title"] = "MISSING_PACK_TITLE".into();
+        story["stageNodes"][0]["name"] = "My MISSING NAME".into();
+        story["stageNodes"][1]["name"] = "MISSING_NAME".into();
+        story["stageNodes"][2]["name"] = "MISSING NAME 2".into();
+        story["actionNodes"][0]["name"] = "MISSING_NAME 12".into();
+        story["actionNodes"][1]["name"] = "Missing Name".into();
+        let zip = dir.join("stories.zip");
+        write_story_zip(&zip, &story);
+        let path = zip.to_str().unwrap();
+        let menus =
+            unpack_zip_to_entries_unchecked(path, dir.join("menus").to_str().unwrap()).unwrap();
+        assert_eq!(menus["title"], "");
+        assert!(!menus["entries"].to_string().contains("MISSING_NAME"));
+        let graph =
+            super::import_pack_as_advanced_document(path, dir.join("graph").to_str().unwrap())
+                .unwrap();
+        let doc = serde_json::to_value(decode_authoring_payload(&graph.payload).unwrap().document)
+            .unwrap();
+        assert!(doc["title"].is_null());
+        assert_eq!(doc["stageNodes"][0]["name"], "My MISSING NAME");
+        assert!(doc["stageNodes"][1]["name"].is_null());
+        assert!(doc["stageNodes"][2]["name"].is_null());
+        assert!(doc["actionNodes"][0]["name"].is_null());
+        assert_eq!(doc["actionNodes"][1]["name"], "Missing Name");
     }
 
     fn editable_story_json() -> serde_json::Value {

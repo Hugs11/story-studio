@@ -62,6 +62,12 @@ fn source_references(
             Ok(((r.get(0)?, r.get(1)?), (parse(r.get(2)?), r.get(3)?)))
         })?
         .collect::<rusqlite::Result<References>>()?;
+    reference.retain(|(field, _), (value, _)| {
+        field != "title"
+            || !value
+                .as_str()
+                .is_some_and(crate::services::pack_reader::studio_placeholder)
+    });
     complete_references(c, id, &mut reference, (corrections, lunii, locale, names))?;
     Ok(reference)
 }
@@ -115,6 +121,10 @@ fn complete_references(
         for (key, candidate) in cached_candidates(c, &id)?.unwrap_or_default() {
             if candidate["validity"] == "valid"
                 && !candidate["value"].is_null()
+                && !(key.0 == "title"
+                    && candidate["value"]
+                        .as_str()
+                        .is_some_and(crate::services::pack_reader::studio_placeholder))
                 && !(key.0 == "cover" && (unreadable || candidate["value"]["available"] == false))
             {
                 if key.0 == "ageMin" {

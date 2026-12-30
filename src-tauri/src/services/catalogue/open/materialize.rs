@@ -22,10 +22,11 @@
 //! it itself (`MediaRoots`), checked again at each read: any other path
 //! written by the interface never reaches anything.
 use super::{declared_media, target::Target};
-use crate::services::catalogue::analyze;
+use crate::services::catalogue::{analyze, store::Store};
+use crate::services::official_packs::OfficialCatalogue;
 use crate::support::{
     archive_limits::{ARCHIVE_MAX_ENTRIES, ARCHIVE_MAX_FILE_BYTES},
-    imported_pack::{self, IMPORTED_PACK_CACHE_DIR},
+    imported_pack::{self, ImportedStudioPack, PackConversionProvenance, IMPORTED_PACK_CACHE_DIR},
     user_message::{codes, UserMessage},
 };
 use serde_json::{json, Map, Value};
@@ -291,6 +292,21 @@ pub fn pack_graph(zip: &Path) -> Result<Prepared> {
     })
 }
 
+/// A pack root can be a device UUID. Only archive entries carry filenames.
+pub(crate) fn source_archive<'a>(path: &'a Path, raw: &'a Value) -> &'a Path {
+    raw["chain"]
+        .as_array()
+        .and_then(|chain| {
+            chain
+                .iter()
+                .rev()
+                .find(|part| part["kind"] == "archive-entry")
+        })
+        .and_then(|part| part["path"].as_str())
+        .map(Path::new)
+        .unwrap_or(path)
+}
+
 fn segments(raw: &Value) -> Vec<(String, String)> {
     raw["chain"]
         .as_array()
@@ -420,13 +436,12 @@ fn own_conversion(zip: &Path, owned: &Path, cancel: &AtomicBool) -> Result<PathB
     Ok(target)
 }
 
-fn from_folder(folder: &Path, owned: &Path, cancel: &AtomicBool) -> Result<PathBuf> {
+fn from_folder(folder: &Path, owned: &Path, cancel: &AtomicBool) -> Result<ImportedStudioPack> {
     imported_pack::ensure_studio_pack_zip_from_dir_cancellable(
         &folder.to_string_lossy(),
         &owned_cache(owned),
         cancel,
     )
-    .map(|pack| pack.zip_path)
     .map_err(UserMessage::from)
 }
 
@@ -435,28 +450,37 @@ pub(crate) fn pack_zip(
     target: &Target,
     owned: &Path,
     cancel: &AtomicBool,
-    catalogue: Option<&dyn crate::services::official_packs::OfficialCatalogue<Error = UserMessage>>,
+    catalogue: Option<&Store>,
 ) -> Result<PathBuf> {
-    pack_zip_with_cache(target, owned, cancel, catalogue, false)
+    pack_zip_with_cache(
+        target,
+        owned,
+        cancel,
+        catalogue.map(|c| c as &dyn OfficialCatalogue<Error = UserMessage>),
+        false,
+        catalogue,
+    )
 }
 
 pub(crate) fn pack_zip_for_storyteller(
     target: &Target,
     owned: &Path,
     cancel: &AtomicBool,
-    catalogue: Option<&dyn crate::services::official_packs::OfficialCatalogue<Error = UserMessage>>,
+    catalogue: Option<&dyn OfficialCatalogue<Error = UserMessage>>,
 ) -> Result<PathBuf> {
-    pack_zip_with_cache(target, owned, cancel, catalogue, true)
+    pack_zip_with_cache(target, owned, cancel, catalogue, true, None)
 }
 
 fn pack_zip_with_cache(
     target: &Target,
     owned: &Path,
     cancel: &AtomicBool,
-    catalogue: Option<&dyn crate::services::official_packs::OfficialCatalogue<Error = UserMessage>>,
+    catalogue: Option<&dyn OfficialCatalogue<Error = UserMessage>>,
     local_cache: bool,
+    store: Option<&Store>,
 ) -> Result<PathBuf> {
-    let path = pack_zip_unchecked(target, owned, cancel, local_cache)?;
+    let pack = pack_zip_unchecked(target, owned, cancel, local_cache)?;
+    let path = pack.zip_path;
     if path == target.path {
         crate::native_pack::output_identity::for_path(
             &path,
@@ -465,7 +489,33 @@ fn pack_zip_with_cache(
         )?;
         return Ok(path);
     }
-    rewritten(path, owned, cancel, catalogue)
+    // A device projection has no authored title. Its converter only knows
+    // the extracted directory or archive, which can be a private work name.
+    let device_title = if !local_cache
+        && matches!(
+            pack.provenance,
+            Some(PackConversionProvenance::FsProjection { .. })
+        ) {
+        let raw = &target
+            .observation
+            .as_ref()
+            .expect("revalidated observation")
+            .raw;
+        let title = store
+            .map(|s| s.materialized_title(&target.path, &raw["chain"]))
+            .transpose()?
+            .flatten();
+        Some(title.unwrap_or_else(|| {
+            source_archive(&target.path, raw)
+                .file_stem()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned()
+        }))
+    } else {
+        None
+    };
+    rewritten(path, owned, cancel, catalogue, device_title)
 }
 
 /// Identity decision of a rewritten pack: `path` is an owned STUdio ZIP.
@@ -473,7 +523,8 @@ fn rewritten(
     path: PathBuf,
     owned: &Path,
     cancel: &AtomicBool,
-    catalogue: Option<&dyn crate::services::official_packs::OfficialCatalogue<Error = UserMessage>>,
+    catalogue: Option<&dyn OfficialCatalogue<Error = UserMessage>>,
+    device_title: Option<String>,
 ) -> Result<PathBuf> {
     let identity = crate::native_pack::output_identity::for_path(
         &path,
@@ -484,7 +535,17 @@ fn rewritten(
     // Rewriting here never touches its source archive or shared conversion cache.
     let output = owned.join(format!("authorized-{}.zip", uuid::Uuid::new_v4()));
     let text = crate::native_pack::output_identity::read_story_text(&path)?;
-    let authorized = identity.serialize(&text).map_err(UserMessage::from)?;
+    let input;
+    let story_text = if let Some(title) = &device_title {
+        let mut story: Value = serde_json::from_str(&text)
+            .map_err(crate::native_pack::output_identity::invalid_story)?;
+        story["title"] = json!(title);
+        input = story.to_string();
+        &input
+    } else {
+        &text
+    };
+    let authorized = identity.serialize(story_text).map_err(UserMessage::from)?;
     if authorized == text {
         return Ok(path);
     }
@@ -505,6 +566,11 @@ fn rewritten(
         cancel,
     )
     .map_err(UserMessage::from)?;
+    if device_title.is_some() {
+        // Keep the conversion sidecar paired with the owned copy.
+        std::fs::rename(&output, &path).map_err(|e| UserMessage::from(e.to_string()))?;
+        return Ok(path);
+    }
     Ok(output)
 }
 
@@ -524,7 +590,7 @@ pub(crate) fn studio_folder_for_storyteller(
     target: &Target,
     owned: &Path,
     cancel: &AtomicBool,
-    catalogue: Option<&dyn crate::services::official_packs::OfficialCatalogue<Error = UserMessage>>,
+    catalogue: Option<&dyn OfficialCatalogue<Error = UserMessage>>,
 ) -> Result<Option<StudioFolderStory>> {
     let observed = target
         .observation
@@ -561,7 +627,7 @@ pub(crate) fn studio_folder_for_storyteller(
         .write_all(folder.story().as_bytes())
         .map_err(|e| create_failed(&e))?;
     writer.finish().map_err(|e| create_failed(&e))?;
-    let story_zip = rewritten(archive, owned, cancel, catalogue)?;
+    let story_zip = rewritten(archive, owned, cancel, catalogue, None)?;
     Ok(Some(StudioFolderStory { folder, story_zip }))
 }
 
@@ -570,20 +636,22 @@ fn converted_zip(
     owned: &Path,
     cancel: &AtomicBool,
     local_cache: bool,
-) -> Result<PathBuf> {
+) -> Result<ImportedStudioPack> {
     if local_cache {
         imported_pack::ensure_studio_pack_zip_in_cancellable(
             &path.to_string_lossy(),
             &owned_cache(owned),
             cancel,
         )
-        .map(|pack| pack.zip_path)
         .map_err(UserMessage::from)
     } else {
         let pack =
             imported_pack::ensure_studio_pack_zip_cancellable(&path.to_string_lossy(), cancel)
                 .map_err(UserMessage::from)?;
-        own_conversion(&pack.zip_path, owned, cancel)
+        Ok(ImportedStudioPack {
+            zip_path: own_conversion(&pack.zip_path, owned, cancel)?,
+            ..pack
+        })
     }
 }
 
@@ -592,7 +660,7 @@ fn pack_zip_unchecked(
     owned: &Path,
     cancel: &AtomicBool,
     local_cache: bool,
-) -> Result<PathBuf> {
+) -> Result<ImportedStudioPack> {
     let observed = target
         .observation
         .as_ref()
@@ -601,7 +669,10 @@ fn pack_zip_unchecked(
     let chain = segments(&observed.raw);
     let fail = reader_error(path);
     match (observed.format.as_str(), chain.is_empty()) {
-        ("zip", true) => Ok(path.to_owned()),
+        ("zip", true) => Ok(ImportedStudioPack {
+            zip_path: path.to_owned(),
+            provenance: None,
+        }),
         ("studioDirectory" | "fsDirectory", _) => from_folder(path, owned, cancel),
         ("7z" | "fsZip", true) => converted_zip(path, owned, cancel, local_cache),
         ("zip" | "7z" | "fsZip", false) => {
@@ -642,7 +713,10 @@ fn pack_zip_unchecked(
             if observed.format == "fsZip" {
                 converted_zip(&current, owned, cancel, local_cache)
             } else {
-                Ok(current)
+                Ok(ImportedStudioPack {
+                    zip_path: current,
+                    provenance: None,
+                })
             }
         }
         _ => Err(unsupported(path, "formatUnsupported")),
@@ -774,7 +848,7 @@ fn projected_graph(project_json: &str, roots: &MediaRoots) -> Result<Prepared> {
 /// `workspaces`: the workspaces recorded by the catalogue, the only folders
 /// besides the project's own that its media may come from.
 pub fn prepare(
-    catalogue: Option<&dyn crate::services::official_packs::OfficialCatalogue<Error = UserMessage>>,
+    catalogue: Option<&Store>,
     target: &Target,
     project_json: Option<&str>,
     workspaces: &[PathBuf],

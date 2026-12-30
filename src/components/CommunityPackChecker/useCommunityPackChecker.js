@@ -143,7 +143,8 @@ export function useCommunityPackChecker(initialEntry = null, preparationLifetime
         preparationId: initialEntry?.preparationId ?? null,
         expectedContentToken: analysisPath === initialEntry?.zipPath ? initialEntry.contentToken : null,
       });
-      const nextReport = folder ? { ...analyzed, packName: basename(folder) } : analyzed;
+      const nextReport = folder ? { ...analyzed, packName: basename(folder) }
+        : analysisPath === initialEntry?.zipPath ? { ...analyzed, catalogueTitle: initialEntry.catalogueTitle } : analyzed;
       setReport(nextReport);
       const finalLines = (nextReport?.technicalLog || []).slice(-3);
       setLiveLog((current) => [

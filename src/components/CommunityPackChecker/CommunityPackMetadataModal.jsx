@@ -42,14 +42,20 @@ function normalizeDraft(draft) {
 }
 
 function defaultDraft(report) {
-  const parsed = parseConventionName(report?.packTitle || '')
+  const marker = /^(?:MISSING(?:_PACK_TITLE| PACK TITLE)|MISSING[ _]NAME(?:[ _]\d+)?)$/;
+  const packTitle = [report?.packTitle, report?.catalogueTitle]
+    .map(value => value?.trim()).find(value => value && !marker.test(value)) || '';
+  const titleConvention = parseConventionName(packTitle);
+  const parsed = titleConvention
     || parseConventionName(report?.packName || '')
     || {};
   const currentVersion = Math.max(
     normalizeVersion(parsed.version),
     normalizeVersion(report?.packVersion),
   );
-  const title = withoutArchiveExtension(parsed.title || report?.packTitle || report?.packName);
+  const title = withoutArchiveExtension(report?.catalogueTitle != null
+    ? titleConvention?.title || packTitle || parsed.title || report.packName
+    : parsed.title || packTitle || report?.packName);
   const leading = splitLeadingAge(title);
   return {
     title: leading?.title || title,

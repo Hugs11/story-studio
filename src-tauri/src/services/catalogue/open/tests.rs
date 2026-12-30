@@ -2214,3 +2214,101 @@ fn send_selection_rejects_an_initially_stale_revision_and_a_later_file_change() 
         codes::CATALOG_TARGET_REVISION_CHANGED
     );
 }
+
+#[test]
+fn studio_title_marker_is_not_an_editor_filename() {
+    let f = Fixture::new();
+    let path = f.source().join("Contes.zip");
+    std::fs::write(&path, zip_bytes(&pack_entries("", "MISSING_PACK_TITLE"))).unwrap();
+    let store = f.open();
+    f.scan(&store);
+    let (id, revision) = exemplar(&store, "Contes.zip", None);
+    let entry =
+        serde_json::to_value(store.prepare_editor_entry(&id, revision, "edit").unwrap()).unwrap();
+    assert_eq!(entry["packLabel"], "Contes.zip");
+    let row = &store.query_entries(200, None, true).unwrap().items[0];
+    assert_eq!(row["displayTitle"], "Contes");
+    let card = store.get_card(row["id"].as_str().unwrap()).unwrap();
+    let title = card["fields"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|field| field["field"] == "title")
+        .unwrap();
+    assert_eq!(title["effective"]["value"], "Contes");
+}
+
+#[test]
+fn archive_children_keep_distinct_filenames() {
+    let f = Fixture::new();
+    let names = ["5+]Le_loup[by_Auteur_V2.zip", "6+]Le_renard[by_Auteur.zip"];
+    let children = names.map(|name| (name.to_owned(), zip_bytes(&pack_entries("", ""))));
+    std::fs::write(f.source().join("Collection.zip"), zip_bytes(&children)).unwrap();
+    let store = f.open();
+    f.scan(&store);
+    let registry = Arc::new(super::editor_extractions::Registry::new(
+        f.0.join("checker"),
+    ));
+    let mut actual = Vec::new();
+    for name in names {
+        let (id, revision) = exemplar(&store, "Collection.zip", Some(name));
+        let entry = store
+            .prepare_checker_entry(&registry, &id, revision)
+            .unwrap();
+        let editor =
+            serde_json::to_value(store.prepare_editor_entry(&id, revision, "edit").unwrap())
+                .unwrap();
+        actual.push((
+            Path::new(&entry.zip_path)
+                .file_name()
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .to_owned(),
+            editor["packLabel"].clone(),
+        ));
+        registry.release(&entry.preparation_id).unwrap();
+    }
+    assert_eq!(actual, names.map(|name| (name.to_owned(), json!(name))));
+
+    let folder = f.0.join("device");
+    crate::support::fs_pack_reader::fs_fixtures::write_dialect_fixture_pack(&folder);
+    let files: Vec<_> = snapshot(&folder)
+        .into_iter()
+        .map(|(path, bytes)| {
+            let name = path
+                .strip_prefix(&f.0)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            (name, bytes)
+        })
+        .collect();
+    let archive = f.0.join("Collection.zip");
+    let device = zip_bytes(&files);
+    std::fs::write(
+        &archive,
+        zip_bytes(&names.map(|name| (name.to_owned(), device.clone()))),
+    )
+    .unwrap();
+    for (index, name) in names.iter().enumerate() {
+        let target = super::target::Target {
+            path: archive.clone(),
+            observation: Some(super::target::Observed {
+                format: "fsZip".into(),
+                state: "available".into(),
+                token: String::new(),
+                raw: json!({"chain":[{"kind":"archive-entry","path":name},{"kind":"pack-root","path":"device"}]}),
+            }),
+        };
+        let owned = f.0.join(index.to_string());
+        std::fs::create_dir_all(&owned).unwrap();
+        let converted =
+            super::materialize::pack_zip(&target, &owned, &AtomicBool::new(false), None).unwrap();
+        let text = crate::native_pack::output_identity::read_story_text(&converted).unwrap();
+        assert_eq!(
+            serde_json::from_str::<Value>(&text).unwrap()["title"],
+            name.strip_suffix(".zip").unwrap()
+        );
+    }
+}

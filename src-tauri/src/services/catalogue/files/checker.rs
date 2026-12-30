@@ -1,6 +1,10 @@
 //! The existing checker owns a preparation until its funnel and tasks close.
 use super::{convert, fail, patch, Result};
-use crate::services::catalogue::{open::editor_extractions, store::Store, writes};
+use crate::services::catalogue::{
+    open::{editor_extractions, materialize},
+    store::Store,
+    writes,
+};
 use crate::support::{paths::path_for_frontend, user_message::codes};
 use rusqlite::OptionalExtension;
 use serde::{Deserialize, Serialize};
@@ -70,12 +74,7 @@ impl Store {
                 .unwrap_or_default();
             let temporary = observed.format != "zip" || !chain.is_empty();
             let zip = if temporary {
-                let selected = chain
-                    .last()
-                    .and_then(|segment| segment["path"].as_str())
-                    .map(std::path::Path::new)
-                    .unwrap_or(&target.path);
-                let stem = selected
+                let stem = materialize::source_archive(&target.path, &observed.raw)
                     .file_stem()
                     .unwrap_or_else(|| std::ffi::OsStr::new("pack"));
                 let zip = lease.path().join(format!("{}.zip", stem.to_string_lossy()));

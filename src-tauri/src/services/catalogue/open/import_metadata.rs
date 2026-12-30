@@ -77,8 +77,26 @@ pub struct Metadata {
 
 impl Store {
     fn imported_card(&self, source: &Source) -> Result<Option<(String, Value)>> {
-        // This whole operation runs in the bounded optional worker, including
-        // path resolution and fingerprint reads on potentially remote volumes.
+        self.card_for_source(source, None)
+    }
+
+    pub(super) fn materialized_title(&self, path: &Path, chain: &Value) -> Result<Option<String>> {
+        let source = Source::direct(&path.to_string_lossy());
+        let card = self.card_for_source(&source, Some(chain))?;
+        Ok(card.and_then(|(_, fields)| {
+            fields["title"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+        }))
+    }
+
+    fn card_for_source(
+        &self,
+        source: &Source,
+        chain: Option<&Value>,
+    ) -> Result<Option<(String, Value)>> {
         let canonical = match source.path.canonicalize() {
             Ok(path) => path,
             Err(_) => return Ok(None),
@@ -123,17 +141,18 @@ impl Store {
                 let (id, anchor, raw) = row?;
                 let anchor: Value = serde_json::from_str(&anchor).unwrap_or_default();
                 let raw: Value = serde_json::from_str(&raw).unwrap_or_default();
-                let matches = match source.child_id.as_deref() {
-                    None => {
+                let matches = match (chain, source.child_id.as_deref()) {
+                    (Some(expected), _) => expected == &raw["chain"],
+                    (_, None) => {
                         anchor["memberKey"].is_null()
                             || raw["chain"].as_array().is_some_and(|chain| {
                                 chain.iter().all(|part| part["kind"] == "pack-root")
                             })
                     }
-                    Some(child) if child.starts_with("catalogue:") => {
+                    (_, Some(child)) if child.starts_with("catalogue:") => {
                         anchor["memberKey"].as_str() == child.strip_prefix("catalogue:")
                     }
-                    Some(child) => raw["chain"]
+                    (_, Some(child)) => raw["chain"]
                         .as_array()
                         .and_then(|chain| chain.first())
                         .filter(|part| part["kind"] == "archive-entry")
@@ -146,10 +165,21 @@ impl Store {
                     if selected.is_some() {
                         return Ok(None);
                     }
-                    selected = Some(id);
+                    let device = catalogue::analyze::is_device_pack(
+                        raw["format"].as_str().unwrap_or_default(),
+                        &raw,
+                    );
+                    let device_name = device.then(|| {
+                        super::materialize::source_archive(&source.path, &raw)
+                            .file_name()
+                            .unwrap_or_default()
+                            .to_string_lossy()
+                            .into_owned()
+                    });
+                    selected = Some((id, device_name));
                 }
             }
-            let Some(id) = selected else {
+            let Some((id, device_name)) = selected else {
                 return Ok(None);
             };
             let Some(entry) = catalogue::grouping::entry_for_card(c, &id)? else {
@@ -158,6 +188,9 @@ impl Store {
             let names = catalogue::lunii_db::ordered_names(entry["exemplars"].as_array().unwrap());
             let resolved = card::resolution(c, &id, &names)?;
             let mut values = Map::new();
+            if let Some(name) = device_name {
+                values.insert("deviceSourceName".into(), json!(name));
+            }
             for (from, to) in [
                 ("title", "title"),
                 ("ageMin", "minAge"),

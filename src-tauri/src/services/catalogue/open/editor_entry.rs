@@ -89,11 +89,12 @@ impl Store {
         })?;
         let label = observed.raw["title"]
             .as_str()
-            .filter(|s| !s.is_empty())
+            .filter(|s| {
+                !s.trim().is_empty() && !crate::services::pack_reader::studio_placeholder(s)
+            })
             .map(str::to_owned)
             .unwrap_or_else(|| {
-                target
-                    .path
+                super::materialize::source_archive(&target.path, &observed.raw)
                     .file_name()
                     .unwrap_or_default()
                     .to_string_lossy()
@@ -129,7 +130,7 @@ impl Store {
                 container_path: path,
                 container_fingerprint: fingerprint,
                 child_id,
-                pack_label: selected.title.clone().unwrap_or(label),
+                pack_label: label,
                 existing_project,
             }
         } else {
@@ -156,7 +157,7 @@ pub fn extract_child(
     child_id: &str,
     registry: &std::sync::Arc<super::editor_extractions::Registry>,
     owner: &str,
-    catalogue: Option<&dyn crate::services::official_packs::OfficialCatalogue<Error = UserMessage>>,
+    catalogue: Option<&Store>,
 ) -> Result<String> {
     let path_ref = Path::new(path);
     if imported_pack::bundle_container_fingerprint(path).map_err(|e| failed(path_ref, e))?
