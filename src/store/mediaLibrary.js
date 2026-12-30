@@ -1,7 +1,6 @@
 import { recipeSourceProducts } from './audioRecipes.js';
 import { presentUserMessage } from '../i18n/userMessage.js';
 import { visitProjectEntries, walkProjectMediaReferences } from './projectModel/index.js';
-import { getIntlLocale } from '../i18n/language.js';
 import { mediaBindingLabel, readMediaBindings } from './projectModel/mediaBindings.js';
 import { isAdvancedProject } from './projectModel/envelope.js';
 import { isOriginalBackup } from '../utils/mediaConventions.js';
@@ -325,6 +324,34 @@ export async function executeMediaDeletion({
   };
 }
 
+// Match compare_names in the folder scanner, including numbers too large for Number.
+export function compareMediaNames(left, right) {
+  const tokens = name => {
+    const plain = name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    const folded = plain.replaceAll('œ', 'oe').replaceAll('æ', 'ae');
+    return folded.match(/\d+|./gsu) ?? [];
+  };
+  const a = tokens(left);
+  const b = tokens(right);
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    if (a[i] === b[i]) continue;
+    if (/^\d/.test(a[i]) && /^\d/.test(b[i])) {
+      const x = a[i].replace(/^0+/, '');
+      const y = b[i].replace(/^0+/, '');
+      if (x.length !== y.length) return x.length - y.length;
+      if (x !== y) return x < y ? -1 : 1;
+      continue;
+    }
+    return a[i].codePointAt(0) - b[i].codePointAt(0);
+  }
+  if (a.length !== b.length) return a.length - b.length;
+  for (let i = 0; i < Math.min(left.length, right.length); i++) {
+    const diff = left.codePointAt(i) - right.codePointAt(i);
+    if (diff) return diff;
+  }
+  return left.length - right.length;
+}
+
 // `advancedUsages` vient de `describeAdvancedMediaUsages` : la liste, par
 // référence d'asset, des Écrans et des champs qui l'emploient. `null` — la
 // valeur par défaut — veut dire **non calculé**, jamais « aucun usage ». Un
@@ -412,6 +439,6 @@ export function collectMediaLibrary({
   return [...map.values()].sort((a, b) => {
     const kindOrder = { image: 0, audio: 1, archive: 2, other: 3 };
     return (kindOrder[a.kind] ?? 9) - (kindOrder[b.kind] ?? 9)
-      || a.name.localeCompare(b.name, getIntlLocale(), { sensitivity: 'base' });
+      || compareMediaNames(a.name, b.name);
   });
 }

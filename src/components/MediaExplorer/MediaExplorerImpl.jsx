@@ -3,7 +3,7 @@ import { lazy, Suspense, useMemo, useState, useRef, useEffect, useCallback } fro
 import { getIntlLocale } from '../../i18n/language.js';
 import { presentMedia, translateMedia } from '../../i18n/mediaPresentation.js';
 import { useMediaTranslation } from '../../i18n/useMediaTranslation.js';
-import { collectMediaLibrary } from '../../store/mediaLibrary';
+import { collectMediaLibrary, compareMediaNames } from '../../store/mediaLibrary';
 import { useProjectContext } from '../../store/ProjectContext';
 import { createMediaTagLookup } from '../../store/mediaTags';
 import { audioClipboard } from '../../store/fieldClipboard';
@@ -340,7 +340,7 @@ export function MediaExplorer({
   const sortedVisible = useMemo(() => (sortCol === null ? visible : [...visible].sort((a, b) => {
     const dir = sortDir === 'asc' ? 1 : -1;
     switch (sortCol) {
-      case 'name':  return dir * a.name.localeCompare(b.name, getIntlLocale(), { sensitivity: 'base' });
+      case 'name':  return dir * compareMediaNames(a.name, b.name);
       case 'usage': return dir * (a.usedCount - b.usedCount);
       case 'size':  { const sa = getMeta(a.path)?.size_bytes ?? -1; const sb = getMeta(b.path)?.size_bytes ?? -1; return dir * (sa - sb); }
       case 'dim': {
@@ -351,7 +351,7 @@ export function MediaExplorer({
       case 'dur': { const da = getMeta(a.path)?.duration_secs ?? -1; const db = getMeta(b.path)?.duration_secs ?? -1; return dir * (da - db); }
       case 'fmt':   return dir * (a.ext ?? '').localeCompare(b.ext ?? '', undefined, { sensitivity: 'base' });
       case 'date':  { const da = getMeta(a.path)?.modified_at ?? 0; const db = getMeta(b.path)?.modified_at ?? 0; return dir * (da - db); }
-      case 'path':  return dir * a.path.localeCompare(b.path, undefined, { sensitivity: 'base' });
+      case 'path':  return dir * compareMediaNames(a.path, b.path);
       case 'tags':  { const ta = tagsOf(a.path).join(','); const tb = tagsOf(b.path).join(','); return dir * ta.localeCompare(tb, getIntlLocale(), { sensitivity: 'base' }); }
       default:      return 0;
     }

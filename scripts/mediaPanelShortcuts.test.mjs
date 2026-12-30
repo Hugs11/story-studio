@@ -186,3 +186,22 @@ test('media panel restores lost focus after dismissal', async (t) => {
   revealField();
   assert.ok(document.activeElement === outside);
 });
+
+test('media name and path headers sort numbered tracks naturally', async t => {
+  const server = await createServer({ configFile: false, plugins: [react()],
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
+  t.after(() => server.close());
+  const { MediaExplorer } = await server.ssrLoadModule('/src/components/MediaExplorer/MediaExplorerImpl.jsx');
+  const extraPaths = ['/10/École 2.mp3', '/2/E\u0301cole 10.mp3', '/1/Fable.mp3'];
+  const orders = [];
+  function Panel() {
+    const panel = MediaExplorer({ project: {}, extraPaths });
+    const content = React.Children.toArray(panel.props.children).find(child => child.props.onSortClick).props;
+    if (content.sortCol) orders.push(content.sortedVisible.map(item => item.path));
+    if (!content.sortCol) content.onSortClick('name');
+    else if (content.sortCol === 'name') content.onSortClick('path');
+    return null;
+  }
+  renderToStaticMarkup(React.createElement(I18nextProvider, { i18n: createTestI18n() }, React.createElement(Panel)));
+  assert.deepEqual(orders, [extraPaths, extraPaths.toReversed()]);
+});
