@@ -33,6 +33,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '..');
 
 const BASE = '9e730689c3943cda333b1d7eb92e4d7f06524c77';
+// The disk notice now explains project ownership and lists the files kept.
+const diskNotice = 'Tu peux effacer du disque uniquement les fichiers rangés dans les dossiers de ce projet. Les fichiers ci-dessous resteront sur le disque et seront seulement retirés de l’onglet Médias.';
 const audioCreationLabels = {
   'explorer.record.tooltip': 'Enregistrer un son',
   'explorer.voice.tooltip': 'Générer une voix',
@@ -125,6 +127,8 @@ async function surfaces(s, original = false) {
     ['subscriptions', { subscriptions: [{ id: 's', title: '_AUTHOR_SRC_', projectName: '_AUTHOR_P_', source: 'youtube', status: 'missing', enabled: false }], notifications: [], toast: { id: 'n', title: '_AUTHOR_SRC_', projectName: '_AUTHOR_P_', source: 'podcast', count: 3 } }],
     ['subscriptions', { subscriptions: [{ id: 's', title: '_AUTHOR_SRC_', projectName: '_AUTHOR_P_', source: 'youtube', status: 'active', enabled: true }], notifications: [{ id: 'n' }, { id: 'm' }], toast: { id: 'n', title: '_AUTHOR_SRC_', projectName: '_AUTHOR_P_', source: 'youtube', count: 1 } }],
   ];
+  // Keep the empty case and exercise the complete notice in every language.
+  scenarios.push(['deletion', { ...scenarios[9][1], keptOnDisk: [audio2] }]);
   const render = () => scenarios.map(([name, props]) => renderToStaticMarkup(React.createElement(I18nextProvider, { i18n: runtime }, React.createElement(components[name], props))));
   return { runtime, render, components, s };
 }
@@ -149,7 +153,7 @@ test('Médias : FR identique à la source BASE indépendante, puis EN/IT/pseudo 
     const current = await surfaces(now), before = await surfaces(original, true);
     // M23 a supprimé le déclencheur permanent. Vérifier les anciens déclencheurs avant retrait.
     const withoutRemovedTrigger = (html, index) => {
-      if (index < 21) return html;
+      if (index !== 21 && index !== 22) return html;
       const count = index === 21 ? '' : '<span class="media-subscriptions-count">2</span>';
       const label = index === 21 ? 'Notifications' : '2 notifications';
       const trigger = `<div class="media-subscriptions"><button type="button" class="media-subscriptions-trigger" aria-expanded="false" aria-controls="media-subscriptions-panel" aria-label="${label}">Notifications${count}</button></div>`;
@@ -181,6 +185,17 @@ test('Médias : FR identique à la source BASE indépendante, puis EN/IT/pseudo 
     const currentHtml = current.render();
     const beforeHtml = before.render().map((html, index) => withKeyboardEntry(withCommonToast(withUsageCells(withoutRemovedTrigger(
       applyShiftLabels(applyFrenchSourceCorrections(html)), index), index), index)));
+    // A settled disk check exposes its state even when there is no notice.
+    for (const index of [6, 7, 8, 9, 23]) {
+      beforeHtml[index] = beforeHtml[index].replace('class="gen-modal"', 'class="gen-modal" aria-busy="false"');
+    }
+    const oldBox = '<div class="info-box">La suppression disque est disponible uniquement pour les médias placés dans les dossiers gérés par Story Studio. Les fichiers externes peuvent seulement être retirés de l’onglet Médias.</div>';
+    assert.ok(beforeHtml[9].includes(oldBox));
+    assert.equal(beforeHtml[23], beforeHtml[9]);
+    // No files kept means no box. Otherwise the full path distinguishes duplicate names.
+    beforeHtml[9] = beforeHtml[9].replace(oldBox, '');
+    beforeHtml[23] = beforeHtml[23].replace(oldBox, `<div class="info-box">${diskNotice}`
+      + '<ul style="max-height:20vh;overflow-y:auto;overflow-wrap:anywhere;padding-left:18px"><li>/w/_AUTHOR_c.mp3</li></ul></div>');
     // Deux sons sélectionnés : la coupe précède le bouton principal d’assemblage.
     beforeHtml[4] = beforeHtml[4].replace('<button type="button" class="btn btn-primary media-selection-btn">Assembler les audios</button>',
       '<button type="button" class="btn media-selection-btn">Enlever le début ou la fin…</button>$&');
@@ -255,7 +270,10 @@ test('chaque texte FR du catalogue provient de la source BASE', () => {
   const sourcesFixed = applyShiftLabels(applyFrenchSourceCorrections(sources));
   // Gabarits réassemblés depuis des ternaires/fragments BASE, vérifiés par le rendu SSR ci-dessus
   // ou par les tests ciblés de ce fichier ; libellés neutres de pluriels créés par CLDR.
+  // The project-specific notice replaces the workspace wording in BASE.
+  assert.equal(fr['delete.disk.unavailable'], diskNotice);
   const composed = new Set([
+    'delete.disk.unavailable',
     // Attentes exactes dans le rendu HTML de l’éditeur ci-dessus.
     'imageEditor.rotate.action', 'imageEditor.rotate.tooltip', 'imageEditor.filters.reset',
     'delete.reason.count_one', 'delete.used.count_one', 'delete.used.message_one',

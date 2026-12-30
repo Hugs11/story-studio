@@ -565,13 +565,13 @@
     }
   },
   "delete.disk.unavailable": {
-    "context": "Panneau Médias (médiathèque du projet) > dialogue de retrait > encadré quand au moins un fichier choisi est hors des dossiers gérés.",
+    "context": "Panneau Médias (médiathèque du projet) > dialogue de retrait > encadré quand au moins un fichier choisi est hors des dossiers du projet ou que son emplacement ne peut pas être vérifié.",
     "en": {
-      "sourceHash": "e2f62173293d",
+      "sourceHash": "7f18936c0cf6",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "e2f62173293d",
+      "sourceHash": "7f18936c0cf6",
       "status": "ai-reviewed"
     }
   },

@@ -96,6 +96,7 @@ export async function openDeleteDialog(page, name, key = 'Delete') {
 export async function answerDeleteDialog(page, { disk, confirm }) {
   const dialog = deleteDialog(page);
   await dialog.waitFor({ timeout: 30_000 });
+  await until(page, 'answerDeleteDialog : vérification du dossier', async () => await dialog.getAttribute('aria-busy') !== 'true');
   const blocked = await dialog.getByRole('button', { name: 'Fermer', exact: true }).isVisible();
   const diskBlocked = await dialog.locator('[data-recipe-delete-blocked]').isVisible();
   if (disk && diskBlocked && confirm) throw named('DELETE_DISK_PROTECTED', await dialog.innerText());

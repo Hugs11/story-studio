@@ -49,7 +49,7 @@
   "delete.library.hint": "Il file resta sul disco.",
   "delete.disk.option": "Elimina definitivamente dal disco",
   "delete.disk.hint": "Questa azione è irreversibile.",
-  "delete.disk.unavailable": "L’eliminazione dal disco è disponibile solo per i media nelle cartelle gestite da Story Studio. I file esterni possono solo essere rimossi dalla scheda Media.",
+  "delete.disk.unavailable": "Puoi eliminare dal disco solo i file nelle cartelle di questo progetto. I file elencati qui sotto resteranno sul disco e verranno rimossi solo dalla scheda Media.",
   "delete.disk.recipeProtected_one": "Impossibile eliminare dal disco: questa sorgente è necessaria ai montaggi seguenti.",
   "delete.disk.recipeProtected_other": "Impossibile eliminare dal disco: queste sorgenti sono necessarie ai montaggi seguenti.",
   "delete.disk.recipeProtected_many": "Impossibile eliminare dal disco: queste sorgenti sono necessarie ai montaggi seguenti.",

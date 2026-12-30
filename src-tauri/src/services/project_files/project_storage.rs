@@ -664,7 +664,7 @@ pub(super) fn is_link(metadata: &fs::Metadata) -> bool {
     }
     false
 }
-fn direct_directory(path: &Path, parent: &Path) -> Result<PathBuf, String> {
+pub(super) fn direct_directory(path: &Path, parent: &Path) -> Result<PathBuf, String> {
     let metadata = fs::symlink_metadata(path).map_err(io_error)?;
     if is_link(&metadata) || !metadata.is_dir() {
         return Err(
@@ -730,7 +730,7 @@ fn existing_candidate(parent: &Path, name: &str) -> Result<Option<PathBuf>, Stri
     }
     Ok(found)
 }
-fn owns_folder(path: &Path, parent: &Path, work_id: &str) -> bool {
+pub(super) fn owns_folder(path: &Path, parent: &Path, work_id: &str) -> bool {
     if direct_directory(path, parent).is_err() {
         return false;
     }

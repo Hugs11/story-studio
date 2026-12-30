@@ -60,8 +60,9 @@ export function useMediaLibraryPaths({
       // Visible : la médiathèque annonce que ce média est retenu par un montage.
       return { removed: false, blocked: true, diskDeleted: false, diskError: null };
     }
+    const project = store.readProject?.() ?? store.project;
     const liveLibrary = collectMediaLibrary({
-      project: store.project,
+      project,
       sdJobs: sdStore.jobs,
       xttsJobs: xttsStore.jobs,
       extraPaths: mediaLibraryPathsRef.current,
@@ -78,9 +79,7 @@ export function useMediaLibraryPaths({
       deleteFromDisk,
       deleteDisk: () => invoke('delete_workspace_media_file', {
         path: item.path,
-        // Seuls les médias rangés dans l'emplacement de travail (ou la session)
-        // sont supprimables du disque ; ceux d'un ancien projet rangés à côté
-        // de son `.mbah` restent en place.
+        project: project.storage ?? null,
         workspaceDir: workspaceDirRef.current || '',
         preservePaths,
       }),

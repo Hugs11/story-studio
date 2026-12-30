@@ -15,6 +15,7 @@ import { normalizeSearchText } from '../../utils/frenchText';
 import { surfaceShortcutsSuspended } from '../../utils/shortcutTarget';
 import { isModalSurfaceOpen } from '../../utils/modalSurfaces';
 import { useMediaTransfer } from '../../store/MediaTransferContext';
+import { invoke } from '@tauri-apps/api/core';
 import { isDeletableWorkspaceMediaPath } from '../../store/workspaceDirs';
 import { ContextMenu } from '../TreePanel/ContextMenu';
 import { MediaExplorerActions } from './MediaExplorerActions';
@@ -467,8 +468,17 @@ export function MediaExplorer({
   const handleDeleteRequest = useCallback((items) => {
     if (!items?.length) return;
     setDeleteDisk(false);
-    setDeleteConfirm({ items });
-  }, []);
+    const request = { items };
+    setDeleteConfirm(request);
+    const paths = items.map((item) => item.path).filter((path) => isDeletableWorkspaceMediaPath(path, workspaceDir));
+    invoke('deletable_project_media', { paths, workspaceDir, project: project?.storage ?? null })
+      .catch(() => [])
+      .then((allowed) => {
+        const diskPaths = new Set(allowed);
+        const keptOnDisk = items.filter((item) => !diskPaths.has(item.path));
+        setDeleteConfirm((current) => current === request ? { items, diskPaths, keptOnDisk } : current);
+      });
+  }, [project?.storage, workspaceDir]);
 
   async function confirmDelete({ deleteFromDisk = deleteDisk } = {}) {
     setOperationNotice(null);
@@ -480,7 +490,7 @@ export function MediaExplorer({
     const blockedItems = [];
     let removedCount = 0;
     for (const item of items) {
-      const result = await onDeleteMedia(item, { deleteFromDisk });
+      const result = await onDeleteMedia(item, { deleteFromDisk: deleteFromDisk && deleteConfirm.diskPaths?.has(item.path) });
       if (result?.removed) removedCount += 1;
       if (result?.blocked) {
         blockedItems.push(item.name || item.path);
@@ -861,9 +871,9 @@ export function MediaExplorer({
       <MediaDeleteDialog
         items={deleteConfirm?.items}
         deleteDisk={deleteDisk}
-        canDeleteFromDisk={!!deleteConfirm?.items?.length && deleteConfirm.items.every((item) => (
-          isDeletableWorkspaceMediaPath(item.path, workspaceDir)
-        ))}
+        canDeleteFromDisk={deleteConfirm?.diskPaths?.size > 0}
+        keptOnDisk={deleteConfirm?.keptOnDisk}
+        checkingDisk={!!deleteConfirm && !deleteConfirm.diskPaths}
         onDeleteDiskChange={setDeleteDisk}
         onCancel={() => { setDeleteConfirm(null); setDeleteDisk(false); }}
         onConfirm={confirmDelete}

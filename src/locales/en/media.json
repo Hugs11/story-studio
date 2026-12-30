@@ -46,7 +46,7 @@
   "delete.library.hint": "The file stays on disk.",
   "delete.disk.option": "Permanently delete from disk",
   "delete.disk.hint": "This can’t be undone.",
-  "delete.disk.unavailable": "Deleting from disk is only available for media stored in folders managed by Story Studio. External files can only be removed from the Media tab.",
+  "delete.disk.unavailable": "You can only delete files from disk if they’re in this project’s folders. The files below will stay on disk and will only be removed from the Media tab.",
   "delete.disk.recipeProtected_one": "Cannot delete from disk: this source is needed by the following montages.",
   "delete.disk.recipeProtected_other": "Cannot delete from disk: these sources are needed by the following montages.",
   "delete.disk.recipeSource_one": "{{name}} — montage: {{montages}}",

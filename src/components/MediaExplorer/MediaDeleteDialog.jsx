@@ -20,6 +20,8 @@ export function MediaDeleteDialog({
   items,
   deleteDisk,
   canDeleteFromDisk,
+  keptOnDisk = [],
+  checkingDisk = false,
   onDeleteDiskChange,
   onCancel,
   onConfirm,
@@ -33,14 +35,14 @@ export function MediaDeleteDialog({
   const usedCount = usedItems.length;
   const protectedItems = items.filter((item) => item.recipeSource);
   const diskBlocked = protectedItems.length > 0;
-  const effectiveDeleteDisk = deleteDisk && !diskBlocked;
+  const effectiveDeleteDisk = deleteDisk && canDeleteFromDisk && !diskBlocked;
   const actionLabel = effectiveDeleteDisk ? t('media:delete.permanent.title') : t('media:delete.remove.action');
 
   return (
     // data-modal-surface : overlay à styles inline, reconnu par la garde des
     // raccourcis globaux (utils/modalSurfaces.js).
     <div data-modal-surface="" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(2px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-      <div className="gen-modal" style={{ width: 380, maxWidth: '92vw' }}>
+      <div className="gen-modal" aria-busy={checkingDisk} style={{ width: 380, maxWidth: '92vw' }}>
         <div className="gen-header">
           <span className="gen-title">
             {usedCount > 0
@@ -91,7 +93,7 @@ export function MediaDeleteDialog({
                   <small>{t('media:delete.library.hint')}</small>
                 </span>
               </label>
-              {!diskBlocked && (canDeleteFromDisk ? (
+              {!diskBlocked && canDeleteFromDisk && (
                 <label className="media-delete-option" onClick={() => onDeleteDiskChange(true)}>
                   <input type="radio" readOnly checked={deleteDisk} />
                   <span>
@@ -99,11 +101,15 @@ export function MediaDeleteDialog({
                     <small>{t('media:delete.disk.hint')}</small>
                   </span>
                 </label>
-              ) : (
+              )}
+              {keptOnDisk.length > 0 && (
                 <div className="info-box">
                   {t('media:delete.disk.unavailable')}
+                  <ul style={{ maxHeight: '20vh', overflowY: 'auto', overflowWrap: 'anywhere', paddingLeft: 18 }}>
+                    {keptOnDisk.map((item) => <li key={item.id}>{item.path}</li>)}
+                  </ul>
                 </div>
-              ))}
+              )}
             </>
           )}
         </div>

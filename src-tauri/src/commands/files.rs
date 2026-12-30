@@ -18,7 +18,68 @@ pub fn rename_media_file(
     project_files::rename_media_file(&path, &name, &related_paths)
 }
 
-#[tauri::command]
+pub mod media {
+    use super::*;
+    use crate::services::project_files::{MediaDeletionScope, ProjectMediaDestination};
+    use crate::support::temp;
+    use std::path::Path;
+
+    fn scope(
+        app: &tauri::AppHandle,
+        workspace: &str,
+        project: Option<ProjectMediaDestination>,
+    ) -> Result<MediaDeletionScope, String> {
+        let sessions = temp::app_cache_subdir(app, temp::SESSION_WORKSPACES_DIR)?;
+        if temp::is_session_workspace_dir(&sessions, Path::new(workspace))? {
+            return Ok(MediaDeletionScope::Session);
+        }
+        project.map(MediaDeletionScope::Project).ok_or_else(|| {
+            UserMessage::new(codes::FILES_FOREIGN_UNRESERVED_MEDIA_TARGET).into_transport()
+        })
+    }
+
+    #[tauri::command(async)]
+    pub fn deletable_project_media(
+        app: tauri::AppHandle,
+        paths: Vec<String>,
+        workspace_dir: String,
+        project: Option<ProjectMediaDestination>,
+    ) -> Vec<String> {
+        let Ok(scope) = scope(&app, &workspace_dir, project) else {
+            return vec![];
+        };
+        scope.permitted_paths(&workspace_dir, paths)
+    }
+
+    #[tauri::command]
+    pub fn delete_workspace_media_file(
+        app: tauri::AppHandle,
+        path: String,
+        workspace_dir: String,
+        project: Option<ProjectMediaDestination>,
+        preserve_paths: Option<Vec<String>>,
+        cascade: Option<bool>,
+    ) -> Result<(), UserMessage> {
+        if cascade == Some(false) && project.is_none() {
+            return super::delete_workspace_media_file(
+                path,
+                workspace_dir,
+                preserve_paths,
+                cascade,
+            );
+        }
+        user_message::user_message_result(|| {
+            let scope = scope(&app, &workspace_dir, project)?;
+            project_files::delete_project_media_file(
+                &path,
+                &workspace_dir,
+                preserve_paths.as_deref().unwrap_or_default(),
+                &scope,
+            )
+        })
+    }
+}
+
 pub fn delete_workspace_media_file(
     path: String,
     workspace_dir: String,

@@ -49,7 +49,7 @@
   "delete.library.hint": "Le fichier reste sur le disque.",
   "delete.disk.option": "Supprimer définitivement du disque",
   "delete.disk.hint": "Cette action est irréversible.",
-  "delete.disk.unavailable": "La suppression disque est disponible uniquement pour les médias placés dans les dossiers gérés par Story Studio. Les fichiers externes peuvent seulement être retirés de l’onglet Médias.",
+  "delete.disk.unavailable": "Tu peux effacer du disque uniquement les fichiers rangés dans les dossiers de ce projet. Les fichiers ci-dessous resteront sur le disque et seront seulement retirés de l’onglet Médias.",
   "delete.disk.recipeProtected_one": "Suppression du disque impossible : cette source est nécessaire aux montages suivants.",
   "delete.disk.recipeProtected_other": "Suppression du disque impossible : ces sources sont nécessaires aux montages suivants.",
   "delete.disk.recipeProtected_many": "Suppression du disque impossible : ces sources sont nécessaires aux montages suivants.",
