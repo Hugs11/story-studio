@@ -11,6 +11,7 @@ import {
 } from '../components/structure/panelResize';
 import { PanelResizeHandle } from '../components/structure/PanelResizeHandle';
 import { startStageForEntry, useProjectedSimulation } from '../hooks/useProjectedSimulation';
+import { editorSelectionId, editorSelectionIds } from '../store/projectModel.js';
 import { useProjectActions } from '../store/ProjectActionsContext';
 import { shouldOpenSettingsForSelection } from '../store/selectionOpensSettings';
 import {
@@ -199,10 +200,10 @@ export function WorkspaceView({
 
   const commitSelectionChange = useCallback((ids) => {
     pendingInternalSelectedIdRef.current = null;
-    const nextIds = ids?.size > 0 ? ids : new Set([selectedIdRef.current]);
+    const nextIds = editorSelectionIds(project, ids?.size ? ids : new Set([selectedIdRef.current]));
     selectedIdsRef.current = nextIds;
     setSelectedIds(nextIds);
-  }, []);
+  }, [project]);
 
   // Une sélection choisie dans l'arbre ou le diagramme rouvre les Réglages
   // fermés, pour éditer ce qui vient d'être désigné — sauf si la préférence
@@ -222,23 +223,26 @@ export function WorkspaceView({
     }
   }, [commitSelectionChange, restoreSettings, showSettings]);
 
-  const handleTreeNodeSelect = useCallback((id) => {
+  const selectWorkspaceNode = useCallback((requestedId, reveal) => {
+    const id = editorSelectionId(project, requestedId);
+    if (id !== requestedId) {
+      commitSelectionChange(new Set([id]));
+    }
     pendingInternalSelectedIdRef.current = getPendingInternalSelectedId({
       currentSelectedId: selectedIdRef.current,
       nextSelectedId: id,
     });
     onSelect(id);
-    setDiagramRevealRequest({ id, requestId: ++revealRequestIdRef.current });
-  }, [onSelect]);
+    reveal({ id, requestId: ++revealRequestIdRef.current });
+  }, [commitSelectionChange, onSelect, project]);
+
+  const handleTreeNodeSelect = useCallback((id) => {
+    selectWorkspaceNode(id, setDiagramRevealRequest);
+  }, [selectWorkspaceNode]);
 
   const handleDiagramNodeSelect = useCallback((id) => {
-    pendingInternalSelectedIdRef.current = getPendingInternalSelectedId({
-      currentSelectedId: selectedIdRef.current,
-      nextSelectedId: id,
-    });
-    onSelect(id);
-    setTreeRevealRequest({ id, requestId: ++revealRequestIdRef.current });
-  }, [onSelect]);
+    selectWorkspaceNode(id, setTreeRevealRequest);
+  }, [selectWorkspaceNode]);
 
   const handleOpenAutoNextSettingsFromTree = useCallback(() => {
     commitSelectionChange(new Set(['root']));

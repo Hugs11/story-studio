@@ -2,6 +2,8 @@ import { createRootMediaUpdate } from '../../store/mediaFieldUpdates.js';
 import { useTreeTranslation } from "../../i18n/useTreeTranslation.jsx";
 import { translateTree as t } from "../../i18n/treePresentation.js";
 import { memo, useEffect, useRef, useState } from 'react';
+import { primarySimpleStory } from '../../store/projectModel';
+import { StoryPauseControl } from './story/DuringPlaySection';
 import { AudioField } from './AudioField';
 import { ImageField } from './ImageField';
 import { TextImagePromptModal } from '../TextImageGenerator/TextImagePromptModal';
@@ -27,12 +29,14 @@ export const RootEditor = memo(function RootEditor({
   onUpdateRoot,
   onUpdateMedia,
   onUpdateStoryAudio,
+  onUpdateItem,
   onUpdateOption,
   autoNextFocus = null,
   onAutoNextFocusConsumed,
 }) {
   useTreeTranslation();
   const isSimple = projectType === 'simple';
+  const story = primarySimpleStory(node);
   const simpleStoryName = node.packMetadata?.title || node.projectName || '';
   const rootTitle = isSimple ? simpleStoryName : (node.rootName || node.packMetadata?.title || node.projectName || '');
   const [simpleNameDraft, setSimpleNameDraft] = useState(simpleStoryName);
@@ -277,26 +281,31 @@ export const RootEditor = memo(function RootEditor({
             <div className="card-title">{t("tree:root.narrative.title")}</div>
             <div className="card-copy card-copy--inline">{t("tree:root.narrative.description")}</div>
           </div>
-          <AudioField
-            levelLabel={{ entry: node.rootEntries?.find((entry) => entry.type === 'story')?.name }}
-            label={t("tree:root.narrative.audio")}
-            labelRef={{ key: "tree:root.narrative.audio" }}
-            description={t("tree:root.narrative.audioDescription")}
-            file={node.storyAudio}
-            // Le titre du projet : l'unique histoire porte un nom interne, jamais montré.
-            elementName={simpleStoryName}
-            // eslint-disable-next-line i18next/no-literal-string -- repli technique du nom de fichier audio, pas un libellé UI
-            ttsFilenameHint={`histoire-complete-${simpleStoryName || 'histoire'}`}
-            xttsTarget={{ kind: 'rootStory', entryId: node.rootEntries?.[0]?.id, field: 'audio' }}
-            onPick={(f) => {
-              const autoName = basename(f)
-                .replace(AUDIO_EXTENSION_SUFFIX, '')
-                .replace(/[-_]/g, ' ').trim();
-              onUpdateStoryAudio(f);
-              if (!simpleStoryName && autoName) handleSimpleNameChange(autoName);
-            }}
-            onClear={() => onUpdateStoryAudio(null)}
-          />
+          <div className="during-play-stack">
+            <AudioField
+              levelLabel={{ entry: story?.name }}
+              label={t("tree:root.narrative.audio")}
+              labelRef={{ key: "tree:root.narrative.audio" }}
+              description={t("tree:root.narrative.audioDescription")}
+              file={node.storyAudio}
+              // Le titre du projet : l'unique histoire porte un nom interne, jamais montré.
+              elementName={simpleStoryName}
+              // eslint-disable-next-line i18next/no-literal-string -- repli technique du nom de fichier audio, pas un libellé UI
+              ttsFilenameHint={`histoire-complete-${simpleStoryName || 'histoire'}`}
+              xttsTarget={{ kind: 'rootStory', entryId: node.rootEntries?.[0]?.id, field: 'audio' }}
+              onPick={(f) => {
+                const autoName = basename(f)
+                  .replace(AUDIO_EXTENSION_SUFFIX, '')
+                  .replace(/[-_]/g, ' ').trim();
+                onUpdateStoryAudio(f);
+                if (!simpleStoryName && autoName) handleSimpleNameChange(autoName);
+              }}
+              onClear={() => onUpdateStoryAudio(null)}
+            />
+            {story && (
+              <StoryPauseControl node={story} onUpdate={(fields) => onUpdateItem(fields, story.id)} />
+            )}
+          </div>
         </div>
       )}
 

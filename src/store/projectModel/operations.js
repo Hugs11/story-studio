@@ -1,4 +1,4 @@
-import { isSameMediaPath, makeId, normalizeBaseProject, normalizeEntry, remapEntryIds } from './schema.js';
+import { isSameMediaPath, makeId, normalizeBaseProject, normalizeEntry, primarySimpleStory, remapEntryIds } from './schema.js';
 import { extractEntry, findEntryById } from './index.js';
 import { getProjectMenuDepthDiagnostic } from './menuDepth.js';
 
@@ -324,10 +324,22 @@ export function clearMediaReferences(project, path) {
   return normalizeBaseProject(next);
 }
 
+export function editorSelectionId(project, id) {
+  return id && primarySimpleStory(project)?.id === id ? 'root' : id;
+}
+
+export function editorSelectionIds(project, ids) {
+  if (project?.projectType !== 'simple') return ids;
+  for (const id of ids) {
+    const target = editorSelectionId(project, id);
+    if (target !== id) return new Set([target]);
+  }
+  return ids;
+}
+
 export function canDeleteEntry(project, entryId) {
   if (!entryId || entryId === 'root') return false;
-  return project?.projectType !== 'simple'
-    || project.rootEntries?.find(entry => entry.type === 'story')?.id !== entryId;
+  return primarySimpleStory(project)?.id !== entryId;
 }
 
 export function removeEntries(project, entryIds) {

@@ -33,6 +33,7 @@ import {
   makeId,
   normalizeProjectData,
   canDeleteEntry,
+  editorSelectionId,
   removeEntries,
   reorderMenuVisibleChildren,
   reorderRootVisibleEntries,
@@ -171,7 +172,8 @@ export function useProjectStore() {
   // Le geste qui a produit chaque étape, noté hors de l'historique (voir historyActions.js).
   const historyLabelsRef = useRef(null);
   historyLabelsRef.current ??= createHistoryLabels();
-  const setSelectedId = useCallback((id, { fromVoice = false } = {}) => {
+  const setSelectedId = useCallback((requestedId, { fromVoice = false } = {}) => {
+    const id = editorSelectionId(projectMutationRef.current, requestedId);
     historyGroupRef.current = null;
     if (selectionRef.current.id !== id) selectionRef.current = { id, revision: selectionRef.current.revision + (fromVoice ? 0 : 1) };
     setSelectedIdRaw(id);
