@@ -5,7 +5,6 @@ import { renameMedia } from '../store/renameMedia.js';
 import { playbackArbiter } from '../audio/playbackArbiter.js';
 import { getNativeTransport } from '../audio/nativeTransport.js';
 import { walkProjectMediaReferences } from '../store/projectModel/index.js';
-import { audioClipboard, imageClipboard } from '../store/fieldClipboard.js';
 import { audioRecipePaths, hasOpaqueAudioRecipes } from '../store/audioRecipes.js';
 import {
   collectMediaLibrary,
@@ -123,10 +122,6 @@ export function useMediaLibraryPaths({
     },
     relocateJobs: (replacements) => {
       const remap = (path) => replacements.get(pathKey(path)) ?? path;
-      for (const clipboard of [audioClipboard, imageClipboard]) {
-        const entry = clipboard.getEntry();
-        if (entry?.paths.some((path) => replacements.has(pathKey(path)))) clipboard.set(entry.paths.map(remap), entry);
-      }
       for (const job of sdStore.jobs) {
         if (job.resultPaths?.some((path) => replacements.has(pathKey(path)))) {
           sdStore.updateJob(job.id, { resultPaths: job.resultPaths.map(remap) });
