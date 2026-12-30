@@ -380,7 +380,7 @@ export function TreePanel({
     // dans l'arbre — le renommage en place — garde ses frappes.
     if (isEditableTarget(e.target)) return;
     const actionId = findShortcutAction(e, getCurrentShortcuts(), 'selection');
-    if (!actionId) return;
+    if (!actionId || projectType !== 'pack') return;
     const entry = getEntry(selectedId);
     // Dupliquer et renommer visent un seul nœud, comme leurs entrées du menu
     // contextuel : sans nœud nommable ou duplicable, la touche reste libre.

@@ -72,6 +72,7 @@ export function FullDiagramNode({
   onSelectionChange,
   onContextMenu,
   onPreview,
+  canAddStories,
   onDragPointerDown,
   onRegroupStories,
   onNodeHoverChange,
@@ -141,9 +142,9 @@ export function FullDiagramNode({
         ...(nodeColor ? { '--fd-node-color': nodeColor } : {}),
         ...(isCut ? { opacity: 0.4 } : {}),
       }}
-      data-fd-drop-container={containerId === undefined ? undefined : (containerId === null ? 'root' : containerId)}
-      {...((entry.type === 'story' || entry.type === 'menu' || entry.type === 'root') ? { 'data-media-node-id': entry.id, 'data-media-node-type': entry.type } : {})}
-      onPointerDown={(!isRoot && entry.type !== 'end-node') ? (event) => onDragPointerDown?.(event, entry.id) : undefined}
+      data-fd-drop-container={!canAddStories || containerId === undefined ? undefined : (containerId === null ? 'root' : containerId)}
+      {...(entry.type === 'root' || (canAddStories && (entry.type === 'story' || entry.type === 'menu')) ? { 'data-media-node-id': entry.id, 'data-media-node-type': entry.type } : {})}
+      onPointerDown={(canAddStories && !isRoot && entry.type !== 'end-node') ? (event) => onDragPointerDown?.(event, entry.id) : undefined}
       onPointerEnter={() => onNodeHoverChange?.(entry.id, true)}
       onPointerLeave={() => onNodeHoverChange?.(entry.id, false)}
       onClick={handleClick}

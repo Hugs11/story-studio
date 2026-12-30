@@ -542,6 +542,7 @@ export function CompleteDiagramTree({
       // Renommer n'a pas de forme dans le diagramme : sa touche reste libre.
       const actionId = findShortcutAction(e, getCurrentShortcuts(), 'selection');
       if (!actionId || actionId === 'selectionRename') return;
+      if (!canAddStories && actionId !== 'selectionDelete') return;
       const {
         handleCopy: copy, handleCut: cut, handlePaste: paste, handleDeleteSelection: del,
         onDuplicate: duplicate, selectedId: sid, selectionSize, selectedType,
@@ -562,7 +563,7 @@ export function CompleteDiagramTree({
     }
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [canAddStories]);
 
   const handleContextMenu = useCallback((e, nodeId, nodeType) => {
     e.preventDefault();
@@ -577,6 +578,7 @@ export function CompleteDiagramTree({
   function buildActions(nodeId, nodeType) {
     return buildDiagramContextActions({
       shortcutLabels,
+      canAddStories,
       project,
       projectIndex,
       selectedIds,
@@ -611,6 +613,7 @@ export function CompleteDiagramTree({
     });
   }
 
+  const contextActions = ctxMenu && buildActions(ctxMenu.nodeId, ctxMenu.nodeType);
   const viewControls = (
     <DiagramViewToggles
       showReturns={showReturns}
@@ -819,6 +822,7 @@ export function CompleteDiagramTree({
                   onSelectionChange={onSelectionChange}
                   onContextMenu={handleContextMenu}
                   onPreview={onPreview}
+                  canAddStories={canAddStories}
                   onDragPointerDown={handleDragPointerDown}
                   onRegroupStories={handleRegroupStories}
                   onNodeHoverChange={onNodeHoverChange}
@@ -879,12 +883,12 @@ export function CompleteDiagramTree({
         ) : null}
       </div>
 
-      {ctxMenu && createPortal(
+      {contextActions?.length > 0 && createPortal(
         <ContextMenu
           x={ctxMenu.x}
           y={ctxMenu.y}
           onClose={() => setCtxMenu(null)}
-          actions={buildActions(ctxMenu.nodeId, ctxMenu.nodeType)}
+          actions={contextActions}
         />,
         document.body,
       )}
