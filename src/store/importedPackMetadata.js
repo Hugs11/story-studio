@@ -2,6 +2,15 @@ import { normalizeImportedTitle, sanitizeImportedName } from './importedNames.js
 import { basename } from '../utils/fileUtils.js';
 import { parseConventionName, splitLeadingAge } from '../utils/packConvention.js';
 
+function readableTitle(value) {
+  const title = String(value ?? '').trim();
+  return /^(?:MISSING(?:_PACK_TITLE| PACK TITLE)|MISSING[ _]NAME(?:[ _]\d+)?)$/.test(title) ? '' : title;
+}
+
+export function preferredPackTitle(packTitle, catalogueTitle, fileTitle) {
+  return normalizeImportedTitle(readableTitle(packTitle)) || readableTitle(catalogueTitle) || fileTitle;
+}
+
 // Appelée uniquement lorsqu'un pack devient un projet, jamais à la lecture
 // d'un .mbah. La fiche apporte ses valeurs effectives ; aucun accès catalogue ici.
 export function resolveImportedPackMetadata({ pack = {}, catalogue = null, fileName = '' } = {}) {
@@ -21,8 +30,10 @@ export function resolveImportedPackMetadata({ pack = {}, catalogue = null, fileN
   const stripPackVersion = (value) => String(value).replace(/(?:_V| V)(\d+)$/, (suffix, number) => (
     Number(number) === Number(pack.version) ? '' : suffix
   ));
-  const title = normalizeImportedTitle(stripPackVersion(packTitle))
-    || String(card.title ?? '').trim() || fileConvention?.title || sanitizeImportedName(stripPackVersion(fileAge?.title ?? filename), '');
+  const title = preferredPackTitle(
+    stripPackVersion(packTitle), card.title,
+    fileConvention?.title || sanitizeImportedName(stripPackVersion(fileAge?.title ?? filename), ''),
+  );
   const version = Number(pack.version ?? convention?.version);
   return {
     title,

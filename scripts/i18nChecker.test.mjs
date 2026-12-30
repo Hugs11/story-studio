@@ -86,6 +86,9 @@ function assertPresentation(actual, expected, label) {
 function metadataWithoutDefaultAge(baseHtml) {
   return baseHtml
     .replaceAll('3+]_AUTHOR_TITLE__V3', '_AUTHOR_TITLE__V3')
+    // As on import, underscores become spaces in the title and are encoded again in the preview.
+    .replace('value="_AUTHOR_TITLE_"', 'value="AUTHOR TITLE"')
+    .replaceAll('_AUTHOR_TITLE__V3', 'AUTHOR_TITLE_V3')
     .replace('<em class="is-age">3+]</em>', '')
     .replace('<button type="button" class="is-active">3+</button>', '<button type="button" class="">3+</button>')
     // D10 : expliquer explicitement pourquoi la correction attend un âge.
@@ -298,7 +301,10 @@ test('Vérificateur : rendus FR identiques à BASE, puis EN/IT distincts et pseu
       await engine.changeLanguage(lng);
       const output = html(build(now, nowConform, nowModal));
       assert.doesNotMatch(output, /\[object Object\]|checker:[a-z]+\./);
-      if (lng === 'pseudo') surface(output); else seen.push(output);
+      // The cleaned title loses the marker that identifies user data: restore it for the leak check.
+      const marked = name.startsWith('Metadata:')
+        ? output.replaceAll('AUTHOR TITLE', '_AUTHOR_TITLE_').replaceAll('AUTHOR_TITLE_V3', '_AUTHOR_TITLE__V3') : output;
+      if (lng === 'pseudo') surface(marked); else seen.push(output);
     }
     if (/[A-Za-zÀ-ÿ]{3}/.test(frHtml.replace(/<[^>]+>|_AUTHOR_\w+|_RAW_\w+/g, ''))) {
       assert.notEqual(seen[0], seen[1], `EN ${name}`); assert.notEqual(seen[0], seen[2], `IT ${name}`);

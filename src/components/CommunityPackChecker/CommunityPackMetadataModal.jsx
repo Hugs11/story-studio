@@ -4,6 +4,7 @@ import { Button } from '../common/Button';
 import { CircleCheck, FilePen, Package, TriangleAlert, X } from '../icons/LucideLocal';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { generateConventionName, parseConventionName, splitLeadingAge } from '../../utils/packConvention';
+import { preferredPackTitle } from '../../store/importedPackMetadata.js';
 import { generateUuid } from '../../utils/uuid';
 import { Tooltip } from '../common/Tooltip';
 import { checkPackIdentity, presentIdentityRefusal } from '../../store/packIdentityCheck';
@@ -42,20 +43,18 @@ function normalizeDraft(draft) {
 }
 
 function defaultDraft(report) {
-  const marker = /^(?:MISSING(?:_PACK_TITLE| PACK TITLE)|MISSING[ _]NAME(?:[ _]\d+)?)$/;
-  const packTitle = [report?.packTitle, report?.catalogueTitle]
-    .map(value => value?.trim()).find(value => value && !marker.test(value)) || '';
+  const packTitle = withoutArchiveExtension(report?.packTitle);
   const titleConvention = parseConventionName(packTitle);
-  const parsed = titleConvention
-    || parseConventionName(report?.packName || '')
-    || {};
+  const fileConvention = parseConventionName(report?.packName);
+  const parsed = titleConvention || fileConvention || {};
   const currentVersion = Math.max(
     normalizeVersion(parsed.version),
     normalizeVersion(report?.packVersion),
   );
-  const title = withoutArchiveExtension(report?.catalogueTitle != null
-    ? titleConvention?.title || packTitle || parsed.title || report.packName
-    : parsed.title || packTitle || report?.packName);
+  const title = preferredPackTitle(
+    titleConvention?.title || packTitle, report?.catalogueTitle,
+    fileConvention?.title || withoutArchiveExtension(report?.packName),
+  );
   const leading = splitLeadingAge(title);
   return {
     title: leading?.title || title,

@@ -192,3 +192,18 @@ test('studio markers yield to catalogue and file titles', () => {
   }
   assert.equal(titleInput(modal({ packTitle: 'My MISSING NAME' }).render()).props.value, 'My MISSING NAME');
 });
+
+test('correction keeps the pack title and reads naming fields from the archive', async () => {
+  const title = "L'été du loup";
+  const packName = '6+]Studio_-_Autre_nom_(Extra)[by_Marie_V3.zip';
+  let patch;
+  const tree = modal({ packName, packTitle: title }, { onSubmit: value => { patch = value; } }).render();
+  assert.equal(titleInput(tree).props.value, title);
+  await correction(tree).props.onClick();
+  assert.equal(patch.title, title);
+  assert.equal(patch.exportName, "6+]Studio_-_L'été_du_loup_(Extra)[by_Marie_V4");
+  for (const packTitle of ['', '  ', 'MISSING NAME 3', 'MISSING_PACK_TITLE']) {
+    assert.equal(titleInput(modal({ packName, packTitle }).render()).props.value, 'Autre nom');
+    assert.equal(resolveImportedPackMetadata({ pack: { title: packTitle }, fileName: packName }).title, 'Autre nom');
+  }
+});
