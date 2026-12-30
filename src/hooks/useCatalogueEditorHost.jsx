@@ -41,6 +41,7 @@ export function useCatalogueEditorHost({ active, editorReady, onGenerate, onReco
     onCloseCatalogue();
   }
   const recover = async recovery => {
+    if (!await onBeforeReplace()) return;
     if (await onRecoverSession(recovery)) onCloseCatalogue();
   };
   return { open, recover, warning: warning => showChoiceDialog(editWarningDialog(warning)), surface: <Suspense fallback={null}>
