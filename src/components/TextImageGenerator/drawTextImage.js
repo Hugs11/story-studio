@@ -14,34 +14,41 @@ export function drawTextImage(ctx, text) {
 
 function drawAutoText(ctx, text, cx, cy, maxW, maxH) {
   const words = text.split(' ');
+  const visibleWidth = TEXT_IMG_W - 2 * 4;
+  let reflow = false;
   for (let size = 36; size >= 12; size -= 2) {
     ctx.font = `600 ${size}px sans-serif`;
-    const lines = buildLines(ctx, words, maxW);
+    let lines = buildLines(ctx, words, maxW);
     const lineH = size * 1.3;
-    const totalH = lines.length * lineH;
-    if (totalH <= maxH) {
-      const startY = cy - totalH / 2 + lineH / 2;
-      lines.forEach((line, i) => ctx.fillText(line, cx, startY + i * lineH));
-      return;
+    if (lines.length * lineH > maxH && size > 12) continue;
+    reflow ||= lines.some(line => ctx.measureText(line).width > visibleWidth);
+    if (reflow) {
+      lines = buildLines(ctx, words, maxW, true);
+      if (size > 12 && (lines.length * lineH > maxH || lines.some(line => ctx.measureText(line).width > maxW))) continue;
     }
+    const startY = cy - lines.length * lineH / 2 + lineH / 2;
+    lines.forEach((line, i) => {
+      const y = startY + i * lineH;
+      if (reflow && ctx.measureText(line).width > maxW) ctx.fillText(line, cx, y, maxW);
+      else ctx.fillText(line, cx, y);
+    });
+    return;
   }
-  ctx.font = '600 12px sans-serif';
-  const lines = buildLines(ctx, words, maxW);
-  const lineH = 12 * 1.3;
-  const startY = cy - (lines.length * lineH) / 2 + lineH / 2;
-  lines.forEach((line, i) => ctx.fillText(line, cx, startY + i * lineH));
 }
 
-function buildLines(ctx, words, maxW) {
+function buildLines(ctx, words, maxW, wrapHyphens = false) {
   const lines = [];
   let current = '';
   for (const word of words) {
-    const test = current ? `${current} ${word}` : word;
-    if (ctx.measureText(test).width > maxW && current) {
-      lines.push(current);
-      current = word;
-    } else {
-      current = test;
+    const parts = wrapHyphens && ctx.measureText(word).width > maxW ? word.match(/[^-]+-?|-/g) : [word];
+    for (const [index, part] of parts.entries()) {
+      const test = current && index === 0 ? `${current} ${part}` : current + part;
+      if (current && ctx.measureText(test).width > maxW) {
+        lines.push(current);
+        current = part;
+      } else {
+        current = test;
+      }
     }
   }
   if (current) lines.push(current);
