@@ -1,6 +1,7 @@
 // Tailles réglables de l'atelier (« Tailles réglables ») : hauteur de la forme d'onde de la source
 // et hauteur de chaque piste du montage. Préférences d'affichage retenues d'une ouverture à l'autre, comme une app qui
 // s'en souvient : elles ne touchent ni la recette, ni le fichier produit, ni l'historique (Ctrl+Z).
+import { windowLayout } from '../common/useWindowSizes.js';
 import { KEYS, read, write } from '../../store/persistentSettings.js';
 import { LANE_HEIGHT, MAX_TRACKS, boundTrackHeight, clampTrackHeight } from './workshopTimeline.js';
 
@@ -65,8 +66,9 @@ const fit = (value, min, max) => Math.min(max, Math.max(min, Math.round(value)))
 
 export function workshopLayout(sizes, viewport) {
   // Sans taille choisie par l'utilisateur, l'atelier prend toute la largeur de la fenêtre (grands écrans compris).
-  const width = fit(sizes.width ?? viewport.width, 684, viewport.width - 16);
-  const height = fit(sizes.height ?? viewport.height, 484, viewport.height - 16);
+  const { width, height } = windowLayout({
+    width: sizes.width ?? viewport.width, height: sizes.height ?? viewport.height,
+  }, viewport, 684, 484);
   const mediaMax = width - 2 - MONTAGE_MIN;
   const media = fit(sizes.media ?? MEDIA_MIN, MEDIA_MIN, Math.max(MEDIA_MIN, mediaMax));
   return { width, height, media, mediaMax };

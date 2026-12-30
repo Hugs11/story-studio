@@ -212,6 +212,31 @@ test('Médias : FR identique à la source BASE indépendante, puis EN/IT/pseudo 
       [['/_AUTHOR_s/voix-generees/_AUTHOR_1.wav', '_AUTHOR_1.wav'], ['/_AUTHOR_s/enregistrements/_AUTHOR_2.webm', '_AUTHOR_2.webm']]);
     beforeHtml[15] = triageBox('1 fichier n’est utilisé nulle part dans ton projet :',
       'Si tu le gardes, il reste disponible dans « Médias ». Sinon, il est supprimé.', [['/_AUTHOR_s/_AUTHOR_1.wav', '_AUTHOR_1.wav']]);
+    // Changement volontaire : fenêtre redimensionnable, fin des longs chemins visible, infobulles de l'app.
+    const relink = 13;
+    const replaceOnce = (from, to) => {
+      assert.equal(beforeHtml[relink].split(from).length, 2, from);
+      beforeHtml[relink] = beforeHtml[relink].replace(from, () => to);
+    };
+    replaceOnce('<header class="relink-head">', ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw']
+      .map(edge => `<div aria-hidden="true" class="aw-edge aw-edge-${edge}" style="cursor:${edge}-resize"></div>`).join('')
+      + '<header class="relink-head">');
+    for (const dir of ['/_AUTHOR_old', '/_AUTHOR_other']) {
+      replaceOnce(`<div class="relink-ghead-path" title="${dir}">${dir}</div>`,
+        `<span title="${dir}"><div class="relink-ghead-path"><span>${dir}</span><span class="relink-path-end"><bdi dir="ltr"></bdi></span></div></span>`);
+    }
+    for (const [dir, base, ext, kind, meta] of [
+      ['/_AUTHOR_old', '_AUTHOR_x', '.mp3', 'audio', '_AUTHOR_LABEL_'],
+      ['/_AUTHOR_old', '_AUTHOR_y', '.png', 'image', 'Introuvable'],
+      ['/_AUTHOR_other', '_AUTHOR_z', '.zip', 'archive', 'Introuvable'],
+    ]) {
+      const name = `${base}<span class="relink-row-ext">${ext}</span></div>`;
+      const details = `<div class="relink-row-meta"><span class="relink-kind">${kind}</span>`;
+      replaceOnce(`<div class="relink-row-name" title="${dir}/${base}${ext}">${name}${details}<span>${meta}</span>`,
+        `<span title="${dir}/${base}${ext}"><div class="relink-row-name">${name}</span>${details}<span title=""><span>${meta}</span></span>`);
+    }
+    const scan = beforeHtml[relink].match(/<button type="button" class="relink-btn relink-btn-ghost" title="\/_AUTHOR_w">.*?<\/button>/)[0];
+    replaceOnce(scan, `<span title="/_AUTHOR_w">${scan.replace(' title="/_AUTHOR_w"', '')}</span>`);
     // Rotation ajoutée après Centrer, désactivée pendant le chargement. Le reset inclut l’angle.
     const editor = 16;
     assert.match(beforeHtml[editor], /Réinitialiser les filtres/);

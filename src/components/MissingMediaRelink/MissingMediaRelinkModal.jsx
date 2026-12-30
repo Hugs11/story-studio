@@ -2,6 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { exists, readDir } from '@tauri-apps/plugin-fs';
 import { AppModalPortal } from '../common/AppModalPortal';
+import { Tooltip } from '../common/Tooltip';
+import { WindowEdges } from '../common/WindowEdges';
+import { useWindowSizes, windowLayout } from '../common/useWindowSizes.js';
+import { KEYS, read, write } from '../../store/persistentSettings.js';
 import { Select } from '../common/Select';
 import {
   Check,
@@ -157,8 +161,37 @@ function rowMatchesFilter(row, filter) {
   return true;
 }
 
+function readRelinkSizes() {
+  const saved = read(KEYS.MISSING_MEDIA_SIZES, { parse: JSON.parse });
+  const sizes = {};
+  if (Number.isFinite(saved?.width) && saved.width > 0) sizes.width = saved.width;
+  if (Number.isFinite(saved?.height) && saved.height > 0) sizes.height = saved.height;
+  return sizes;
+}
+
+function saveRelinkSizes(sizes) {
+  write(KEYS.MISSING_MEDIA_SIZES, sizes, { serialize: JSON.stringify });
+}
+
+function relinkLayout(sizes, viewport) {
+  return windowLayout(sizes, viewport, 640, 400);
+}
+
+function FolderPath({ path }) {
+  const prefix = Array.from(path).slice(0, 16).join('');
+  return (
+    <Tooltip asChild wrap text={path}>
+      <div className="relink-ghead-path">
+        <span>{prefix}</span>
+        <span className="relink-path-end"><bdi dir="ltr">{path.slice(prefix.length)}</bdi></span>
+      </div>
+    </Tooltip>
+  );
+}
+
 export function MissingMediaRelinkModal({ missingMedia, workspaceDir = '', onApply, onClose }) {
   const { t } = useMediaTranslation();
+  const { layout, resizeWindow } = useWindowSizes(readRelinkSizes, saveRelinkSizes, relinkLayout);
   const [rows, setRows] = useState(() => buildInitialRows(missingMedia));
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -330,7 +363,8 @@ export function MissingMediaRelinkModal({ missingMedia, workspaceDir = '', onApp
 
   return (
     <AppModalPortal>
-      <div className="relink-modal" role="dialog" aria-label={t('media:relink.title')} onClick={(event) => event.stopPropagation()}>
+      <div className="relink-modal" style={{ ...layout, maxHeight: layout.height }} role="dialog" aria-label={t('media:relink.title')} onClick={(event) => event.stopPropagation()}>
+        <WindowEdges onResize={resizeWindow} />
         <header className="relink-head">
           <span className="relink-head-icon"><Link2 /></span>
           <span className="relink-head-title">{t('media:relink.title')}</span>
@@ -411,7 +445,7 @@ export function MissingMediaRelinkModal({ missingMedia, workspaceDir = '', onApp
                   </button>
                   <span className="relink-ghead-icon">{groupResolved ? <Check /> : <FolderOpen />}</span>
                   <div className="relink-ghead-main">
-                    <div className="relink-ghead-path" title={group.dir}>{group.dir}</div>
+                    <FolderPath path={group.dir} />
                     <div className="relink-ghead-sub">
                       {groupResolved
                         ? t('media:relink.group.resolved', { count: group.rows.length })
@@ -442,12 +476,16 @@ export function MissingMediaRelinkModal({ missingMedia, workspaceDir = '', onApp
                           {resolved ? <Check /> : row.status === 'ambiguous' ? <TriangleAlert /> : <CircleX />}
                         </span>
                         <div className="relink-row-main">
-                          <div className="relink-row-name" title={row.path}>
-                            {base}<span className="relink-row-ext">{ext}</span>
-                          </div>
+                          <Tooltip asChild wrap text={row.path}>
+                            <div className="relink-row-name">
+                              {base}<span className="relink-row-ext">{ext}</span>
+                            </div>
+                          </Tooltip>
                           <div className="relink-row-meta">
                             <span className="relink-kind">{KIND_LABEL_KEYS[row.kind] ? t(KIND_LABEL_KEYS[row.kind]) : row.kind}</span>
-                            <span title={resolved ? row.replacementPath : undefined}>{rowMeta(row)}</span>
+                            <Tooltip asChild wrap text={row.replacementPath} disabled={!resolved}>
+                              <span>{rowMeta(row)}</span>
+                            </Tooltip>
                           </div>
                         </div>
                         {!resolved && (
@@ -489,16 +527,17 @@ export function MissingMediaRelinkModal({ missingMedia, workspaceDir = '', onApp
             {t('media:relink.ignoreAll.action')}
           </button>
           {workspaceDir && (
-            <button
-              type="button"
-              className="relink-btn relink-btn-ghost"
-              onClick={handleScanWorkspace}
-              disabled={Boolean(scanningKey) || applying}
-              title={workspaceDir}
-            >
-              {scanningKey === '__workspace__' ? <Loader2 className="relink-spin" /> : <FolderOpen />}
-              {t('media:relink.workspace.scan')}
-            </button>
+            <Tooltip asChild wrap text={workspaceDir} placement="above">
+              <button
+                type="button"
+                className="relink-btn relink-btn-ghost"
+                onClick={handleScanWorkspace}
+                disabled={Boolean(scanningKey) || applying}
+              >
+                {scanningKey === '__workspace__' ? <Loader2 className="relink-spin" /> : <FolderOpen />}
+                {t('media:relink.workspace.scan')}
+              </button>
+            </Tooltip>
           )}
           <span className="relink-spacer" />
           <span className="relink-foot-status"><Trans i18nKey="media:relink.ready.label" count={resolvedCount} values={{ count: resolvedCount, total }} components={{ strong: <b /> }} /></span>

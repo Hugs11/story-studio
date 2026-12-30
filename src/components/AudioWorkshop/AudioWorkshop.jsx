@@ -47,6 +47,7 @@ import { associateNotice, mediaRowMenu, poseMenu, reopenState, sharedFoot } from
 import { presentWorkshopError, reopenFallbackMessage, workshopErrorNotice } from './workshopErrors.js';
 import { assignEverywhere, attemptAssociation, ensureFieldAssigned, FIELD_ASSIGN_REFUSED_CODE, publishFieldRecipe } from './fieldPublish.js';
 import { findFieldRecipe, rangeGesture, timelineLanes } from './fieldMontage.js';
+import { WindowEdges } from '../common/WindowEdges.jsx';
 import { useHeightDrag, useWorkshopSizes } from './useWorkshopSizes.js';
 import { MEDIA_MIN, trackHeightAt } from './workshopSizes.js';
 import { holdPublication } from './pendingPublications.js';
@@ -781,10 +782,7 @@ export function AudioWorkshop({
   return (
     <div className="aw-ov" data-modal-surface data-notifications-uncovered={notices.covered ? undefined : true}>
       <div className={`atelier audio-workshop${drag ? ' is-dragging' : ''}`} style={{ width, height, '--aw-media-width': media + 'px' }} role="dialog" aria-modal="true" aria-labelledby="aw-title" onClick={(event) => event.stopPropagation()}>
-        {['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'].map(edge => (
-          <div key={edge} aria-hidden="true" className={`aw-edge aw-edge-${edge}`}
-            style={{ cursor: edge + '-resize' }} onPointerDown={event => sizes.resizeWindow(event, edge)} />
-        ))}
+        <WindowEdges onResize={sizes.resizeWindow} />
         <header className="at-head">
           <h2 id="aw-title">{t('workshop:window.title')}</h2>
           <HeadSub text={subText} name={field ? subName : null} />

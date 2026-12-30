@@ -126,6 +126,7 @@ const config = [
       'src/components/common/ReleaseNotesModal.jsx',
       'src/components/common/Toggle.jsx',
       'src/components/common/Tooltip.jsx',
+      'src/components/common/WindowEdges.jsx',
       'src/components/layout/ProjectMenuPopover.jsx',
       'src/components/layout/TitleBar.jsx',
       'src/components/layout/Toolbar.jsx',
