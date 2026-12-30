@@ -12,6 +12,7 @@ import { createMediaToolSourceSignature, getAssemblyReplacementEligibility } fro
 import { mediaRefusal, translateMedia } from '../i18n/mediaPresentation.js';
 import { emptyWorkshopRecipe, WORKSHOP_TRACK_ID } from '../components/AudioWorkshop/workshopRecipe.js';
 import { workshopProjectKey } from '../components/AudioWorkshop/workshopProject.js';
+import { sanitizeImportedName } from './importedNames.js';
 import { LEADING_TRACK_NUMBER } from './titleText.js';
 
 // Suffixe de partie (« , Pt.1 », « Partie 2 », « (3) »), séparé par une virgule, un point, un tiret…
@@ -117,7 +118,7 @@ export async function mergeStories({
       recipe,
       sources: Object.fromEntries([...sourceIds].map(([audio, id]) => [id, audio])),
       kind: 'extract',
-      outputStem: name,
+      outputStem: sanitizeImportedName(name, translateMedia('media:story.unnamed'), { preserveHyphens: true }),
       project: workshopProjectKey({ savePath: env.savePath, workspaceDir: env.workspaceDir }),
       ...await output.arguments(),
     }));
