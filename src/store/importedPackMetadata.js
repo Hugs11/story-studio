@@ -1,4 +1,4 @@
-import { sanitizeImportedName } from './importedNames.js';
+import { normalizeImportedTitle, sanitizeImportedName } from './importedNames.js';
 import { basename } from '../utils/fileUtils.js';
 import { parseConventionName, splitLeadingAge } from '../utils/packConvention.js';
 
@@ -21,7 +21,7 @@ export function resolveImportedPackMetadata({ pack = {}, catalogue = null, fileN
   const stripPackVersion = (value) => String(value).replace(/(?:_V| V)(\d+)$/, (suffix, number) => (
     Number(number) === Number(pack.version) ? '' : suffix
   ));
-  const title = titleConvention?.title || sanitizeImportedName(stripPackVersion(packTitle), '')
+  const title = normalizeImportedTitle(stripPackVersion(packTitle))
     || String(card.title ?? '').trim() || fileConvention?.title || sanitizeImportedName(stripPackVersion(fileAge?.title ?? filename), '');
   const version = Number(pack.version ?? convention?.version);
   return {

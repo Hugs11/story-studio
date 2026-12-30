@@ -99,7 +99,7 @@ function parentWithZips(zipIds) {
   });
 }
 
-test('recipe opening sanitizes restored pack labels only, including steps', async () => {
+test('recipe opening normalizes restored pack labels only, including steps', async () => {
   const c = mount(normalizeProjectData({ projectType: 'pack', rootEntries: [] }), {
     recipeReopened: true, projectType: 'pack', title: 'Pack',
     restoredPackNameIds: ['recipe-0', 'recipe-1', 'recipe-1/step-0', 'recipe-1/step-1'],
@@ -117,10 +117,10 @@ test('recipe opening sanitizes restored pack labels only, including steps', asyn
       baseProject: normalizeProjectData({ projectType: 'pack', rootEntries: [] }),
     });
     const menu = transformed.project.rootEntries[0];
-    assert.equal(menu.name, 'Menu retouché');
-    assert.equal(menu.children[0].name, 'Le loup');
-    assert.equal(menu.children[0].afterPlaybackSequence[0].name, 'Fin retouchée');
-    assert.equal(menu.children[0].afterPlaybackHomeStep.name, 'Accueil retouché');
+    assert.equal(menu.name, 'Menu/retouché');
+    assert.equal(menu.children[0].name, 'Le/loup');
+    assert.equal(menu.children[0].afterPlaybackSequence[0].name, 'Fin/retouchée');
+    assert.equal(menu.children[0].afterPlaybackHomeStep.name, 'Accueil/retouché');
     assert.equal(menu.children[1].name, 'Nom / auteur intact');
     assert.equal(menu.children[1].afterPlaybackSequence[0].name, 'Fin / auteur intact');
     assert.deepEqual(c.errors, []);

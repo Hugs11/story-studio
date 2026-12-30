@@ -1,3 +1,4 @@
+import { sanitizeImportedName } from './importedNames.js';
 import { basenameNoExt, pathKey } from '../utils/fileUtils.js';
 import { getEffectiveEndBehavior } from './generatedNavigation.js';
 import { navigationTargetEntryId } from './navigationTargets.js';
@@ -62,8 +63,8 @@ export function getAudioAssemblyLogicalFileName({ items = [], storyNames = [], p
     const sharedName = contextualNames.every((name) => name.toLocaleLowerCase() === firstKey)
       ? contextualNames[0]
       : commonAssemblyPrefix(contextualNames);
-    if (sharedName) return `${sharedName}.flac`;
-    return `${contextualNames[0]}_assemble.flac`;
+    const stem = sanitizeImportedName(sharedName || contextualNames[0], translateMedia('media:story.unnamed'), { preserveHyphens: true });
+    return sharedName ? `${stem}.flac` : `${stem}_assemble.flac`;
   }
 
   const mediaNames = items

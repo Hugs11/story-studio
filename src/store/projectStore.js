@@ -59,7 +59,7 @@ import {
 import { normalizeNavigationTarget } from './navigationTargets';
 import { logger } from '../utils/logger';
 import { basenameNoExt, pathKey } from '../utils/fileUtils';
-import { sanitizeImportedEntries, sanitizeImportedName } from './importedNames';
+import { normalizeImportedTitle, sanitizeImportedEntries, sanitizeImportedName } from './importedNames';
 import { dropAudioRecipes } from './audioRecipes';
 import { HISTORY_TYPE, createHistoryLabels, historyAction } from './historyActions';
 import { commitAssignAudio, commitAudioReplacements, commitReplaceEverywhere } from './audioProjectActions';
@@ -692,8 +692,8 @@ export function useProjectStore() {
       });
       return null;
     }
-    const rawName = preferredName || basenameNoExt(zipPath);
-    const name = sanitizeImportedName(rawName, t('home:project.creation.importedZip'));
+    const name = normalizeImportedTitle(preferredName)
+      || sanitizeImportedName(basenameNoExt(zipPath), t('home:project.creation.importedZip'));
     const newZip = createZipEntry({ name, zipPath: zipPath || null, coverImage, coverAudio, ...packIdentity });
     setProject(p => appendEntry(p, menuId, newZip), { action: historyAction(HISTORY_TYPE.ZIP_ADD, { name: newZip.name }) });
     setSelectedId(newZip.id);

@@ -3,7 +3,7 @@ import { presentUserMessage } from '../i18n/userMessage.js';
 import { translateImport as t, importPresentationError } from '../i18n/importPresentation.js';
 import { useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
-import { sanitizeImportedName } from '../store/projectStore';
+import { normalizeImportedTitle, sanitizeImportedName } from '../store/importedNames.js';
 import { MEDIA_LANDING_LIBRARY, MEDIA_LANDING_TREE, mediaToolLanding } from '../store/mediaToolSurface';
 import { authoringWorkspaceMode } from '../store/projectWorkState';
 import { isFallbackProjectName } from '../store/projectSaveName.js';
@@ -197,7 +197,7 @@ export function useMediaImport({
       try {
         const singleVideo = source === 'youtube' && items.length === 1 && items[0].selectedChapters?.length;
         const coverSource = singleVideo ? items[0] : list;
-        const listTitle = String(coverSource?.title || '').trim();
+        const listTitle = normalizeImportedTitle(coverSource?.title);
         onProgress?.({ name: listTitle || copy.defaultTitle, index: 0, total: items.length, get phase() { return t('import:media.session.progress'); } });
         let listCover = null;
         if (items.length > 0 && coverSource?.imageUrl) {
@@ -265,7 +265,7 @@ export function useMediaImport({
       imageMode: images?.mode, pictogramKeys: images?.keys,
     });
     const liveStore = liveStoreRef.current;
-    const sourceTitle = String(list?.title ?? '').trim();
+    const sourceTitle = normalizeImportedTitle(list?.title);
     if (result.imported > 0 && sourceTitle
       && projectEpoch === liveStore.workEpochRef.current
       && !liveStore.savePath && isFallbackProjectName((liveStore.readProject?.() ?? liveStore.project).projectName)) {

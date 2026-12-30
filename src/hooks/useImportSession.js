@@ -16,8 +16,9 @@ import {
 } from '../store/projectIO';
 import {
   sanitizeImportedEntries,
+  normalizeImportedTitle,
   sanitizeImportedName,
-} from '../store/projectStore';
+} from '../store/importedNames.js';
 import {
   appendEntries,
   buildProjectIndex,
@@ -45,14 +46,13 @@ import { errorMessage, isYoutubeBlocked, youtubeErrorCode } from '../utils/youtu
 import { isFreeEditorRefusal } from '../components/EditPack/importErrorPresentation';
 import { HISTORY_TYPE, historyAction } from '../store/historyActions.js';
 
-// Recipe names retain author intent; only labels restored from the pack use
-// the existing import name sanitizer, including sequence and Home steps.
+// Only labels restored from the pack are normalized. Recipe names are author data.
 function sanitizeRestoredPackNames(entries, restoredIds = []) {
   const ids = new Set(restoredIds);
   function visit(entry, nameId = entry.id) {
     return {
       ...entry,
-      ...(ids.has(nameId) ? { name: sanitizeImportedName(entry.name) } : {}),
+      ...(ids.has(nameId) ? { name: normalizeImportedTitle(entry.name) } : {}),
       ...(entry.children ? { children: entry.children.map(child => visit(child)) } : {}),
       ...(entry.afterPlaybackSequence ? { afterPlaybackSequence: entry.afterPlaybackSequence.map(step => visit(step, `${entry.id}/${step.id}`)) } : {}),
       ...(entry.afterPlaybackHomeStep ? { afterPlaybackHomeStep: visit(entry.afterPlaybackHomeStep, `${entry.id}/${entry.afterPlaybackHomeStep.id}`) } : {}),
@@ -218,7 +218,7 @@ export function useImportSession({
       });
       const json = await invoke('load_pack_zip', { zipPath: file });
       const data = JSON.parse(json);
-      zipTitle = sanitizeImportedName(data.title?.trim(), null);
+      zipTitle = data.title;
       const sq = (data.stageNodes || []).find(n => n.squareOne === true);
       zipCoverImage = sq?.image || null;
       zipCoverAudio = sq?.audio || null;
@@ -932,7 +932,7 @@ export function useImportSession({
           } else {
             if (isStorySlotOccupied()) throw importPresentationError('home:project.audio.alreadySet');
             const storyId = store.addStory(plan.menuId, plan.audioPath, {
-              name: sanitizeImportedName(episode.title), anchor,
+              name: normalizeImportedTitle(episode.title), anchor,
             });
             entryIds[rank] = storyId;
             if (plan.imagePath) store.updateItem(storyId, { itemImage: plan.imagePath });

@@ -427,7 +427,7 @@ test('YouTube : une vidéo, un dossier, une modification, un seul identifiant su
     assert.deepEqual(app.applied[0][1], ['ep1']);
     assert.ok(progress.every(step => step.total === 1 && step.index <= 1));
     const [folder] = app.stories();
-    assert.equal(folder.name, 'Histoires du soir');
+    assert.equal(folder.name, '🐺 Histoires | du soir 🌙');
     assert.equal(app.store.selectedId, folder.id);
     assert.equal(await text(folder.image), 'image https://ex.test/1.jpg');
     assert.deepEqual(folder.children.map(s => s.name), ['Le loup', 'La baleine']);

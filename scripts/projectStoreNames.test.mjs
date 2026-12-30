@@ -67,3 +67,17 @@ test('sanitizeImportedEntries keeps numbering generic Stage names across folders
     ['Stage', 'Stage 2', 'Stage 3', 'Stage 4'],
   );
 });
+
+test('keep punctuation in pack entries', () => {
+  const title = 'Peut-être : ici/là ? 🐺';
+  const [menu] = sanitizeImportedEntries([{
+    type: 'menu', name: 'Arc-en-ciel', children: [{ type: 'story', name: '  Peut-être :\t ici/là ? 🐺\x01' }],
+  }]);
+  assert.equal(menu.name, 'Arc-en-ciel');
+  assert.equal(menu.children[0].name, title);
+});
+
+test('collapse underscores alongside whitespace in pack entries', () => {
+  const [story] = sanitizeImportedEntries([{ type: 'story', name: 'Arc-en-ciel_ __du_soir' }]);
+  assert.equal(story.name, 'Arc-en-ciel du soir');
+});

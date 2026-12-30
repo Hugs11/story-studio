@@ -11,7 +11,7 @@ import {
   loadProjectFromPath,
   rememberRecentProject,
 } from '../store/projectIO';
-import { sanitizeImportedName } from '../store/projectStore';
+import { normalizeImportedTitle } from '../store/importedNames.js';
 import { visitProjectEntries } from '../store/projectModel';
 import { createWorkSnapshot } from '../store/projectHelpers';
 import { logger } from '../utils/logger';
@@ -80,7 +80,7 @@ export function useProjectLoading({
         const squareOne = (data.stageNodes || []).find((node) => node.squareOne === true);
         if (!entry.coverImage && squareOne?.image) nextFields.coverImage = squareOne.image;
         if (!entry.coverAudio && squareOne?.audio) nextFields.coverAudio = squareOne.audio;
-        if (!entry.name?.trim() && data.title?.trim()) nextFields.name = sanitizeImportedName(data.title.trim(), t('import:names.zip.fallback'));
+        if (!entry.name?.trim() && data.title?.trim()) nextFields.name = normalizeImportedTitle(data.title, t('import:names.zip.fallback'));
         if (Object.keys(nextFields).length > 0) store.updateItem(entry.id, nextFields);
       } catch (e) {
         const scope = ancestors.map((parent) => parent.name).join(' / ') || 'racine';

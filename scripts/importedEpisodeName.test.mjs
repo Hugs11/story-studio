@@ -66,3 +66,35 @@ for (const source of ['podcast', 'youtube']) {
     });
   }
 }
+
+test('preserve episode and video punctuation through import', async () => {
+  const title = 'Peut-être : ici/là ?';
+  const disk = await createDiskHarness({ commands: {
+    download_podcast_media: () => disk.dir('audio.mp3'),
+    download_youtube_audio: () => disk.dir('video.mp3'),
+  } });
+  try {
+    let store;
+    let imports;
+    const app = runner(() => {
+      store = useProjectStore();
+      imports = useImportSession({
+        store, workspaceDirRef: { current: disk.workspace }, sessionModeRef: { current: 'project' },
+        projectIndex: buildProjectIndex(store.project), copyGeneratedMediaToProject: async path => path,
+        extractAudioEmbeddedImage: async () => null, setImporting: noop, setImportNotice: noop,
+      });
+    });
+    app.render();
+    store.setProjectType('pack');
+    app.render();
+    for (const source of ['podcast', 'youtube']) {
+      const result = await imports.handleImportMediaEpisodes(
+        [{ id: source, title, audioUrl: 'https://example.invalid/audio' }], {},
+        { source, suppressDialog: true, targetMenuId: null },
+      );
+      app.render();
+      assert.equal(result.imported, 1);
+      assert.equal(store.project.rootEntries.at(-1).name, title);
+    }
+  } finally { await disk.dispose(); }
+});
