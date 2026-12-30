@@ -201,3 +201,34 @@ test('un nom Producteur_-_Titre est regénéré à l\u2019identique', () => {
     assert.equal(generateConventionName(parseConventionName(raw)), raw);
   }
 });
+
+test('skip matching producer and bonus at title boundaries', () => {
+  const title = "L'été bleu - La lune (douze épisodes)";
+  const metadata = { title, producer: 'LETE-BLEU', bonus: 'Douze_Episodes', minAge: '5' };
+  assert.equal(generateConventionName(metadata), "5+]L'été_bleu_-_La_lune_(douze_épisodes)");
+  assert.equal(generateConventionName({ title: 'Volume 1 - 10', bonus: '10' }), 'Volume_1_-_10');
+  assert.equal(generateConventionName({ title: 'Lune', producer: 'Lune', bonus: 'Lune' }), 'Lune_-_Lune_(Lune)');
+});
+
+test('keep partial matches and interior words', () => {
+  assert.equal(generateConventionName({ title: 'Lunette du soir', producer: 'Lune', bonus: 'du' }),
+    'Lune_-_Lunette_du_soir_(du)');
+  assert.equal(generateConventionName({ title: 'Volume 110', bonus: '10' }), 'Volume_110_(10)');
+});
+
+for (const title of ['Lunaria Comptines', 'Lunaria : Comptines', 'Lunaria — Comptines', 'Lunaria - Comptines']) {
+  test(`preserve producer when reopening ${title}`, () => {
+    const { written, reread } = roundtrip({ title, producer: 'Lunaria', minAge: '5' });
+    const expected = title === 'Lunaria - Comptines' ? 'Comptines' : title;
+    assert.equal(written, `5+]Lunaria_-_${expected.replaceAll(' ', '_')}`);
+    assert.equal(reread.producer, 'Lunaria');
+    assert.equal(reread.title, expected);
+  });
+}
+
+test('keep a bonus matching a bare trailing number', () => {
+  const { written, reread } = roundtrip({ title: 'Les aventures 12', bonus: '12', minAge: '5' });
+  assert.equal(written, '5+]Les_aventures_12_(12)');
+  assert.equal(reread.bonus, '12');
+  assert.equal(reread.title, 'Les aventures 12');
+});
