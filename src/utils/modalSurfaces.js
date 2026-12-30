@@ -7,7 +7,7 @@
 // overlays qui ne peuvent pas porter ces classes (styles inline dédiés). Toute
 // nouvelle modale doit rentrer dans l'une de ces conventions. Le diagramme complet reste une surface d'édition :
 // volontairement hors liste.
-const MODAL_SURFACE_SELECTOR = '.app-modal-overlay, .modal-overlay, .dialog-overlay, dialog[open], [data-modal-surface]';
+export const MODAL_SURFACE_SELECTOR = '.app-modal-overlay, .modal-overlay, .dialog-overlay, dialog[open], [data-modal-surface]';
 
 export function isModalSurfaceOpen() {
   return !!document.querySelector(MODAL_SURFACE_SELECTOR);

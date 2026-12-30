@@ -24,6 +24,7 @@ import { Tooltip } from '../common/Tooltip';
 import { ContentDialog } from '../common/ContentDialog.jsx';
 import { Button } from '../common/Button';
 import { Loader2 } from '../icons/LucideLocal';
+import { useWorkshopCloseGuard } from '../../hooks/useWindowCloseGuard.js';
 import { DiscardDialog } from './DiscardDialog.jsx';
 import { ExtractNameDialog } from './ExtractNameDialog.jsx';
 import { SourcePanel } from './SourcePanel.jsx';
@@ -211,6 +212,7 @@ export function AudioWorkshop({
   const markers = useMemo(() => (montage.recipe?.markers ?? []).map((frame) => framesToSeconds(frame.at ?? frame)), [montage.recipe]);
   const targetIndex = Math.min(target, Math.max(0, lanes.length - 1));
   const busy = working !== null;
+  const answerDiscard = useWorkshopCloseGuard({ montage, setDiscardAsk });
   // Messages : plus dans l'en-tête, dans les notifications d'Annuler / Rétablir, au-dessus de l'atelier.
   const inspectFailed = extract.sourceStatus === 'failed'
     ? translateMedia('workshop:error.inspect.failed', { reason: presentWorkshopError(extract.sourceError) })
@@ -665,10 +667,11 @@ export function AudioWorkshop({
 
   // `mode` : 'here' (ce champ seulement) ou 'all' (« Mettre à jour les N endroits » : une seule étape d'arbre).
   async function validate(mode = 'here') {
-    if (!field || working || workshopBusyForbids({ extractBusy: extract.busy }) || montage.status !== 'ready' || !montage.recipe) return;
+    if (!field || gestureLock.current || working || workshopBusyForbids({ extractBusy: extract.busy }) || montage.status !== 'ready' || !montage.recipe) return;
     if (!workspaceDir) { setFieldFailure(t('workshop:error.validate.workspace')); return; }
     montageTransport.pause();
     setFieldFailure(null);
+    gestureLock.current = true;
     setWorking('validate');
     let partial = null;
     try {
@@ -716,7 +719,7 @@ export function AudioWorkshop({
         setFieldFailure(workshopErrorNotice(error, t('workshop:error.validate.failed', { reason: presentWorkshopError(error) })));
       }
     } finally {
-      if (mounted.current) setWorking(null);
+      releaseGestureLock();
     }
   }
 
@@ -996,8 +999,11 @@ export function AudioWorkshop({
         ) : null}
         {discardAsk ? (
           <DiscardDialog
-            onContinue={() => setDiscardAsk(false)}
-            onDiscard={() => { setDiscardAsk(false); void finishClose(); }}
+            onContinue={() => answerDiscard(false)}
+            onDiscard={() => {
+              setReopenAsk(null);
+              if (!answerDiscard(true)) void finishClose();
+            }}
           />
         ) : null}
       </div>

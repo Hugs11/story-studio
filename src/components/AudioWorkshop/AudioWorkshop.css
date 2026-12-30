@@ -280,6 +280,9 @@ body:has(.app-modal-overlay .aw-ov[data-notifications-uncovered]) .notification-
   display: flex; flex-direction: column; gap: 10px; width: min(440px, 92%); padding: 18px 20px; border: 1px solid var(--borderLt);
   border-radius: 12px; background: var(--bg1); box-shadow: var(--shadow-overlay);
 }
+dialog.aw-ask { margin: auto; color: inherit; }
+dialog.aw-ask:not([open]) { display: none; }
+dialog.aw-ask::backdrop { background: var(--overlay-backdrop, rgba(0, 0, 0, 0.55)); }
 .aw-ask h3 { margin: 0; font-family: var(--font-display, var(--font-sans)); font-size: 16px; font-weight: 600; }
 .aw-ask p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
 .aw-ask-actions { display: flex; justify-content: flex-end; gap: 8px; }

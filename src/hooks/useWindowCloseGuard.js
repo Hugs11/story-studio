@@ -1,8 +1,40 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { isTauriRuntime } from '../utils/tauriRuntime.js';
 import { releaseTauriListener } from '../utils/tauriListener.js';
 import { nativeGenerationLock } from '../store/nativeGenerationLock.js';
+
+let workshop = null;
+
+export function useWorkshopCloseGuard({ montage, setDiscardAsk }) {
+  const decision = useRef(null);
+  useLayoutEffect(() => {
+    const entry = {
+      recipe: montage.modified ? montage.recipe : null,
+      ask: () => new Promise(resolve => {
+        decision.current = resolve;
+        setDiscardAsk(true);
+      }),
+    };
+    workshop = entry;
+    return () => {
+      if (workshop === entry) workshop = null;
+    };
+  }, [montage.modified, montage.recipe, setDiscardAsk]);
+
+  useLayoutEffect(() => () => {
+    decision.current?.(false);
+    decision.current = null;
+  }, []);
+
+  return (discard) => {
+    const resolve = decision.current;
+    decision.current = null;
+    setDiscardAsk(false);
+    resolve?.(discard ? { recipe: montage.recipe } : null);
+    return !!resolve;
+  };
+}
 
 // La garde porte sur toute fermeture, même sans travail à sauvegarder. La
 // réservation native empêche un export de démarrer pendant le nettoyage async.
@@ -10,21 +42,34 @@ export function createWindowCloseHandler({ readCurrent, win, lock = nativeGenera
   let pending = false;
   return async (event) => {
     event.preventDefault();
-    if (pending || readCurrent().isCloseBlocked?.()) return;
+    const blocked = () => readCurrent().isCloseBlocked?.();
+    if (pending || blocked()) return;
     pending = true;
     try {
+      let accepted = null;
+      const needsDecision = () => workshop?.recipe && workshop.recipe !== accepted;
+      const confirmMontage = async () => {
+        while (needsDecision()) {
+          const answer = await workshop.ask();
+          if (!answer || blocked()) return false;
+          accepted = answer.recipe;
+        }
+        return true;
+      };
+      if (needsDecision() && !await confirmMontage()) return;
       const { askSaveBeforeLeave, saveHandlerRef, confirmClose, luniiGuard } = readCurrent();
       if (confirmClose) {
         const backgroundWorkAllowsClose = await confirmClose();
-        if (backgroundWorkAllowsClose === false || readCurrent().isCloseBlocked?.()) return;
+        if (backgroundWorkAllowsClose === false || blocked()) return;
       }
       // Après la file de rendu : une opération Lunii n'est jamais coupée, on
       // la signale puis, si l'utilisateur attend, on enregistre tout de suite.
       // eslint-disable-next-line i18next/no-literal-string -- Valeur de contrôle interne, jamais rendue.
       const luniiChoice = luniiGuard ? await luniiGuard.confirm() : 'proceed';
-      if (luniiChoice === 'cancel' || readCurrent().isCloseBlocked?.()) return;
+      if (luniiChoice === 'cancel' || blocked()) return;
+      if (needsDecision() && !await confirmMontage()) return;
       const canClose = await askSaveBeforeLeave(saveHandlerRef.current);
-      if (!canClose || readCurrent().isCloseBlocked?.()) return;
+      if (!canClose || blocked()) return;
       // La demande reste « en cours » pendant l'attente : une seconde demande
       // ne rouvre aucun dialogue et ne double pas la fermeture.
       let waited = false;
@@ -34,19 +79,21 @@ export function createWindowCloseHandler({ readCurrent, win, lock = nativeGenera
         let signature = readWorkSignature?.();
         for (;;) {
           const idle = await luniiGuard.waitIdle();
-          if (!idle || readCurrent().isCloseBlocked?.()) return;
+          if (!idle || blocked()) return;
           // La file de rendu a pu démarrer pendant l'attente.
           if (confirmClose && (await readCurrent().confirmClose?.()) === false) return;
+          if (blocked() || (needsDecision() && !await confirmMontage())) return;
           // Projet modifié pendant l'attente : on redemande plutôt que de perdre le travail.
           if (readWorkSignature && readWorkSignature() !== signature) {
             const again = await readCurrent().askSaveBeforeLeave(readCurrent().saveHandlerRef.current);
-            if (!again || readCurrent().isCloseBlocked?.()) return;
+            if (!again || blocked()) return;
             signature = readWorkSignature();
           }
           // Dernière lecture du moteur juste avant de détruire la fenêtre.
           if (!(await luniiGuard.isBusy())) break;
         }
       }
+      if (blocked() || (needsDecision() && !await confirmMontage())) return;
       // eslint-disable-next-line i18next/no-literal-string -- Diagnostic interne du verrou, jamais rendu par la garde.
       const permit = lock.acquire({ owner: 'closing', label: 'fermeture de fenêtre' });
       if (!permit) {

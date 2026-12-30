@@ -1,6 +1,7 @@
 // Raccourcis de l'atelier : commandes de la portée `audioWorkshop` (transport, marques, gestes du montage).
 // Chaque commande est une action de `actions`, selon la zone active.
 import { useEffect, useRef } from 'react';
+import { MODAL_SURFACE_SELECTOR } from '../../utils/modalSurfaces.js';
 import { findShortcutAction, getCurrentShortcuts } from '../../store/keyboardShortcuts.js';
 
 const TYPING_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
@@ -12,10 +13,10 @@ function isTyping(target) {
   return TYPING_TAGS.has(target?.tagName) || !!target?.isContentEditable;
 }
 
-// Le funnel peut envelopper l'atelier ; seuls les portails extérieurs le suspendent.
+// The workshop and its parent funnel are modal surfaces too.
 function hasOverlayAboveWorkshop() {
   const workshop = document.querySelector('.aw-ov');
-  return [...document.querySelectorAll('.app-modal-overlay')].some(overlay => !overlay.contains(workshop));
+  return [...document.querySelectorAll(MODAL_SURFACE_SELECTOR)].some(overlay => !overlay.contains(workshop));
 }
 
 /**
@@ -32,7 +33,7 @@ export function useWorkshopShortcuts({ suspended = false, actions }) {
     if (suspended) return undefined;
     function handleKeyDown(event) {
       // Les imports de la médiathèque ouvrent un portail au-dessus de l'atelier, qui reste monté.
-      if (hasOverlayAboveWorkshop()) return;
+      if (event.defaultPrevented || hasOverlayAboveWorkshop()) return;
       if (isTyping(event.target)) return;
       // Échap : audioClose est en lecture seule (hors findShortcutAction) ; l'atelier le traite ici. Un geste ou un menu
       // l'ont déjà pris (écouteurs en capture) ; sinon la sélection, puis la fermeture (actions.close).
@@ -85,7 +86,7 @@ export function useWorkshopShortcuts({ suspended = false, actions }) {
       handler();
     }
     function handleKeyUp(event) {
-      if (hasOverlayAboveWorkshop()) return;
+      if (event.defaultPrevented || hasOverlayAboveWorkshop()) return;
       if (event.key === ' ' && !isTyping(event.target)) event.preventDefault();
     }
     window.addEventListener('keydown', handleKeyDown);
