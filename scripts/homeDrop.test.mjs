@@ -208,7 +208,9 @@ test('dossier trop profond : refusé avant toute session', async t => {
 test('dossier de packs illisibles : pas de projet fait de menus vides', async t => {
   const c = await mount(t);
   await c.drop('dirPacks');
-  assert.equal(c.errors.length, 2);
+  assert.equal(c.errors.length, 1);
+  assert.match(c.errors[0].message, /bad1\.zip/);
+  assert.match(c.errors[0].message, /bad2\.7z/);
   assert.equal(c.project().projectType, null);
   assert.deepEqual(c.cleaned, ['/session']);
 });

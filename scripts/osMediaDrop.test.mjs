@@ -16,6 +16,7 @@ const { ProjectContext } = await import('../src/store/ProjectContext.js');
 const noop = () => {};
 
 function mount(t, kind, copy = async path => '/projet/' + path) {
+  const menuTargets = [];
   const notices = [], picks = [], imports = [], drops = [];
   let listen, epoch = 0;
   const classes = new Set();
@@ -26,6 +27,7 @@ function mount(t, kind, copy = async path => '/projet/' + path) {
       if (selector.includes('aria-modal')) return this.modal;
       if (selector === '[data-drop-kind]') return this.dataset.dropKind ? this : null;
       if (selector === '[data-os-drop-zone]') return kind === 'tree' ? { dataset: { osDropZone: 'treepanel' } } : null;
+      if (selector === '[data-tree-node-id]') return this.dataset.treeNodeId ? this : null;
       if (selector.includes('data-media-node-id')) return this.dataset.mediaNodeId ? this : null;
       if (selector.includes('disabled')) return this.disabled ? this : null;
       return null;
@@ -49,7 +51,11 @@ function mount(t, kind, copy = async path => '/projet/' + path) {
       const start = epoch;
       return { isCurrent: () => epoch === start, release: noop };
     },
-    dispatchFiles: (_, paths) => imports.push(paths),
+    projectIndex: {
+      entryById: new Map([['books', { type: 'menu' }], ['archive', { type: 'zip' }]]),
+      parentMenuById: new Map([['archive', 'books']]),
+    },
+    dispatchFiles: (menuId, paths, request, options) => { menuTargets.push([menuId, options.folderMenuId]); imports.push(paths); },
     setImporting: noop, setActiveDropZone: noop, getImportDisplayName: String,
     setImportNotice: value => {
       const notice = typeof value === 'function' ? value(null) : value;
@@ -89,7 +95,7 @@ function mount(t, kind, copy = async path => '/projet/' + path) {
     await Promise.resolve(); // scaleFactor de la fenêtre
     return listen({ payload: { type, paths, position: { x, y } } });
   };
-  return { screen, send, drop: (...paths) => send('drop', paths), change: () => epoch++, el, classes, notices, picks, imports, drops, render };
+  return { menuTargets, screen, send, drop: (...paths) => send('drop', paths), change: () => epoch++, el, classes, notices, picks, imports, drops, render };
 }
 
 test('fenêtre passée sur un écran d’une autre échelle : le dépôt vise toujours le champ sous la souris', async t => {
@@ -217,3 +223,18 @@ for (const kind of ['audio', 'image']) {
     assert.deepEqual(c.picks, []);
   });
 }
+
+test('folder drop targets the hovered menu', async t => {
+  const c = mount(t, 'tree');
+  c.el.dataset = { treeNodeId: 'books', mediaNodeId: 'books', mediaNodeType: 'menu' };
+  await c.drop('dir.png', 'track.wav');
+  assert.deepEqual(c.menuTargets, [[null, 'books']]);
+  assert.deepEqual(c.imports, [['dir.png', 'track.wav']]);
+});
+
+test('folder drop on an archive targets its parent menu', async t => {
+  const c = mount(t, 'tree');
+  c.el.dataset = { treeNodeId: 'archive' };
+  await c.drop('dir.png');
+  assert.deepEqual(c.menuTargets, [[null, 'books']]);
+});

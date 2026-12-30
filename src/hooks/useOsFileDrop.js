@@ -1,6 +1,7 @@
 import { translateImport as t } from '../i18n/importPresentation.js';
 import { useEffect, useRef, useState } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { selectedMediaMenuId } from '../store/mediaToolSurface';
 import { classifyOsDroppedFiles } from '../store/projectHelpers';
 import { logger } from '../utils/logger';
 import { releaseTauriListener } from '../utils/tauriListener';
@@ -27,7 +28,7 @@ function targetAt(point) {
   return { el, zone, target };
 }
 
-async function dropMedia(paths, target, captureImport, importTree, notify) {
+async function dropMedia(paths, target, treeNodeId, captureImport, importTree, notify) {
   let request;
   // React peut réutiliser le même élément pour une autre histoire ou un autre Écran.
   const identity = JSON.stringify(target?.dataset);
@@ -53,7 +54,7 @@ async function dropMedia(paths, target, captureImport, importTree, notify) {
     const relevant = treePaths(paths, files);
     if (relevant.length) {
       if (files.images.length) notify({ key: 'media:drop.tree.skipped' });
-      return importTree(relevant, files.folders);
+      return importTree(relevant, files.folders, treeNodeId);
     }
     if (!files.images.length) {
       return notify({ key: paths.some(isHeicPath) ? 'media:drop.image.heic' : 'media:drop.tree.accepted' });
@@ -77,6 +78,7 @@ function treePaths(paths, { audio, archives, folders }) {
 }
 
 export function useOsFileDrop({
+  projectIndex,
   homeDrop,
   dispatchFiles,
   captureImport = null,
@@ -102,11 +104,13 @@ export function useOsFileDrop({
   const hover = useRef(null);
   const dragFiles = useRef(null);
 
-  async function importTree(relevant, folders) {
+  async function importTree(relevant, folders, targetId) {
     if (!relevant.length) return;
     setImporting({ name: getImportDisplayName(relevant[0]), index: 0, total: relevant.length, get phase() { return t('import:media.preparation.progress'); } });
     try {
-      await dispatchFiles(null, relevant, null, { folders });
+      const menuId = folders.length ? selectedMediaMenuId(projectIndex, targetId) : null;
+      if (menuId) await dispatchFiles(null, relevant, null, { folders, folderMenuId: menuId });
+      else await dispatchFiles(null, relevant, null, { folders });
     } finally {
       setImporting(null);
     }
@@ -189,7 +193,10 @@ export function useOsFileDrop({
       if (!paths?.length || !cssPosition) return;
       const { el, zone, target } = targetAt(cssPosition);
       if (homeBusy.current) return;
-      if (target || zone === 'treepanel') return dropMedia(paths, target, captureImport, importTree, setImportNotice);
+      if (target || zone === 'treepanel') {
+        const treeNodeId = el?.closest('[data-tree-node-id]')?.dataset.treeNodeId;
+        return dropMedia(paths, target, treeNodeId, captureImport, importTree, setImportNotice);
+      }
       if (!zone) return;
       if (zone === 'home') return openHomeFiles(el, () => paths);
       // Le type réel vient du moteur : un dossier nommé `x.mp3` n'est pas de l'audio.

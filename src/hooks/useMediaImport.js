@@ -409,6 +409,7 @@ export function useMediaImport({
   }
 
   const homeFiles = useOsFileDrop({
+    projectIndex,
     homeDrop: homeDrop && {
       ...homeDrop,
       showErrorDialog,
