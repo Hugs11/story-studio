@@ -398,3 +398,8 @@ test('la proposition ignore tous les noms automatiques des générateurs, dans l
   }
   await i18next.changeLanguage('fr');
 });
+
+test('generated cover names do not fill the graph title', () => {
+  const view = { metadata: { title: value('') }, entryTitle: 'Cover node' };
+  assert.equal(advancedPackMetadataDraft(view).title, '');
+});

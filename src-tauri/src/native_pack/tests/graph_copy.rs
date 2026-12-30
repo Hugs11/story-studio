@@ -547,3 +547,15 @@ fn unknown_graph_copy_origins_are_recognized_again_at_each_export() {
         "OFFICIAL_CONTENT_OUTPUT_REFUSED"
     );
 }
+
+#[test]
+fn graph_title_stays_empty() {
+    let mut project = free_project(json!([story("one", json!({}))]), json!({}));
+    project.name.clear();
+    let copy = assert_faithful_copy(&project);
+    let decoded = decode_authoring_payload(&copy.payload).unwrap();
+    assert_eq!(
+        decoded.document.title,
+        crate::native_pack::Presence::Value(String::new())
+    );
+}
