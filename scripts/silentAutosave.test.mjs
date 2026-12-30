@@ -153,6 +153,7 @@ async function withApp(run, { transfer = null, realTransfer = false, wireRecipes
       get current() { return lockAuthorCommands({ save: api.handleSave }, () => false).save; },
     };
     const autosaveRunner = runner(() => useAutosave({
+      acquireRecoverySlot: api.acquireRecoverySlot,
       enabled: true,
       backupLimit: 3,
       projectRef: { get current() { return store.readProject(); } },

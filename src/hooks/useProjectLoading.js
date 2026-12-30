@@ -41,6 +41,7 @@ export function useProjectLoading({
     const entries = result?.data?.rootEntries?.length ?? 0;
     logger.info(`load:done path='${result.path}' projectType=${result.data?.projectType || 'none'} schemaVersion=${result.data?.schemaVersion ?? '?'} entries=${entries}`);
     store.loadProject(result.data);
+    result.activateProjectFile();
     result.activateOpaqueRecipeCache?.();
     store.setMediaTags(result.mediaTags ?? {});
     store.setAudioRecipes(result.audioRecipes);

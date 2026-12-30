@@ -473,6 +473,7 @@ export function useWorkSession({
       });
       claimed = result.accessToken;
       store.loadProject(result.data);
+      result.activateProjectFile();
       result.activateOpaqueRecipeCache?.();
       store.setMediaTags(result.mediaTags ?? {});
       store.setAudioRecipes(result.audioRecipes);

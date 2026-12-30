@@ -904,5 +904,8 @@ export function useSaveProgress({
     handleSaveProjectAs,
     handleSave,
     persistProjectSnapshot,
+    acquireRecoverySlot: () => acquireSaveSlot('auto', { skipIfBusy: true }),
+    // eslint-disable-next-line i18next/no-literal-string -- Internal save slot identifier.
+    acquireRenameSlot: () => acquireSaveSlot('rename', { skipIfBusy: true }),
   };
 }

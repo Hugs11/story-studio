@@ -14,8 +14,9 @@ pub fn rename_media_file(
     path: String,
     name: String,
     related_paths: Vec<String>,
+    publication: Option<project_files::RenamePublication>,
 ) -> Result<String, UserMessage> {
-    project_files::rename_media_file(&path, &name, &related_paths)
+    project_files::rename_media_with_project(&path, &name, &related_paths, publication.as_ref())
 }
 
 pub mod media {

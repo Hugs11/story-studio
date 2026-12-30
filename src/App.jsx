@@ -283,6 +283,15 @@ function AppContent() {
     handleDeleteMedia,
     handleRenameMedia,
   } = useMediaLibraryPaths({
+    savedSnapshotRef,
+    autoSavePathRef,
+    autoSaveSnapshotRef,
+    isSavingRef,
+    acquireRenameSlot: () => acquireRenameSlot(),
+    readRecovery: () => ephemeralSnapshotPathRef.current && ({
+      path: ephemeralSnapshotPathRef.current,
+      state: ephemeralSnapshotSeedStateRef.current,
+    }),
     store,
     sdStore,
     xttsStore,
@@ -468,6 +477,7 @@ function AppContent() {
     sessionModeRef,
     workEpochRef: store.workEpochRef,
     isSavingRef,
+    acquireRecoverySlot: () => acquireRecoverySlot(),
     mediaTagsRef,
     readAudioRecipes,
     mediaLibraryPathsRef,
@@ -609,6 +619,8 @@ function AppContent() {
     handleSaveProject,
     handleSaveProjectAs,
     persistProjectSnapshot,
+    acquireRenameSlot,
+    acquireRecoverySlot,
   } = useSaveProgress({
     onMediaPathsRelocated: relocateMediaJobPaths,
     store,

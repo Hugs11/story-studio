@@ -4479,6 +4479,39 @@
       "status": "ai-reviewed"
     }
   },
+  "rename.saveFirst": {
+    "context": "Médiathèque, un ancien format contient encore le chemin du média après migration.",
+    "en": {
+      "sourceHash": "307d638fda26",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "307d638fda26",
+      "status": "ai-reviewed"
+    }
+  },
+  "rename.busy": {
+    "context": "Médiathèque, refus de renommer un fichier lié au projet.",
+    "en": {
+      "sourceHash": "15596de6c3bf",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "15596de6c3bf",
+      "status": "ai-reviewed"
+    }
+  },
+  "rename.projectUnavailable": {
+    "context": "Médiathèque, refus de renommer un fichier lié au projet.",
+    "en": {
+      "sourceHash": "58b53f740726",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "58b53f740726",
+      "status": "ai-reviewed"
+    }
+  },
   "rename.opaqueRecipe": {
     "context": "Médiathèque : renommage disque hors historique.",
     "en": {

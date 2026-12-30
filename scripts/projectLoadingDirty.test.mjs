@@ -73,7 +73,7 @@ for (const savedStorage of [false, true]) test(`opening a menu project stays cle
   const leave = () => askSaveBeforeLeave(work, noop, async () => { prompts++; return 'cancel'; });
   try {
     app.render();
-    await loading.applyLoadedProject({ data: project, path: '/projects/music.mbah', mediaLibraryPaths: ['/media/song.mp3'], mediaTags: {} });
+    await loading.applyLoadedProject({ activateProjectFile: noop, data: project, path: '/projects/music.mbah', mediaLibraryPaths: ['/media/song.mp3'], mediaTags: {} });
     app.render(); app.flush();
     assert.deepEqual(store.readProject(), project, 'installation preserves all author values');
     assert.equal(hasUnsavedWork(work()), false, 'loading and normalization are not user edits');

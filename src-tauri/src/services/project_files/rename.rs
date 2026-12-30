@@ -26,21 +26,50 @@ fn check_destination(source: &Path, target: &Path) -> Result<(), UserMessage> {
     Ok(())
 }
 
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenamePublication {
+    path: PathBuf,
+    temporary: Option<PathBuf>,
+    expected: String,
+    target: String,
+}
+
+impl RenamePublication {
+    fn publish(&self, target: &Path) -> Result<(), UserMessage> {
+        if path_key(&self.target) != path_key(&path_for_frontend(target))
+            || !self.path.is_absolute()
+            || self.path == target
+            || super::project_storage::is_link(&fs::symlink_metadata(&self.path).map_err(failure)?)
+            || fs::read(&self.path).map_err(failure)? != self.expected.as_bytes()
+        {
+            return Err(failure("Project changed during rename"));
+        }
+        if let Some(tmp) = &self.temporary {
+            fs::rename(tmp, &self.path).map_err(failure)?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+fn rename_with_sidecars_using(
+    source: &Path,
+    target: &Path,
+    related: &[String],
+    write: impl Fn(&Path, &[u8]) -> Result<(), String>,
+) -> Result<(), UserMessage> {
+    rename_with_sidecars(source, target, related, write, None)
+}
+
 // Keep re-editing metadata with its media and repoint dependencies in the open
 // library's adjacent sidecar directories. No search for other projects.
 fn rename_with_sidecars(
     source: &Path,
     target: &Path,
     related: &[String],
-) -> Result<(), UserMessage> {
-    rename_with_sidecars_using(source, target, related, atomic_write)
-}
-
-fn rename_with_sidecars_using(
-    source: &Path,
-    target: &Path,
-    related: &[String],
     write: impl Fn(&Path, &[u8]) -> Result<(), String>,
+    publication: Option<&RenamePublication>,
 ) -> Result<(), UserMessage> {
     let parent = source.parent().unwrap();
     let legacy_dir = parent.join(".story-studio-audio-edits");
@@ -180,6 +209,9 @@ fn rename_with_sidecars_using(
             done.push((path, destination, bytes));
             write(destination, rewritten).map_err(failure)?;
         }
+        if let Some(project) = publication {
+            project.publish(target)?;
+        }
         Ok::<_, UserMessage>(())
     })();
     if let Err(error) = result {
@@ -233,10 +265,20 @@ fn valid_stem(name: &str) -> bool {
             && matches!(reserved.chars().last(), Some('1'..='9' | '¹' | '²' | '³')))
 }
 
+#[cfg(test)]
 pub fn rename_media_file(
     path: &str,
     name: &str,
     related_paths: &[String],
+) -> Result<String, UserMessage> {
+    rename_media_with_project(path, name, related_paths, None)
+}
+
+pub fn rename_media_with_project(
+    path: &str,
+    name: &str,
+    related_paths: &[String],
+    publication: Option<&RenamePublication>,
 ) -> Result<String, UserMessage> {
     validate_media_rename_name(path, name)?;
     let source = Path::new(path);
@@ -249,7 +291,7 @@ pub fn rename_media_file(
         return Ok(path_for_frontend(source));
     }
     check_destination(source, &target)?;
-    rename_with_sidecars(source, &target, related_paths)?;
+    rename_with_sidecars(source, &target, related_paths, atomic_write, publication)?;
     Ok(path_for_frontend(&target))
 }
 
@@ -281,6 +323,44 @@ fn rename_target(source: &Path, name: &str) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn failed_project_publication_restores_media() {
+        let dir = std::env::temp_dir().join(format!("ss-rename-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let source = dir.join("sound.flac");
+        let target = dir.join("new.flac");
+        let original = dir.join("sound.original.flac");
+        fs::write(&source, b"cut").unwrap();
+        fs::write(&original, b"source").unwrap();
+        let mut publication = RenamePublication {
+            path: dir.join("test.mbah"),
+            temporary: Some(dir.join("test.mbah.tmp-1")),
+            expected: "saved".into(),
+            target: path_for_frontend(&target),
+        };
+        fs::write(&publication.path, b"external").unwrap();
+        let rename = |project: &RenamePublication| {
+            rename_media_with_project(source.to_str().unwrap(), "new", &[], Some(project))
+        };
+        let tmp = publication.temporary.clone().unwrap();
+        fs::write(&tmp, b"updated").unwrap();
+        assert!(rename(&publication).is_err());
+        assert_eq!(fs::read(&publication.path).unwrap(), b"external");
+        assert_eq!(fs::read(&source).unwrap(), b"cut");
+        publication.expected = "external".into();
+        fs::remove_file(&tmp).unwrap();
+        assert!(rename(&publication).is_err());
+        assert_eq!(fs::read(&source).unwrap(), b"cut");
+        assert_eq!(fs::read(&original).unwrap(), b"source");
+        assert!(!target.exists());
+        assert_eq!(fs::read(&publication.path).unwrap(), b"external");
+        fs::write(tmp, b"updated").unwrap();
+        rename(&publication).unwrap();
+        assert_eq!(fs::read(&publication.path).unwrap(), b"updated");
+        assert_eq!(fs::read(&target).unwrap(), b"cut");
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn referenced_original_companions_refuse_before_any_disk_change() {

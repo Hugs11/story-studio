@@ -393,6 +393,9 @@ test('chaque texte FR du catalogue provient de la source BASE', () => {
     'rename.cancel': 'Annuler',
     'rename.confirm': 'Renommer',
     'rename.unavailable': 'Sélectionnez un seul fichier existant.',
+    'rename.saveFirst': 'Enregistre d’abord le projet, puis renomme ce média.',
+    'rename.busy': 'Un enregistrement est en cours. Réessaie dans un instant.',
+    'rename.projectUnavailable': 'Le fichier du projet ou de récupération a changé ou est inaccessible. Vérifie-le avant de renommer ce média.',
     'rename.opaqueRecipe': 'Renommage impossible : un montage utilise une recette que cette version ne peut pas lire.',
   };
   for (const [key, value] of Object.entries(rename)) assert.equal(fr[key], value);

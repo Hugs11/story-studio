@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { pathKey } from '../utils/fileUtils';
-import { renameMedia } from '../store/renameMedia.js';
+import { enqueueEphemeralSnapshotWrite } from '../store/ephemeralSnapshotSeed.js';
+import { renameMedia, renamedSnapshot } from '../store/renameMedia.js';
 import { playbackArbiter } from '../audio/playbackArbiter.js';
 import { getNativeTransport } from '../audio/nativeTransport.js';
 import { walkProjectMediaReferences } from '../store/projectModel/index.js';
@@ -19,6 +20,12 @@ export function useMediaLibraryPaths({
   xttsStore,
   workspaceDirRef,
   mediaCatalogChangedRef = null,
+  savedSnapshotRef,
+  autoSavePathRef,
+  autoSaveSnapshotRef,
+  isSavingRef,
+  acquireRenameSlot,
+  readRecovery,
 }) {
   const [mediaLibraryPaths, setMediaLibraryPaths] = useState([]);
   const mediaLibraryPathsRef = useRef([]);
@@ -101,18 +108,57 @@ export function useMediaLibraryPaths({
     });
   }, [sdStore, store, workspaceDirRef, xttsStore]);
 
-  const handleRenameMedia = (path, name) => renameMedia({
+  const handleRenameMedia = async (path, name) => {
+    const recovery = readRecovery();
+    if (isSavingRef.current || (recovery && recovery.state.inFlight)) throw { key: 'media:rename.busy' };
+    const epoch = store.workEpochRef.current;
+    const release = await acquireRenameSlot();
+    if (!release) throw { key: 'media:rename.busy' };
+    const run = async () => {
+      if (store.workEpochRef.current !== epoch) return null;
+      const ephemeral = !store.savePath && recovery && recovery.state.seeded;
+      const file = store.savePath || (ephemeral ? recovery.path : autoSavePathRef.current);
+      const ref = store.savePath ? savedSnapshotRef : autoSaveSnapshotRef;
+      const snapshot = ephemeral ? recovery.state.savedSnapshot : ref.current;
+      const next = await rename(path, name, file, epoch);
+      if (next && snapshot && next !== path) {
+        const updated = renamedSnapshot(snapshot, path, next);
+        if (ephemeral) recovery.state.savedSnapshot = updated;
+        else ref.current = updated;
+      }
+      return next;
+    };
+    try {
+      if (recovery) {
+        return await enqueueEphemeralSnapshotWrite(recovery.state, run);
+      }
+      return await run();
+    } finally {
+      release();
+    }
+  };
+
+  const rename = (path, name, file, epoch) => renameMedia({
     path, name, store,
     validateName: (path, name) => invoke('validate_media_rename_name', { path, name }),
     releaseAudio: async () => {
       await playbackArbiter.stopAll();
       await getNativeTransport().releaseAll();
     },
-    renameDisk: (path, name) => invoke('rename_media_file', { path, name, relatedPaths: [
-      ...mediaLibraryPathsRef.current,
-      ...[...walkProjectMediaReferences(store.readProject())].map((ref) => ref.path),
-      ...audioRecipePaths(store.readAudioRecipes()),
-    ] }),
+    renameDisk: async (path, name) => {
+      const move = (publication, related = []) => {
+        if (store.workEpochRef.current !== epoch) throw { key: 'media:rename.projectUnavailable' };
+        return invoke('rename_media_file', { path, name, publication, relatedPaths: [
+          ...related,
+          ...mediaLibraryPathsRef.current,
+          ...[...walkProjectMediaReferences(store.readProject())].map((ref) => ref.path),
+          ...audioRecipePaths(store.readAudioRecipes()),
+        ] });
+      };
+      if (!file) return move();
+      const { renameProjectMediaFile } = await import('../store/projectIO.js');
+      return renameProjectMediaFile(file, path, name, move);
+    },
     readLibrary: () => mediaLibraryPathsRef.current,
     publishLibrary: (paths) => {
       mediaLibraryPathsRef.current = paths;

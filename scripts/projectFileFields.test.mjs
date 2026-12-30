@@ -14,7 +14,8 @@ const { loadProjectFromPath, saveProject } = await import('../src/store/projectI
 const { normalizeWorkProject } = await import('../src/store/projectWorkState.js');
 
 const PROJECT = ['data', 'path', 'summary'];
-const BESIDE_THE_PROJECT = ['activateOpaqueRecipeCache', 'audioRecipes', 'mediaLibraryPaths', 'mediaTags'];
+// activateProjectFile registers the disk baseline on open and carries no project data.
+const BESIDE_THE_PROJECT = ['activateOpaqueRecipeCache', 'activateProjectFile', 'audioRecipes', 'mediaLibraryPaths', 'mediaTags'];
 
 test('opening a project returns no data beside it that the writes do not know', async (t) => {
   const disk = await createDiskHarness();
