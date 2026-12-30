@@ -157,6 +157,8 @@ export function isProjectWorthAutosaving(project, mediaLibraryPaths = [], totalM
   return meaningfulCount > 0;
 }
 
+export const BACKUP_SUFFIX = /\.\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.mbah$/;
+
 // Given a directory listing of backup files for the same baseName, returns the
 // filenames that must be removed so that only `keep` most recent stay.
 // Filenames sort lexicographically — backupProjectFile() always names them
@@ -166,7 +168,7 @@ export function selectStaleAutosaveBackups(entries, baseName, keep) {
   const candidates = (entries ?? [])
     .filter((entry) => entry?.isFile && typeof entry.name === 'string')
     .filter((entry) => entry.name.startsWith(`${baseName}.`)
-      && /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.mbah$/.test(entry.name.slice(baseName.length + 1)))
+      && entry.name.search(BACKUP_SUFFIX) === baseName.length)
     .map((entry) => entry.name)
     .sort()
     .reverse();

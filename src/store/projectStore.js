@@ -163,6 +163,7 @@ export function useProjectStore() {
   const creationNamesPendingRef = useRef(true);
   const selectionRef = useRef({ id: 'root', revision: 0 });
   const [selectedId, setSelectedIdRaw] = useState('root');
+  const [backupPath, setBackupPath] = useState(null);
   const [savePath, setSavePathRaw] = useState(null); // chemin du .mbah sauvegardé
   const historyRef = useRef([]);
   const redoRef = useRef([]);
@@ -175,7 +176,8 @@ export function useProjectStore() {
     if (selectionRef.current.id !== id) selectionRef.current = { id, revision: selectionRef.current.revision + (fromVoice ? 0 : 1) };
     setSelectedIdRaw(id);
   }, []);
-  const setSavePath = useCallback((path) => {
+  const setSavePath = useCallback((path, backup = null) => {
+    setBackupPath(backup);
     historyGroupRef.current = null;
     setSavePathRaw(path);
   }, []);
@@ -360,6 +362,7 @@ export function useProjectStore() {
     if (!diagnostic.allowed) return rejectMenuDepthMutation(diagnostic);
     historyGroupRef.current = null;
     workEpochRef.current += 1;
+    setBackupPath(null);
     setMutationError(null);
     historyRef.current = [];
     redoRef.current = [];
@@ -884,7 +887,7 @@ export function useProjectStore() {
     markPristine, isPristine, readProject,
     workEpochRef,
     mutationError, clearMutationError, reportMissingAudioTarget,
-    savePath, setSavePath,
+    savePath, setSavePath, backupPath,
     selectedId, setSelectedId, selectionRef,
     canUndo, undo, canRedo, redo, relocateHistory, readHistoryMark,
     setProjectType, updateStoryAudio,

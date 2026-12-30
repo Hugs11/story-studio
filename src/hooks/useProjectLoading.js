@@ -6,6 +6,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { exists } from '@tauri-apps/plugin-fs';
 import {
   forgetRecentProject,
+  isProjectBackupPath,
   loadProject,
   loadProjectFromPath,
   rememberRecentProject,
@@ -45,7 +46,8 @@ export function useProjectLoading({
     result.activateOpaqueRecipeCache?.();
     store.setMediaTags(result.mediaTags ?? {});
     store.setAudioRecipes(result.audioRecipes);
-    store.setSavePath(result.path);
+    const backup = isProjectBackupPath(result.path);
+    store.setSavePath(backup ? null : result.path, backup ? result.path : null);
     setMediaLibraryPaths(result.mediaLibraryPaths ?? []);
     setRecentProjects(rememberRecentProject(result.data, result.path));
     savedSnapshotRef.current = createWorkSnapshot(
@@ -55,7 +57,7 @@ export function useProjectLoading({
       result.audioRecipes,
     );
     autoSavePathRef.current = null;
-    autoSaveSnapshotRef.current = null;
+    autoSaveSnapshotRef.current = backup ? savedSnapshotRef.current : null;
     setAutoSavedPath(null);
     await onProjectLoaded?.(result);
     await installProjectAccess(result.accessToken, result.data);

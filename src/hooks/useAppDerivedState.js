@@ -84,7 +84,7 @@ export function useAppDerivedState({
   const [relinkProposalOpen, setRelinkProposalOpen] = useState(false);
   const showMissingMediaRelink = shouldProposeMissingMediaRelink({
     projectOpen,
-    savePath: store.savePath,
+    savePath: store.savePath || store.backupPath,
     pathAuditPending,
     proposalOpen: relinkProposalOpen,
     missingMedia,

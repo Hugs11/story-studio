@@ -116,15 +116,20 @@ export function useMediaLibraryPaths({
     if (!release) throw { key: 'media:rename.busy' };
     const run = async () => {
       if (store.workEpochRef.current !== epoch) return null;
-      const ephemeral = !store.savePath && recovery && recovery.state.seeded;
-      const file = store.savePath || (ephemeral ? recovery.path : autoSavePathRef.current);
-      const ref = store.savePath ? savedSnapshotRef : autoSaveSnapshotRef;
+      const projectFile = store.savePath || store.backupPath;
+      const ephemeral = !projectFile && recovery && recovery.state.seeded;
+      const file = projectFile || (ephemeral ? recovery.path : autoSavePathRef.current);
+      const ref = projectFile ? savedSnapshotRef : autoSaveSnapshotRef;
       const snapshot = ephemeral ? recovery.state.savedSnapshot : ref.current;
       const next = await rename(path, name, file, epoch);
       if (next && snapshot && next !== path) {
         const updated = renamedSnapshot(snapshot, path, next);
         if (ephemeral) recovery.state.savedSnapshot = updated;
         else ref.current = updated;
+        if (store.backupPath) {
+          // A separate recovery file still contains the old name until the next autosave.
+          autoSaveSnapshotRef.current = autoSavePathRef.current ? null : updated;
+        }
       }
       return next;
     };

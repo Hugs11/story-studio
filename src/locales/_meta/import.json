@@ -2212,6 +2212,17 @@
       "status": "ai-reviewed"
     }
   },
+  "project.backup.reserved": {
+    "context": "Enregistrer sous… vers une copie de sécurité. Le projet reste ouvert.",
+    "en": {
+      "sourceHash": "c632c02725ea",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c632c02725ea",
+      "status": "ai-reviewed"
+    }
+  },
   "project.autosave.empty": {
     "context": "Import > project.autosave.empty ; message de la sauvegarde ou du résultat d’import YouTube ; count est un véritable pluriel, name une donnée utilisateur ; détail outil séparé. Surface : src/store/projectIO.js.",
     "en": {

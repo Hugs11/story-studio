@@ -67,6 +67,7 @@ export function useSaveProgress({
       get title() { return translateProduction('production:save.error.title'); },
       get message() {
         const cause = presentUserMessage(error, { allowLegacyFrench: false });
+        if (error?.presentationRef?.key === 'import:project.backup.reserved') return cause.message;
         return translateProduction('production:save.error.message', {
           reason: cause.fallback || cause.message === cause.technicalDetail ? '' : cause.message,
         }).trim();

@@ -37,7 +37,7 @@ import {
   relativizeProjectMediaPaths,
   toProjectRelativeMediaPath,
 } from './projectMediaPaths';
-import { isProjectWorthAutosaving, selectStaleAutosaveBackups } from './autosaveDecision';
+import { BACKUP_SUFFIX, isProjectWorthAutosaving, selectStaleAutosaveBackups } from './autosaveDecision';
 import { withDeclaredWrite } from './catalogueWrites.js';
 import { KEYS, read as readSetting, write as writeSetting } from './persistentSettings';
 import {
@@ -527,6 +527,13 @@ async function digestText(text) {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
+export function isProjectBackupPath(path) {
+  const dir = pathKey(dirname(path));
+  const backupFolder = basename(dir) === BACKUP_DIR_NAME
+    || (basename(dir) === VERSIONS_SECURITE && basename(dirname(dir)) === SAUVEGARDES);
+  return backupFolder && basename(path).search(BACKUP_SUFFIX) > 0;
+}
+
 async function backupProjectFile(path, limit = 0, backupDirOverride = null) {
   const keep = Number(limit) || 0;
   if (keep <= 0 || !path || !(await exists(path))) return;
@@ -970,6 +977,7 @@ export async function saveProjectAs(project, currentSavePath, onProgress = null,
 
   // eslint-disable-next-line i18next/no-literal-string -- Format I/O : chemin technique stable, pas un libellé UI.
   const newPath = /\.mbah$/i.test(chosenPath) ? chosenPath : `${chosenPath}.mbah`;
+  if (isProjectBackupPath(newPath)) throw importPresentationError('import:project.backup.reserved');
   const newProjectDir = getProjectDir(newPath);
 
   onProgress?.({ key: 'import:project.save.progress' });
