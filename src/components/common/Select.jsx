@@ -30,9 +30,8 @@ const Option = memo(function Option({ option, index, id, selected, active, onPic
 });
 
 /**
- * Liste déroulante de l'app, en remplacement de `<select>` : bouton `role="combobox"` + liste `role="listbox"`
- * posée dans le `body` (jamais rognée par un `overflow`, au-dessus des modales). Le focus reste sur le bouton
- * (`aria-activedescendant`), donc aucun piège de focus de dialogue ne s'en mêle.
+ * The combobox renders its listbox in the nearest parent dialog or in the document body.
+ * Focus stays on the trigger while `aria-activedescendant` identifies the active option.
  *
  * options : [{ value, label, disabled?, group? }] — des options consécutives de même `group` forment un groupe.
  * onChange(value) reçoit la `value` de l'option telle qu'elle est donnée (texte ou nombre).
@@ -59,6 +58,9 @@ export function Select({
   const close = useCallback(() => { setOpen(false); setPlacement(null); }, []);
   const show = () => {
     if (disabled || readOnly || options.length === 0) return;
+    // WebKit can leave focus outside a clicked button, sending Escape to the dialog.
+    const trigger = triggerRef.current;
+    if (trigger?.closest?.('dialog')) trigger.focus({ preventScroll: true });
     setActive(initialActive(options, value));
     setOpen(true);
   };
@@ -199,7 +201,8 @@ export function Select({
         );
       })}
     </div>,
-    document.body,
+    // Modal dialogs make the rest of the document inert.
+    triggerRef.current?.closest?.('dialog') ?? document.body,
   ) : null;
 
   return (

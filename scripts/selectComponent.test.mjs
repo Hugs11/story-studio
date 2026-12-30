@@ -216,3 +216,27 @@ test('garde : plus aucun <select> natif dans le catalogue, ni de CSS mort pour l
     else assert.doesNotMatch(text, /\.catalogue-(field-editor|selection-metadata|language-select)[^{]*\bselect\b|\.catalogue-language-select/, file);
   }
 });
+
+test('list opens in the nearest dialog or falls back to the body', () => {
+  const dialog = { nodeType: 1, tagName: 'DIALOG' };
+  for (const parent of [dialog, null]) {
+    const s = mount({ value: 'fr', options: LANGS });
+    try {
+      s.trigger().props.ref.current.closest = selector => selector === 'dialog' ? parent : null;
+      s.trigger().props.onClick();
+      s.render();
+      const portal = s.last.props.children[1];
+      assert.equal(portal.containerInfo, parent ?? document.body);
+      assert.equal(s.focus, parent ? 1 : 0);
+      const escape = s.key('Escape');
+      assert.ok(escape.defaultPrevented && escape.stopped);
+      assert.equal(s.list(), undefined);
+      s.trigger().props.onClick();
+      s.render();
+      s.options()[2].props.onClick();
+      s.render();
+      assert.deepEqual(s.changes, ['en']);
+      assert.equal(s.list(), undefined);
+    } finally { s.ui.unmount(); }
+  }
+});
