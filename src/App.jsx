@@ -1,6 +1,7 @@
 import { openEditorPack } from './store/editorDestination.js';
 import { ReleaseNotice } from './components/ReleaseNotice.jsx';
 import { ReleaseNotesStartup } from './components/common/ReleaseNotesModal';
+import { SessionMediaTriageModal } from './components/SessionMediaTriage/SessionMediaTriageModal.jsx';
 import { AppModals } from './components/AppModals.jsx';
 import { Upload } from './components/icons/LucideLocal';
 import { presentStoredError, presentUserMessage } from './i18n/userMessage.js';
@@ -1757,7 +1758,9 @@ function AppContent() {
   if (modals.isOpen('catalogue')) return <ProjectContext.Provider value={projectContextValue}><MediaSubscriptionsToast {...subscriptions.panelProps} onOpenPreferences={optionsTabProps.openPreferences} /><HistoryToast notice={historyNotice.notice} onClose={historyNotice.close} /><OpenFailureNotice projectKey={store.workEpochRef.current} /><CatalogueScreen leaveGuard={catalogueLeaveGuard} onLandAggregate={handleLandAggregate} workspaceDir={useWorkspaceForNewProjects ? configuredWorkspaceDir : null} editorHost={catalogueEditorHost}
     sessionRecoveries={sessionRecoveries} onRecoverSession={catalogueEditorHost.recover}
     titleBar={{ onOpenCredits: appShellProps.titleBar.onOpenCredits, preferencesShortcut: shortcutLabels?.tabOptions }} bottomBar={appShellProps.bottomBar}
-    preferencesSurface={modals.isOpen('prefs') || modals.isOpen('credits') ? <AppModals {...appModalsProps} /> : null} onPreferences={() => optionsTabProps.openPreferences({ section: 'catalogue' })}
+    preferencesSurface={modals.isOpen('prefs') || modals.isOpen('credits')
+      ? <AppModals {...appModalsProps} />
+      : triageRequest && <SessionMediaTriageModal items={triageRequest.items} onResolve={triageRequest.resolve} />} onPreferences={() => optionsTabProps.openPreferences({ section: 'catalogue' })}
     onIgnoreSessionRecovery={handleIgnoreSessionRecovery} onClose={() => modals.close('catalogue')} /></ProjectContext.Provider>;
   return <><MediaSubscriptionsToast {...subscriptions.panelProps} onOpenPreferences={optionsTabProps.openPreferences} /><HistoryToast notice={historyNotice.notice} onClose={historyNotice.close} /><AppShell {...appShellProps} />
     <OpenFailureNotice projectKey={store.workEpochRef.current} />
