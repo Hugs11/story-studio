@@ -5,6 +5,7 @@ import { AudioField } from './AudioField';
 import { ImageField } from './ImageField';
 import { TextImagePromptModal } from '../TextImageGenerator/TextImagePromptModal';
 import { FIELD_ASSIGN_REFUSED } from '../AudioWorkshop/fieldPublish.js';
+import { canDeleteEntry } from '../../store/projectModel/operations.js';
 import { useProjectContext } from '../../store/ProjectContext';
 import { createStoryAudioUpdate, createEntryMediaUpdate } from '../../store/mediaFieldUpdates.js';
 import { entryPictogramSuggestion } from '../../pictograms/suggestionContext.js';
@@ -248,20 +249,22 @@ export const StoryEditor = memo(function StoryEditor({
         onAfterPlayFocusConsumed={onAfterPlayFocusConsumed}
       />
 
-      <div className="card card--danger card--danger-compact">
-        <div className="card-danger-row">
-          <button
-            className="card-danger-trash"
-            type="button"
-            onClick={onDelete}
-            aria-label={t("tree:story.delete.action")}
-          >
-            <Trash2 className="card-danger-icon" />
-          </button>
-          <span className="card-danger-title">{t("tree:story.delete.action")}</span>
-          <p className="card-danger-desc">{t("tree:story.delete.description")}</p>
+      {canDeleteEntry(project, node.id) && (
+        <div className="card card--danger card--danger-compact">
+          <div className="card-danger-row">
+            <button
+              className="card-danger-trash"
+              type="button"
+              onClick={onDelete}
+              aria-label={t("tree:story.delete.action")}
+            >
+              <Trash2 className="card-danger-icon" />
+            </button>
+            <span className="card-danger-title">{t("tree:story.delete.action")}</span>
+            <p className="card-danger-desc">{t("tree:story.delete.description")}</p>
+          </div>
         </div>
-      </div>
+      )}
 
       {textImgModal && (
         <TextImagePromptModal

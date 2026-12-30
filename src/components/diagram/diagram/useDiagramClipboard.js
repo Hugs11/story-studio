@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { deepCloneEntries, findEntryById, findParentMenuId } from '../../../store/projectModel';
+import { canDeleteEntry, deepCloneEntries, findEntryById, findParentMenuId } from '../../../store/projectModel';
 import { audioClipboard, imageClipboard } from '../../../store/fieldClipboard';
 import { useSharedClipboard } from '../../../hooks/useSharedClipboard';
 import { useMediaTransfer } from '../../../store/MediaTransferContext';
@@ -103,12 +103,12 @@ export function useDiagramClipboard({
       return;
     }
 
-    const topLevel = getTopLevelSelected(nodeId);
+    const topLevel = getTopLevelSelected(nodeId).filter(id => canDeleteEntry(project, id));
     if (!topLevel.length) return;
     onBulkDeleteItems?.(topLevel);
     onSelectionChange?.(new Set(['root']));
     onSelectNode?.('root');
-  }, [getTopLevelSelected, onBulkDeleteItems, onRemoveEndNode, onSelectNode, onSelectionChange, selectedIds]);
+  }, [getTopLevelSelected, onBulkDeleteItems, onRemoveEndNode, onSelectNode, onSelectionChange, project, selectedIds]);
 
   return {
     clipboardRef,

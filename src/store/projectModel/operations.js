@@ -324,12 +324,14 @@ export function clearMediaReferences(project, path) {
   return normalizeBaseProject(next);
 }
 
-export function removeEntry(project, entryId) {
-  return updateProjectRootEntries(project, removeEntryTree(project.rootEntries ?? [], entryId));
+export function canDeleteEntry(project, entryId) {
+  if (!entryId || entryId === 'root') return false;
+  return project?.projectType !== 'simple'
+    || project.rootEntries?.find(entry => entry.type === 'story')?.id !== entryId;
 }
 
 export function removeEntries(project, entryIds) {
-  const ids = new Set([...entryIds].filter((id) => id && id !== 'root'));
+  const ids = new Set([...entryIds].filter(id => canDeleteEntry(project, id)));
   if (ids.size === 0) return project;
   return updateProjectRootEntries(project, removeEntriesTree(project.rootEntries ?? [], ids));
 }

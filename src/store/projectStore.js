@@ -32,7 +32,7 @@ import {
   MENU_DEPTH_LIMIT_TITLE_REF,
   makeId,
   normalizeProjectData,
-  removeEntry,
+  canDeleteEntry,
   removeEntries,
   reorderMenuVisibleChildren,
   reorderRootVisibleEntries,
@@ -571,10 +571,20 @@ export function useProjectStore() {
     });
   }, [setProject]);
 
-  const deleteMenu = useCallback((menuId) => {
-    setProject(p => removeEntry(p, menuId), { action: historyAction(HISTORY_TYPE.MENU_DELETE, { name: entryNameIn(projectMutationRef.current, menuId) }) });
+  const deleteEntries = useCallback((ids, type) => {
+    const current = projectMutationRef.current;
+    const targets = ids.filter(id => canDeleteEntry(current, id));
+    if (!targets.length) return;
+    const details = type === HISTORY_TYPE.ENTRIES_DELETE
+      ? { count: targets.length }
+      : { name: entryNameIn(current, targets[0]) };
+    setProject(removeEntries(current, targets), { action: historyAction(type, details) });
     setSelectedId('root');
   }, [setProject]);
+
+  const deleteMenu = useCallback((menuId) => {
+    deleteEntries([menuId], HISTORY_TYPE.MENU_DELETE);
+  }, [deleteEntries]);
 
   const promoteMenuToRoot = useCallback((menuId) => {
     const promotedMenuName = entryNameIn(projectMutationRef.current, menuId);
@@ -720,14 +730,12 @@ export function useProjectStore() {
   }, [setProject]);
 
   const bulkDeleteItems = useCallback((ids) => {
-    setProject(p => removeEntries(p, ids), { action: historyAction(HISTORY_TYPE.ENTRIES_DELETE, { count: ids.length }) });
-    setSelectedId('root');
-  }, [setProject]);
+    deleteEntries(ids, HISTORY_TYPE.ENTRIES_DELETE);
+  }, [deleteEntries]);
 
   const deleteItem = useCallback((itemId) => {
-    setProject(p => removeEntry(p, itemId), { action: historyAction(HISTORY_TYPE.ENTRY_DELETE, { name: entryNameIn(projectMutationRef.current, itemId) }) });
-    setSelectedId('root');
-  }, [setProject]);
+    deleteEntries([itemId], HISTORY_TYPE.ENTRY_DELETE);
+  }, [deleteEntries]);
 
   const replaceStoriesWithAssembly = useCallback((options) => {
     // Projet vivant, pas celui du dernier rendu : un rendu long laisse l'arbre se modifier (et la surface
