@@ -250,3 +250,22 @@ for (const choose of [false, true]) {
     assert.equal(app.render().selectedId, choose ? 'root' : store.readProject().rootEntries[1].id);
   });
 }
+
+test('voice suggestions omit emoji only when text remains', async () => {
+  ProjectContext._currentValue = { ...ProjectContext._currentValue, workspaceDir: '/work', xttsSettings: { backend: 'piper' } };
+  for (const [title, expected] of [
+    ['🌙 La 👩🏾‍🚀 nuit 🇫🇷 12 © ™ ❤️', 'La nuit 12 © ™'],
+    ['🌙 🎵', '🌙 🎵'],
+    ['Loup🐺garou', 'Loup garou'],
+  ]) {
+    const host = runner(() => AudioFieldDialogs({}));
+    const provider = host.render();
+    provider.type._currentValue = provider.props.value;
+    openNotebook();
+    runner(() => AudioField({ file: '/title.wav', ttsTextSuggestion: title })).render();
+    closeNotebook().find(e => e.props['aria-label'] === i18n.t('tree:audio.voice.replace')).props.onClick();
+    await new Promise(resolve => setImmediate(resolve));
+    const dialog = host.render().props.children[1];
+    assert.equal((dialog.props.children ?? dialog).props.initialText, expected);
+  }
+});

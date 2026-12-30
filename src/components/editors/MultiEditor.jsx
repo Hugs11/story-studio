@@ -6,7 +6,7 @@ import { Toggle } from '../common/Toggle';
 import { Tooltip } from '../common/Tooltip';
 import { canDeleteEntry, findEntryById } from '../../store/projectModel';
 import { useProjectContext } from '../../store/ProjectContext';
-import { batchTitleVoice, isTtsAvailable } from '../../store/xttsSettings';
+import { batchTitleVoice, isTtsAvailable, titleVoiceText } from '../../store/xttsSettings';
 import { rootTitle } from '../../store/packMetadataModel.js';
 import { titleText } from '../../store/titleText.js';
 import { generateTextImage } from '../TextImageGenerator/generateTextImage';
@@ -364,7 +364,7 @@ export const MultiEditor = memo(function MultiEditor({
             targetLabelRef: { key: "tree:multi.voice.target", params: { name: targetName } },
             voiceLabel: voice,
             request: {
-              text,
+              text: titleVoiceText(text),
               language: xttsSettings?.language || 'fr',
               speaker: null,
               voice,

@@ -13,7 +13,7 @@ import { AudioDialogContext } from './AudioFieldDialogs.jsx';
 import { FIELD_ASSIGN_REFUSED } from '../AudioWorkshop/fieldPublish.js';
 import { useProjectContext } from '../../store/ProjectContext';
 import { readPackAudioProcessing } from '../../config/audioProcessing';
-import { isTtsAvailable } from '../../store/xttsSettings';
+import { isTtsAvailable, titleVoiceText } from '../../store/xttsSettings';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { basename, pathKey, stripWindowsLongPathPrefix } from '../../utils/fileUtils';
 import { disposeAudioPlayerRef } from '../../utils/audioPlayer';
@@ -265,7 +265,7 @@ export function AudioField({
         xttsSettings={xttsSettings}
         label={label}
         labelRef={labelRef}
-        initialText={ttsTextSuggestion}
+        initialText={titleVoiceText(ttsTextSuggestion)}
         filenameHint={ttsFilenameHint}
         target={dialogTarget()}
         onUpdateXttsSettings={onUpdateXttsSettings}

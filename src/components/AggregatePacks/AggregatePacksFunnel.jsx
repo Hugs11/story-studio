@@ -54,7 +54,7 @@ import { buildAggregateProject, defaultMetadataForPacks } from './aggregateProje
 import { normalizeImportedTitle, sanitizeImportedName } from '../../store/importedNames.js';
 import { titleRecordingName } from '../RecordModal/recordingNames.js';
 import { ProjectContext, useProjectContext } from '../../store/ProjectContext';
-import { isTtsAvailable } from '../../store/xttsSettings';
+import { isTtsAvailable, titleVoiceText } from '../../store/xttsSettings';
 import { parseConventionName, generateConventionName } from '../../utils/packConvention';
 import { generateUuid } from '../../utils/uuid';
 import { basename, basenameNoExt, pathKey } from '../../utils/fileUtils';
@@ -791,7 +791,7 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
             xttsSettings={xttsSettings}
             label={t('home:aggregate.audio.title')}
             labelRef={{ key: 'home:aggregate.audio.title' }}
-            initialText={metadata.title || t('home:aggregate.creation.title')}
+            initialText={titleVoiceText(metadata.title) || t('home:aggregate.creation.title')}
             filenameHint={`menu-${metadata.title || 'agregation'}`}
             target={null}
             onUpdateXttsSettings={onUpdateXttsSettings}

@@ -109,3 +109,9 @@ export function batchTitleVoice(settings) {
     || ''
   );
 }
+
+export function titleVoiceText(title) {
+  const text = String(title ?? '');
+  const cleaned = text.replace(/(?![©™®])[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}]|[\uFE0F\u20E3\u200D\u{E0020}-\u{E007F}]/gu, ' ');
+  return cleaned === text ? text : cleaned.replace(/\s+/g, ' ').trim() || text;
+}
