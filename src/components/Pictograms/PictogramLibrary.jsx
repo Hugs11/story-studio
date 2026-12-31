@@ -10,7 +10,7 @@ import { Select } from '../common/Select';
 import { Tooltip } from '../common/Tooltip';
 import { Check, ChevronLeft, ChevronRight, History, Star, X } from '../icons/LucideLocal';
 import { appPictogramCatalog, appPictogramSuggestions, appRecognizePictogram } from '../../pictograms/appPictograms.js';
-import { pictogramName, pictogramUrl } from '../../pictograms/catalog.js';
+import { pictogramDataLanguage, pictogramName, pictogramUrl } from '../../pictograms/catalog.js';
 import {
   buildPictogramEntries, LIBRARY_TABS, libraryView, PICTOGRAM_THEMES, presentPictogramCount,
 } from '../../pictograms/library.js';
@@ -32,13 +32,17 @@ function useCatalogEntries(language, t) {
   useEffect(() => {
     let cancelled = false;
     const catalog = appPictogramCatalog();
-    Promise.all([catalog.ensureNames(language), catalog.ensureKeywords(language), catalog.ensureManifest(), catalog.ensureYoungOrder()])
-      .then(([, keywords, manifest, youngOrder]) => {
+    Promise.all([
+      catalog.ensureNames(language), catalog.ensureKeywords(language), catalog.ensureManifest(), catalog.ensureYoungOrder(),
+      catalog.ensureRules().catch(() => null),
+    ])
+      .then(([, keywords, manifest, youngOrder, rules]) => {
         if (cancelled) return;
         const entries = buildPictogramEntries({
           manifest, keywords, nameOf: (key) => pictogramName(t, key), leading: youngOrder?.keys ?? [],
         });
-        setState({ language, entries, failed: false });
+        const languageRules = rules?.languages[pictogramDataLanguage(language)];
+        setState({ language, entries, languageRules, failed: false });
       })
       .catch((error) => {
         logger.warn('pictograms:catalog-load-failed', error);
@@ -117,7 +121,7 @@ export function PictogramLibrary({
 }) {
   const { t, language } = useMediaTranslation();
   const { t: tPictograms } = useTranslation('pictograms');
-  const { entries, failed } = useCatalogEntries(language, tPictograms);
+  const { entries, languageRules, failed } = useCatalogEntries(language, tPictograms);
   const suggestions = useSuggestions(suggestion, language);
   const recognized = useRecognizedCurrent(currentFile, currentMissing);
   const { favorites, recents } = usePictogramPreferences();
@@ -160,8 +164,8 @@ export function PictogramLibrary({
   const favoriteCount = useMemo(() => presentPictogramCount(entries, favorites), [entries, favorites]);
   const recognizedSet = useMemo(() => new Set(recognized), [recognized]);
   const results = useMemo(() => (entries
-    ? libraryView(entries, { tab, theme: theme || null, query, suggestions: suggestionKeys, favorites, recents })
-    : []), [entries, tab, theme, query, suggestionKeys, favorites, recents]);
+    ? libraryView(entries, { tab, theme: theme || null, query, languageRules, suggestions: suggestionKeys, favorites, recents })
+    : []), [entries, tab, theme, query, languageRules, suggestionKeys, favorites, recents]);
   const pageCount = Math.max(1, Math.ceil(results.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
   const visible = results.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);

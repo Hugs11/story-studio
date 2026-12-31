@@ -13,7 +13,6 @@
 // Une formule de présentation (« conte pour enfants », « dessin animé »…) ne propose rien et ne
 // fait pas partie du titre quand elle le termine ; la mention d'une chaîne (« @nom ») non plus.
 // À poids égal, le premier sujet du titre l'emporte.
-import { normalizeSearchText } from './library.js';
 
 const MAX_SPAN = 5;
 const MAX_CANDIDATES = 12;
@@ -29,7 +28,18 @@ const CHANNEL_MENTION = /^\s*@\S+|@[^,;:|·–—/!?()[\]«»"“”+]*/gu;
 const SEPARATORS = /([,;:|·–—/.!?()[\]«»"“”]+)/u;
 const SEPARATOR_ONLY = /^[,;:|·–—/.!?()[\]«»"“”]+$/u;
 
-function splitWords(text) {
+export function normalizeSearchText(text) {
+  return String(text ?? '')
+    .toLowerCase()
+    .replaceAll('œ', 'oe')
+    .replaceAll('æ', 'ae')
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+export function splitWords(text) {
   const normalized = normalizeSearchText(text);
   return normalized ? normalized.split(' ') : [];
 }
@@ -107,7 +117,7 @@ export function tokenizeTitle(title) {
   return tokens;
 }
 
-function normalizedSet(list) {
+export function normalizedSet(list) {
   return new Set((list ?? []).flatMap((item) => {
     const words = splitWords(item);
     return words.length === 1 ? words : [];

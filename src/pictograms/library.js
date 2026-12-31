@@ -5,6 +5,10 @@
 // commencer un mot du dessin (« lou » retrouve le loup, « chateau » le château).
 // C'est une recherche, pas une suggestion : elle ne présélectionne rien.
 
+import { normalizedSet, splitWords as words, wordVariants } from './suggestions.js';
+
+export { normalizeSearchText } from './suggestions.js';
+
 // Ordre d'affichage sans recherche : d'abord l'ordre « jeune public » (`youngOrder.json`,
 // ce qu'un enfant de 3 à 8 ans reconnaît), puis les autres dessins par famille, celles
 // qui illustrent le plus souvent une histoire d'abord (animaux, nourriture, lieux,
@@ -15,22 +19,6 @@ export const PICTOGRAM_GROUP_ORDER = Object.freeze([
   'animals-nature', 'food-drink', 'travel-places', 'activities', 'objects',
   'people-body', 'smileys-emotion', 'symbols', 'flags',
 ]);
-
-export function normalizeSearchText(text) {
-  return String(text ?? '')
-    .toLowerCase()
-    .replaceAll('œ', 'oe')
-    .replaceAll('æ', 'ae')
-    .normalize('NFD')
-    .replace(/\p{M}+/gu, '')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
-}
-
-function words(text) {
-  const normalized = normalizeSearchText(text);
-  return normalized ? normalized.split(' ') : [];
-}
 
 // Familles proposées comme thèmes, dans l'ordre d'affichage.
 export const PICTOGRAM_THEMES = Object.freeze([
@@ -67,24 +55,41 @@ function matchesAll(tokens, list) {
   return tokens.every((token) => list.some((word) => word.startsWith(token)));
 }
 
-// Résultats d'une saisie : d'abord le nom identique à la saisie, puis les noms qui
-// commencent par la saisie, puis les noms
-// qui la contiennent mot à mot, puis les correspondances par mots-clés ; ordre stable.
-export function searchPictograms(entries, query) {
+// Exact names lead, with and without stopwords. Keep the original order within each tier.
+export function searchPictograms(entries, query, languageRules) {
   const tokens = words(query);
   if (tokens.length === 0) return entries;
   const joined = tokens.join(' ');
+  const stopwords = normalizedSet(languageRules?.stopwords);
+  const content = tokens.filter(token => !stopwords.has(token));
+  const stripped = content.join(' ');
+  const removedStopwords = content.length > 0 && content.length < tokens.length;
+  const variants = content.map(token => wordVariants(token, languageRules?.singular));
+  const expanded = removedStopwords || variants.some(forms => forms.length > 1);
+  const matchesVariants = list => variants.every(forms => forms.some(form => list.some(word => word.startsWith(form))));
   const scored = [];
   for (const entry of entries) {
-    if (!matchesAll(tokens, entry.searchWords)) continue;
+    const literal = matchesAll(tokens, entry.searchWords);
+    if (!literal && !(expanded && matchesVariants(entry.searchWords))) continue;
     const name = entry.nameWords.join(' ');
-    let score = 3;
-    if (name === joined) score = 0;
-    else if (name.startsWith(joined)) score = 1;
-    else if (matchesAll(tokens, entry.nameWords)) score = 2;
-    scored.push({ entry, score });
+    let score;
+    if (literal) {
+      if (name.startsWith(joined)) score = 1;
+      else score = matchesAll(tokens, entry.nameWords) ? 2 : 3;
+    } else {
+      const exact = entry.nameWords.length === variants.length && variants.every((forms, i) => forms.includes(entry.nameWords[i]));
+      score = exact ? 4 : matchesVariants(entry.nameWords) ? 5 : 6;
+    }
+    let tier = 2;
+    if (name === joined) tier = 0;
+    else if (removedStopwords) {
+      if (name === stripped) tier = 1;
+      else if (!matchesAll(content, entry.searchWords)) tier = 4;
+      else if (!content.every(word => entry.searchWords.includes(word))) tier = 3;
+    }
+    scored.push({ entry, tier, score });
   }
-  return scored.sort((a, b) => a.score - b.score).map(({ entry }) => entry);
+  return scored.sort((a, b) => a.tier - b.tier || a.score - b.score).map(({ entry }) => entry);
 }
 
 export const LIBRARY_TABS = Object.freeze({ ALL: 'all', FAVORITES: 'favorites', RECENTS: 'recents' });
@@ -95,7 +100,7 @@ export const LIBRARY_TABS = Object.freeze({ ALL: 'all', FAVORITES: 'favorites', 
  * les dessins retirés du catalogue ignorés. Puis le thème, puis la recherche (ordre stable).
  */
 export function libraryView(entries, {
-  tab = LIBRARY_TABS.ALL, theme = null, query = '', suggestions = [], favorites = [], recents = [],
+  tab = LIBRARY_TABS.ALL, theme = null, query = '', languageRules, suggestions = [], favorites = [], recents = [],
 } = {}) {
   const byKey = new Map(entries.map((entry) => [entry.key, entry]));
   const pick = (keys) => [...new Set(keys)].map((key) => byKey.get(key)).filter(Boolean);
@@ -108,7 +113,7 @@ export function libraryView(entries, {
     pool = [...first, ...entries.filter((entry) => !lead.has(entry.key))];
   }
   if (theme) pool = pool.filter((entry) => entry.group === theme);
-  return searchPictograms(pool, query);
+  return searchPictograms(pool, query, languageRules);
 }
 
 /** Nombre de clés (favoris…) qui désignent un dessin présent dans le catalogue chargé. */

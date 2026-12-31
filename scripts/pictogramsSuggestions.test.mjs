@@ -23,6 +23,60 @@ const indexes = Object.fromEntries(LANGUAGES.map((language) => [language, create
 })]));
 
 const LOUP = '1f43a';
+
+for (const [language, query, expected] of [
+  ['fr', 'château fort', 'château'], ['fr', 'la femme', 'femme'], ['it', 'la persona', 'persona'],
+  ['it', 'la casa', 'casa'], ['fr', 'la lune', 'lune'], ['it', 'il mare', 'mare'],
+]) {
+  test(`library ranks ${query}`, () => {
+    const entries = buildPictogramEntries({
+      manifest, keywords: keywords[language], nameOf: key => names[language][`name.${key}`], leading: youngOrder.keys,
+    });
+    const results = libraryView(entries, { query, languageRules: rules.languages[language] });
+    const [first] = results;
+    if (expected === 'lune') {
+      const names = results.map(entry => entry.name);
+      assert.ok(names.includes('lunettes'));
+      assert.ok(names.indexOf('lune croissante') >= 0 && names.indexOf('lune croissante') < names.indexOf('lunettes'));
+    }
+    if (expected === 'mare' || expected === 'lune') assert.ok(first.searchWords.includes(expected), first.name);
+    else assert.equal(first?.name, expected);
+  });
+}
+
+test('literal names precede names without articles and singular variants', () => {
+  const entries = buildPictogramEntries({
+    manifest: { pictogrammes: { chat: {}, chats: {}, 'les chats': {}, 'chats blancs': {} } },
+    nameOf: key => key,
+  });
+  const results = libraryView(entries, { query: 'les chats', languageRules: rules.languages.fr });
+  assert.deepEqual(results.map(e => e.key), ['les chats', 'chats', 'chats blancs', 'chat']);
+});
+
+for (const [language, phrase, singular] of [
+  ['fr', 'le loup', 'loup'], ['fr', 'lapins', 'lapin'], ['fr', 'chats', 'chat'],
+  ['en', 'the wolves', 'wolf'], ['it', 'i lupi', 'lupo'],
+]) {
+  test(`library finds ${singular} for ${phrase}`, () => {
+    const entries = buildPictogramEntries({ manifest, keywords: keywords[language], nameOf: (key) => names[language][`name.${key}`] });
+    const search = (query) => libraryView(entries, { query, languageRules: rules.languages[language] });
+    const expected = search(singular);
+    assert.ok(expected.length);
+    const found = search(phrase);
+    for (const entry of expected) assert.ok(found.includes(entry), entry.name);
+  });
+}
+
+test('library keeps literal prefixes and ranks exact names before variants', () => {
+  const entries = buildPictogramEntries({
+    manifest: { pictogrammes: { chat: {}, chats: {}, chatsong: {}, lemon: {}, loup: {} } },
+    nameOf: (key) => key,
+  });
+  const search = (query) => libraryView(entries, { query, languageRules: rules.languages.fr }).map(e => e.key);
+  assert.deepEqual(search('le'), ['lemon']);
+  assert.deepEqual(search('chats'), ['chats', 'chatsong', 'chat']);
+  assert.deepEqual(search('le lou'), ['loup']);
+});
 const COCHON = '1f416';
 const OURS = '1f43b';
 const DRAGON = '1f409';

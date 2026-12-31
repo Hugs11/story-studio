@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { sourceHash } from '../check-i18n.mjs';
 
 export const LANGUAGES = ['fr', 'en', 'it'];
+const EXTRA_KEYWORDS = { fr: { '1f3f0': ['château fort'] } };
 export const FAMILY = 'pictograms:name.';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const GROUP_LABELS = {
@@ -88,7 +89,8 @@ export function buildOutputs({ manifest, annotations, cldrVersion, previousMeta 
       const entry = base.get(cp) ?? derived.get(cp);
       if (!entry?.tts) { missing.push(`${language}:${key}`); continue; }
       names[language].push([`name.${key}`, entry.tts]);
-      keywords[language].push([key, entry.keywords ?? []]);
+      const extra = EXTRA_KEYWORDS[language]?.[key] ?? [];
+      keywords[language].push([key, [...new Set([...(entry.keywords ?? []), ...extra])]]);
     }
   }
   const catalogues = Object.fromEntries(LANGUAGES.map((language) => [language, sortedObject(names[language])]));
