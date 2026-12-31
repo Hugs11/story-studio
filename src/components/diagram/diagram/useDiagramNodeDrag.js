@@ -1,11 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { findParentMenuId } from '../../../store/projectModel';
 import {
-  buildTopLevelMovePlan,
   filterTopLevelSelectedIds,
   getMoveEntryToContainerStatus,
 } from '../../tree/treeOperations';
-import { DRAG_START_DISTANCE, canMoveEntryToContainer } from '../flowDiagramLayout';
+import { DRAG_START_DISTANCE } from '../flowDiagramLayout';
+
+function planDrop(project, index, selected, activeId, containerId) {
+  const candidates = selected?.has(activeId) && selected.size > 1
+    ? index.flatEntries.filter(entry => selected.has(entry.id)).map(entry => entry.id)
+    : [activeId];
+  const parentOf = id => findParentMenuId(project, id, index);
+  const ids = filterTopLevelSelectedIds(candidates, parentOf)
+    .filter(id => parentOf(id) !== containerId);
+  for (const id of ids) {
+    const status = getMoveEntryToContainerStatus(project, index, id, containerId);
+    if (!status.allowed) return { ids, reason: status.reason };
+  }
+  return { ids, reason: null };
+}
 
 export function useDiagramNodeDrag({
   project,
@@ -29,8 +42,6 @@ export function useDiagramNodeDrag({
   const onSelectionChangeRef = useRef(onSelectionChange);
   const onDragSelectRef = useRef(onDragSelect);
   const draggingIdRef = useRef(null);
-  const dragOverContainerIdRef = useRef(undefined);
-  const dragBlockedReasonRef = useRef(null);
   const dragStartRef = useRef({ pointerId: null, entryId: null, startX: 0, startY: 0 });
   const dragPointerRef = useRef({ pointerId: null, x: 0, y: 0 });
 
@@ -46,18 +57,8 @@ export function useDiagramNodeDrag({
     draggingIdRef.current = draggingId;
   }, [draggingId]);
 
-  useEffect(() => {
-    dragOverContainerIdRef.current = dragOverContainerId;
-  }, [dragOverContainerId]);
-
-  useEffect(() => {
-    dragBlockedReasonRef.current = dragBlockedReason;
-  }, [dragBlockedReason]);
-
   const clearDragState = useCallback(() => {
     draggingIdRef.current = null;
-    dragOverContainerIdRef.current = undefined;
-    dragBlockedReasonRef.current = null;
     dragStartRef.current = { pointerId: null, entryId: null, startX: 0, startY: 0 };
     dragPointerRef.current = { pointerId: null, x: 0, y: 0 };
     setDragPointerId(null);
@@ -70,45 +71,35 @@ export function useDiagramNodeDrag({
   useEffect(() => {
     if (dragPointerId == null) return undefined;
 
+    let lastDrop;
+    function getDropPlan(activeId, containerId) {
+      const snapshot = projectRef.current;
+      const index = projectIndexRef.current;
+      const selected = selectedIdsRef.current;
+      if (lastDrop && lastDrop.activeId === activeId && lastDrop.containerId === containerId
+        && lastDrop.snapshot === snapshot && lastDrop.index === index && lastDrop.selected === selected) {
+        return lastDrop.plan;
+      }
+      const plan = planDrop(snapshot, index, selected, activeId, containerId);
+      lastDrop = { activeId, containerId, snapshot, index, selected, plan };
+      return plan;
+    }
+
     function updateDropTarget(clientX, clientY, activeId) {
       const hit = document.elementFromPoint(clientX, clientY);
       const dropNode = hit?.closest?.('[data-fd-drop-container]');
       if (!dropNode) {
-        dragOverContainerIdRef.current = undefined;
-        dragBlockedReasonRef.current = null;
+        lastDrop = undefined;
         setDragOverContainerId(undefined);
         setDragBlockedReason(null);
         return;
       }
       const rawId = dropNode.getAttribute('data-fd-drop-container');
       const containerId = rawId === 'root' ? null : rawId;
-      const status = getMoveEntryToContainerStatus(
-        projectRef.current,
-        projectIndexRef.current,
-        activeId,
-        containerId,
-      );
-      if (!status.allowed) {
-        const visibleReason = status.reason === 'VALIDATION_MENU_DEPTH_LIMIT' || status.reason === 'menu_cycle'
-          ? status.reason
-          : null;
-        dragOverContainerIdRef.current = visibleReason ? containerId : undefined;
-        dragBlockedReasonRef.current = visibleReason;
-        setDragOverContainerId(visibleReason ? containerId : undefined);
-        setDragBlockedReason(visibleReason);
-        return;
-      }
-      if (!canMoveEntryToContainer(projectRef.current, projectIndexRef.current, activeId, containerId)) {
-        dragOverContainerIdRef.current = undefined;
-        dragBlockedReasonRef.current = null;
-        setDragOverContainerId(undefined);
-        setDragBlockedReason(null);
-        return;
-      }
-      dragOverContainerIdRef.current = containerId;
-      dragBlockedReasonRef.current = null;
-      setDragOverContainerId(containerId);
-      setDragBlockedReason(null);
+      const { ids, reason } = getDropPlan(activeId, containerId);
+      const blocked = reason === 'VALIDATION_MENU_DEPTH_LIMIT' || reason === 'menu_cycle';
+      setDragOverContainerId(ids.length && (!reason || blocked) ? containerId : undefined);
+      setDragBlockedReason(blocked ? reason : null);
     }
 
     function handleWindowPointerMove(event) {
@@ -133,37 +124,13 @@ export function useDiagramNodeDrag({
     function handleWindowPointerUp(event) {
       if (event.pointerId !== dragStartRef.current.pointerId) return;
       const activeId = draggingIdRef.current;
-      const targetContainerId = dragOverContainerIdRef.current;
-      if (activeId && targetContainerId !== undefined) {
-        const currentSelectedIds = selectedIdsRef.current;
-        const snapshot = projectRef.current;
-        const snapshotIndex = projectIndexRef.current;
-        const orderedCandidates = (currentSelectedIds?.has(activeId) && currentSelectedIds?.size > 1)
-          ? snapshotIndex.flatEntries
-            .map((flatEntry) => flatEntry.id)
-            .filter((id) => currentSelectedIds.has(id))
-          : [activeId];
-        const getParentId = (id) => findParentMenuId(snapshot, id, snapshotIndex) ?? null;
-        if (dragBlockedReasonRef.current === 'VALIDATION_MENU_DEPTH_LIMIT') {
-          const topLevelIds = filterTopLevelSelectedIds(orderedCandidates, getParentId);
-          onMoveToMenuRef.current?.(topLevelIds, null, targetContainerId);
-          clearDragState();
-          event.preventDefault();
-          return;
-        }
-        if (dragBlockedReasonRef.current === 'menu_cycle') {
-          clearDragState();
-          event.preventDefault();
-          return;
-        }
-        const idsToMove = buildTopLevelMovePlan(orderedCandidates, getParentId, (id) => (
-          canMoveEntryToContainer(snapshot, snapshotIndex, id, targetContainerId)
-        ));
-
-        if (idsToMove.length > 0) {
-          onMoveToMenuRef.current?.(idsToMove, null, targetContainerId);
-          const nextSelectedId = snapshotIndex.entryById.has(activeId) ? activeId : idsToMove[0];
-          onSelectRef.current?.(nextSelectedId);
+      if (activeId && lastDrop) {
+        const { containerId } = lastDrop;
+        const { ids, reason } = getDropPlan(activeId, containerId);
+        // The store reports depth errors on release.
+        if (ids.length && (!reason || reason === 'VALIDATION_MENU_DEPTH_LIMIT')) {
+          onMoveToMenuRef.current?.(ids, null, containerId);
+          if (!reason) onSelectRef.current?.(activeId);
         }
       }
       clearDragState();

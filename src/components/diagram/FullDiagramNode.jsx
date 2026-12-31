@@ -98,7 +98,7 @@ export function FullDiagramNode({
   const url = showThumbnail ? (entry.type === 'zip' ? zipUrl : localUrl) : null;
   const sequenceCount = entry.type === 'story' ? (entry.afterPlaybackSequence?.length ?? 0) : 0;
   const containerId = isRoot ? null : entry.type === 'menu' ? entry.id : undefined;
-  const isDropTarget = containerId === dragOverContainerId && draggingId !== null;
+  const isDropTarget = containerId !== undefined && containerId === dragOverContainerId && draggingId !== null;
   const isForbiddenDepth = isDropTarget && dragBlockedReason === 'VALIDATION_MENU_DEPTH_LIMIT';
   const isForbiddenCycle = isDropTarget && dragBlockedReason === 'menu_cycle';
   const isDragging = draggingId === entry.id;
@@ -137,7 +137,7 @@ export function FullDiagramNode({
       ref={nodeRef}
       role="button"
       tabIndex={0}
-      className={`fd-complete-node fd-complete-node--${entry.type} ${isSelected ? 'is-selected' : ''} ${hovered ? 'is-linked-hover' : ''} ${isDropTarget ? 'is-drop-target' : ''} ${isForbiddenDepth ? 'is-drop-forbidden-depth' : ''} ${isForbiddenCycle ? 'is-drop-forbidden-cycle' : ''} ${isDragging ? 'is-dragging' : ''} ${selectedIds && selectedIds.size > 1 && isSelected ? 'is-multi-selected' : ''} ${isCut ? 'is-cut' : ''} ${nodeColor ? 'is-colored' : ''}`}
+      className={`fd-complete-node fd-complete-node--${entry.type} ${isSelected ? 'is-selected' : ''} ${hovered ? 'is-linked-hover' : ''} ${isDropTarget && !dragBlockedReason ? 'is-drop-target' : ''} ${isForbiddenDepth ? 'is-drop-forbidden-depth' : ''} ${isForbiddenCycle ? 'is-drop-forbidden-cycle' : ''} ${isDragging ? 'is-dragging' : ''} ${selectedIds && selectedIds.size > 1 && isSelected ? 'is-multi-selected' : ''} ${isCut ? 'is-cut' : ''} ${nodeColor ? 'is-colored' : ''}`}
       style={{
         ...(nodeColor ? { '--fd-node-color': nodeColor } : {}),
         ...(isCut ? { opacity: 0.4 } : {}),

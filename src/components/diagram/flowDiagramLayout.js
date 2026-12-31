@@ -6,7 +6,6 @@ import {
   getGeneratedStoryNavigation,
   resolveGeneratedTargetForStory,
 } from '../../store/generatedNavigation.js';
-import { canMoveEntryToContainer } from '../tree/treeOperations.js';
 import { compactNavigationPresentation } from './diagram/navigationPresentation.js';
 
 export const TYPE_LABEL_KEYS = { root: "tree:navigation.root.short", menu: "tree:menu.card.title", story: "tree:story.type.label", zip: 'tree:nodeType.zip', 'end-node': "common:status.end.fallback" };
@@ -325,5 +324,3 @@ export function getCompleteNavigationEdges(project, layout) {
 
   return compactNavigationPresentation(project, regularEdges);
 }
-
-export { canMoveEntryToContainer };
