@@ -49,6 +49,12 @@ const correction = tree => find(tree, e => e.props.className?.includes('checker-
 const heading = tree => find(tree, e => e.type === 'h2').props.children;
 const field = (tree, key) => find(tree, e => e.type === 'input' && e.props.placeholder === key);
 
+test('the preview strips only the matching pack version', () => {
+  const report = { packTitle: 'Le loup V2', packName: '3+]Le_loup[by_Marie_V2.zip' };
+  assert.equal(heading(modal({ ...report, packVersion: 2 }).render()), '3+]Le_loup[by_Marie_V3');
+  assert.equal(heading(modal({ ...report, packVersion: 5 }).render()), '3+]Le_loup_V2[by_Marie_V6');
+});
+
 test('D10: explain the missing age, then hide the message once an age is chosen', () => {
   const message = tree => find(tree, e => e.props.children === 'checker:metadata.age.requiredForCorrection');
   const hook = modal({ packTitle: 'Le prince' });

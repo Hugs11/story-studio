@@ -4,7 +4,7 @@ import { Button } from '../common/Button';
 import { CircleCheck, FilePen, Package, TriangleAlert, X } from '../icons/LucideLocal';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { generateConventionName, parseConventionName, splitLeadingAge } from '../../utils/packConvention';
-import { preferredPackTitle } from '../../store/importedPackMetadata.js';
+import { preferredPackTitle, stripPackVersion } from '../../store/importedPackMetadata.js';
 import { generateUuid } from '../../utils/uuid';
 import { Tooltip } from '../common/Tooltip';
 import { checkPackIdentity, presentIdentityRefusal } from '../../store/packIdentityCheck';
@@ -52,8 +52,8 @@ function defaultDraft(report) {
     normalizeVersion(report?.packVersion),
   );
   const title = preferredPackTitle(
-    titleConvention?.title || packTitle, report?.catalogueTitle,
-    fileConvention?.title || withoutArchiveExtension(report?.packName),
+    stripPackVersion(titleConvention?.title || packTitle, report?.packVersion), report?.catalogueTitle,
+    fileConvention?.title || stripPackVersion(withoutArchiveExtension(report?.packName), report?.packVersion),
   );
   const leading = splitLeadingAge(title);
   return {

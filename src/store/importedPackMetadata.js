@@ -7,6 +7,12 @@ function readableTitle(value) {
   return /^(?:MISSING(?:_PACK_TITLE| PACK TITLE)|MISSING[ _]NAME(?:[ _]\d+)?)$/.test(title) ? '' : title;
 }
 
+export function stripPackVersion(value, version) {
+  return String(value).replace(/(?:_V| V)(\d+)$/, (suffix, number) => (
+    Number(number) === Number(version) ? '' : suffix
+  ));
+}
+
 export function preferredPackTitle(packTitle, catalogueTitle, fileTitle) {
   return normalizeImportedTitle(readableTitle(packTitle)) || readableTitle(catalogueTitle) || fileTitle;
 }
@@ -27,12 +33,9 @@ export function resolveImportedPackMetadata({ pack = {}, catalogue = null, fileN
   const packTitle = titleConvention ? titleConvention.title : titleAge ? titleAge.title : rawTitle;
   // La convention sans âge ni auteur n'est pas reconnue par le parseur.
   // Ne retirer que le suffixe qui correspond à la version portée par le pack.
-  const stripPackVersion = (value) => String(value).replace(/(?:_V| V)(\d+)$/, (suffix, number) => (
-    Number(number) === Number(pack.version) ? '' : suffix
-  ));
   const title = preferredPackTitle(
-    stripPackVersion(packTitle), card.title,
-    fileConvention?.title || sanitizeImportedName(stripPackVersion(fileAge?.title ?? filename), ''),
+    stripPackVersion(packTitle, pack.version), card.title,
+    fileConvention?.title || sanitizeImportedName(stripPackVersion(fileAge?.title ?? filename, pack.version), ''),
   );
   const version = Number(pack.version ?? convention?.version);
   return {
