@@ -198,8 +198,8 @@ export function CompleteDiagramTree({
     d: `M ${edge.x1} ${edge.y1} L ${edge.x1} ${edge.midY} L ${edge.x2} ${edge.midY} L ${edge.x2} ${edge.y2}`,
   })), [layout.edges]);
   const rawNavigationEdges = useMemo(
-    () => getCompleteNavigationEdges(visibleProject, layout),
-    [visibleProject, layout],
+    () => getCompleteNavigationEdges(visibleProject, layout, project),
+    [visibleProject, layout, project],
   );
   const navigationPresentation = useMemo(
     () => presentLocalEndSteps(layout, rawNavigationEdges),

@@ -207,7 +207,7 @@ function collectNavigationTransitions(entries, parentMenu = null, transitions = 
   return transitions;
 }
 
-export function getCompleteNavigationEdges(project, layout) {
+export function getCompleteNavigationEdges(visibleProject, layout, project = visibleProject) {
   const nodeMap = new Map(layout.nodes.map((node) => [node.entry.id, node]));
   const visibleTargetId = (targetId) => (
     nodeMap.has(targetId) ? targetId : (layout.hiddenStoryGroupByStoryId?.get(targetId) ?? targetId)
@@ -287,7 +287,7 @@ export function getCompleteNavigationEdges(project, layout) {
         seenEndNodeTargets.add(routeKey);
         const displayTo = visibleTargetId(edge.to);
         const selfLoop = edge.to === END_NODE_ID;
-        const returnTarget = selfLoop ? endNode : (nodeMap.get(displayTo) ?? nodeMap.get('root'));
+        const returnTarget = nodeMap.get(displayTo) ?? (visibleProject === project ? nodeMap.get('root') : null);
         if (!returnTarget) continue;
         const targetIsBelow = !selfLoop && returnTarget.y > endNode.y;
         const ex = selfLoop ? endNode.x + endNode.width : endNode.x + endNode.width / 2;
