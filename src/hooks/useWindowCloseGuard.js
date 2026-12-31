@@ -1,3 +1,4 @@
+import { commitFocusedNumberPreference } from './useNumberPreference.js';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { isTauriRuntime } from '../utils/tauriRuntime.js';
@@ -101,6 +102,7 @@ export function createWindowCloseHandler({ readCurrent, win, lock = nativeGenera
         return;
       }
       try {
+        commitFocusedNumberPreference();
         await readCurrent().beforeClose?.();
         await win.destroy();
       } finally {

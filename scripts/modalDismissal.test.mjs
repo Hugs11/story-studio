@@ -12,7 +12,7 @@ const doubles = new Map([
   ['react-i18next', 'export function Trans() {} export function useTranslation() { return { t: key => key }; }'],
   ['../../store/ProjectContext', 'export function useProjectContext() { return {}; }'],
   ['../editors/ImageField', 'export function ImageField() {}'],
-  ['react-dom', 'export function createPortal(children) { return children; }'],
+  ['react-dom', 'export function createPortal(children) { return children; } export function flushSync(run) { run(); }'],
   ['../../hooks/useLocalFile', 'export function useLocalFile() {}'],
 ]);
 registerHooks({

@@ -192,7 +192,7 @@ export function CommunityPackMetadataModal({
     }
     setDraft((current) => ({
       ...current,
-      [field]: field === 'version' ? normalizeVersion(value) : value,
+      [field]: value,
     }));
   }
 
@@ -304,7 +304,12 @@ export function CommunityPackMetadataModal({
               </label>
               <label>
                 <span>{t('home:packName.version.label')}</span>
-                <input type="number" min="1" value={draft.version || 1} onChange={(event) => updateField('version', event.target.value)} />
+                <input type="number" min="1"
+                  value={draft.version ?? 1}
+                  onChange={(event) => updateField('version', event.target.value)}
+                  onBlur={() => setDraft(current => ({ ...current, version: normalizeVersion(current.version) }))}
+                  onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+                />
               </label>
             </div>
 

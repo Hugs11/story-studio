@@ -1,3 +1,4 @@
+import { commitFocusedNumberPreference } from '../hooks/useNumberPreference.js';
 import { useTranslation } from 'react-i18next';
 import { useState, useRef, useEffect } from 'react';
 import { Button } from '../components/common/Button';
@@ -58,8 +59,12 @@ export function OptionsTab({
 
   // En modale : Escape ferme les Préférences. La modale des raccourcis, montée
   // par-dessus, s'enregistre après et prend donc le dessus dans la pile Escape.
-  useEscapeKey(asModal, onClose);
-  const backdrop = useBackdropClick(onClose);
+  function closePreferences(event) {
+    commitFocusedNumberPreference();
+    onClose?.(event);
+  }
+  useEscapeKey(asModal, onClose && closePreferences);
+  const backdrop = useBackdropClick(closePreferences);
   const screenRef = useRef(null);
   const {
     activeSectionId,
@@ -168,7 +173,7 @@ export function OptionsTab({
           <div role="dialog" aria-modal="true" aria-label={t('settings:preferences.dialog.title')} className="modal-box opts-modal-box" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <span>{t('settings:preferences.dialog.title')}</span>
-              <Button variant="icon" className="modal-close" onClick={onClose}>×</Button>
+              <Button variant="icon" className="modal-close" onClick={closePreferences}>×</Button>
             </div>
             {content}
           </div>

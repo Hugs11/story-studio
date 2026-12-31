@@ -1,3 +1,4 @@
+import { useNumberPreference } from '../../hooks/useNumberPreference.js';
 import { usePiperPreview } from '../../hooks/usePiperPreview.js';
 import { presentTechnicalMessage } from '../../i18n/userMessage.js';
 import { Select } from '../../components/common/Select.jsx';
@@ -18,6 +19,7 @@ export function PiperVoiceSettings({
   preparePiperVoice, markInstalled, clearProvision,
 }) {
   const { t } = useTranslation('settings');
+  const speedInput = useNumberPreference(piperSpeed, updatePiperSpeed);
   const visibleVoices = piperVoices.filter((voice) => voice.language === piperLanguage);
   const preview = usePiperPreview({
     voice: piperVoice, speed: piperSpeed, language: piperLanguage,
@@ -63,8 +65,11 @@ export function PiperVoiceSettings({
             min="0.5"
             max="1.5"
             step="0.05"
-            value={piperSpeed}
-            onChange={(e) => updatePiperSpeed(e.target.value)}
+            {...speedInput}
+            onChange={event => {
+              preview.stop();
+              speedInput.onChange(event);
+            }}
           />
         </label>
       </div>

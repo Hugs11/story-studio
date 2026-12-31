@@ -467,6 +467,7 @@ const checkerLiteralConfig = { ...mediaLiteralConfig, files: [
 // Réglages : identifiants fermés et chemins techniques, sans exemption de prose.
 const settingsLiteralConfig = { ...mediaLiteralConfig, files: [
   "src/tabs/OptionsTab.jsx",
+  "src/hooks/useNumberPreference.js",
   "src/tabs/OptionsTab/AdvancedSection.jsx",
   "src/tabs/OptionsTab/AiImagesSection.jsx",
   "src/tabs/OptionsTab/DiagnosticSection.jsx",
