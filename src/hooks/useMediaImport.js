@@ -61,6 +61,24 @@ function withStorySettings(request, images, targetMenuId) {
   };
 }
 
+function podcastImportOrder(episodes, feed) {
+  if (episodes.length < 2) return episodes;
+  const dated = episodes.map((episode, index) => ({ episode, index, time: Date.parse(episode.pubDate) }));
+  if (dated.some(item => Number.isNaN(item.time))) return episodes;
+
+  // Equal timestamps need the direction of the whole feed, even for a single-day selection.
+  let direction = 0;
+  let previous;
+  for (const episode of feed?.episodes ?? episodes) {
+    const time = Date.parse(episode.pubDate);
+    if (Number.isNaN(time)) continue;
+    if (previous !== undefined) direction += Math.sign(time - previous);
+    previous = time;
+  }
+  return dated.sort((a, b) => a.time - b.time || (direction < 0 ? b.index - a.index : a.index - b.index))
+    .map(item => item.episode);
+}
+
 function checkBatchResult(source, result) {
   if (result.total > 0 && !result.imported) {
     if (result.stopReason && !result.failed) throw result.stopReason;
@@ -245,7 +263,7 @@ export function useMediaImport({
   }
 
   async function handlePodcastFunnelImport(episodes, feed, options) {
-    await landMediaFunnel('podcast', episodes, feed, options);
+    await landMediaFunnel('podcast', podcastImportOrder(episodes, feed), feed, options);
   }
 
   // Dans l'éditeur, podcast et YouTube partagent la même arrivée : histoires
@@ -289,7 +307,7 @@ export function useMediaImport({
 
   async function handlePodcastEditorImport(episodes, feed, options) {
     try {
-      return await importIntoEditor('podcast', episodes, feed, options);
+      return await importIntoEditor('podcast', podcastImportOrder(episodes, feed), feed, options);
     } catch (error) {
       showErrorDialog({
         get title() { return t('import:podcast.import.title'); },
