@@ -14,6 +14,8 @@ import {
 } from '../src/components/diagram/diagram/diagramSearchFilter.js';
 
 const SEARCH_CASES = [
+  ["l'île", 'L’Île violette', true],
+  ['l’agence', "L'Agence des nuages", true],
   ['ecole', 'École', true],
   ['ÉCOLE', 'école', true],
   ['garcon', 'Garçon', true],
