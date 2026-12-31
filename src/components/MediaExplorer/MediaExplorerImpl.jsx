@@ -128,10 +128,11 @@ export function MediaExplorer({
   const listScrollRef = useRef(null);
   const containerRef = useRef(null);
   const searchInputRef = useRef(null);
-  const lastSelectedIndexRef = useRef(null);
+  const firstClickId = useRef(null);
+  const lastSelectedIdRef = useRef(null);
 
   // Popover state — lifted here so arrow-key navigation can move between tiles.
-  const [activePopover, setActivePopover] = useState(null); // { idx, rect } | null
+  const [popover, setActivePopover] = useState(null); // { id, rect } | null
   const workshop = useAudioWorkshopLauncher({
     onInvalidateMediaToolRequest, setCreationNotice, setPendingSelectPaths, setActivePopover, getMeta,
   });
@@ -141,7 +142,7 @@ export function MediaExplorer({
     const rect = el?.getBoundingClientRect() ?? null;
     el?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     el?.focus();
-    setActivePopover(rect ? { idx, rect } : null);
+    setActivePopover(rect ? { id: sortedVisible[idx].id, rect } : null);
   }
 
   // Double clic (#15) : un son s'ouvre dans l'atelier (source, montage vide) ; une image garde son aperçu.
@@ -150,6 +151,23 @@ export function MediaExplorer({
     if (!item) return;
     if (tileDoubleClickAction(item) === 'workshop') workshop.openWorkshop(item);
     else openPopoverAt(idx);
+  }
+
+  // The selection bar can move a different row or the header under the pointer.
+  function captureClick(event) {
+    if (event.detail === 2 && firstClickId.current != null) {
+      event.stopPropagation();
+      return;
+    }
+    firstClickId.current = null;
+  }
+
+  function captureDoubleClick(event) {
+    if (firstClickId.current == null) return;
+    event.stopPropagation();
+    const id = firstClickId.current;
+    firstClickId.current = null;
+    openTileAt(sortedVisible.findIndex(item => item.id === id));
   }
 
   // Flèche dans l'aperçu : il passe au son voisin (D4) et la sélection le suit.
@@ -161,9 +179,9 @@ export function MediaExplorer({
     const el = containerRef.current?.querySelector(`[data-tile-idx="${next}"]`);
     el?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     el?.focus();
-    lastSelectedIndexRef.current = next;
+    lastSelectedIdRef.current = sortedVisible[next].id;
     setSelectedIds(new Set([sortedVisible[next].id]));
-    setActivePopover({ idx: next, rect: el?.getBoundingClientRect() ?? activePopover.rect });
+    setActivePopover({ id: sortedVisible[next].id, rect: el?.getBoundingClientRect() ?? activePopover.rect });
   }
 
   const gridCols = colsToGrid(colWidths, visibleCols);
@@ -176,7 +194,7 @@ export function MediaExplorer({
   const [associationNotice, setAssociationNotice] = useState(null);
   const [associationFailed, setAssociationFailed] = useState(false);
 
-  const layerOpen = Boolean(activePopover || renameItem || deleteConfirm
+  const layerOpen = Boolean(popover || renameItem || deleteConfirm
     || workshop.session || imageEdit.editSession || trim || association);
   const hadLayer = useRef(false);
   useEffect(() => {
@@ -356,6 +374,15 @@ export function MediaExplorer({
       default:      return 0;
     }
   })), [visible, sortCol, sortDir, getMeta, tagsOf]);
+
+  const activePopover = popover && {
+    rect: popover.rect,
+    idx: sortedVisible.findIndex(item => item.id === popover.id),
+  };
+  const previewItem = popover && (sortedVisible[activePopover.idx] ?? items.find(item => item.id === popover.id));
+  useEffect(() => {
+    if (popover && !previewItem) setActivePopover(null);
+  }, [popover, previewItem]);
 
   const visibleSelectedItems = visible.filter((item) => selectedIds.has(item.id));
   const selectedAudioItems = sortedVisible.filter((item) => selectedIds.has(item.id) && item.kind === 'audio' && item.exists);
@@ -562,37 +589,38 @@ export function MediaExplorer({
 
   function handleSelectItem(item, index, event) {
     if (event.defaultPrevented) return;
+    if (event.detail === 1) firstClickId.current = item.id;
     setActivePopover(null);
+    const anchor = event.shiftKey ? sortedVisible.findIndex(entry => entry.id === lastSelectedIdRef.current) : -1;
+    if (anchor < 0) lastSelectedIdRef.current = item.id;
     setSelectedIds((prev) => {
       const next = new Set(prev);
-      if (event.shiftKey && lastSelectedIndexRef.current != null) {
-        const start = Math.min(lastSelectedIndexRef.current, index);
-        const end = Math.max(lastSelectedIndexRef.current, index);
+      if (anchor >= 0) {
+        const start = Math.min(anchor, index);
+        const end = Math.max(anchor, index);
         for (let i = start; i <= end; i++) {
           if (sortedVisible[i]) next.add(sortedVisible[i].id);
         }
       } else if (event.ctrlKey || event.metaKey) {
         if (next.has(item.id)) next.delete(item.id);
         else next.add(item.id);
-        lastSelectedIndexRef.current = index;
       } else {
         next.clear();
         next.add(item.id);
-        lastSelectedIndexRef.current = index;
       }
       return next;
     });
   }
 
-  function handleContextMenuSelect(item, index) {
+  function handleContextMenuSelect(item) {
     if (selectedIds.has(item.id)) return;
-    lastSelectedIndexRef.current = index;
+    lastSelectedIdRef.current = item.id;
     setSelectedIds(new Set([item.id]));
   }
 
   function clearSelection() {
     setSelectedIds(new Set());
-    lastSelectedIndexRef.current = null;
+    lastSelectedIdRef.current = null;
   }
 
   function copySelectedAudio(mode = 'copy') {
@@ -655,7 +683,8 @@ export function MediaExplorer({
   ) : null;
 
   return (
-    <div ref={containerRef} tabIndex={-1} className="media-explorer" data-os-drop-zone="mediaexplorer" onKeyDownCapture={(event) => {
+    <div ref={containerRef} tabIndex={-1} className="media-explorer" data-os-drop-zone="mediaexplorer"
+      onClickCapture={captureClick} onDoubleClickCapture={captureDoubleClick} onKeyDownCapture={(event) => {
       if (surfaceShortcutsSuspended(event)) return;
       const action = findShortcutAction(event, getCurrentShortcuts(), 'selection');
       if (!action) return;
@@ -766,20 +795,20 @@ export function MediaExplorer({
         onImportStories={onImportStories}
         onImportMediaFolder={onImportMediaFolder}
       />
-      {activePopover && sortedVisible[activePopover.idx] && (
+      {previewItem && (
         <MediaPopover
-          item={sortedVisible[activePopover.idx]}
+          item={previewItem}
           anchorRect={activePopover.rect}
           getMeta={getMeta}
           onSelectNode={onSelectNode}
           onRevealGraphNode={onRevealGraphNode}
           onClose={() => setActivePopover(null)}
           onNavigate={handleNavigate}
-          itemTags={tagsOf(sortedVisible[activePopover.idx]?.path)}
+          itemTags={tagsOf(previewItem.path)}
           allProjectTags={allTags}
           onAddMediaTag={onAddMediaTag}
           onRemoveMediaTag={onRemoveMediaTag}
-          onOpenWorkshop={() => workshop.openWorkshop(sortedVisible[activePopover.idx])}
+          onOpenWorkshop={() => workshop.openWorkshop(previewItem)}
           onEditImage={(item) => {
             setActivePopover(null);
             void imageEdit.openImageEditor(item);
