@@ -14,6 +14,50 @@ registerHooks({resolve(specifier,context,next) {
 const normalRowHeight = 192 * 280 / 302.25 + 16;
 const { useCatalogueWindow } = await import('../src/hooks/useCatalogueWindow.js');
 
+for (const mode of ['cards', 'list']) test(`${mode}: panel and window resizing retain the top card across scroll clamping`, () => environment(({ root, frame }) => {
+  let items = Array.from({ length: 517 }, (_, id) => ({ card: { id: String(id) } }));
+  const expanded = new Set(), keyboard = { current: false };
+  root.clientWidth = 1600;
+  let scroll;
+  const node = { ownerDocument: { documentElement: root }, clientWidth: 1232, clientHeight: 600,
+    scrollHeight: 100000, scrollTop: 0, addEventListener(name, fn) { scroll = fn; }, removeEventListener() {} };
+  const hook = runner(() => useCatalogueWindow(items, mode, null, expanded, keyboard));
+  const commit = () => {
+    const view = hook.render();
+    view.viewportRef.current = node;
+    hook.flush();
+    return view;
+  };
+  commit(); frame();
+  let view = commit();
+  const stride = () => mode === 'cards' ? view.cardHeight + 16 : 44;
+  const check = index => assert.ok(Math.abs(node.scrollTop - (Math.floor(index / view.columns) * stride() + 9)) < 0.001,
+    `expected card ${index} at top, got row ${Math.floor(node.scrollTop / stride())}`);
+  node.scrollTop = 480 / view.columns * stride() + 9;
+  scroll();
+  node.clientWidth = 816;
+  commit(); view = commit();
+  check(480);
+  items = [...Array.from({ length: 12 }, (_, i) => ({ card: { id: 'new-' + i } })), ...items];
+  view = commit();
+  check(492);
+  items = items.slice(120);
+  node.scrollTop = Math.ceil(items.length / view.columns) * stride() - node.clientHeight;
+  view = commit();
+  check(372);
+  node.clientWidth = 1232;
+  commit();
+  if (mode === 'cards') node.scrollTop = 65 * normalRowHeight;
+  view = commit();
+  check(372);
+  root.clientWidth = 2000;
+  node.clientWidth = 1648;
+  if (mode === 'cards') node.scrollTop = 48 * normalRowHeight;
+  scroll(); frame(); view = commit();
+  check(372);
+  hook.unmount();
+}));
+
 test('density changes update DOM height, page size and keyboard scroll together', () => environment(({ root, frame }) => {
   root.clientWidth = 2554;
   const items = Array.from({ length: 400 }, (_, i) => ({ card: { id: `card-${i}` } }));
