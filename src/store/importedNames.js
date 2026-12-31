@@ -1,4 +1,5 @@
 import { translateImport as t } from '../i18n/importPresentation.js';
+import { basenameNoExt } from '../utils/fileUtils.js';
 const IMPORT_CONTROL_CHARS_REGEX = /[\u0000-\u001f\u007f]/g;
 const IMPORT_FILENAME_UNSAFE_REGEX = /[<>:"/\\|?*]/g;
 const IMPORT_EMOJI_REGEX = /[\p{Extended_Pictographic}\u200d\ufe0f]/gu;
@@ -23,6 +24,11 @@ export function sanitizeImportedName(value, fallback = '', options = {}) {
     .trim();
 
   return normalized || fallback;
+}
+
+export function nameFromPath(path) {
+  if (!path) return '';
+  return sanitizeImportedName(basenameNoExt(path), '', { preserveHyphens: true });
 }
 
 function importedNameKey(name) {

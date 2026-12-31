@@ -60,7 +60,7 @@ import {
 import { normalizeNavigationTarget } from './navigationTargets';
 import { logger } from '../utils/logger';
 import { basenameNoExt, pathKey } from '../utils/fileUtils';
-import { normalizeImportedTitle, sanitizeImportedEntries, sanitizeImportedName } from './importedNames';
+import { nameFromPath, normalizeImportedTitle, sanitizeImportedEntries, sanitizeImportedName } from './importedNames';
 import { dropAudioRecipes } from './audioRecipes';
 import { HISTORY_TYPE, createHistoryLabels, historyAction } from './historyActions';
 import { commitAssignAudio, commitAudioReplacements, commitReplaceEverywhere } from './audioProjectActions';
@@ -111,11 +111,6 @@ const DEFAULT_PROJECT = normalizeProjectData({
 });
 
 export { DEFAULT_PROJECT };
-
-function nameFromPath(path) {
-  if (!path) return '';
-  return sanitizeImportedName(basenameNoExt(path), '', { preserveHyphens: true });
-}
 
 function rewritePromotedRootTarget(target, promotedMenuId) {
   const normalized = normalizeNavigationTarget(target);

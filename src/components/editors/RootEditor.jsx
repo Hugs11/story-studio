@@ -11,10 +11,9 @@ import { Info } from '../icons/LucideLocal';
 import { Toggle } from '../common/Toggle';
 import { Tooltip } from '../common/Tooltip';
 import { KEYS, read, write } from '../../store/persistentSettings';
-import { basename } from '../../utils/fileUtils';
+import { nameFromPath } from '../../store/importedNames.js';
 import './EditorPanel.css';
 import './RootEditor.css';
-import { AUDIO_EXTENSION_SUFFIX } from '../../utils/mediaFormats';
 import { pictogramRootSuggestionContext, rootSuggestionTitle } from '../../pictograms/suggestionContext.js';
 
 // Cible de la bibliothèque de pictogrammes : l'image de présentation, à la racine.
@@ -294,9 +293,7 @@ export const RootEditor = memo(function RootEditor({
               ttsFilenameHint={`histoire-complete-${simpleStoryName || 'histoire'}`}
               xttsTarget={{ kind: 'rootStory', entryId: node.rootEntries?.[0]?.id, field: 'audio' }}
               onPick={(f) => {
-                const autoName = basename(f)
-                  .replace(AUDIO_EXTENSION_SUFFIX, '')
-                  .replace(/[-_]/g, ' ').trim();
+                const autoName = nameFromPath(f);
                 onUpdateStoryAudio(f);
                 if (!simpleStoryName && autoName) handleSimpleNameChange(autoName);
               }}

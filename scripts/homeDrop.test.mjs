@@ -247,6 +247,13 @@ test('graphe : sons et images dans Médias, volet ouvert après le rendu', async
   assert.deepEqual(c.revealed, [paths]);
 });
 
+test('simple home drop keeps hyphens in the story and pack names', async t => {
+  const c = await mount(t, { answer: 'simple' });
+  await c.drop('Arc-en-ciel_bleu.mp3');
+  const project = c.project();
+  assert.deepEqual([project.projectName, project.packMetadata.title], ['Arc-en-ciel bleu', 'Arc-en-ciel bleu']);
+});
+
 test('simplifié : le son devient l’histoire, l’image son image', async t => {
   const c = await mount(t, { answer: 'simple' });
   await c.drop('x.png', 'Mon_conte.mp3');

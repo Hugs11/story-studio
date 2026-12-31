@@ -3,13 +3,12 @@ import { presentUserMessage } from '../i18n/userMessage.js';
 import { translateImport as t, importPresentationError } from '../i18n/importPresentation.js';
 import { useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
-import { normalizeImportedTitle, sanitizeImportedName } from '../store/importedNames.js';
+import { nameFromPath, normalizeImportedTitle, sanitizeImportedName } from '../store/importedNames.js';
 import { MEDIA_LANDING_LIBRARY, MEDIA_LANDING_TREE, mediaToolLanding } from '../store/mediaToolSurface';
 import { authoringWorkspaceMode } from '../store/projectWorkState';
 import { isFallbackProjectName } from '../store/projectSaveName.js';
 import { projectSessionGuard } from '../store/projectScopedState.js';
 import { basename } from '../utils/fileUtils';
-import { stripAudioExtension } from '../utils/mediaFormats.js';
 import { createRootMediaUpdate } from '../store/mediaFieldUpdates.js';
 import { importDropIntoMediaLibrary } from './mediaLibraryImport';
 import { logger } from '../utils/logger';
@@ -390,7 +389,7 @@ export function useMediaImport({
         ? await maybeCopyToProject(picture, request.copies)
         : await extractAudioEmbeddedImage(audio, request.copies);
       if (!request.isCurrent()) return;
-      const name = stripAudioExtension(basename(sound)).replace(/[-_\s]+/g, ' ').trim();
+      const name = nameFromPath(sound);
       store.setProject(project => ({
         ...project, projectName: name, packMetadata: { ...project.packMetadata, title: name },
         ...(image ? createRootMediaUpdate(project, 'rootImage', image) : {}),
