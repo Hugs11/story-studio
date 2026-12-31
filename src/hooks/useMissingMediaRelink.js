@@ -28,8 +28,7 @@ import { HISTORY_TYPE, historyAction } from '../store/historyActions.js';
 //
 // La signature `dismissed*` évite de re-proposer le même relink après un rejet :
 // on masque le prompt tant que la liste de manquants (donc la signature) est
-// identique à celle rejetée, et on la ré-arme dès qu'elle change. Le reset sur
-// changement de `store.savePath` accompagne le changement de projet courant.
+// identique à celle rejetée, et on la ré-arme dès qu'elle change.
 //
 // Fournisseurs en amont : handleSaveProject (useSaveProgress) pour `saveAfter` —
 // ce hook doit donc être appelé APRÈS useSaveProgress ; pathAudit vient de
@@ -93,7 +92,7 @@ export function useMissingMediaRelink({
 
   useEffect(() => {
     setDismissedMissingMediaSignature('');
-  }, [store.savePath]);
+  }, [store.savePath, store.backupPath]);
 
   // Avant la lecture de la vue, aucune liaison graphe n'est encore proposée.
   const referencedAssetRefs = useMemo(
