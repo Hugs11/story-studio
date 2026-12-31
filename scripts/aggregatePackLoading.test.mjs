@@ -101,3 +101,26 @@ for (const slow of ['conversion', 'path kinds']) test(`a pack folder still being
   await sheet.props.onSaveAndGenerate({ title: 'Les histoires' });
   assert.deepEqual(JSON.parse(generated).rootEntries.map(entry => entry.name), ['Premier', 'Suite', 'Nouveau']);
 });
+
+test('a pack without a title is named after its file', async () => {
+  const titles = { '/old wolf.zip': 'MISSING_PACK_TITLE', '/red fox.zip': 'MISSING NAME', '/file.zip': 'Real title' };
+  globalThis.window = Object.assign(new EventTarget(), { setInterval, clearInterval,
+    __TAURI_INTERNALS__: { transformCallback: () => 1, unregisterCallback() {}, invoke: async () => Object.keys(titles) },
+    __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener() {} } });
+  globalThis.document = { querySelector: () => null, querySelectorAll: () => [] };
+  globalThis.__aggregatePackLoadingInvoke = async (name, args) => {
+    switch (name) {
+      case 'plugin:dialog|open': return Object.keys(titles);
+      case 'path_kinds': return args.paths.map(() => 'file');
+      case 'load_pack_zip': return JSON.stringify({ title: titles[args.zipPath] });
+      case 'media_file_stamps': return [];
+      case 'plugin:event|listen': return 1;
+      case 'create_session_workspace': return '/session';
+    }
+  };
+  const app = runner(() => AggregatePacksFunnel({ onClose() {} }));
+  const browse = i18next.t('home:aggregate.packs.browse');
+  await elements(app.render()).find(element => element.props.children === browse).props.onClick();
+  const packs = elements(app.render()).filter(element => element.props.pack).map(element => element.props.pack.name);
+  assert.deepEqual(packs, ['old wolf', 'red fox', 'Real title']);
+});

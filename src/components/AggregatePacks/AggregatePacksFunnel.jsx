@@ -52,7 +52,8 @@ import { convertFolderPackToZip, readPathKinds } from '../../utils/packFolder';
 import { pickAudio, pickFolder, pickImage, pickMultipleZip, getLastExportDir, saveLastExportDir } from '../../hooks/useFileDialog';
 import { copyMediaToWorkspace, projectToRustExport } from '../../store/projectIO';
 import { buildAggregateProject, defaultMetadataForPacks } from './aggregateProject.js';
-import { normalizeImportedTitle, sanitizeImportedName } from '../../store/importedNames.js';
+import { sanitizeImportedName } from '../../store/importedNames.js';
+import { preferredPackTitle } from '../../store/importedPackMetadata.js';
 import { titleRecordingName } from '../RecordModal/recordingNames.js';
 import { ProjectContext, useProjectContext } from '../../store/ProjectContext';
 import { isTtsAvailable, titleVoiceText } from '../../store/xttsSettings';
@@ -235,8 +236,8 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
           const sq = getSquareOne(data);
           const fileName = basename(sourcePath) || sourcePath;
           const parsed = parseConventionName(fileName);
-          const title = normalizeImportedTitle(data.title)
-            || sanitizeImportedName(parsed?.title || basenameNoExt(sourcePath), fileName);
+          const title = preferredPackTitle(data.title, '',
+            sanitizeImportedName(parsed?.title || basenameNoExt(sourcePath), fileName));
           nextPacks.push({
             id: crypto.randomUUID(),
             path,

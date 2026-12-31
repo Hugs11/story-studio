@@ -68,3 +68,13 @@ test('a folder scan cannot continue in a replacement project', async t => {
   assert.equal(ctx.store.readProject().projectName, 'Next');
   assert.deepEqual(ctx.store.readProject().rootEntries, []);
 });
+
+test('a pack without a title is named after its file', async t => {
+  const ctx = await folderImport(t, {
+    ...commands,
+    load_pack_zip: ({ zipPath }) => JSON.stringify({ title: zipPath.startsWith('old') ? 'MISSING_PACK_TITLE' : 'MISSING NAME' }),
+  });
+  await ctx.session.dispatchFiles(null, ['old wolf.zip', 'red fox.zip'], null, { folders: [] });
+  assert.deepEqual(ctx.store.readProject().rootEntries.map(item => item.name), ['old wolf', 'red fox']);
+  assert.equal(ctx.errors.length, 0);
+});

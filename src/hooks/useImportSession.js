@@ -19,6 +19,7 @@ import {
   normalizeImportedTitle,
   sanitizeImportedName,
 } from '../store/importedNames.js';
+import { preferredPackTitle } from '../store/importedPackMetadata.js';
 import {
   appendEntries,
   buildProjectIndex,
@@ -219,7 +220,7 @@ export function useImportSession({
       });
       const json = await invoke('load_pack_zip', { zipPath: file });
       const data = JSON.parse(json);
-      zipTitle = data.title;
+      zipTitle = preferredPackTitle(data.title);
       const sq = (data.stageNodes || []).find(n => n.squareOne === true);
       zipCoverImage = sq?.image || null;
       zipCoverAudio = sq?.audio || null;
