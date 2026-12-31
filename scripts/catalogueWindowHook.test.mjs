@@ -13,6 +13,43 @@ registerHooks({resolve(specifier,context,next) {
 // Expected widths from the fixtures: 192px at 1024/1440px, 248px at 512px.
 const normalRowHeight = 192 * 280 / 302.25 + 16;
 const { useCatalogueWindow } = await import('../src/hooks/useCatalogueWindow.js');
+const { navigateKey } = await import('../src/store/catalogue/listNavigation.js');
+
+for (const mode of ['cards', 'list']) {
+  for (const key of ['Home', 'End', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown']) {
+    test(`${mode}: ${key} keeps the active item visible when the panel opens`, () => environment(({ root, frame }) => {
+      const order = Array.from({ length: 517 }, (_, i) => String(i));
+      const items = order.map(id => ({ card: { id } }));
+      const expanded = new Set(), keyboard = { current: false };
+      root.clientWidth = 1600;
+      let activeId = '240', scroll;
+      const node = { ownerDocument: { documentElement: root }, clientWidth: 1232, clientHeight: 600,
+        scrollHeight: 100000, scrollTop: 0, addEventListener(name, fn) { scroll = fn; }, removeEventListener() {} };
+      const hook = runner(() => useCatalogueWindow(items, mode, activeId, expanded, keyboard));
+      const commit = () => {
+        const view = hook.render();
+        view.viewportRef.current = node;
+        hook.flush();
+        return view;
+      };
+      commit(); frame();
+      const before = commit();
+      const stride = view => mode === 'cards' ? view.cardHeight + 16 : 44;
+      const row = view => Math.floor(order.indexOf(activeId) / view.columns) * stride(view);
+      node.scrollTop = row(before) + (key.endsWith('Down') ? stride(before) - node.clientHeight : 0);
+      scroll(); frame(); commit();
+      activeId = navigateKey({ ...before, order, activeId }, { key }).activeId;
+      keyboard.current = true;
+      node.clientWidth = 816;
+      commit();
+      keyboard.current = false;
+      const after = commit();
+      assert.ok(row(after) >= node.scrollTop - 0.01);
+      assert.ok(row(after) + stride(after) <= node.scrollTop + node.clientHeight + 0.01);
+      hook.unmount();
+    }));
+  }
+}
 
 for (const mode of ['cards', 'list']) test(`${mode}: panel and window resizing retain the top card across scroll clamping`, () => environment(({ root, frame }) => {
   let items = Array.from({ length: 517 }, (_, id) => ({ card: { id: String(id) } }));
