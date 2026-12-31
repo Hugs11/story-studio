@@ -12,7 +12,7 @@
 // précédent reste littéralement l'objet courant, et il n'y a donc rien à
 // défaire.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import {
   commitWithHistory,
@@ -37,7 +37,7 @@ export { GESTURE_APPLIED, GESTURE_REFUSED };
 const exampleViewBridge = createAdvancedViewBridge();
 const readExampleView = (project) => exampleViewBridge.readGraphView(readAuthoringPayload(project));
 
-export function useAdvancedAuthoring({ store, applyGesture = applyAdvancedGesture, readView = readExampleView }) {
+export function useAdvancedAuthoring({ store, advancedWorkActive = false, applyGesture = applyAdvancedGesture, readView = readExampleView }) {
   // La dernière valeur **acceptée**, tenue dans une ref parce qu'un geste peut
   // partir entre l'installation et le rendu suivant : lire l'état de rendu
   // ferait alors repartir le geste d'un payload déjà remplacé.
@@ -99,6 +99,12 @@ export function useAdvancedAuthoring({ store, applyGesture = applyAdvancedGestur
     epochAtMount.current = epochRef.current;
     session.reset();
   });
+
+  useLayoutEffect(() => {
+    if (advancedWorkActive) session.hold('export');
+    else session.releaseHold();
+  // A hold taken just before the project changed has no job of its own to end it.
+  }, [session, advancedWorkActive, epochRef.current]);
 
   const describe = useCallback((outcome, gestureName) => {
     if (outcome.status === GESTURE_REFUSED) {

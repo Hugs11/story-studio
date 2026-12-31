@@ -136,6 +136,8 @@
   "app.imageCache.message": "L’image a été créée dans le cache car son dossier de destination est inaccessible. Enregistre le projet pour en conserver une copie durable.",
   "app.backgroundWork.title": "Travail en cours",
   "app.backgroundWork.message": "Un travail est encore en cours. Quitter maintenant l’interrompra.",
+  "app.backgroundWork.generationClose": "Une génération est en cours. Attends la fin ou annule la génération avant de quitter l’application.",
+  "app.backgroundWork.generationLeave": "La génération continue si tu quittes ce projet. Le pack sera écrit dans le dossier choisi.",
   "app.backgroundWork.stay": "Rester",
   "app.backgroundWork.quit": "Quitter quand même",
   "app.luniiClose.title": "Opération Lunii en cours",

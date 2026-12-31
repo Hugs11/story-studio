@@ -9,12 +9,12 @@ import { useRef } from 'react';
 import { lockAuthorCommands } from '../store/advancedAuthoring/commandLock.js';
 import { logger } from '../utils/logger.js';
 
-export function useAuthorCommandLock({ isLocked, commands }) {
+export function useAuthorCommandLock({ isLocked, commands, advancedWorkActive = false }) {
   const readLockRef = useRef(isLocked);
-  readLockRef.current = isLocked;
+  readLockRef.current = name => isLocked() && !(name === 'newProject' && advancedWorkActive);
   return lockAuthorCommands(
     commands,
-    () => readLockRef.current(),
+    name => readLockRef.current(name),
     (name) => logger.info(`advanced:command-held command=${name}`),
   );
 }

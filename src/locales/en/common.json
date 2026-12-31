@@ -137,6 +137,8 @@
   "app.imageCache.message": "Story Studio saved the image to its cache because the destination folder can’t be reached. Save the project to keep a permanent copy.",
   "app.backgroundWork.title": "Work in progress",
   "app.backgroundWork.message": "A task is still running. Quitting now will interrupt it.",
+  "app.backgroundWork.generationClose": "A pack is being generated. Wait for it to finish or cancel generation before quitting the app.",
+  "app.backgroundWork.generationLeave": "Generation will continue if you leave this project. The pack will be written to the folder you chose.",
   "app.backgroundWork.stay": "Stay",
   "app.backgroundWork.quit": "Quit anyway",
   "app.luniiClose.title": "Lunii operation in progress",

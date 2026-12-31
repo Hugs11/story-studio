@@ -51,7 +51,7 @@ export function lockAuthorCommands(commands, isLocked, onRefused = () => {}) {
       continue;
     }
     guarded[name] = (...args) => {
-      if (isLocked()) {
+      if (isLocked(name)) {
         onRefused(name);
         return null;
       }

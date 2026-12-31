@@ -1530,6 +1530,28 @@
       "status": "ai-reviewed"
     }
   },
+  "app.backgroundWork.generationClose": {
+    "context": "Fermeture de l’application bloquée pendant une génération ou sa mise en file.",
+    "en": {
+      "sourceHash": "03bd0c5e91b6",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "03bd0c5e91b6",
+      "status": "ai-reviewed"
+    }
+  },
+  "app.backgroundWork.generationLeave": {
+    "context": "Départ du projet pendant une génération qui se poursuit en arrière-plan.",
+    "en": {
+      "sourceHash": "3208bc7dd753",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3208bc7dd753",
+      "status": "ai-reviewed"
+    }
+  },
   "app.backgroundWork.stay": {
     "context": "Fermeture application ; conserve la fenêtre et laisse les tâches continuer.",
     "en": {

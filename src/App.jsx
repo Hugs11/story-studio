@@ -102,7 +102,7 @@ import { SaveFailureNotice } from './components/layout/SaveFailureNotice.jsx';
 import { askSaveBeforeLeave } from './hooks/saveBeforeLeave';
 import { useSessionMediaTriage } from './hooks/useSessionMediaTriage';
 import { useSyncedRef } from './hooks/useSyncedRef';
-import { useWindowCloseGuard } from './hooks/useWindowCloseGuard';
+import { confirmBackgroundWorkDialog, useWindowCloseGuard } from './hooks/useWindowCloseGuard';
 import { useLuniiCloseGuard } from './hooks/useLuniiCloseGuard';
 import { LuniiCloseNotice } from './components/LuniiCloseNotice.jsx';
 import { RecordingRecoveryNotice } from './components/RecordingRecovery/RecordingRecoveryNotice.jsx';
@@ -131,10 +131,11 @@ function AppContent() {
   // pack importé. Ref (pas state) : lu/écrit synchronement dans le flux de génération.
   const importedPackPendingMetaRef = useRef(false);
   const store = useProjectStore(importedPackPendingMetaRef);
-  const advancedAuthoring = useAdvancedAuthoring({ store });
+  const renderQueue = useRenderQueueStore(store.workEpochRef.current);
+  const { advancedWorkActive } = renderQueue;
+  const advancedAuthoring = useAdvancedAuthoring({ store, advancedWorkActive });
   const { showErrorDialog, showConfirmDialog, showChoiceDialog } = useErrorDialog();
   const menuMutationNotice = useMenuMutationNotice(store);
-  const renderQueue = useRenderQueueStore();
   const [saveToast, setSaveToast] = useState(null);
   const [, setAutoSavedPath] = useState(null); // path of last autosave (display only)
   const sdStore = useSdStore();
@@ -432,26 +433,18 @@ function AppContent() {
   }, onSave, showChoiceDialog), [isPristineWork, readAudioRecipes, readLiveProject, showChoiceDialog]);
 
   const askSaveBeforeLeaveCurrent = useCallback(async (onSave) => {
-    if (advancedAuthoring.isLocked()) return false;
+    if (advancedAuthoring.isLocked() && !advancedWorkActive) return false;
     const canLeave = await confirmSaveBeforeLeaveCurrent(onSave);
-    if (advancedAuthoring.isLocked()) return false;
+    if (advancedAuthoring.isLocked() && !advancedWorkActive) return false;
     if (canLeave) await cleanupEphemeralSession();
     return canLeave;
-  }, [advancedAuthoring.isLocked, cleanupEphemeralSession, confirmSaveBeforeLeaveCurrent]);
+  }, [advancedAuthoring.isLocked, advancedWorkActive, cleanupEphemeralSession, confirmSaveBeforeLeaveCurrent]);
 
-  const confirmBackgroundWorkBeforeClose = useCallback(async () => {
-    if (!backgroundWorkActiveRef.current) return true;
-    const choice = await showChoiceDialog({
-      get title() { return t('common:app.backgroundWork.title'); },
-      get message() { return t('common:app.backgroundWork.message'); },
-      cancelValue: 'stay',
-      actions: [
-        { value: 'stay', get label() { return t('common:app.backgroundWork.stay'); }, kind: 'primary', autoFocus: true },
-        { value: 'quit', get label() { return t('common:app.backgroundWork.quit'); }, kind: 'danger-outline' },
-      ],
-    });
-    return choice === 'quit';
-  }, [showChoiceDialog]);
+  const confirmBackgroundWork = useCallback(async () => {
+    const generating = renderQueue.isGenerating();
+    if (!generating && !backgroundWorkActiveRef.current) return true;
+    return confirmBackgroundWorkDialog(showChoiceDialog, { generating });
+  }, [renderQueue.isGenerating, showChoiceDialog]);
 
   const luniiGuard = useLuniiCloseGuard(showChoiceDialog);
   useWindowCloseGuard({
@@ -460,7 +453,9 @@ function AppContent() {
     askSaveBeforeLeave: confirmSaveBeforeLeaveCurrent,
     saveHandlerRef,
     isCloseBlocked: advancedAuthoring.isLocked,
-    confirmClose: confirmBackgroundWorkBeforeClose,
+    isGenerating: renderQueue.isGenerating,
+    showChoiceDialog,
+    confirmClose: confirmBackgroundWork,
     beforeClose: cleanupEphemeralSession,
   });
 
@@ -678,7 +673,7 @@ function AppContent() {
     [],
   );
   const { applyLoadedProject, handleLoad, handleLoadRecent, handleForgetRecent, openProjectFromPath } = useProjectLoading({
-    confirmBackgroundWork: confirmBackgroundWorkBeforeClose,
+    confirmBackgroundWork,
     store,
     sdStore,
     xttsStore,
@@ -795,8 +790,7 @@ function AppContent() {
     setActiveDropZone,
     showErrorDialog,
   });
-  backgroundWorkActiveRef.current = renderQueue.activeCount > 0
-    || sdStore.pendingCount > 0
+  backgroundWorkActiveRef.current = sdStore.pendingCount > 0
     || xttsStore.pendingCount > 0
     || (importing && !importing.reading)
     || unpacking;
@@ -820,7 +814,7 @@ function AppContent() {
     handleSimulatePackReady,
   } = useProjectLifecycle({
     onOpenCatalogue: () => modals.open('catalogue'),
-    confirmBackgroundWork: confirmBackgroundWorkBeforeClose,
+    confirmBackgroundWork,
     store,
     askSaveBeforeLeaveCurrent,
     handleSave,
@@ -884,37 +878,14 @@ function AppContent() {
   });
   useSyncedRef(advancedTicketRef, advancedExport.readTicket);
 
-  // La suspension de l'édition pendant une fabrication graphe, **dérivée de la
-  // file**. C'est ce qui la fait survivre au déménagement : elle ne dépend plus
-  // du tiroir qui la portait, ni d'un composant qui peut se démonter pendant que
-  // l'archive s'écrit. Décision utilisateur du 16 septembre 2026 — l'auteur est
-  // suspendu dès le clic, attente dans la file comprise, et jusqu'à ce qu'il ne
-  // reste plus rien à fabriquer.
-  //
-  // La prise est demandée une seconde fois ici, et c'est voulu : elle a déjà été
-  // prise par la préparation, avant la capture du document. Cet effet est le
-  // **relâchement** qui manquait, et il ne se trompe pas de moment parce qu'il
-  // lit la file plutôt qu'une promesse.
-  const advancedWorkActive = renderQueue.advancedWorkActive;
-  const { hold: holdAuthoring, releaseHold: releaseAuthoring } = advancedAuthoring;
-  useEffect(() => {
-    if (advancedWorkActive) holdAuthoring('export');
-    else releaseAuthoring();
-  }, [advancedWorkActive, holdAuthoring, releaseAuthoring]);
+  const { releaseHold: releaseAuthoring } = advancedAuthoring;
   // « Voir le bilan » d'un transfert Lunii annoncé hors du Catalogue : le Catalogue l'affiche.
   useEffect(() => onLuniiReportRequest(() => modals.open('catalogue')), [modals]);
-
-  // Le verrou d'auteur de l'export tient les **commandes**, pas seulement les
-  // boutons de la barre avancée : clavier, garde de fermeture de la fenêtre et
-  // transitions de projet entrent par ces mêmes fonctions. Toutes les surfaces
-  // reçoivent désormais la table gardée, de sorte qu'aucune porte ne contourne
-  // le verrou. La navigation de vue et l'annulation de l'export n'en sont pas :
-  // elles ne mutent rien et restent la seule sortie pendant l'écriture.
-
 
   const historyNotice = useHistoryNotice({ undo: store.undo, redo: store.redo });
   const commands = useAuthorCommandLock({
     isLocked: advancedAuthoring.isLocked,
+    advancedWorkActive,
     commands: {
       undo: historyNotice.undo,
       redo: historyNotice.redo,
@@ -1071,21 +1042,28 @@ function AppContent() {
           advancedExport.refuseBeforeStart(prepared.refusal);
           return prepared;
         }
-        renderQueue.addJob({
-          nature: WORK_NATURE.ADVANCED,
-          ...(prepared.onGenerated ? { onGenerated: prepared.onGenerated } : {}),
-          projectName: packTitleBarName(validatedTitle, store.readProject()?.projectName),
-          savePath: store.savePath ?? null,
-          outputFolder,
-          request: prepared.request,
-          revision: prepared.revision,
-          epoch: prepared.epoch,
-          ticketDocument: prepared.ticketDocument,
-          // La qualification de **cette** révision part avec le travail : les
-          // limites lues sous une archive décrivent ce qui a été produit, pas
-          // ce que le document est devenu depuis.
-          readinessSummary,
-        });
+        try {
+          renderQueue.addJob({
+            sourceStorage: store.readProject()?.storage,
+            nature: WORK_NATURE.ADVANCED,
+            ...(prepared.onGenerated ? { onGenerated: prepared.onGenerated } : {}),
+            projectName: packTitleBarName(validatedTitle, store.readProject()?.projectName),
+            savePath: store.savePath ?? null,
+            outputFolder,
+            request: prepared.request,
+            revision: prepared.revision,
+            epoch: prepared.epoch,
+            ticketDocument: prepared.ticketDocument,
+            // La qualification de **cette** révision part avec le travail : les
+            // limites lues sous une archive décrivent ce qui a été produit, pas
+            // ce que le document est devenu depuis.
+            readinessSummary,
+          });
+        } catch (error) {
+          releaseAuthoring();
+          showErrorDialog({ title: t('production:generation.blocked.title'), message: error });
+          return;
+        }
         return prepared;
       },
       refuse: advancedExport.refuseBeforeStart,
@@ -1102,7 +1080,7 @@ function AppContent() {
       setAdvancedPendingCommand('export');
     }
     return result;
-  }, [store, advancedExport, renderQueue, pathAudit]);
+  }, [store, advancedExport, renderQueue, pathAudit, releaseAuthoring, showErrorDialog, t]);
 
   // Les deux chaînes proposent la fiche du pack, sauf nom libre confirmé
   // sans question d’identité d’import encore en attente.
@@ -1198,6 +1176,7 @@ function AppContent() {
     canUndo: store.canUndo,
     canRedo: store.canRedo,
     editingLocked: advancedAuthoring.locked,
+    advancedWorkActive,
     gestureBusy: advancedAuthoring.busy,
     generateDisabled: isAdvanced ? advancedGenerateBlocked : !canGenerate,
     generatePending: advancedGeneratePending,
@@ -1208,7 +1187,7 @@ function AppContent() {
     documentUnread: isAdvanced && !advancedDocumentInfo,
   }), [
     authoringMode, shortcutLabels, store.canUndo, store.canRedo,
-    advancedAuthoring.locked, advancedAuthoring.busy, canGenerate,
+    advancedAuthoring.locked, advancedAuthoring.busy, advancedWorkActive, canGenerate,
     advancedGenerateBlocked, advancedGeneratePending,
     isAdvanced, advancedDocumentInfo, language,
   ]);
@@ -1663,7 +1642,7 @@ function AppContent() {
         searchFocusTrigger: treeSearchFocusTrigger,
         // Vrai tant que la file porte une fabrication graphe : la pastille le
         // dit, et l'édition est suspendue pendant tout ce temps.
-        working: renderQueue.advancedWorkActive,
+        working: advancedWorkActive,
       } : null,
     },
     bottomPanel: {

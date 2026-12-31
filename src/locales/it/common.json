@@ -137,6 +137,8 @@
   "app.imageCache.message": "Story Studio ha salvato l’immagine nella cache perché la cartella di destinazione non è accessibile. Salva il progetto per conservarne una copia permanente.",
   "app.backgroundWork.title": "Lavoro in corso",
   "app.backgroundWork.message": "Un’attività è ancora in corso. Se esci ora, verrà interrotta.",
+  "app.backgroundWork.generationClose": "È in corso la generazione di un pack. Attendi la fine o annulla la generazione prima di uscire dall’app.",
+  "app.backgroundWork.generationLeave": "Se lasci questo progetto, la generazione continua. Il pack verrà salvato nella cartella che hai scelto.",
   "app.backgroundWork.stay": "Resta",
   "app.backgroundWork.quit": "Esci comunque",
   "app.luniiClose.title": "Operazione Lunii in corso",

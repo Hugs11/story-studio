@@ -119,7 +119,8 @@ export async function openProjectDialog(page, path, { timeout = 60_000, backgrou
   // Une ouverture pendant un travail de fond demande maintenant le même accord
   // qu'un retour à l'accueil, avant tout dialogue d'enregistrement ou d'ouverture.
   if (backgroundWorkAnswer) {
-    await page.getByText('Un travail est encore en cours. Quitter maintenant l’interrompra.', { exact: true }).waitFor({ timeout });
+    await page.getByText('Un travail est encore en cours. Quitter maintenant l’interrompra.', { exact: true })
+      .or(page.getByText('La génération continue si tu quittes ce projet. Le pack sera écrit dans le dossier choisi.', { exact: true })).waitFor({ timeout });
     await page.getByRole('button', { name: backgroundWorkAnswer, exact: true }).click();
     if (backgroundWorkAnswer === 'Rester') {
       await discardPendingAnswer(page, 'open', path);

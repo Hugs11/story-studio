@@ -1,9 +1,31 @@
+import { translateCommon as t } from '../i18n/commonPresentation.js';
 import { commitFocusedNumberPreference } from './useNumberPreference.js';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { isTauriRuntime } from '../utils/tauriRuntime.js';
 import { releaseTauriListener } from '../utils/tauriListener.js';
 import { nativeGenerationLock } from '../store/nativeGenerationLock.js';
+
+export async function confirmBackgroundWorkDialog(showChoiceDialog, { generating, closing = false }) {
+  const stayOnly = generating && closing;
+  const actions = [
+    { value: 'stay', get label() { return t('common:app.backgroundWork.stay'); }, kind: 'primary', autoFocus: true },
+  ];
+  if (!stayOnly) {
+    actions.push({ value: 'quit', get label() { return t('common:app.backgroundWork.quit'); }, kind: 'danger-outline' });
+  }
+  const choice = await showChoiceDialog({
+    get title() { return t('common:app.backgroundWork.title'); },
+    get message() {
+      if (stayOnly) return t('common:app.backgroundWork.generationClose');
+      if (generating) return t('common:app.backgroundWork.generationLeave');
+      return t('common:app.backgroundWork.message');
+    },
+    cancelValue: 'stay',
+    actions,
+  });
+  return !stayOnly && choice === 'quit';
+}
 
 let workshop = null;
 
@@ -43,10 +65,15 @@ export function createWindowCloseHandler({ readCurrent, win, lock = nativeGenera
   let pending = false;
   return async (event) => {
     event.preventDefault();
-    const blocked = () => readCurrent().isCloseBlocked?.();
-    if (pending || blocked()) return;
+    if (pending) return;
     pending = true;
+    let generationBlocked = false;
+    const blocked = () => {
+      generationBlocked = !!readCurrent().isGenerating?.();
+      return generationBlocked || readCurrent().isCloseBlocked?.();
+    };
     try {
+      if (blocked()) return;
       let accepted = null;
       const needsDecision = () => workshop?.recipe && workshop.recipe !== accepted;
       const confirmMontage = async () => {
@@ -59,6 +86,7 @@ export function createWindowCloseHandler({ readCurrent, win, lock = nativeGenera
       };
       if (needsDecision() && !await confirmMontage()) return;
       const { askSaveBeforeLeave, saveHandlerRef, confirmClose, luniiGuard } = readCurrent();
+      if (blocked()) return;
       if (confirmClose) {
         const backgroundWorkAllowsClose = await confirmClose();
         if (backgroundWorkAllowsClose === false || blocked()) return;
@@ -104,19 +132,25 @@ export function createWindowCloseHandler({ readCurrent, win, lock = nativeGenera
       try {
         commitFocusedNumberPreference();
         await readCurrent().beforeClose?.();
-        await win.destroy();
+        if (!blocked()) await win.destroy();
       } finally {
         permit.release();
       }
     } finally {
-      pending = false;
+      try {
+        if (generationBlocked) {
+          await confirmBackgroundWorkDialog(readCurrent().showChoiceDialog, { generating: true, closing: true });
+        }
+      } finally {
+        pending = false;
+      }
     }
   };
 }
 
-export function useWindowCloseGuard({ askSaveBeforeLeave, saveHandlerRef, isCloseBlocked, confirmClose, beforeClose, luniiGuard, readWorkSignature }) {
-  const current = useRef(null);
-  current.current = { askSaveBeforeLeave, saveHandlerRef, isCloseBlocked, confirmClose, beforeClose, luniiGuard, readWorkSignature };
+export function useWindowCloseGuard(options) {
+  const current = useRef(options);
+  current.current = options;
   useEffect(() => {
     if (!isTauriRuntime()) return undefined;
     const win = getCurrentWindow();
