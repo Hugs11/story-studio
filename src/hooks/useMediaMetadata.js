@@ -1,5 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { presentCatalogueCell } from '../i18n/cataloguePresentation.js';
+import { bytesCell } from '../store/catalogue/detailsRow.js';
 import { KEYS, read, write, remove } from '../store/persistentSettings';
 import { pathKey } from '../utils/fileUtils';
 import { FILE_CHANGED_EVENT } from '../store/fileMetadataCache';
@@ -44,10 +46,7 @@ async function readStamps(paths) {
 }
 
 export function fmtSize(bytes) {
-  if (!bytes) return '—';
-  if (bytes < 1024) return `${bytes} o`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} Ko`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
+  return bytes ? presentCatalogueCell(bytesCell(bytes)) : '—';
 }
 
 export function fmtHz(hz) {
