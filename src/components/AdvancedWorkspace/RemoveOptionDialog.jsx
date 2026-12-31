@@ -27,7 +27,7 @@ export function RemoveOptionDialog({ index, actionPath, ordinal, busy, onCancel,
 
   return (
     <AdvancedDialog
-      title={t('graph:remove.option.title', { ordinal })}
+      title={t('graph:remove.option.title', { ordinal: ordinal + 1 })}
       description={impact.decisions.length === 0
         ? t('graph:remove.option.empty')
         : t('graph:remove.option.impact', { count: impact.decisions.length })}
