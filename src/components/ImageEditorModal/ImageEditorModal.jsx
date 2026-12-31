@@ -181,6 +181,7 @@ export function ImageEditorModal({
   useEscapeKey(true, onCancel);
 
   const { handleMouseDown, handleMouseMove, handleMouseUp, handleWheel } = useImageCanvasInteractions({
+    imgRef,
     transform,
     setTransform,
     canvasRef,

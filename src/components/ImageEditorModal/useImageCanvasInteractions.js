@@ -4,9 +4,9 @@
 // + le ref interne dragRef expose pour les tests/inspection.
 
 import { useRef } from 'react';
-import { CANVAS_W } from './useImageEditor';
+import { CANVAS_W, containFit } from './useImageEditor';
 
-export function useImageCanvasInteractions({ transform, setTransform, canvasRef, onDirty }) {
+export function useImageCanvasInteractions({ transform, setTransform, canvasRef, imgRef, onDirty }) {
   const dragRef = useRef(null);
 
   function handleMouseDown(e) {
@@ -46,10 +46,13 @@ export function useImageCanvasInteractions({ transform, setTransform, canvasRef,
     const cursorY = (e.clientY - rect.top) / cssScale;
     if (!Number.isFinite(cursorX) || !Number.isFinite(cursorY)) return;
     const factor = e.deltaY < 0 ? 1.08 : 0.92;
+    const image = imgRef.current;
     onDirty?.();
     setTransform((t) => {
       const currentScale = Number.isFinite(t.scale) && t.scale > 0 ? t.scale : 1;
-      const newScale = Math.max(0.05, Math.min(20, currentScale * factor));
+      const minimum = image ? Math.min(0.05, containFit(image, t).scale) : 0.05;
+      if (factor < 1 && currentScale <= minimum) return t;
+      const newScale = Math.max(minimum, Math.min(20, currentScale * factor));
       const ratio = newScale / currentScale;
       if (!Number.isFinite(ratio)) return t;
       return {
