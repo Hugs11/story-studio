@@ -525,7 +525,7 @@ export function useWorkshopEditing({
 
   // Bouton « Tout voir (Z) » : la touche Z sans sélection ni plage, quel que soit l'état de la sélection.
   const fitAll = useCallback(() => {
-    setView(zoomView({ recipe: latest.current.recipe, extent, rate }));
+    setView(zoomView({ recipe: latest.current.recipe, markIn: null, markOut: null, selection: NO_SELECTION, extent, rate }));
   }, [extent, rate, setView]);
 
   // Boutons ╱ ╲ ✕ : 1 s sur les blocs sélectionnés (grisés sans bloc ; ✕ seulement sur une jonction).
