@@ -5,6 +5,7 @@ import { copyAggregatePack, moveAggregatePack, refreshAggregateMetadata, aggrega
 import { confirmSavedPublications } from '../AudioWorkshop/pendingPublications.js';
 import { workshopProjectKey } from '../AudioWorkshop/workshopProject.js';
 import { nativeGenerationLock } from '../../store/nativeGenerationLock.js';
+import { readReopenableImageEdit } from '../../store/imageEditMetadata.js';
 import { catalogueAssemblyApi } from '../../store/catalogue/catalogueAssemblyApi.js';
 import { assemblyPacks } from '../../store/catalogue/assemblySelection.js';
 import { AssemblyExcludedList } from '../Catalogue/assembly/AssemblyExcludedList.jsx';
@@ -143,7 +144,7 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
   errorRef.current = error;
   const [result, setResult] = useState(null);
   const [audioWorkshopOpen, setAudioWorkshopOpen] = useState(false);
-  const [imageEditorOpen, setImageEditorOpen] = useState(false);
+  const [imageEditor, setImageEditor] = useState(null);
   const [textImageOpen, setTextImageOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [recordOpen, setRecordOpen] = useState(false);
@@ -694,7 +695,8 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
               >{t('home:aggregate.image.generate')}</FunnelToolButton>
               <FunnelToolButton icon={<Crop />} accent="violet" variant="outline" onClick={async () => {
                 await ensureSessionDir();
-                setImageEditorOpen(true);
+                const metadata = await readReopenableImageEdit(rootImage);
+                setImageEditor({ path: rootImage, metadata });
               }} disabled={!rootImage}>{t('home:aggregate.image.edit')}</FunnelToolButton>
               <div className="aggregate-inline-note">{t('home:aggregate.image.dimensionsHint')}</div>
             </div>
@@ -801,17 +803,19 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
         </Suspense>
       )}
 
-      {imageEditorOpen && rootImage && (
+      {rootImage && imageEditor?.path === rootImage && (
         <Suspense fallback={null}>
           <ImageEditorModal
-            sourcePath={rootImage}
+            sourcePath={imageEditor.metadata?.sourcePath || rootImage}
+            initialTransform={imageEditor.metadata?.transform ?? null}
+            initialFilters={imageEditor.metadata?.filters ?? null}
             workspaceDir={sessionDirRef.current || ''}
             forceExport
             onConfirm={(path) => {
               if (path) setRootImage(path);
-              setImageEditorOpen(false);
+              setImageEditor(null);
             }}
-            onCancel={() => setImageEditorOpen(false)}
+            onCancel={() => setImageEditor(null)}
           />
         </Suspense>
       )}
