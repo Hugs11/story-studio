@@ -145,7 +145,9 @@ export function createAdvancedAuthoringSession({
       }
     } catch (error) {
       if (!current()) return { status: GESTURE_STALE };
-      refusal = { intent, error };
+      if (!intent.silentRefusalCode || intent.silentRefusalCode !== error?.code) {
+        refusal = { intent, error };
+      }
       return { status: GESTURE_REFUSED, error };
     }
     // Le refus d'un geste laisse le projet précédent intact : rien n'a été

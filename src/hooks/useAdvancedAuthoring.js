@@ -134,8 +134,9 @@ export function useAdvancedAuthoring({ store, advancedWorkActive = false, applyG
   // `onCommitted` (facultatif) reçoit, dans le commit même, le projet installé et
   // le repère d'historique, comme `runExample`. `historyType` (facultatif) remplace le libellé de l'étape.
   const runGestureFor = useCallback(
-    async (name, build, { history = true, onCommitted = null, historyType = null } = {}) => describe(
+    async (name, build, { history = true, onCommitted = null, historyType = null, silentRefusalCode } = {}) => describe(
       await session.run({
+        ...(silentRefusalCode ? { silentRefusalCode } : {}),
         build, ...(history === true ? {} : { history }), ...(onCommitted ? { onCommitted } : {}), ...(historyType ? { historyType } : {}),
       }),
       name,

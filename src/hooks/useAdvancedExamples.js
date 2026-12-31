@@ -180,7 +180,9 @@ export function useAdvancedExamples({ authoring, projectEpoch, onAssignMedia, on
           target: {
             kind: 'advancedStage', projectEpoch: epoch,
             apply: (path) => latest.current.projectEpoch === epoch
-              ? latest.current.onAssignMedia(stageUuid, 'audio', path, { projectEpoch: epoch, history })
+              ? latest.current.onAssignMedia(stageUuid, 'audio', path, {
+                  projectEpoch: epoch, history, silentRefusalCode: 'UNKNOWN_NODE',
+                })
               : null,
           },
           targetLabelRef: aiRef('ai:queue.example.target', { name: text }), voiceLabel: voice,

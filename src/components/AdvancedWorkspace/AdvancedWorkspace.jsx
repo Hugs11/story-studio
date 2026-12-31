@@ -478,7 +478,9 @@ export function AdvancedWorkspace({
   // perdre le média produit.
   // `history` (facultatif) est transmis tel quel à la session : les médias
   // d'un exemple s'y fondent dans l'étape d'insertion (`exampleHistory.js`).
-  const assignStageMedia = useCallback(async (stageUuid, kind, path, { projectEpoch: expectedEpoch, history = true } = {}) => {
+  const assignStageMedia = useCallback(async (stageUuid, kind, path, {
+    projectEpoch: expectedEpoch, history = true, silentRefusalCode,
+  } = {}) => {
     if (!path) return null;
     // Le plan (`planStageMediaAssignment`) et la relance au repos sont partagés avec « Associer à… » de l'atelier
     // audio (`runStageMediaAssignment`) : un seul chemin d'écriture d'un média d'Écran.
@@ -487,7 +489,7 @@ export function AdvancedWorkspace({
         throw Object.assign(new Error(t("graph:workspace.theProjectForThisMediaIsNoLongerOpen.label")), { code: 'STALE_MEDIA_TARGET' });
       }
     };
-    return runStageMediaAssignment(authoringRef.current, { stageUuid, kind, path, guard, history });
+    return runStageMediaAssignment(authoringRef.current, { stageUuid, kind, path, guard, history, silentRefusalCode });
   }, []);
 
   const examples = useAdvancedExamples({
