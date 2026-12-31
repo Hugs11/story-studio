@@ -160,11 +160,12 @@ export function CatalogueBrowser({ landing = null, abandonGuard, lunii, sendBrid
 
   useEffect(() => {
     const focused = focusedItem.current;
-    if (browserActive.current && focused && !focused.element.isConnected) {
+    // Changing the column count remounts the cards; never take the focus from another control.
+    if (browserActive.current && focused && !focused.element.isConnected && document.activeElement === document.body) {
       const target = document.getElementById(focused.id) ?? document.getElementById(domId('catalogue-item', selection.activeId));
       target?.focus({ preventScroll: true });
     }
-  }, [view.items, selection.activeId]);
+  }, [view.items, selection.activeId, window.columns]);
 
   const openFiche = useCallback((id, { selecting = false } = {}) => {
     if (id !== null) lastFocusedCard.current = id;
