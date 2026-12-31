@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import nodePath from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runner } from './reactHookDriver.mjs';
@@ -26,14 +27,15 @@ async function open(t, folder, filename, edit = true) {
   const disk = await createDiskHarness({ commands: {
     validate_media_rename_name: noop,
     rename_media_file: async ({ path, name, publication }) => {
-      const next = path.replace(/[^/]+\.mp3$/, name + '.mp3');
+      const next = nodePath.join(nodePath.dirname(path), name + '.mp3');
       await fs.rename(path, next);
       if (publication?.temporary) await fs.rename(publication.temporary, publication.path);
       return next;
     },
   } });
   t.after(() => disk.dispose());
-  const audio = await disk.writeFile(`${folder}/song.mp3`, 'audio');
+  // The media panel hands over native paths, as the open project stores them.
+  const audio = nodePath.normalize(await disk.writeFile(`${folder}/song.mp3`, 'audio'));
   const bytes = JSON.stringify({ projectType: 'pack', projectName: 'Stories',
     rootEntries: [{ id: 's', type: 'story', name: 'Before', audio: './song.mp3' }] });
   const path = await disk.writeFile(`${folder}/${filename}`, bytes);

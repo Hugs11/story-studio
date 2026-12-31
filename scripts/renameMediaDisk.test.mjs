@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import nodePath from 'node:path';
 import { createDiskHarness } from './tauriDiskHarness.mjs';
 import { runner } from './reactHookDriver.mjs';
 
@@ -10,20 +11,25 @@ const { useMediaLibraryPaths } = await import('../src/hooks/useMediaLibraryPaths
 const { saveProject, loadProjectFromPath } = await import('../src/store/projectIO.js');
 const { normalizeProjectData } = await import('../src/store/projectModel.js');
 const { createWorkSnapshot } = await import('../src/store/projectHelpers.js');
+const { pathKey } = await import('../src/utils/fileUtils.js');
+
+// The catalogue, its tags and graph bindings keep the separators written in the file.
+const byPathKey = tags => Object.fromEntries(Object.entries(tags).map(([path, value]) => [pathKey(path), value]));
 
 async function setup(t, mode = 'saved') {
   const h = await createDiskHarness({ commands: {
     validate_media_rename_name: () => null,
     validate_advanced_payload: () => ({}),
     rename_media_file: async ({ path, name, publication }) => {
-      const next = path.replace(/[^/]+\.flac$/, name + '.flac');
+      const next = nodePath.join(nodePath.dirname(path), name + '.flac');
       await fs.rename(path, next);
       if (publication?.temporary) await fs.rename(publication.temporary, publication.path);
       return next;
     },
   } });
   t.after(() => h.dispose());
-  const path = await h.writeFile('documents/son.flac', 'sound');
+  // The media panel hands over native paths, as the open project stores them.
+  const path = nodePath.normalize(await h.writeFile('documents/son.flac', 'sound'));
   const file = h.dir('documents/test.mbah');
   const project = normalizeProjectData({ projectType: 'pack', projectName: 'Test', rootAudio: path,
     rootEntries: [{ id: 's', type: 'story', name: path, audio: path, itemAudio: path }] });
@@ -69,8 +75,8 @@ test('reopening after discard keeps renamed media and only saved edits', async t
   assert.equal(data.rootEntries[0].itemAudio, next);
   assert.equal(data.rootEntries[0].name, path);
   assert.equal(data.projectName, 'Test');
-  assert.deepEqual(mediaLibraryPaths, [next]);
-  assert.deepEqual(mediaTags, { [next]: ['été'] });
+  assert.deepEqual(mediaLibraryPaths.map(pathKey), [pathKey(next)]);
+  assert.deepEqual(byPathKey(mediaTags), { [pathKey(next)]: ['été'] });
   assert.notEqual(snapshot(), savedSnapshotRef.current);
   render().store.undo();
   render();
@@ -218,7 +224,7 @@ for (const kind of ['tags', 'recipes']) {
     });
     const next = await render().library.handleRenameMedia(path, 'a');
     const opened = await loadProjectFromPath(file);
-    if (kind === 'tags') assert.deepEqual(opened.mediaTags[next], ['old', 'new']);
+    if (kind === 'tags') assert.deepEqual(byPathKey(opened.mediaTags)[pathKey(next)], ['old', 'new']);
     else assert.deepEqual(JSON.parse(await h.readFile(file)).audioRecipes, { './a.flac': recipe });
     render();
     assert.equal(snapshot(), savedSnapshotRef.current);
@@ -269,7 +275,8 @@ for (const operation of ['save', 'save as', 'consolidation', 'graph copy']) {
     }
     const next = await render().library.handleRenameMedia(source, 'loup');
     const { data } = await loadProjectFromPath(destination);
-    assert.equal(operation === 'graph copy' ? data.authoring.mediaBindings[0].path : data.rootAudio, next);
+    if (operation === 'graph copy') assert.equal(pathKey(data.authoring.mediaBindings[0].path), pathKey(next));
+    else assert.equal(data.rootAudio, next);
     assert.equal(await h.readFile(next), 'sound');
   });
 }
