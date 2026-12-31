@@ -74,6 +74,17 @@ test('simple story editor', async t => {
 
 test('simple diagram selection and preview use the root editor', async t => {
   const dom = installMountedDom();
+  const createElement = document.createElement.bind(document);
+  document.createElement = name => {
+    const element = createElement(name);
+    element.closest = selector => {
+      for (let node = element; node?.getAttribute; node = node.parentNode) {
+        if (node.getAttribute('class')?.split(' ').includes(selector.slice(1))) return node;
+      }
+      return null;
+    };
+    return element;
+  };
   window.innerWidth = 1600;
   document.body.classList = { remove() {} };
   window.innerHeight = 900;
