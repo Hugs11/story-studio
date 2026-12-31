@@ -45,6 +45,8 @@
   "filter.family.missing": "Métadonnées manquantes",
   "filter.favorites.only": "Favoris",
   "filter.availability.unavailable": "Exemplaires indisponibles",
+  "search.match.author": "Trouvé dans le nom de l’auteur",
+  "search.match.producer": "Trouvé dans le nom du producteur",
   "search.match.description": "Trouvé dans la description",
   "search.match.keywords": "Trouvé dans les mots-clés",
   "search.match.tags": "Trouvé dans les étiquettes",

@@ -4,7 +4,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { matchCard, searchWords } from '../src/store/catalogue/search.js';
-import { card } from './catalogueFixtures.mjs';
+import { card, rawEntry } from './catalogueFixtures.mjs';
+import { normalizeEntry } from '../src/store/catalogue/entryModel.js';
+
+test('catalogue explains effective author and producer matches', () => {
+  const raw = rawEntry({ title: 'Voyage', author: 'Zélie Dupont' });
+  raw.values.author = raw.author;
+  raw.values.producer = 'Studio Étoile';
+  raw.corrections = { author: 'defined', producer: 'defined' };
+  const entry = normalizeEntry(raw);
+  assert.deepEqual(matchCard(entry, searchWords('voyage zelie dupont etoile')), [
+    { field: 'author', key: 'catalogue:search.match.author', params: {}, exemplarId: null },
+    { field: 'producer', key: 'catalogue:search.match.producer', params: {}, exemplarId: null },
+  ]);
+});
 
 const lune = card({
   id: 'lune',

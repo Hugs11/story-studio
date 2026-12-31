@@ -42,6 +42,8 @@
   "filter.family.missing": "Missing metadata",
   "filter.favorites.only": "Favorites",
   "filter.availability.unavailable": "Unavailable copies",
+  "search.match.author": "Found in the author’s name",
+  "search.match.producer": "Found in the producer’s name",
   "search.match.description": "Found in the description",
   "search.match.keywords": "Found in the keywords",
   "search.match.tags": "Found in the tags",
