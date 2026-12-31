@@ -6461,6 +6461,17 @@
       "sourceHash": "8ba4af69e81d"
     }
   },
+  "depth.cycle.title": {
+    "context": "Arbre ou diagramme > titre de l’avertissement (depth.cycle.title) au dépôt d’un Dossier dans un de ses sous-dossiers.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "18e3c54274c8"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "18e3c54274c8"
+    }
+  },
   "depth.cycle.message": {
     "context": "Arbre ou diagramme > refus de rangement des Dossiers ; libellé de commande ou élément de vue (depth.cycle.message) : présente « Un Dossier ne peut pas être déplacé dans lui-même ni dans l’un de ses sous-dossiers. » ; texte localisé de la surface, aucune écriture dans le projet. Contrainte : phrase complète lisible, laisser le texte revenir à la ligne.",
     "en": {

@@ -127,8 +127,9 @@ export function useDiagramNodeDrag({
       if (activeId && lastDrop) {
         const { containerId } = lastDrop;
         const { ids, reason } = getDropPlan(activeId, containerId);
-        // The store reports depth errors on release.
-        if (ids.length && (!reason || reason === 'VALIDATION_MENU_DEPTH_LIMIT')) {
+        const onlyTarget = ids.length === 1 && ids[0] === containerId;
+        const cycle = reason === 'menu_cycle' && !onlyTarget;
+        if (ids.length && activeId !== containerId && (!reason || reason === 'VALIDATION_MENU_DEPTH_LIMIT' || cycle)) {
           onMoveToMenuRef.current?.(ids, null, containerId);
           if (!reason) onSelectRef.current?.(activeId);
         }

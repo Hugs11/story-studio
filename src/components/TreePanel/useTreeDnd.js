@@ -41,12 +41,14 @@ export function useTreeDnd({
   // drag. Sert à calculer avant/après/dedans par rapport au curseur plutôt
   // qu'au centre de l'élément tiré — ciblage bien plus prévisible.
   const pointerRef = useRef(null);
+  const outsideRef = useRef(false);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
   const collisionDetection = useCallback((args) => {
     pointerRef.current = args.pointerCoordinates ?? null;
     const pointerHits = pointerWithin(args);
+    outsideRef.current = Boolean(args.pointerCoordinates) && pointerHits.length === 0;
     return pointerHits.length > 0 ? pointerHits : closestCenter(args);
   }, []);
 
@@ -120,6 +122,7 @@ export function useTreeDnd({
   }, [getCandidateIds, getEntry, getParentId, getTargetContainerId, project, projectIndex]);
 
   const handleDragStart = useCallback((event) => {
+    outsideRef.current = false;
     setActiveId(event.active.id);
   }, []);
 
@@ -181,11 +184,21 @@ export function useTreeDnd({
     }
 
     const candidateIds = getCandidateIds(active.id);
+    let cycleId;
     const idsToMove = buildTopLevelMovePlan(candidateIds, getParentId, (id) => {
       const entry = getEntry(id);
-      return entry && !wouldCreateMenuCycle(entry, targetContainerId, projectIndex);
+      if (!entry) return false;
+      if (!wouldCreateMenuCycle(entry, targetContainerId, projectIndex)) return true;
+      cycleId = id;
+      return false;
     });
-    if (idsToMove.length === 0) return;
+    if (idsToMove.length === 0) {
+      // closestCenter can still point to a row outside the tree.
+      if (cycleId && active.id !== targetContainerId && !outsideRef.current) {
+        onMoveToMenu(cycleId, null, targetContainerId);
+      }
+      return;
+    }
 
     if (finalDropInfo.invalidReason === 'VALIDATION_MENU_DEPTH_LIMIT') {
       // Le store refait le calcul et émet le message partagé, sans mutation.

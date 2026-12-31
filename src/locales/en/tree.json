@@ -547,6 +547,7 @@
   "diagram.stories.groupCount_other": "{{count}} stories",
   "depth.limit.reached": "You’ve reached the limit of {{maxDepth}} nested folders.",
   "depth.limit.title": "Nesting limit",
+  "depth.cycle.title": "Cannot move",
   "depth.cycle.message": "You can’t move a folder into itself or one of its subfolders.",
   "depth.paste.title": "Cannot paste",
   "depth.paste.message": "You can’t paste a folder into itself or one of its subfolders. It is still ready to move. Choose another location to paste it.",

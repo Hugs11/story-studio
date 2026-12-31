@@ -572,6 +572,7 @@
   "diagram.stories.groupCount_other": "{{count}} histoires",
   "depth.limit.reached": "Limite de {{maxDepth}} Dossiers imbriqués atteinte.",
   "depth.limit.title": "Limite d’imbrication",
+  "depth.cycle.title": "Déplacement impossible",
   "depth.cycle.message": "Un Dossier ne peut pas être déplacé dans lui-même ni dans l’un de ses sous-dossiers.",
   "depth.paste.title": "Collage impossible",
   "depth.paste.message": "Un Dossier ne peut pas être collé dans lui-même ni dans l’un de ses sous-dossiers. Il est toujours coupé : choisis un autre emplacement.",

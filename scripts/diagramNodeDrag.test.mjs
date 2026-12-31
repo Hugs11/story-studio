@@ -50,9 +50,24 @@ test('moving within a target scans the project once', () => {
   assert.equal(drop(['a', 'c'], 'c').scans, 1);
 });
 
-for (const [label, ids, active, target, reason] of [
+for (const target of ['deep-1', 'deep-2']) {
+  test(`diagram drop on ${target} warns only for a descendant`, () => {
+    const { state, project } = drop(['deep-1'], 'deep-1', target);
+    const store = state.render();
+    assert.equal(store.project, project);
+    assert.equal(store.canUndo, false);
+    if (target === 'deep-1') return assert.equal(store.mutationError, null);
+    assert.equal(store.mutationError?.code, 'menu_cycle');
+    assert.equal(store.mutationError.titleRef.key, 'tree:depth.cycle.title');
+    assert.equal(store.mutationError.messageRef.key, 'tree:depth.cycle.message');
+  });
+}
+
+for (const [label, ids, active, target, reason, notice = reason] of [
   ['selected subtree already in place', ['menu', 'a'], 'menu', 'root', null],
-  ['child dragged onto its selected parent', ['menu', 'a'], 'a', 'menu', 'menu_cycle'],
+  ['child dragged onto its selected parent', ['menu', 'a'], 'a', 'menu', 'menu_cycle', null],
+  ['folder dragged onto another selected folder', ['menu', 'deep-1'], 'deep-1', 'menu', 'menu_cycle'],
+  ['selected folder dragged onto itself', ['menu', 'c'], 'menu', 'menu', 'menu_cycle', null],
   ['stationary story with a deep folder', ['a', 'deep-1'], 'a', 'menu', 'VALIDATION_MENU_DEPTH_LIMIT'],
   ['movable story with a deep folder', ['c', 'deep-1'], 'c', 'menu', 'VALIDATION_MENU_DEPTH_LIMIT'],
   ['movable story with a cycle', ['c', 'menu'], 'c', 'menu', 'menu_cycle'],
@@ -62,7 +77,7 @@ for (const [label, ids, active, target, reason] of [
     const { state, project, dragOverContainerId, dragBlockedReason } = drop(ids, active, target);
     assert.equal(dragOverContainerId, reason ? target : undefined);
     assert.equal(dragBlockedReason, reason);
-    assert.equal(state.render().mutationError?.code ?? null, reason === 'VALIDATION_MENU_DEPTH_LIMIT' ? reason : null);
+    assert.equal(state.render().mutationError?.code ?? null, notice);
     assert.equal(state.render().project, project);
     assert.equal(state.render().canUndo, false);
   });

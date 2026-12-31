@@ -572,6 +572,7 @@
   "diagram.stories.groupCount_other": "{{count}} storie",
   "depth.limit.reached": "Hai raggiunto il limite di {{maxDepth}} cartelle annidate.",
   "depth.limit.title": "Limite di annidamento",
+  "depth.cycle.title": "Impossibile spostare",
   "depth.cycle.message": "Non puoi spostare una cartella in sé stessa o in una delle sue sottocartelle.",
   "depth.paste.title": "Impossibile incollare",
   "depth.paste.message": "Non puoi incollare una cartella in sé stessa o in una delle sue sottocartelle. Puoi ancora spostarla: scegli un’altra posizione in cui incollarla.",

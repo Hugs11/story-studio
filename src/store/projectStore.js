@@ -21,6 +21,8 @@ import {
   moveEntriesNextTo,
   moveEntriesToContainer,
   MENU_CYCLE_CODE,
+  MENU_CYCLE_TITLE_REF,
+  MENU_CYCLE_MESSAGE_REF,
   MENU_CYCLE_PASTE_MESSAGE,
   MENU_CYCLE_PASTE_MESSAGE_REF,
   MENU_CYCLE_PASTE_TITLE,
@@ -847,7 +849,9 @@ export function useProjectStore(importedPackPendingMetaRef) {
     const current = projectMutationRef.current;
     const targetPath = toMenuId == null ? [] : (findEntryPath(current, toMenuId) ?? []);
     if (targetPath.some((entry) => itemIds.includes(entry.id))) {
-      return { allowed: false, code: MENU_CYCLE_CODE };
+      const rejection = { allowed: false, code: MENU_CYCLE_CODE };
+      setMutationError({ ...rejection, titleRef: MENU_CYCLE_TITLE_REF, messageRef: MENU_CYCLE_MESSAGE_REF });
+      return rejection;
     }
     const diagnostic = validateMenuDepthMove(current, itemIds, toMenuId);
     // Avant/après une ancre, pour un élément comme pour une sélection ; une
