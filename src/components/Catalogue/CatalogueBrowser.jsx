@@ -82,7 +82,7 @@ export function CatalogueBrowser({ landing = null, abandonGuard, lunii, sendBrid
   const [tagPopover, setTagPopover] = useState(null);
   useMessageLanguage();
   const language = i18next.resolvedLanguage ?? 'fr';
-  const view = useCatalogueView(cards, { language });
+  const view = useCatalogueView(cards, { language, tags, revision: ready ? revision : null });
   const order = useMemo(() => view.items.map((item) => item.card.id), [view.items]);
   const selection = useCatalogueSelection(order, cards, ready, lunii);
   const assembly = useCatalogueAssembly();

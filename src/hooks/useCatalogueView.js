@@ -7,8 +7,8 @@ import { filterSummary, effectiveCriteria } from '../store/catalogue/filterState
 import { useCatalogueFilters } from './useCatalogueFilters.js';
 import { useCatalogueViewPrefs } from './useCatalogueViewPrefs.js';
 
-export function useCatalogueView(cards, { language = 'fr' } = {}) {
-  const { state, dispatch } = useCatalogueFilters();
+export function useCatalogueView(cards, { language = 'fr', tags, revision } = {}) {
+  const { state, dispatch } = useCatalogueFilters({ tags, revision });
   const prefs = useCatalogueViewPrefs();
   const listColumns = usePersistentColumns(CATALOGUE_COLUMNS);
   const memo = useRef(null);

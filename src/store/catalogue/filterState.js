@@ -59,6 +59,6 @@ export function effectiveCriteria(state) {
 }
 
 export function compactTagLabel(ids, tags) {
-  const labels = ids.slice(0, 2).map(id => tags.find(tag => tag.id === id)?.label ?? id);
-  return labels.join(', ') + (ids.length > 2 ? ` +${ids.length - 2}` : '');
+  const labels = ids.map(id => tags.find(tag => tag.id === id)?.label).filter(Boolean);
+  return labels.slice(0, 2).join(', ') + (labels.length > 2 ? ` +${labels.length - 2}` : '');
 }
