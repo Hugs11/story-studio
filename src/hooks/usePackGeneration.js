@@ -148,7 +148,7 @@ export function usePackGeneration({
     // y compris pendant l'attente dans la file.
     let mediaOutput;
     try {
-      mediaOutput = await captureProjectMediaJob(mediaStorageRef.current);
+      mediaOutput = await captureProjectMediaJob({ ...mediaStorageRef.current, readOnly: true });
     } catch (error) {
       if (!sessionOpen()) return;
       showErrorDialog({

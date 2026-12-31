@@ -11,7 +11,17 @@ const locks = new Map();
 const finalized = new Map();
 const jobOutputs = new Map();
 
-export function isProjectMediaOutputBusy(workId) { return (active.get(workId) ?? 0) > 0; }
+export function isProjectMediaOutputBusy(workId) { return active.has(workId); }
+export function hasProjectMediaReaders(workId) { return active.get(workId)?.readers > 0; }
+export function hasProjectMediaWriters(workId) { return active.get(workId)?.writers > 0; }
+
+export function whenProjectMediaIdle(workId) {
+  const usage = active.get(workId);
+  if (!usage) return Promise.resolve();
+  usage.idle ??= new Promise(resolve => { usage.resolve = resolve; });
+  return usage.idle;
+}
+
 export function lockProjectMediaStorage(workId, { allowActive = false } = {}) {
   if ((!allowActive && isProjectMediaOutputBusy(workId)) || locks.has(workId)) return null;
   const token = {};
@@ -22,6 +32,37 @@ export function lockProjectMediaStorage(workId, { allowActive = false } = {}) {
 }
 export function publishProjectMediaStorage(storage) { finalized.set(storage.workId, storage); }
 
+function reserveMedia(workId, context) {
+  if (workId && locks.has(workId) && locks.get(workId) !== context?.saveToken) throw importPresentationError('media:output.project.locked', {}, { code: 'MEDIA_OUTPUT_PROJECT_LOCKED' });
+  const reader = context.readOnly;
+  const usage = active.get(workId) ?? { readers: 0, writers: 0 };
+  if (workId) {
+    if (reader) usage.readers++;
+    else usage.writers++;
+    active.set(workId, usage);
+  }
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    if (!workId) return;
+    if (reader) usage.readers--;
+    else usage.writers--;
+    if (!usage.readers && !usage.writers) {
+      active.delete(workId);
+      usage.resolve?.();
+    }
+  };
+}
+
+// Graph exports read existing sources without needing an output workspace.
+export function captureGraphMediaJob(storage) {
+  const outputId = crypto.randomUUID();
+  const workId = storage.workId;
+  jobOutputs.set(outputId, { release: reserveMedia(workId, { readOnly: true }) });
+  return { outputId, workId };
+}
+
 // Acquire before the first await; callers hold this reservation for the entire
 // write, including queued jobs. The root and work identity never follow renders.
 export function beginProjectMediaOutput(context, { invokeCommand = invokeTauri } = {}) {
@@ -31,9 +72,7 @@ export function beginProjectMediaOutput(context, { invokeCommand = invokeTauri }
   const ephemeral = context?.ephemeral;
   // Refus codés : message résolu dans la langue active à la lecture.
   if (!root) throw importPresentationError('media:output.workspace.missing', {}, { code: 'MEDIA_OUTPUT_WORKSPACE_MISSING' });
-  if (workId && locks.has(workId) && locks.get(workId) !== context?.saveToken) throw importPresentationError('media:output.project.locked', {}, { code: 'MEDIA_OUTPUT_PROJECT_LOCKED' });
-  if (workId) active.set(workId, (active.get(workId) ?? 0) + 1);
-  let released = false;
+  const release = reserveMedia(workId, context);
   const directories = new Map();
   let validated = null;
   return {
@@ -55,11 +94,7 @@ export function beginProjectMediaOutput(context, { invokeCommand = invokeTauri }
       }
       return { workspaceDir: root, projectDestination: !ephemeral && storage ? { folder: storage.folder, workId } : null };
     },
-    release() {
-      if (released) return;
-      released = true;
-      if (workId) { const count = active.get(workId) - 1; if (count) active.set(workId, count); else active.delete(workId); }
-    },
+    release,
   };
 }
 

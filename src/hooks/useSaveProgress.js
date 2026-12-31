@@ -2,7 +2,7 @@ import { commitNodeName } from '../store/advancedAuthoring/pendingNodeName.js';
 import { claimProjectAccess, installProjectAccess, releaseActiveProjectAccess, releaseProjectAccess } from '../store/projectSessionAccess.js';
 import { presentUserMessage } from '../i18n/userMessage.js';
 import { productionRef, translateProduction } from '../i18n/productionPresentation.js';
-import { isProjectMediaOutputBusy } from '../store/projectMediaOutput';
+import { hasProjectMediaReaders, isProjectMediaOutputBusy } from '../store/projectMediaOutput';
 import { prepareProjectStorageSave, remapStoragePath, relocateStorageTags } from '../store/projectStorageSave';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { FICHIERS_IMPORTES } from '../store/workspaceDirs';
@@ -810,8 +810,9 @@ export function useSaveProgress({
                 audioRecipes: current.readAudioRecipes(),
               });
         };
+        const workId = result.project.storage?.workId;
         const promote = decision === SAVE_PUBLICATION.CURRENT && isPublicationCurrent()
-          && !isProjectMediaOutputBusy(result.project.storage?.workId);
+          && (!isProjectMediaOutputBusy(workId) || (isEphemeralSession && hasProjectMediaReaders(workId)));
         if (!promote && sessionAtStart) {
           logger.warn(`save-as:promotion-skipped decision=${decision} session-current=${sessionStillCurrent()}`);
         }
