@@ -179,8 +179,8 @@ export function useCommunityPackChecker(initialEntry = null, preparationLifetime
 
   const pickFolderPack = useCallback(async () => {
     const selected = await pickFolder();
-    if (selected) await analyzePath(Array.isArray(selected) ? selected[0] : selected);
-  }, [analyzePath]);
+    return Array.isArray(selected) ? selected[0] : selected;
+  }, []);
 
   const fixPack = useCallback(async (metadataPatch = null, options = {}) => {
     if (!zipPath) return null;

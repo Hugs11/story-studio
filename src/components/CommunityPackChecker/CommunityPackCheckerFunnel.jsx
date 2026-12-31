@@ -326,7 +326,7 @@ export function CommunityPackCheckerFunnel({ onClose, initialEntry = null, prepa
                 <FunnelToolButton icon={<Package />} accent="neutral" onClick={pickPack} disabled={busy}>
                   {t('checker:funnel.pack.choose')}
                 </FunnelToolButton>
-                <FunnelToolButton icon={<FolderOpen />} accent="neutral" onClick={() => { void checker.pickFolderPack(); }} disabled={busy}>
+                <FunnelToolButton icon={<FolderOpen />} accent="neutral" onClick={async () => analyzePath(await checker.pickFolderPack())} disabled={busy}>
                   {t('checker:funnel.folder.choose')}
                 </FunnelToolButton>
               </FunnelDropZone>
