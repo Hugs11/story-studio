@@ -432,11 +432,11 @@ function AppContent() {
     };
   }, onSave, showChoiceDialog), [isPristineWork, readAudioRecipes, readLiveProject, showChoiceDialog]);
 
-  const askSaveBeforeLeaveCurrent = useCallback(async (onSave) => {
+  const askSaveBeforeLeaveCurrent = useCallback(async (onSave, { deferCleanup = false } = {}) => {
     if (advancedAuthoring.isLocked() && !advancedWorkActive) return false;
     const canLeave = await confirmSaveBeforeLeaveCurrent(onSave);
     if (advancedAuthoring.isLocked() && !advancedWorkActive) return false;
-    if (canLeave) await cleanupEphemeralSession();
+    if (canLeave && !deferCleanup) await cleanupEphemeralSession();
     return canLeave;
   }, [advancedAuthoring.isLocked, advancedWorkActive, cleanupEphemeralSession, confirmSaveBeforeLeaveCurrent]);
 

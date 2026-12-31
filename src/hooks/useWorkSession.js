@@ -496,7 +496,7 @@ export function useWorkSession({
   async function handleRecoverSession(recovery) {
     if (!recovery?.snapshotPath || !recovery?.sessionDir) return;
     pendingCleanups.current.delete(pathKey(recovery.sessionDir));
-    beginSessionTransition();
+    const previous = captureWorkSession();
     let claimed = null;
     try {
       const result = await loadProjectFromPath(recovery.snapshotPath, {
@@ -504,6 +504,13 @@ export function useWorkSession({
         editorAccess: true,
       });
       claimed = result.accessToken;
+      if (isWorkSessionCurrent(previous) && previous.mode && pathKey(previous.dir) !== pathKey(recovery.sessionDir)) {
+        await cleanupEphemeralSession(recovery.snapshotPath);
+      }
+      if (!isWorkSessionCurrent(previous)) {
+        await releaseProjectAccess(claimed).catch(() => {});
+        return;
+      }
       store.loadProject(result.data);
       result.activateProjectFile();
       result.activateOpaqueRecipeCache?.();

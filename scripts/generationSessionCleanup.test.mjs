@@ -13,7 +13,7 @@ const { captureProjectMediaJob } = await import('../src/store/projectMediaOutput
 const noop = () => {};
 const ref = current => ({ current });
 
-async function setup(t) {
+async function setup(t, showErrorDialog = assert.fail) {
   const cleaned = [];
   let folder = 'session';
   const disk = await createDiskHarness({ commands: {
@@ -35,7 +35,7 @@ async function setup(t) {
   };
   const sessions = runner(() => useWorkSession({
     store, ...refs, sdStore: { clearDone: noop }, xttsStore: { clearDone: noop },
-    showErrorDialog: assert.fail, setMediaLibraryPaths: noop,
+    showErrorDialog, setMediaLibraryPaths: noop,
     configuredWorkspaceDir: disk.workspace, setWorkspaceDirState: noop, setAutoSavedPath: noop,
     setConfiguredWorkspaceDir: noop, mediaLibraryPaths: [], mediaTags: {},
   }));
@@ -56,6 +56,28 @@ async function setup(t) {
   };
   return { session, disk, refs, dir, cleaned, open, finish, queue, add, store };
 }
+
+test('a failed recovery preserves the current session until a successful retry', async t => {
+  const errors = [];
+  const { session, disk, store, dir, cleaned, finish } = await setup(t, error => errors.push(error));
+  await finish();
+  const media = await disk.writeFile('session/sound.mp3', 'audio');
+  const sessionDir = await disk.mkdirp('other');
+  const snapshotPath = await disk.writeFile('other/.session-recovery.mbah', 'broken');
+  const recovery = { sessionDir, snapshotPath };
+  const previous = session.captureWorkSession();
+  await session.handleRecoverSession(recovery);
+  assert.equal(errors.length, 1);
+  assert.equal(await disk.exists(media), true);
+  assert.equal(session.isWorkSessionCurrent(previous), true);
+  await autoSaveEphemeralProject({ ...store.project, projectName: 'Recovered' }, sessionDir, snapshotPath);
+  assert.equal(await session.handleRecoverSession(recovery), true);
+  assert.deepEqual(cleaned, [dir]);
+  assert.equal(await disk.exists(media), false);
+  assert.equal(await session.handleRecoverSession(recovery), true);
+  assert.deepEqual(cleaned, [dir]);
+  assert.equal(await disk.exists(snapshotPath), true);
+});
 
 for (const status of ['done', 'error', 'canceled']) {
   test(`discard waits for the last reader on ${status}`, async t => {

@@ -65,9 +65,9 @@ export function useProjectLifecycle({
 
   // Retour à l'accueil : PAS de nouvelle session, c'est un reset. Nettoyage
   // complet mémoire + session + jobs ; après quoi projectType est null → ModeSelector.
-  async function confirmProjectReplacement() {
+  async function confirmProjectReplacement({ deferCleanup = false } = {}) {
     if (!await confirmBackgroundWork()) return false;
-    return askSaveBeforeLeaveCurrent(handleSave);
+    return askSaveBeforeLeaveCurrent(handleSave, { deferCleanup });
   }
 
   async function leaveProject(beforeReset = null) {
