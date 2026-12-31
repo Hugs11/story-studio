@@ -1,3 +1,4 @@
+import i18n from 'i18next';
 import { translateAi } from '../i18n/aiPresentation.js';
 import { KEYS, read as readSetting, write as writeSetting } from './persistentSettings.js';
 
@@ -42,15 +43,38 @@ const DEFAULT_XTTS_SETTINGS = {
   language: 'fr',
   favoriteVoices: [],
   // Réglages Piper.
-  piperLanguage: PIPER_DEFAULT_LANGUAGE,
-  piperVoice: PIPER_DEFAULT_VOICE,
   piperSpeed: 1.0,
 };
+
+function defaultPiperLanguage() {
+  if (i18n.language === 'en') return 'en_US';
+  if (i18n.language === 'it') return 'it_IT';
+  return PIPER_DEFAULT_LANGUAGE;
+}
+
+function migratePiperVoice(voice) {
+  return voice === 'fr_FR-gilles-low' ? PIPER_DEFAULT_VOICE : voice;
+}
+
+export function resolvePiperSelection(settings, voices = []) {
+  const saved = migratePiperVoice(settings?.piperVoice || readSetting(KEYS.PIPER_LAST_VOICE));
+  const selected = voices.find(voice => voice.id === saved);
+  const piperLanguage = saved
+    ? selected?.language || PIPER_LANGUAGE_OPTIONS.find(({ value }) => String(saved).startsWith(value + '-'))?.value
+      || settings?.piperLanguage || PIPER_DEFAULT_LANGUAGE
+    : defaultPiperLanguage();
+  const replaced = Boolean(saved && voices.length && !selected);
+  const piperVoice = saved && !replaced ? saved : piperDefaultVoiceForLanguage(voices, piperLanguage);
+  return { piperLanguage, piperVoice, replaced };
+}
 
 function withoutLegacyPiperSettings(settings) {
   const portable = { ...(settings ?? {}) };
   delete portable.piperSentenceSilence;
-  if (portable.piperVoice === 'fr_FR-gilles-low') {
+  if (!portable.piperVoice) {
+    delete portable.piperLanguage;
+    delete portable.piperVoice;
+  } else if (migratePiperVoice(portable.piperVoice) !== portable.piperVoice) {
     portable.piperLanguage = PIPER_DEFAULT_LANGUAGE;
     portable.piperVoice = PIPER_DEFAULT_VOICE;
   }
@@ -60,21 +84,16 @@ function withoutLegacyPiperSettings(settings) {
 export function loadXttsSettings() {
   try {
     const raw = readSetting(KEYS.XTTS_SETTINGS);
-    if (!raw) return { ...DEFAULT_XTTS_SETTINGS };
     const parsed = {
       ...DEFAULT_XTTS_SETTINGS,
-      ...withoutLegacyPiperSettings(JSON.parse(raw)),
+      // Initial value only: read the current voice and language through resolvePiperSelection.
+      piperLanguage: defaultPiperLanguage(),
+      ...withoutLegacyPiperSettings(raw ? JSON.parse(raw) : {}),
     };
-    const piperLanguage = PIPER_LANGUAGE_OPTIONS.some(({ value }) => value === parsed.piperLanguage)
-      ? parsed.piperLanguage
-      : PIPER_DEFAULT_LANGUAGE;
-    return {
-      ...parsed,
-      piperLanguage,
-      favoriteVoices: Array.isArray(parsed.favoriteVoices) ? parsed.favoriteVoices : [],
-    };
+    if (!Array.isArray(parsed.favoriteVoices)) parsed.favoriteVoices = [];
+    return parsed;
   } catch {
-    return { ...DEFAULT_XTTS_SETTINGS };
+    return { ...DEFAULT_XTTS_SETTINGS, piperLanguage: defaultPiperLanguage() };
   }
 }
 
@@ -99,7 +118,7 @@ export function isTtsAvailable(settings) {
 // Partagée par la sélection multiple des deux éditeurs.
 export function batchTitleVoice(settings) {
   if ((settings?.backend || 'piper') === 'piper') {
-    return settings?.piperVoice || readSetting(KEYS.PIPER_LAST_VOICE) || PIPER_DEFAULT_VOICE;
+    return resolvePiperSelection(settings).piperVoice;
   }
   const favoriteVoices = Array.isArray(settings?.favoriteVoices) ? settings.favoriteVoices : [];
   return (
