@@ -7,6 +7,25 @@ import { createServer } from './viteTestServer.mjs';
 import { installMountedDom } from './treeMountedDom.mjs';
 import { KEYS } from '../src/store/persistentSettings.js';
 
+test('relink filters accented file names', async t => {
+  const dom = installMountedDom();
+  const server = await createServer({ configFile: false, plugins: [react()], optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
+  const root = createRoot(document.createElement('div'));
+  t.after(async () => { await act(async () => root.unmount()); });
+  t.after(() => server.close());
+  t.after(() => dom.restore());
+  (await server.ssrLoadModule('/src/i18n/index.js')).initializeI18n('fr');
+  const { MissingMediaRelinkModal } = await server.ssrLoadModule('/src/components/MissingMediaRelink/MissingMediaRelinkModal.jsx');
+  const missingMedia = ['Sirène.wav', 'Mer.wav'].map(fileName => ({ fileName, path: '/audio/' + fileName, kind: 'audio', labels: [], count: 1 }));
+  await act(async () => root.render(React.createElement(MissingMediaRelinkModal, { missingMedia })));
+  const rows = () => document.body.querySelectorAll('.relink-row-name').map(node => node.textContent);
+  assert.equal(rows().length, 2);
+  const input = document.body.querySelector('.relink-search').querySelector('input');
+  const props = input[Object.keys(input).find(key => key.startsWith('__reactProps$'))];
+  await act(async () => props.onChange({ target: { value: 'sirene' } }));
+  assert.deepEqual(rows(), ['Sirène.wav']);
+});
+
 test('relink resizes from a corner and restores its own size', async t => {
   const dom = installMountedDom();
   t.after(() => dom.restore());

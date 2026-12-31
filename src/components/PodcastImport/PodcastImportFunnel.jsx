@@ -1,3 +1,4 @@
+import { normalizeSearchText } from '../../utils/frenchText.js';
 import { TechnicalDetail } from '../common/UserMessage';
 import { translateImport as t, importFollowStatusText as followStatusText } from '../../i18n/importPresentation.js';
 import { useMessageLanguage } from '../../i18n/useMessageLanguage.js';
@@ -99,10 +100,10 @@ export function PodcastImportFunnel({ onClose, onImport, initialSource = null })
       ? new Set(initialSource?.pendingIds ?? [])
       : new Set()
   ), [initialSource?.pendingIds, initialSourceUrl, loadedUrl]);
-  const normalizedQuery = query.trim().toLowerCase();
+  const normalizedQuery = normalizeSearchText(query.trim());
   const visibleEpisodes = useMemo(
     () => [...(normalizedQuery
-      ? episodes.filter((ep) => ep.title.toLowerCase().includes(normalizedQuery))
+      ? episodes.filter((ep) => normalizeSearchText(ep.title).includes(normalizedQuery))
       : episodes)].sort((left, right) => Number(pendingIds.has(right.id)) - Number(pendingIds.has(left.id))),
     [episodes, normalizedQuery, pendingIds],
   );

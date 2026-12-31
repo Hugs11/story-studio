@@ -1,6 +1,7 @@
 // Ligne de temps de l'atelier (portage de la maquette) : fonctions pures, sans IPC ni DOM.
 // Géométrie des pistes, formats de temps, silences du fichier produit, gestes de pose (glisser un son de la
 // source ou du panneau Médias) et liste du panneau Médias. Le moteur Rust reste l'autorité sur la recette.
+import { normalizeSearchText } from '../../utils/frenchText.js';
 import { TIMELINE_RATE } from '../../audio/positionClock.js';
 import { pathKey } from '../../utils/fileUtils.js';
 
@@ -293,7 +294,7 @@ export const MEDIA_FILTERS = ['all', 'images', 'audio', 'zip', 'unused', 'recipe
  *   recipes?: Record<string, object> }} options
  */
 export function workshopMediaItems(items, { filter = 'all', tag = null, query = '', mediaTags = {}, recipes = {} } = {}) {
-  const wanted = query.trim().toLowerCase();
+  const wanted = normalizeSearchText(query.trim());
   const recipeKeys = new Set(Object.keys(recipes ?? {}).map(pathKey));
   return (items ?? []).filter((item) => {
     if (item.kind !== 'audio') return false;
@@ -301,7 +302,7 @@ export function workshopMediaItems(items, { filter = 'all', tag = null, query = 
     if (filter === 'unused' && (item.projectUsedCount > 0 || item.recipeSource)) return false;
     if (filter === 'recipe' && !recipeKeys.has(pathKey(item.path))) return false;
     if (tag && !(mediaTagsOf(mediaTags, item.path)).includes(tag)) return false;
-    return !wanted || item.name.toLowerCase().includes(wanted);
+    return !wanted || normalizeSearchText(item.name).includes(wanted);
   });
 }
 

@@ -1,3 +1,4 @@
+import { normalizeSearchText } from '../../utils/frenchText.js';
 import { useEffect, useMemo, useState } from 'react';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { exists, readDir } from '@tauri-apps/plugin-fs';
@@ -151,7 +152,7 @@ function groupRowsByFolder(rows) {
 
 function rowMatchesQuery(row, query) {
   if (!query) return true;
-  const haystack = `${row.fileName} ${row.path} ${(row.labels ?? []).join(' ')}`.toLowerCase();
+  const haystack = normalizeSearchText(`${row.fileName} ${row.path} ${(row.labels ?? []).join(' ')}`);
   return haystack.includes(query);
 }
 
@@ -215,7 +216,7 @@ export function MissingMediaRelinkModal({ missingMedia, workspaceDir = '', onApp
   ), [resolvedRows]);
 
   const groups = useMemo(() => groupRowsByFolder(rows), [rows]);
-  const normalizedQuery = query.trim().toLowerCase();
+  const normalizedQuery = normalizeSearchText(query.trim());
 
   const visibleGroups = useMemo(() => (
     groups

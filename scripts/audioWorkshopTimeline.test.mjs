@@ -11,6 +11,13 @@ import {
 } from '../src/components/AudioWorkshop/workshopTimeline.js';
 
 const R = TIMELINE_RATE;
+test('audio search folds accents and keeps contiguous matches', () => {
+  const sound = { kind: 'audio', name: 'Épisode de la Sirène.mp3' };
+  const items = [sound, { ...sound, kind: 'image' }, { ...sound, name: 'Episode 2.mp3' }];
+  assert.deepEqual(workshopMediaItems(items, { query: ' episode DE LA sirene ' }), [sound]);
+  assert.deepEqual(workshopMediaItems(items, { query: 'episode sirene' }), []);
+});
+
 const SOURCE_A = { id: 'source-1', path: 'C:/m/a.mp3', length: 10 * R };
 
 const freeDropFixture = JSON.parse(await readFile(new URL('./fixtures/audio-workshop/free-drop.json', import.meta.url), 'utf8'));

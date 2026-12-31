@@ -1,3 +1,4 @@
+import { normalizeSearchText } from '../../utils/frenchText.js';
 import { TechnicalDetail } from '../common/UserMessage';
 import { Trans } from 'react-i18next';
 import { translateImport as t, importFollowStatusText as followStatusText } from '../../i18n/importPresentation.js';
@@ -265,11 +266,11 @@ export function YoutubeImportFunnel({
       ? new Set(initialSource?.pendingIds ?? [])
       : new Set()
   ), [initialSource?.pendingIds, initialSourceUrl, loadedUrl]);
-  const normalizedQuery = query.trim().toLowerCase();
+  const normalizedQuery = normalizeSearchText(query.trim());
   const currentSourceKind = youtubeSubscriptionKind(step === 0 ? url : loadedUrl);
   const canFollowSource = Boolean(currentSourceKind);
   const matchesQuery = useCallback(
-    (video) => !normalizedQuery || video.title.toLowerCase().includes(normalizedQuery),
+    (video) => !normalizedQuery || normalizeSearchText(video.title).includes(normalizedQuery),
     [normalizedQuery],
   );
   // Les nouveautés retrouvées sont listées une seule fois, en tête ; la page
