@@ -315,7 +315,7 @@
   "remove.reference.row": "<strong>{{name}}</strong> — {{slot}}",
   "remove.option.title": "Rimuovi la scelta {{ordinal}}",
   "remove.option.empty": "Questa scelta verrà rimossa dalla lista.",
-  "remove.selection.entry": "La Schermata iniziale non può essere rimossa: scegli prima un’altra Schermata iniziale.",
+  "remove.selection.entry": "Non puoi rimuovere la Schermata iniziale. Puoi cambiarne il nome, l’immagine o l’audio.",
   "remove.selection.description": "Rimuoverai insieme {{selection}}. Con {{undo}} puoi ripristinare l’intera selezione in una sola volta.",
   "remove.selection.row": "<strong>{{name}}</strong> — {{kind}}",
   "remove.stage.impact_one": "Questa Schermata verrà rimossa. Una scelta dovrà essere sostituita nella lista interessata. Le connessioni dalle altre Schermate resteranno invariate.",

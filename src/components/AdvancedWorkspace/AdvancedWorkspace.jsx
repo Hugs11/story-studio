@@ -110,6 +110,7 @@ import { DeleteNodeDialog } from './DeleteNodeDialog.jsx';
 import { DeleteSelectionDialog } from './DeleteSelectionDialog.jsx';
 import { useGraphArrangement } from './useGraphArrangement.js';
 import { RefusalToast } from './RefusalToast.jsx';
+import { NotificationToast } from '../common/NotificationToast.jsx';
 import { RefusalNotice, ReportNotice } from './GestureFeedback.jsx';
 import { RemoveOptionDialog } from './RemoveOptionDialog.jsx';
 import { StageEditor } from './StageEditor.jsx';
@@ -268,6 +269,7 @@ export function AdvancedWorkspace({
   projectEpochRef.current = projectEpoch;
   const [exampleReveal, setExampleReveal] = useState(null);
   const [dialog, setDialog] = useState(null);
+  const [entryRemovalBlocked, setEntryRemovalBlocked] = useState(false);
   // Le menu contextuel du graphe : la cible sous le pointeur et l'endroit où
   // poser le menu. La cible est **résolue par le moteur**, pas déduite de la
   // sélection.
@@ -437,6 +439,15 @@ export function AdvancedWorkspace({
     }, description);
   }, [pasteAt, project, view.index]);
 
+  const removableEntries = useCallback((paths) => {
+    const entries = (paths ?? [])
+      .map((path) => view.index?.byPath.get(path))
+      .filter(Boolean);
+    const blocked = entries.some(({ node }) => node.squareOne?.presence === 'value' && node.squareOne.value === true);
+    setEntryRemovalBlocked(blocked);
+    return blocked ? [] : entries;
+  }, [view.index]);
+
   // **Couper emporte la plomberie, et le dit.** Le plan met à `null` tout ce
   // qui survit et perdrait sa destination ; ce qui vient d'un nœud que la même
   // coupe emporte n'a rien à décider. Le tout part en un geste, donc en un seul
@@ -447,12 +458,13 @@ export function AdvancedWorkspace({
   // de nœuds toujours en place, ce qui est exactement ce qu'un collage ferait
   // d'eux.
   const cutSelection = useCallback((paths) => {
+    if (removableEntries(paths).length === 0) return null;
     const description = describeGraphSelection(view.index, paths, project);
     const plan = subgraphRemovalPlan(view.index, paths);
     if (!description || !plan) return null;
     writeGraphClipboard(description);
     return runGesture(advancedGestures.deleteSubgraph(plan));
-  }, [project, runGesture, view.index]);
+  }, [project, removableEntries, runGesture, view.index]);
 
   // Dépôt d'un média venu de la médiathèque.
   //
@@ -696,6 +708,7 @@ export function AdvancedWorkspace({
     setPlaybackView(null);
     setEdgeVisibility({ ...DEFAULT_EDGE_VISIBILITY });
     setDialog(null);
+    setEntryRemovalBlocked(false);
     setSquareOneRepairOpen(false);
     // Les places et les noms réservés sont des coordonnées et des numéros de
     // l'ancien document : ils écarteraient pour rien les créations du nouveau.
@@ -1048,16 +1061,14 @@ export function AdvancedWorkspace({
   // Couper, sans le presse-papier, et une confirmation qui les liste. C'est la
   // même demande pour la touche Suppr et pour « Retirer… » du clic droit.
   const requestRemoval = useCallback((paths) => {
-    const entries = (paths ?? [])
-      .map((path) => view.index?.byPath.get(path))
-      .filter(Boolean);
+    const entries = removableEntries(paths);
     if (entries.length === 0) return;
     if (entries.length === 1) {
       setDialog({ kind: 'delete', nodeKind: entries[0].kind, path: entries[0].path });
       return;
     }
     setDialog({ kind: 'delete-selection', paths: entries.map((entry) => entry.path) });
-  }, [view.index]);
+  }, [removableEntries]);
 
   const requestNodeRename = useCallback((path) => {
     if (!viewIndex?.byPath.has(path)) return;
@@ -1581,7 +1592,7 @@ export function AdvancedWorkspace({
             onGesture={runGesture}
             onAssignMedia={assignStageMedia}
             projectEpoch={projectEpoch}
-            onDelete={() => setDialog({ kind: 'delete', nodeKind: STAGE_KIND, path: inspected.path })}
+            onDelete={() => requestRemoval([inspected.path])}
             onRemoveOption={(actionPath, ordinal) => setDialog({ kind: 'remove-option', path: actionPath, ordinal })}
             onFocusPath={selectAndRevealPath}
             onViewConnections={showNodeConnections}
@@ -1598,7 +1609,7 @@ export function AdvancedWorkspace({
             index={view.index}
             disabled={editingDisabled}
             onGesture={runGesture}
-            onDelete={() => setDialog({ kind: 'delete', nodeKind: ACTION_KIND, path: inspected.path })}
+            onDelete={() => requestRemoval([inspected.path])}
             onRemoveOption={(ordinal) => setDialog({ kind: 'remove-option', path: inspected.path, ordinal })}
             wireRequested={wireRequestPath === inspected.path}
             onWireRequestHandled={() => setWireRequestPath(null)}
@@ -1621,6 +1632,12 @@ export function AdvancedWorkspace({
 
   return (
     <div className="advanced-workspace" style={workspaceStyle}>
+      <NotificationToast
+        severity="warning"
+        visible={entryRemovalBlocked}
+        title={t('graph:remove.selection.entry')}
+        onClose={() => setEntryRemovalBlocked(false)}
+      />
       <RefusalToast refusal={authoring.refusal} showInspector={showInspector}
         onOpenInspector={panelViewState?.toggleInspector} onClose={authoring.clearRefusal} />
       <PanelSortContext items={visiblePanelOrder} onMove={panelViewState?.movePanel}>

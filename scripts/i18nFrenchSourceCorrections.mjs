@@ -205,6 +205,8 @@ export function applyFrenchSourceCorrections(text, extra = []) {
 }
 
 export const FRENCH_GRAPH_REPLACEMENTS = [
+  ['L’Écran d’entrée ne se retire pas : désigne d’abord un autre Écran d’entrée.', 'Tu ne peux pas retirer l’Écran d’entrée. Tu peux changer son nom, son image ou son audio.'],
+  ['Retirer le choix 0', 'Retirer le choix 1'],
   ['Définir comme racine', 'Définir comme Écran d’entrée'],
   ['"Suite "', '"Suite du parcours"'],
   [/^Suite $/, 'Suite du parcours'],

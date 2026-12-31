@@ -315,7 +315,7 @@
   "remove.reference.row": "<strong>{{name}}</strong> — {{slot}}",
   "remove.option.title": "Retirer le choix {{ordinal}}",
   "remove.option.empty": "Ce choix sera retiré de la liste.",
-  "remove.selection.entry": "L’Écran d’entrée ne se retire pas : désigne d’abord un autre Écran d’entrée.",
+  "remove.selection.entry": "Tu ne peux pas retirer l’Écran d’entrée. Tu peux changer son nom, son image ou son audio.",
   "remove.selection.description": "{{selection}} seront retirés ensemble. {{undo}} les rétablit en une fois.",
   "remove.selection.row": "<strong>{{name}}</strong> — {{kind}}",
   "remove.stage.impact_one": "Cet Écran sera retiré. Un choix devra être remplacé dans la liste de choix concernée. Les raccords depuis les autres Écrans resteront en place.",

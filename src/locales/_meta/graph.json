@@ -3712,14 +3712,14 @@
     }
   },
   "remove.selection.entry": {
-    "context": "Éditeur graphe > confirmations de retrait ; refus du retrait de l’entrée ; doit être résolu par un autre point d’entrée.",
+    "context": "Éditeur graphe > refus du retrait ou de la coupe de l’Écran d’entrée et modifications possibles dans l’Inspecteur.",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "9e837e5ca79f"
+      "sourceHash": "07d7a1e60385"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "9e837e5ca79f"
+      "sourceHash": "07d7a1e60385"
     }
   },
   "remove.selection.description": {

@@ -304,7 +304,7 @@
   "remove.reference.row": "<strong>{{name}}</strong> — {{slot}}",
   "remove.option.title": "Remove choice {{ordinal}}",
   "remove.option.empty": "This choice will be removed from the list.",
-  "remove.selection.entry": "The Start Screen cannot be removed: choose another Start Screen first.",
+  "remove.selection.entry": "You can’t remove the Start Screen. You can change its name, image or audio.",
   "remove.selection.description": "{{selection}} will be removed together. {{undo}} restores them all at once.",
   "remove.selection.row": "<strong>{{name}}</strong> — {{kind}}",
   "remove.stage.impact_one": "This Screen will be removed. One choice must be replaced in its choice list. Connections from other Screens will stay in place.",
