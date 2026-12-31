@@ -148,6 +148,14 @@ export default function GraphSearchPanel({
     ),
     [search],
   );
+  useEffect(() => {
+    const available = new Set(allColors.map(({ color }) => color));
+    setSelectedColors((current) => {
+      const next = new Set([...current].filter((color) => available.has(color)));
+      return next.size === current.size ? current : next;
+    });
+  }, [allColors]);
+
   const rootPath = entry?.status === 'unique' ? entry.stagePath ?? null : null;
   const found = useMemo(() => {
     if (selectedColors.size === 0) return pinRootFirst(baseFound, rootPath);
