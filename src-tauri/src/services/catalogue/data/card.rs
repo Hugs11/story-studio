@@ -9,6 +9,15 @@ use rusqlite::{Connection, OptionalExtension};
 use serde_json::{json, Map, Value};
 
 pub fn resolution(c: &Connection, id: &str, names: &[String]) -> rusqlite::Result<Resolution> {
+    resolution_with_titles(c, id, names, names)
+}
+
+pub fn resolution_with_titles(
+    c: &Connection,
+    id: &str,
+    names: &[String],
+    title_names: &[String],
+) -> rusqlite::Result<Resolution> {
     let corrections = corrections(c, id)?;
     let (lunii, locale) = super::super::lunii_db::values(c, id)?;
     let reference = source_references(c, id, &corrections, &lunii, locale.clone(), names)?;
@@ -17,7 +26,8 @@ pub fn resolution(c: &Connection, id: &str, names: &[String]) -> rusqlite::Resul
     let cover_provenance = reference
         .get(&("cover".into(), String::new()))
         .map(|(_, provenance)| provenance.clone());
-    let mut out = resolver::resolve_with_lunii(reference, corrections, names, lunii, locale);
+    let mut out =
+        resolver::resolve_with_titles(reference, corrections, names, title_names, lunii, locale);
     out.cover_provenance = cover_provenance;
     let saved=c.prepare("SELECT v.field,v.value_json,v.provenance_id,p.language FROM reference_value v JOIN provenance p ON p.id=v.provenance_id WHERE v.fiche_id=?1 AND p.kind='lunii' ORDER BY v.field,v.language")?.query_map([id],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?,r.get::<_,Option<String>>(3)?)))?.collect::<rusqlite::Result<Vec<_>>>()?;
     for (field, raw, provenance, language) in saved {
@@ -345,8 +355,9 @@ pub fn snapshot(c: &Connection, id: &str) -> rusqlite::Result<Option<Value>> {
     let Some(entry) = super::super::grouping::entry_for_card(c, id)? else {
         return Ok(None);
     };
-    let names = super::super::lunii_db::ordered_names(entry["exemplars"].as_array().unwrap());
-    let mut resolved = resolution(c, id, &names)?;
+    let (names, title_names) =
+        super::super::lunii_db::display_names(entry["exemplars"].as_array().unwrap());
+    let mut resolved = resolution_with_titles(c, id, &names, &title_names)?;
     let revision: i64 = c.query_row("SELECT revision FROM catalogue", [], |r| r.get(0))?;
     let reference=c.query_row("SELECT r.exemplar_id,r.selected_at,e.retired,o.state,EXISTS(SELECT 1 FROM cache.coverage v JOIN source s ON s.id=v.source_id WHERE v.exemplar_id=e.id AND s.status='active') FROM reference_source r JOIN exemplar e ON e.id=r.exemplar_id LEFT JOIN cache.observation o ON o.exemplar_id=e.id WHERE r.fiche_id=?1",[id],|r|Ok((r.get::<_,String>(0)?,r.get::<_,i64>(1)?,r.get::<_,bool>(2)?,r.get::<_,Option<String>>(3)?,r.get::<_,bool>(4)?))).optional()?;
     let reference: Option<(String, i64, bool, Option<String>, bool)> = reference;

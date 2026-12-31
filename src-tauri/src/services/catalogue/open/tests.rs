@@ -1594,6 +1594,53 @@ fn generation_publication_envelope_preserves_result_and_immutable_fingerprint() 
 }
 
 #[test]
+fn assembly_uses_card_title_for_uuid_member() {
+    use crate::services::catalogue::assembly::{Request, Selection};
+    let f = Fixture::new();
+    let mut files = pack_entries("b41b89e0-8faa-4dab-9ed0-7cec76a3a9f0/", "Story");
+    let mut doc = story("Story");
+    doc.as_object_mut().unwrap().remove("title");
+    files[0].1 = serde_json::to_vec(&doc).unwrap();
+    std::fs::write(f.source().join("3+ Bonne nuit!.zip"), zip_bytes(&files)).unwrap();
+    let store = f.open();
+    f.scan(&store);
+    let card = store.list_entries(100, None).unwrap().items.remove(0);
+    assert_eq!(card["displayTitle"], "Bonne nuit!");
+    let receipt = store
+        .prepare_assembly(
+            Request {
+                ordered_selection: vec![Selection {
+                    fiche_id: card["id"].as_str().unwrap().into(),
+                    expected_fiche_revision: card["ficheRevision"].as_i64().unwrap(),
+                }],
+                exemplar_choices: Default::default(),
+                request_id: uuid::Uuid::new_v4().to_string(),
+            },
+            Arc::new(|_, _| {}),
+        )
+        .unwrap();
+    let until = std::time::Instant::now() + crate::test_support::timeout();
+    let result = loop {
+        let progress = store
+            .get_operation(receipt["operationId"].as_str().unwrap())
+            .unwrap();
+        if !matches!(progress.status.as_str(), "queued" | "running") {
+            assert_eq!(progress.status, "success", "{:?}", progress.error);
+            break progress.result.unwrap();
+        }
+        assert!(std::time::Instant::now() < until);
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    let entry = &result["entries"][0];
+    assert_eq!(entry["exemplarId"], card["exemplars"][0]["id"]);
+    assert_eq!(entry["ageMin"], card["values"]["ageMin"]);
+    assert_eq!(entry["title"], card["displayTitle"]);
+    store
+        .release_assembly(result["preparationId"].as_str().unwrap())
+        .unwrap();
+}
+
+#[test]
 fn assembly_mixed_archives_children_fs_and_projects_preserves_sources() {
     use crate::services::catalogue::assembly::{Request, Selection};
     let f = Fixture::new();

@@ -581,6 +581,61 @@ fn partial_updates_merge_without_mutating_filled_fiches_and_survive_restart() {
     assert_eq!(s.get_card("fixed").unwrap()["fields"], original);
 }
 #[test]
+fn uuid_member_uses_nearest_archive() {
+    let entry = json!({"locator":{"path":"Collection.zip","member":"A.zip/3+ Bonne nuit!.zip/b41b89e0-8faa-4dab-9ed0-7cec76a3a9f0"}});
+    assert_eq!(clean(display_file(&entry).unwrap()), "Bonne nuit!");
+}
+
+#[test]
+fn uuid_member_uses_seven_zip_name() {
+    let entry = json!({"locator":{"path":"3+ Bonne nuit!.7Z","member":"b41b89e0-8faa-4dab-9ed0-7cec76a3a9f0"}});
+    assert_eq!(clean(display_file(&entry).unwrap()), "Bonne nuit!");
+}
+
+#[test]
+fn zip_title_replaces_only_uuid_members_in_display() {
+    let (_temp, s) = store();
+    let uuid = "b41b89e0-8faa-4dab-9ed0-7cec76a3a9f0";
+    s.write(|tx| {
+        for (id, member) in [("first", uuid), ("second", "Les contes")] {
+            let anchor = json!({"path":format!("/{id}/3+ Bonne nuit!.zip"),"member":member});
+            tx.execute("INSERT INTO fiche VALUES (?1,0,0,0)", [id]).map_err(error)?;
+            tx.execute("INSERT INTO exemplar(id,fiche_id,anchor_json,proof_json,content_revision) VALUES (?1,?1,?2,'{}',1)", [id, &anchor.to_string()]).map_err(error)?;
+        }
+        Ok(())
+    }).unwrap();
+    let entries = s.query_entries(200, None, true).unwrap().items;
+    assert_eq!(entries.len(), 2);
+    for (id, expected) in [("first", "Bonne nuit!"), ("second", "Les contes")] {
+        let entry = entries.iter().find(|e| e["id"] == id).unwrap();
+        assert_eq!(entry["displayTitle"], expected);
+        assert!(entry["values"]["title"].is_null());
+        assert!(entry["values"]["ageMin"].is_null());
+        let card = s.get_card(id).unwrap();
+        let title = card["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["field"] == "title")
+            .unwrap();
+        assert_eq!(title["effective"]["value"], expected);
+    }
+    let entry = entries.iter().find(|e| e["id"] == "first").unwrap();
+    assert_eq!(entry["exemplars"][0]["locator"]["member"], uuid);
+    assert_eq!(
+        ordered_names(entry["exemplars"].as_array().unwrap()),
+        [uuid]
+    );
+    s.write(|tx| {
+        tx.execute_batch("INSERT INTO provenance(id,kind) VALUES ('edit','manual'); INSERT INTO correction VALUES ('first','title','','defined','\"My title\"','edit',NULL,1);").map_err(error)?;
+        Ok(())
+    }).unwrap();
+    let page = s.query_entries(200, None, true).unwrap();
+    let edited = page.items.iter().find(|e| e["id"] == "first").unwrap();
+    assert_eq!(edited["displayTitle"], "My title");
+}
+
+#[test]
 fn main_member_order_matches_the_displayed_principal_before_ids() {
     let entries = vec![
         json!({"id":"a","format":"zip","modifiedAt":100,"state":"available","locator":{"path":"/container.zip","member":"Zebra"}}),
