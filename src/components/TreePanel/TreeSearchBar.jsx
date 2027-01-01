@@ -1,5 +1,6 @@
 import { useTreeTranslation } from '../../i18n/useTreeTranslation.jsx';
 import { focusButtonOnMouseDown } from '../common/mouseFocus.js';
+import { SEARCH_INPUT_PROPS } from '../common/searchInputProps.js';
 import { translateTree as t } from '../../i18n/treePresentation.js';
 // Barre de recherche du TreePanel : input + bouton clear.
 // Extraite de TreePanel.jsx pour reduire la surface du composant parent.
@@ -43,6 +44,7 @@ export function TreeSearchBar({
           <Search size={13} strokeWidth={2} />
         </span>
         <input
+          {...SEARCH_INPUT_PROPS}
           ref={inputRef}
           className="tree-search-input"
           type="text"

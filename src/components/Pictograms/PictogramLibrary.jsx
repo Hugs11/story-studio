@@ -8,6 +8,7 @@ import { AppModalPortal } from '../common/AppModalPortal';
 import { Button } from '../common/Button';
 import { Select } from '../common/Select';
 import { Tooltip } from '../common/Tooltip';
+import { SEARCH_INPUT_PROPS } from '../common/searchInputProps.js';
 import { Check, ChevronLeft, ChevronRight, History, Star, X } from '../icons/LucideLocal';
 import { appPictogramCatalog, appPictogramSuggestions, appRecognizePictogram } from '../../pictograms/appPictograms.js';
 import { pictogramDataLanguage, pictogramName, pictogramUrl } from '../../pictograms/catalog.js';
@@ -334,6 +335,7 @@ export function PictogramLibrary({
 
         <div className="pictogram-library__search">
           <input
+            {...SEARCH_INPUT_PROPS}
             ref={searchRef}
             type="search"
             className="field-input"

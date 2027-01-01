@@ -34,6 +34,7 @@ import './MediaExplorer.css';
 import { canRenameMedia } from '../../store/renameMedia.js';
 import { MediaRenameDialog } from './MediaRenameDialog';
 import { AssociatePopover } from '../common/AssociatePopover.jsx';
+import { SEARCH_INPUT_PROPS } from '../common/searchInputProps.js';
 import { attemptAssociation } from '../AudioWorkshop/fieldPublish.js';
 import { mediaUsageLabel, projectMediaUsages } from './usageLabel.js';
 import { revealUsageField } from './usageTarget.js';
@@ -702,6 +703,7 @@ export function MediaExplorer({
             <Search width={12} height={12} strokeWidth={1.8} />
           </span>
           <input
+            {...SEARCH_INPUT_PROPS}
             ref={searchInputRef}
             className="media-search"
             value={query}

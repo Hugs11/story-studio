@@ -8,6 +8,7 @@ import { WindowEdges } from '../common/WindowEdges';
 import { useWindowSizes, windowLayout } from '../common/useWindowSizes.js';
 import { KEYS, read, write } from '../../store/persistentSettings.js';
 import { Select } from '../common/Select';
+import { SEARCH_INPUT_PROPS } from '../common/searchInputProps.js';
 import {
   Check,
   ChevronDown,
@@ -389,6 +390,7 @@ export function MissingMediaRelinkModal({ missingMedia, workspaceDir = '', onApp
             <label className="relink-search">
               <Search />
               <input
+                {...SEARCH_INPUT_PROPS}
                 type="text"
                 placeholder={t('media:relink.search.placeholder')}
                 value={query}

@@ -2,6 +2,7 @@ import { useHelpTranslation } from '../../i18n/helpPresentation.js';
 import { useMemo, useState } from 'react';
 import { Button } from '../common/Button';
 import { focusButtonOnMouseDown } from '../common/mouseFocus.js';
+import { SEARCH_INPUT_PROPS } from '../common/searchInputProps.js';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import {
   DEFAULT_SHORTCUTS,
@@ -120,6 +121,7 @@ export function KeyboardShortcutsModal({
           </div>
 
           <input
+            {...SEARCH_INPUT_PROPS}
             type="search"
             className="keyboard-shortcuts-search"
             placeholder={t('help:keyboard.search.placeholder')}

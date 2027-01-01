@@ -235,6 +235,7 @@ test('Médias : FR identique à la source BASE indépendante, puis EN/IT/pseudo 
       replaceOnce(`<div class="relink-row-name" title="${dir}/${base}${ext}">${name}${details}<span>${meta}</span>`,
         `<span title="${dir}/${base}${ext}"><div class="relink-row-name">${name}</span>${details}<span title=""><span>${meta}</span></span>`);
     }
+    replaceOnce('<input type="text" placeholder="', '<input autoComplete="off" autoCorrect="off" spellCheck="false" type="text" placeholder="');
     const scan = beforeHtml[relink].match(/<button type="button" class="relink-btn relink-btn-ghost" title="\/_AUTHOR_w">.*?<\/button>/)[0];
     replaceOnce(scan, `<span title="/_AUTHOR_w">${scan.replace(' title="/_AUTHOR_w"', '')}</span>`);
     // Rotation ajoutée après Centrer, désactivée pendant le chargement. Le reset inclut l’angle.

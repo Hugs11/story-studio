@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { translateMedia } from '../../i18n/mediaPresentation.js';
 import { basename } from '../../utils/fileUtils';
 import { clampToFrame } from '../AudioWorkshop/workshopMenus.js';
+import { SEARCH_INPUT_PROPS } from './searchInputProps.js';
 import './AssociatePopover.css';
 
 function subline(target, t) {
@@ -76,10 +77,10 @@ export function AssociatePopover({ view, onPick, onAssociate, onClose, onUsage }
         <>
           <div className="hd">{t('workshop:assoc.title', { name: view.name })}</div>
           <input
+            {...SEARCH_INPUT_PROPS}
             autoFocus
             value={query}
             placeholder={t('workshop:assoc.search')}
-            spellCheck={false}
             onChange={(event) => setQuery(event.target.value)}
           />
           <div className="aw-pop-list">

@@ -1,5 +1,6 @@
 import { normalizeSearchText } from '../../utils/frenchText.js';
 import { TechnicalDetail } from '../common/UserMessage';
+import { SEARCH_INPUT_PROPS } from '../common/searchInputProps.js';
 import { translateImport as t, importFollowStatusText as followStatusText } from '../../i18n/importPresentation.js';
 import { useMessageLanguage } from '../../i18n/useMessageLanguage.js';
 import {presentUserMessage, presentStoredError } from '../../i18n/userMessage.js';
@@ -246,6 +247,7 @@ export function PodcastImportFunnel({ onClose, onImport, initialSource = null })
             <label className="podcast-funnel-field" htmlFor="podcast-funnel-url">
               <Rss />
               <input
+                {...SEARCH_INPUT_PROPS}
                 id="podcast-funnel-url"
                 type="text"
                 aria-label={t('import:podcast.feedAddress.label')}
@@ -299,6 +301,7 @@ export function PodcastImportFunnel({ onClose, onImport, initialSource = null })
             <label className="podcast-funnel-field podcast-funnel-field--filter">
               <Search />
               <input
+                {...SEARCH_INPUT_PROPS}
                 type="text"
                 placeholder={t('import:podcast.filter.placeholder')}
                 value={query}

@@ -10,6 +10,7 @@ import { PodcastResults } from './PodcastResults.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { AppModalPortal } from '../common/AppModalPortal';
+import { SEARCH_INPUT_PROPS } from '../common/searchInputProps.js';
 import { Check, Loader2, Rss, Search, X } from '../icons/LucideLocal';
 import { FollowedSourceNotice, FollowedSourceChoices } from '../MediaSubscriptions/FollowedImportSource.jsx';
 import { useImportDestination } from '../MediaSubscriptions/useImportDestination.jsx';
@@ -164,6 +165,7 @@ export function PodcastImportModal({
                 <label className="podcast-search">
                   <Rss />
                   <input
+                    {...SEARCH_INPUT_PROPS}
                     id="podcast-url-input"
                     type="text"
                     placeholder={t('import:podcast.url.placeholder')}
@@ -245,6 +247,7 @@ export function PodcastImportModal({
                 <label className="podcast-search">
                   <Search />
                   <input
+                    {...SEARCH_INPUT_PROPS}
                     type="text"
                     placeholder={t('import:podcast.filter.placeholder')}
                     value={query}

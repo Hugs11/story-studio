@@ -1,5 +1,6 @@
 import { normalizeSearchText } from '../../utils/frenchText.js';
 import { TechnicalDetail } from '../common/UserMessage';
+import { SEARCH_INPUT_PROPS } from '../common/searchInputProps.js';
 import { Trans } from 'react-i18next';
 import { translateImport as t, importFollowStatusText as followStatusText } from '../../i18n/importPresentation.js';
 import { useMessageLanguage } from '../../i18n/useMessageLanguage.js';
@@ -708,6 +709,7 @@ export function YoutubeImportFunnel({
             <label className="youtube-funnel-field youtube-funnel-field--filter">
               <Search />
               <input
+                {...SEARCH_INPUT_PROPS}
                 type="text"
                 placeholder={t('import:youtube.filter.placeholder')}
                 value={query}
