@@ -264,3 +264,19 @@ export function applyBatchResults(draft, results) {
     return { ...row, result: { status: BATCH_RESULT.FAILED, error: result.error ?? null } };
   });
 }
+
+/** Choices already settled, by row: a failed row still has to be written, so its tick counts as unsaved. */
+export function batchReference(draft) {
+  return new Map(draft.rows.map((row) => [row.id, {
+    proposal: row.proposal, checked: row.checked && row.result?.status !== BATCH_RESULT.FAILED,
+  }]));
+}
+
+/** Choices (drawing, tick) that differ from `reference`, as comparable text; `null` when there are none. */
+export function batchUnsavedChoices(draft, reference) {
+  const unsaved = draft.rows.filter((row) => {
+    const settled = reference.get(row.id);
+    return row.checked !== settled.checked || row.proposal !== settled.proposal;
+  });
+  return unsaved.length > 0 ? JSON.stringify(unsaved.map(({ id, proposal, checked }) => [id, proposal, checked])) : null;
+}

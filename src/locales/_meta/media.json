@@ -5434,6 +5434,50 @@
       "status": "ai-reviewed"
     }
   },
+  "pictograms.batch.discard.title": {
+    "context": "Pictogrammes par lot > titre de la question posée à la fermeture de l’application avec un travail non validé.",
+    "en": {
+      "sourceHash": "48989886a336",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "48989886a336",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.discard.body": {
+    "context": "Pictogrammes par lot > corps de la question posée à la fermeture de l’application avec un travail non validé.",
+    "en": {
+      "sourceHash": "5eaf66c44bbd",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "5eaf66c44bbd",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.discard.confirm": {
+    "context": "Pictogrammes par lot > bouton qui ferme l’application malgré le travail non validé.",
+    "en": {
+      "sourceHash": "2c1fd7b965ff",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2c1fd7b965ff",
+      "status": "ai-reviewed"
+    }
+  },
+  "pictograms.batch.discard.cancel": {
+    "context": "Pictogrammes par lot > bouton qui revient à la fenêtre (choix par défaut).",
+    "en": {
+      "sourceHash": "3bc3807f225b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3bc3807f225b",
+      "status": "ai-reviewed"
+    }
+  },
   "pictograms.batch.filter.label": {
     "context": "Fenêtre « Pictogrammes » (relecture d’un lot : image actuelle → proposition) > nom accessible du groupe de filtres.",
     "maxLength": 30,

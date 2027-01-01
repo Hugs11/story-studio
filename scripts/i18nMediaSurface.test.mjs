@@ -587,6 +587,10 @@ test('chaque texte FR du catalogue provient de la source BASE', () => {
     'imageEditor.discard.body': 'Fermer maintenant garde l’image telle qu’elle était.',
     'imageEditor.discard.confirm': 'Fermer quand même',
     'imageEditor.discard.cancel': 'Continuer',
+    'pictograms.batch.discard.title': 'Tes choix ne sont pas validés, ils seront perdus',
+    'pictograms.batch.discard.body': 'Fermer maintenant n’applique aucun de ces choix.',
+    'pictograms.batch.discard.confirm': 'Fermer quand même',
+    'pictograms.batch.discard.cancel': 'Continuer',
   };
   for (const [key, value] of Object.entries(closeQuestions)) assert.equal(fr[key], value);
   const missing = [];

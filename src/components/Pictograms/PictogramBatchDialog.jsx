@@ -4,6 +4,8 @@ import { useMediaTranslation } from '../../i18n/useMediaTranslation.js';
 import { presentStoredError } from '../../i18n/userMessage.js';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useLocalFile } from '../../hooks/useLocalFile';
+import { useDiscardCloseGuard } from '../../hooks/useWindowCloseGuard.js';
+import { DiscardDialog } from '../AudioWorkshop/DiscardDialog.jsx';
 import { AppModalPortal } from '../common/AppModalPortal';
 import { Button } from '../common/Button';
 import { Tooltip } from '../common/Tooltip';
@@ -11,7 +13,7 @@ import { ArrowRight, ChevronLeft, ChevronRight, Folder, House, Pencil, X } from 
 import { applyAppPictogramBatch, prepareAppPictogramBatch } from '../../pictograms/appPictogramBatch.js';
 import {
   addGroupReplacements, applyBatchResults, BATCH_EMPTY_STATE, BATCH_FILTERS, BATCH_RESULT, batchChanges, batchMatches,
-  batchSummary, canChange, chooseRowPictogram, diversifyBatch, filterBatchRows, isChange, isInPlace, pageOfRows,
+  batchReference, batchSummary, batchUnsavedChoices, canChange, chooseRowPictogram, diversifyBatch, filterBatchRows, isChange, isInPlace, pageOfRows,
   PICTOGRAM_CHOICE, removeGroupReplacements, setEmptyRowsChecked, setRowChecked,
 } from '../../pictograms/batchDraft.js';
 import { pictogramName, pictogramUrl } from '../../pictograms/catalog.js';
@@ -53,6 +55,8 @@ export function PictogramBatchDialog({ request, host = null, write = null, isMis
   const { t, language } = useMediaTranslation();
   const { t: tPictograms } = useTranslation('pictograms');
   const [draft, setDraft] = useState(null);
+  const [reference, setReference] = useState(null);
+  const [discardAsk, setDiscardAsk] = useState(false);
   const [failed, setFailed] = useState(false);
   const [stale, setStale] = useState(false);
   const [filter, setFilter] = useState(BATCH_FILTERS.ALL);
@@ -67,7 +71,12 @@ export function PictogramBatchDialog({ request, host = null, write = null, isMis
   useEffect(() => {
     let cancelled = false;
     prepareAppPictogramBatch(request.targets, language)
-      .then((value) => { if (!cancelled) setDraft(review ? review.restore(value) : value); })
+      .then((value) => {
+        if (cancelled) return;
+        const opened = review ? review.restore(value) : value;
+        setDraft(opened);
+        setReference(batchReference(opened));
+      })
       .catch((error) => {
         logger.warn('pictograms:batch-prepare-failed', error);
         if (!cancelled) setFailed(true);
@@ -78,6 +87,8 @@ export function PictogramBatchDialog({ request, host = null, write = null, isMis
 
   const close = () => { if (!busyRef.current) onClose(applied); };
   useEscapeKey(true, close);
+  // Once the project has changed, no choice can be applied any more.
+  const answerDiscard = useDiscardCloseGuard(draft && !stale ? batchUnsavedChoices(draft, reference) : null, setDiscardAsk);
 
   // Focus d'entrée sur la fenêtre ; à la fermeture, rendu au déclencheur.
   useEffect(() => {
@@ -88,7 +99,7 @@ export function PictogramBatchDialog({ request, host = null, write = null, isMis
 
   // Une ligne sortie du filtre ou un bouton éteint emporte le focus : il revient à la fenêtre.
   useEffect(() => {
-    if (!editingId && panelRef.current && !panelRef.current.contains(document.activeElement)) {
+    if (!editingId && !discardAsk && panelRef.current && !panelRef.current.contains(document.activeElement)) {
       panelRef.current.focus({ preventScroll: true });
     }
   });
@@ -141,7 +152,9 @@ export function PictogramBatchDialog({ request, host = null, write = null, isMis
     if (unresolved.length === 0) { onClose(total); return; }
     for (const result of unresolved) if (result.error) logger.warn('pictograms:assignment-failed', result.error);
     setApplied(total);
-    setDraft(applyBatchResults(draft, outcome.results));
+    const next = applyBatchResults(draft, outcome.results);
+    setDraft(next);
+    setReference(batchReference(next));
     showFilter(BATCH_FILTERS.FAILED);
   }
 
@@ -425,6 +438,16 @@ export function PictogramBatchDialog({ request, host = null, write = null, isMis
             ) : null}
           </div>
         </div>
+        {discardAsk ? (
+          <DiscardDialog
+            title={t('media:pictograms.batch.discard.title')}
+            body={t('media:pictograms.batch.discard.body')}
+            confirm={t('media:pictograms.batch.discard.confirm')}
+            cancel={t('media:pictograms.batch.discard.cancel')}
+            onContinue={() => answerDiscard(false)}
+            onDiscard={() => answerDiscard(true)}
+          />
+        ) : null}
       </AppModalPortal>
       {editing ? (
         <PictogramLibrary
