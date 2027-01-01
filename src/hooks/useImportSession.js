@@ -625,8 +625,10 @@ export function useImportSession({
   function reportMediaLibraryImportFailure(error, request, title) {
     logger.error('media-library:import-error', error);
     reportSharedMediaLibraryImportFailure({ error, request, addPathsToMediaLibrary, setImportNotice, title });
+    return request.isCurrent() ? error?.importedPaths : undefined;
   }
 
+  // Les deux imports vers la médiathèque rendent les chemins ajoutés ; rien si le projet de départ n'est plus ouvert.
   async function handleImportMediaLibrary() {
     const request = captureImport();
     try {
@@ -643,9 +645,11 @@ export function useImportSession({
           setImporting,
           getImportDisplayName: (path) => basename(path) || path,
         });
-        if (request.isCurrent()) addPathsToMediaLibrary(nextPaths);
+        if (!request.isCurrent()) return;
+        addPathsToMediaLibrary(nextPaths);
+        return nextPaths;
       } catch (e) {
-        reportMediaLibraryImportFailure(e, request, () => t('import:media.files.failed.title'));
+        return reportMediaLibraryImportFailure(e, request, () => t('import:media.files.failed.title'));
       } finally {
         setImporting(null);
       }
@@ -678,9 +682,11 @@ export function useImportSession({
           setImporting,
           getImportDisplayName: (path) => basename(path) || path,
         });
-        if (request.isCurrent()) addPathsToMediaLibrary(nextPaths);
+        if (!request.isCurrent()) return;
+        addPathsToMediaLibrary(nextPaths);
+        return nextPaths;
       } catch (e) {
-        reportMediaLibraryImportFailure(e, request, () => t('import:folder.import.title'));
+        return reportMediaLibraryImportFailure(e, request, () => t('import:folder.import.title'));
       } finally {
         setImporting(null);
       }

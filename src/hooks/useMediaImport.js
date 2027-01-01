@@ -118,6 +118,7 @@ export function useMediaImport({
   importedPackPendingMetaRef,
   runFunnelLanding,
   onRevealImportedMedia,
+  onMediaPanelImport = null,
   setImportNotice,
   setActiveDropZone,
   showErrorDialog,
@@ -425,6 +426,10 @@ export function useMediaImport({
     return true;
   }
 
+  function showInMediaPanel(paths) {
+    if (paths?.length) onMediaPanelImport?.(paths);
+  }
+
   const homeFiles = useOsFileDrop({
     projectIndex,
     homeDrop: homeDrop && {
@@ -439,6 +444,7 @@ export function useMediaImport({
     copyGeneratedMediaToProject,
     extractAudioEmbeddedImage,
     addPathsToMediaLibrary,
+    onMediaPanelDrop: showInMediaPanel,
     setImporting,
     setActiveDropZone,
     getImportDisplayName,
@@ -447,6 +453,9 @@ export function useMediaImport({
 
   return {
     ...importSession,
+    // Gestes du panneau Médias ; l'atelier audio garde les imports nus, sans effet sur ce panneau.
+    handleImportMediaToPanel: async () => showInMediaPanel(await importSession.handleImportMediaLibrary()),
+    handleImportMediaFolderToPanel: async () => showInMediaPanel(await importSession.handleImportMediaLibraryFolder()),
     homeFiles,
     importing,
     unpacking,

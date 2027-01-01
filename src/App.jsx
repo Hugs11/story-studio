@@ -78,6 +78,7 @@ import { useAuthorCommandLock } from './hooks/useAuthorCommandLock';
 import { useAutosave } from './hooks/useAutosave';
 import { useBottomWorkspacePanelModel } from './hooks/useBottomWorkspacePanelModel';
 import { useMediaImport } from './hooks/useMediaImport';
+import { useProjectScopedState } from './hooks/useProjectScopedState.js';
 import { useMediaLibraryPaths } from './hooks/useMediaLibraryPaths';
 import { useMediaToolBridge } from './hooks/useMediaToolBridge';
 import { useImageCacheNotice } from './hooks/useImageCacheNotice.js';
@@ -208,7 +209,7 @@ function AppContent() {
   // projet** : la révélation ne modifie le projet d'aucun côté, et prétendre
   // le contraire par un canal de contexte serait fabriquer une différence
   // entre les deux éditeurs.
-  const [pendingMediaReveal, setPendingMediaReveal] = useState(null);
+  const [pendingMediaReveal, setPendingMediaReveal] = useProjectScopedState(store.workEpochRef);
   const [importNotice, setImportNotice] = useState(null);
   const [activeDropZone, setActiveDropZone] = useState(null);
   const projectIndex = useMemo(() => buildProjectIndex(store.project), [store.project]);
@@ -756,6 +757,8 @@ function AppContent() {
     unpackZipIntoBlankProject,
     handleImportMediaLibrary,
     handleImportMediaLibraryFolder,
+    handleImportMediaToPanel,
+    handleImportMediaFolderToPanel,
     homeFiles,
     importing,
     unpacking,
@@ -786,6 +789,7 @@ function AppContent() {
     importedPackPendingMetaRef,
     runFunnelLanding,
     onRevealImportedMedia: (paths) => handleRevealMediaInLibrary({ paths }),
+    onMediaPanelImport: (paths) => setPendingMediaReveal({ paths }),
     setImportNotice,
     setActiveDropZone,
     showErrorDialog,
@@ -1665,8 +1669,8 @@ function AppContent() {
       mediaLibraryPaths,
       advancedMediaUsages,
       onImportStories: () => handleAddStory(),
-      onImportMedia: handleImportMediaLibrary,
-      onImportMediaFolder: handleImportMediaLibraryFolder,
+      onImportMedia: handleImportMediaToPanel,
+      onImportMediaFolder: handleImportMediaFolderToPanel,
       onRegenerateImage: handleRegenerateImageJob,
       onClearAiDone: () => {
         sdStore.clearDone();

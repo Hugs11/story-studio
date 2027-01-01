@@ -248,6 +248,8 @@ export async function assignMediaToGraphStage(page, events, { fileStem, stageNam
   await row.click();
   await page.waitForTimeout(300);
   await openMediaExplorer(page);
+  // Le dernier import filtre la liste sur son type : « Tout » est la première pastille.
+  await page.locator('.media-explorer .media-filter').first().click();
   const tile = page.locator('.media-explorer [data-media-id]').filter({ hasText: fileStem }).first();
   if (!await tile.waitFor({ timeout }).then(() => true, () => false)) return { via: null, reason: 'tuile absente de la médiathèque' };
   await tile.scrollIntoViewIfNeeded();

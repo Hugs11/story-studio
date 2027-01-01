@@ -8,7 +8,7 @@ import { releaseTauriListener } from '../utils/tauriListener';
 import { isTauriRuntime } from '../utils/tauriRuntime';
 import { importDropIntoMediaLibrary } from './mediaLibraryImport';
 import { isHeicPath } from '../utils/mediaFormats.js';
-import { dropElementAt } from '../utils/osDropTarget.js';
+import { dropElementAt, inModal } from '../utils/osDropTarget.js';
 import { translateHome } from '../i18n/homePresentation.js';
 import { readPathKinds } from '../utils/packFolder';
 import { describeHomeDrag, isHomeDragReadable, routeHomeDrop } from './homeDrop.js';
@@ -86,6 +86,7 @@ export function useOsFileDrop({
   copyGeneratedMediaToProject,
   extractAudioEmbeddedImage,
   addPathsToMediaLibrary,
+  onMediaPanelDrop = null,
   setImporting,
   setActiveDropZone,
   getImportDisplayName,
@@ -211,7 +212,11 @@ export function useOsFileDrop({
           maybeCopyToProject,
           copyGeneratedMediaToProject,
           extractAudioEmbeddedImage,
-          addPathsToMediaLibrary,
+          // L'atelier audio s'ouvre dans le panneau Médias : un dépôt sur sa fenêtre ne change pas la liste derrière.
+          addPathsToMediaLibrary: (added) => {
+            addPathsToMediaLibrary(added);
+            if (!inModal(el)) onMediaPanelDrop?.(added);
+          },
           setImporting,
           getImportDisplayName,
           setImportNotice,
