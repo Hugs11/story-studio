@@ -62,6 +62,32 @@ export function useDiscardCloseGuard(work, setDiscardAsk) {
   };
 }
 
+const WRITE_WAIT_MS = 10_000;
+
+/**
+ * Closing the app first writes `work` with `save`, which resolves to whether it was written; `reveal`
+ * shows a refused value. A write that does not answer holds one request back, never the next one.
+ */
+export function useSaveCloseGuard(work, save, reveal) {
+  const stalled = useRef(null);
+  useUnfinishedWork(work, async () => {
+    if (stalled.current === work) return { work };
+    const writing = Promise.resolve(save());
+    let timer;
+    const late = new Promise(resolve => { timer = setTimeout(resolve, WRITE_WAIT_MS, null); });
+    const saved = await Promise.race([writing, late]);
+    clearTimeout(timer);
+    if (saved) return { work };
+    reveal();
+    if (saved === null) {
+      stalled.current = work;
+      const answered = () => { stalled.current = null; };
+      writing.then(answered, answered);
+    }
+    return null;
+  });
+}
+
 // La garde porte sur toute fermeture, même sans travail à sauvegarder. La
 // réservation native empêche un export de démarrer pendant le nettoyage async.
 export function createWindowCloseHandler({ readCurrent, win, lock = nativeGenerationLock }) {

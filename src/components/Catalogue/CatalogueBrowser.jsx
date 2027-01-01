@@ -72,7 +72,7 @@ const VIEWS = Object.freeze({ cards: CardGridView, list: ListView });
  * Les annonces et les erreurs remontent à l'écran, qui possède la seule
  * région `aria-live`.
  */
-export function CatalogueBrowser({ landing = null, abandonGuard, lunii, sendBridge, renderLunii, onLandAggregate, onAssemblyLanded, cards: allCards, revision, active = true, api, openApi = catalogueOpenApi(), onAnnounce, onError, onOpenEditor, onWarning, onRefresh, onFavoritePatch, ready = true, renderHeader, renderEmpty, sources = [], appVersion = '' }) {
+export function CatalogueBrowser({ landing = null, abandonGuard, modalAbandonGuard, selectionAbandonGuard, lunii, sendBridge, renderLunii, onLandAggregate, onAssemblyLanded, cards: allCards, revision, active = true, api, openApi = catalogueOpenApi(), onAnnounce, onError, onOpenEditor, onWarning, onRefresh, onFavoritePatch, ready = true, renderHeader, renderEmpty, sources = [], appVersion = '' }) {
   const favoriteOverrides = useCatalogueFavoriteOverrides(allCards, revision);
   const cards = useMemo(() => applyFavoriteOverrides(currentCatalogueCards(allCards), favoriteOverrides.overrides), [allCards, favoriteOverrides.overrides]);
   const tags = useCatalogueTags();
@@ -416,10 +416,10 @@ export function CatalogueBrowser({ landing = null, abandonGuard, lunii, sendBrid
   // Les commandes suivent la révision courante sans renouveler le contexte à chaque rendu.
   const selectionCommands = useRef(null);
   selectionCommands.current = { mutate: data.mutate, clear: clearSelection };
-  const selectionControls = useMemo(() => ({ busy: data.busy, error: data.error,
+  const selectionControls = useMemo(() => ({ busy: data.busy, error: data.error, abandonGuard: selectionAbandonGuard,
     mutate: (...args) => selectionCommands.current.mutate(...args),
     clear: () => selectionCommands.current.clear(),
-  }), [data.busy, data.error]);
+  }), [data.busy, data.error, selectionAbandonGuard]);
   const View = VIEWS[view.view];
   return <LuniiDndFrame dnd={dnd} send={lunii?.send} cardsById={cardsById}><SelectionControlsContext.Provider value={selectionControls}><section className="catalogue-browser" aria-labelledby="catalogue-title">
     <CatalogueToolbar tags={tags.items} view={{ ...view, toggleFichePanel: () => { void beforeFicheAbandon(ficheAbandon, view.toggleFichePanel); } }} cards={cards} sources={sources} searchRef={searchRef} renderChrome={renderHeader ? controls => renderHeader({ view, onDuplicates: () => setDuplicateScope(null), ...controls }) : undefined} />
@@ -465,7 +465,7 @@ export function CatalogueBrowser({ landing = null, abandonGuard, lunii, sendBrid
       }}
       onClose={closeFiche} onOpenLarge={() => viewProps.onOpenModal(ficheCard.id)} {...panelHandlers} />}
     </div>
-    <CatalogueFicheModal modal={ficheModal} cardsById={cardsById} {...ficheServices} />
+    <CatalogueFicheModal abandonGuard={modalAbandonGuard} modal={ficheModal} cardsById={cardsById} {...ficheServices} />
     <CatalogueStatusBar view={view} cards={cards} appVersion={appVersion} />
     <ExemplarChoiceDialog choice={simulation.choice.state} card={simulation.choice.card} items={simulation.choice.items} dispatch={simulation.choice.dispatch} onChoose={simulation.choice.choose} onCancel={simulation.choice.cancel} />
     <ExemplarChoiceDialog choice={editor.choice.state} card={editor.choice.card} items={editor.choice.items} dispatch={editor.choice.dispatch} onChoose={editor.choice.choose} onCancel={editor.choice.cancel} />

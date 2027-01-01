@@ -32,11 +32,12 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
  * au-dessus et gardent leur Échap ; Simuler et Ouvrir dans l'éditeur la
  * ferment avant de lancer l'action.
  */
-export function FicheModal({ card, position, onStep, onClose, onSimulate, onEdit, onTrashActivity, ...props }) {
+export function FicheModal({ abandonGuard, card, position, onStep, onClose, onSimulate, onEdit, onTrashActivity, ...props }) {
   const { t, cell } = useCatalogueTranslation();
   const { card: detail, archiveRemovals, reload, error: loadError } = useCatalogueCard(card.id, undefined, { inspectArchives: true });
   const row = detailsRow(card);
-  const abandon = useRef(null);
+  const localAbandon = useRef(null);
+  const abandon = abandonGuard ?? localAbandon;
   const dialog = useRef(null);
   const title = useRef(null);
   const editTrigger = useRef(null);

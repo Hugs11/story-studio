@@ -82,12 +82,26 @@ export function CatalogueScreen({ leaveGuard, onLandAggregate, workspaceDir, onC
   }, [sources.loading, sources.sourcesRevision, sources.items, operations.ready, operations.start]);
   useEffect(() => { document.getElementById('catalogue-title')?.focus(); }, []);
   const ficheAbandon = useRef(null);
+  const ficheModalAbandon = useRef(null);
+  const selectionAbandon = useRef(null);
   useEffect(() => {
     if (!leaveGuard) return undefined;
     leaveGuard.current = () => beforeFicheAbandon(ficheAbandon, () => true);
     return () => { leaveGuard.current = null; };
   }, [leaveGuard]);
   const home = () => beforeFicheAbandon(ficheAbandon, () => { onClose(); requestAnimationFrame(() => document.getElementById('mode-open-catalogue')?.focus()); });
+  // A window opened over the catalogue would hide a refused field: it is written first.
+  const afterFields = open => open && (() => {
+    const fields = [ficheAbandon, ficheModalAbandon, selectionAbandon].filter(field => field.current);
+    if (!fields.length) return open();
+    return (async () => {
+      for (const field of fields) if (field.current && !await field.current()) return;
+      // A closing editor gives the focus back in this frame; the window takes it afterwards.
+      requestAnimationFrame(() => open());
+    })();
+  });
+  const openPreferences = afterFields(onPreferences);
+  const openCredits = afterFields(titleBar?.onOpenCredits);
   function showMissing() {
     additionsRequest.current += 1;
     filters.dispatch({ type: 'showMissing' });
@@ -109,9 +123,9 @@ export function CatalogueScreen({ leaveGuard, onLandAggregate, workspaceDir, onC
   const errors = [
     { error: lunii.error, queueEntryId: lunii.errorQueueEntryId, onDismiss: lunii.store.dismissError, ...(lunii.conflictKey ? { orphanConflict: true, onSelect: () => { lunii.store.selectDevice(lunii.conflictDeviceId); lunii.store.collapse(false); lunii.store.select('lunii', [lunii.conflictKey]); } } : {}) },
     { error: actionError, onDismiss: () => setActionError(null) },
-    { error: sources.mutationError, onSelect: onPreferences }, { error: sources.error, onSelect: onPreferences },
+    { error: sources.mutationError, onSelect: openPreferences }, { error: sources.error, onSelect: openPreferences },
     { error: operations.state.error }, { error: entries.error },
-    ...(sources.warnings ?? []).map(error => ({ error, onSelect: onPreferences })),
+    ...(sources.warnings ?? []).map(error => ({ error, onSelect: openPreferences })),
   ].filter(entry => entry.error).filter(entry => !fatal || presentCatalogueError(entry.error).message !== presentCatalogueError(entries.error).message)
     .filter((entry, index, list) => list.findIndex(other => presentCatalogueError(other.error).message === presentCatalogueError(entry.error).message) === index);
   const missing = entries.cards.filter(card => card.offlineReason === 'missing');
@@ -127,11 +141,11 @@ export function CatalogueScreen({ leaveGuard, onLandAggregate, workspaceDir, onC
     } catch (error) { reportError(error); } finally { setRemoving(false); }
   }
   return <main className="catalogue-screen" data-modal="catalogue" data-modal-surface="catalogue" aria-labelledby="catalogue-title">
-    <TitleBar section={t('catalogue:screen.title.label')} showProjectMeta={false} onOpenCredits={titleBar?.onOpenCredits} onOpenPreferences={onPreferences} preferencesShortcut={titleBar?.preferencesShortcut} />
+    <TitleBar section={t('catalogue:screen.title.label')} showProjectMeta={false} onOpenCredits={openCredits} onOpenPreferences={openPreferences} preferencesShortcut={titleBar?.preferencesShortcut} />
     <h1 id="catalogue-title" className="catalogue-visually-hidden" tabIndex={-1}>{t('catalogue:screen.title.label')}</h1>
-    <CatalogueBrowser landing={drops.landing} abandonGuard={ficheAbandon} lunii={lunii} sendBridge={sendBridge} renderLunii={props => <LuniiPanel lunii={lunii} {...props} />} onLandAggregate={onLandAggregate} onAssemblyLanded={onClose} ready={entries.status === 'ready'} onRefresh={entries.refresh} onFavoritePatch={entries.patchFavorite} onOpenEditor={editorHost?.open} onWarning={editorHost?.warning} sources={sources.items} cards={entries.cards} revision={entries.revision} api={api} onAnnounce={announce} onError={reportError} appVersion={bottomBar?.appVersion}
-      renderHeader={({ searchControls, viewControls, activeFilters, onDuplicates }) => <CatalogueChrome searchControls={searchControls} viewControls={viewControls} activeFilters={activeFilters} lunii={lunii} onHome={home} onPreferences={onPreferences} onDuplicates={onDuplicates} activity={{
-        fallbackFocusId: CATALOGUE_MENU_ID, errors, onPreferences, sends,
+    <CatalogueBrowser landing={drops.landing} abandonGuard={ficheAbandon} modalAbandonGuard={ficheModalAbandon} selectionAbandonGuard={selectionAbandon} lunii={lunii} sendBridge={sendBridge} renderLunii={props => <LuniiPanel lunii={lunii} {...props} />} onLandAggregate={onLandAggregate} onAssemblyLanded={onClose} ready={entries.status === 'ready'} onRefresh={entries.refresh} onFavoritePatch={entries.patchFavorite} onOpenEditor={editorHost?.open} onWarning={editorHost?.warning} sources={sources.items} cards={entries.cards} revision={entries.revision} api={api} onAnnounce={announce} onError={reportError} appVersion={bottomBar?.appVersion}
+      renderHeader={({ searchControls, viewControls, activeFilters, onDuplicates }) => <CatalogueChrome searchControls={searchControls} viewControls={viewControls} activeFilters={activeFilters} lunii={lunii} onHome={home} onPreferences={openPreferences} onDuplicates={onDuplicates} activity={{
+        fallbackFocusId: CATALOGUE_MENU_ID, errors, onPreferences: openPreferences, sends,
         luniiQueue: { entries: luniiState.luniiQueue, reports: queueReports(luniiState.luniiQueue), onDismiss: lunii.store.dismissQueueReport },
         missing, removing, onRemoveMissing: removeMissing, onShowMissing: showMissing,
         running: recent.filter(s => !operationView(s).terminal), onCancel: operations.cancel,
@@ -141,9 +155,9 @@ export function CatalogueScreen({ leaveGuard, onLandAggregate, workspaceDir, onC
       }} />}
       renderEmpty={({ filtered, onClearFilters, ...emptyContext }) => fatal
         ? <section className="catalogue-panel" role="status"><h2>{t('catalogue:header.unavailable')}</h2></section>
-        : <CataloguePlaceholder {...emptyContext} sources={sources.items} count={0} loading={entries.status === 'loading'} scanning={running} filtered={filtered} onAddFolder={folders.choose} onPreferences={onPreferences} onClearFilters={onClearFilters} />} />
+        : <CataloguePlaceholder {...emptyContext} sources={sources.items} count={0} loading={entries.status === 'loading'} scanning={running} filtered={filtered} onAddFolder={folders.choose} onPreferences={openPreferences} onClearFilters={onClearFilters} />} />
     <div className="catalogue-visually-hidden" aria-live="polite" aria-atomic="true">{browserNotice ? line(browserNotice) : ''}</div>
-    <FolderAddedNotice stamp={folders.added} onPreferences={onPreferences} onClose={folders.dismiss} />
+    <FolderAddedNotice stamp={folders.added} onPreferences={openPreferences} onClose={folders.dismiss} />
     <PackDropNotice notice={drops.notice} onClose={drops.dismiss} />
     <LuniiRepairNotice notice={lunii.notice} onClose={lunii.store.dismissNotice} />
     <ExemplarChoiceDialog choice={sendChoice.choice.state} card={sendChoice.choice.card} items={sendChoice.choice.items} dispatch={sendChoice.choice.dispatch} onChoose={sendChoice.choice.choose} onCancel={sendChoice.choice.cancel} />
