@@ -21,6 +21,8 @@ struct Fixture(PathBuf);
 impl Fixture {
     fn new() -> Self {
         let root = std::env::temp_dir().join(format!("catalogue-open-{}", uuid::Uuid::new_v4()));
+        // Resolve system links (such as /var on macOS) before creating owned paths.
+        let root = super::canonical_cache_dir(&root).unwrap();
         std::fs::create_dir_all(root.join("source")).unwrap();
         // A work area beside the sources: session folders and a recovery
         // file that a consultation must never touch.
