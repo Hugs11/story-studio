@@ -24,7 +24,7 @@ import { Tooltip } from '../common/Tooltip';
 import { ContentDialog } from '../common/ContentDialog.jsx';
 import { Button } from '../common/Button';
 import { Loader2 } from '../icons/LucideLocal';
-import { useWorkshopCloseGuard } from '../../hooks/useWindowCloseGuard.js';
+import { useDiscardCloseGuard } from '../../hooks/useWindowCloseGuard.js';
 import { DiscardDialog } from './DiscardDialog.jsx';
 import { ExtractNameDialog } from './ExtractNameDialog.jsx';
 import { SourcePanel } from './SourcePanel.jsx';
@@ -213,7 +213,7 @@ export function AudioWorkshop({
   const markers = useMemo(() => (montage.recipe?.markers ?? []).map((frame) => framesToSeconds(frame.at ?? frame)), [montage.recipe]);
   const targetIndex = Math.min(target, Math.max(0, lanes.length - 1));
   const busy = working !== null;
-  const answerDiscard = useWorkshopCloseGuard({ montage, setDiscardAsk });
+  const answerDiscard = useDiscardCloseGuard(montage.modified ? montage.recipe : null, setDiscardAsk);
   // Messages : plus dans l'en-tête, dans les notifications d'Annuler / Rétablir, au-dessus de l'atelier.
   const inspectFailed = extract.sourceStatus === 'failed'
     ? translateMedia('workshop:error.inspect.failed', { reason: presentWorkshopError(extract.sourceError) })

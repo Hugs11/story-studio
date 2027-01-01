@@ -1942,6 +1942,50 @@
       "status": "ai-reviewed"
     }
   },
+  "imageEditor.discard.title": {
+    "context": "Éditeur d’image (recadrage et filtres d’une image 320×240) > titre de la question posée à la fermeture de l’application avec un travail non validé.",
+    "en": {
+      "sourceHash": "746e814332d3",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "746e814332d3",
+      "status": "ai-reviewed"
+    }
+  },
+  "imageEditor.discard.body": {
+    "context": "Éditeur d’image (recadrage et filtres d’une image 320×240) > corps de la question posée à la fermeture de l’application avec un travail non validé.",
+    "en": {
+      "sourceHash": "dd06e993207f",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "dd06e993207f",
+      "status": "ai-reviewed"
+    }
+  },
+  "imageEditor.discard.confirm": {
+    "context": "Éditeur d’image (recadrage et filtres d’une image 320×240) > bouton qui ferme l’application malgré le travail non validé.",
+    "en": {
+      "sourceHash": "2c1fd7b965ff",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "2c1fd7b965ff",
+      "status": "ai-reviewed"
+    }
+  },
+  "imageEditor.discard.cancel": {
+    "context": "Éditeur d’image (recadrage et filtres d’une image 320×240) > bouton qui revient à la fenêtre (choix par défaut).",
+    "en": {
+      "sourceHash": "3bc3807f225b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "3bc3807f225b",
+      "status": "ai-reviewed"
+    }
+  },
   "imageEditor.gif.unsupported": {
     "context": "Éditeur d’image (recadrage et filtres d’une image 320×240) > erreur affichée sur le canevas quand la source est un GIF.",
     "en": {

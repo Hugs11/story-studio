@@ -27,26 +27,29 @@ export async function confirmBackgroundWorkDialog(showChoiceDialog, { generating
   return !stayOnly && choice === 'quit';
 }
 
-let workshop = null;
+const unfinished = new Set();
 
-export function useWorkshopCloseGuard({ montage, setDiscardAsk }) {
-  const decision = useRef(null);
+// Work a window would lose. `settle` resolves to the `work` it dealt with, or to `null` to keep the app open.
+function useUnfinishedWork(work, settle) {
+  const entry = useRef({});
+  useLayoutEffect(() => { Object.assign(entry.current, { work, settle }); });
   useLayoutEffect(() => {
-    const entry = {
-      recipe: montage.modified ? montage.recipe : null,
-      ask: () => new Promise(resolve => {
-        decision.current = resolve;
-        setDiscardAsk(true);
-      }),
-    };
-    workshop = entry;
-    return () => {
-      if (workshop === entry) workshop = null;
-    };
-  }, [montage.modified, montage.recipe, setDiscardAsk]);
+    const mounted = entry.current;
+    unfinished.add(mounted);
+    return () => { unfinished.delete(mounted); };
+  }, []);
+}
+
+/** Closing the app asks before losing `work` (`null`: nothing to lose). Returns the answer to the question. */
+export function useDiscardCloseGuard(work, setDiscardAsk) {
+  const decision = useRef(null);
+  useUnfinishedWork(work, () => new Promise(resolve => {
+    decision.current = resolve;
+    setDiscardAsk(true);
+  }));
 
   useLayoutEffect(() => () => {
-    decision.current?.(false);
+    decision.current?.(null);
     decision.current = null;
   }, []);
 
@@ -54,7 +57,7 @@ export function useWorkshopCloseGuard({ montage, setDiscardAsk }) {
     const resolve = decision.current;
     decision.current = null;
     setDiscardAsk(false);
-    resolve?.(discard ? { recipe: montage.recipe } : null);
+    resolve?.(discard ? { work } : null);
     return !!resolve;
   };
 }
@@ -74,17 +77,17 @@ export function createWindowCloseHandler({ readCurrent, win, lock = nativeGenera
     };
     try {
       if (blocked()) return;
-      let accepted = null;
-      const needsDecision = () => workshop?.recipe && workshop.recipe !== accepted;
-      const confirmMontage = async () => {
-        while (needsDecision()) {
-          const answer = await workshop.ask();
+      const settled = new Map();
+      const unsettled = () => [...unfinished].find(entry => entry.work && settled.get(entry) !== entry.work);
+      const settleWork = async () => {
+        for (let entry = unsettled(); entry; entry = unsettled()) {
+          const answer = await entry.settle();
           if (!answer || blocked()) return false;
-          accepted = answer.recipe;
+          settled.set(entry, answer.work);
         }
         return true;
       };
-      if (needsDecision() && !await confirmMontage()) return;
+      if (unsettled() && !await settleWork()) return;
       const { askSaveBeforeLeave, saveHandlerRef, confirmClose, luniiGuard } = readCurrent();
       if (blocked()) return;
       if (confirmClose) {
@@ -96,7 +99,7 @@ export function createWindowCloseHandler({ readCurrent, win, lock = nativeGenera
       // eslint-disable-next-line i18next/no-literal-string -- Valeur de contrôle interne, jamais rendue.
       const luniiChoice = luniiGuard ? await luniiGuard.confirm() : 'proceed';
       if (luniiChoice === 'cancel' || blocked()) return;
-      if (needsDecision() && !await confirmMontage()) return;
+      if (unsettled() && !await settleWork()) return;
       const canClose = await askSaveBeforeLeave(saveHandlerRef.current);
       if (!canClose || blocked()) return;
       // La demande reste « en cours » pendant l'attente : une seconde demande
@@ -111,7 +114,7 @@ export function createWindowCloseHandler({ readCurrent, win, lock = nativeGenera
           if (!idle || blocked()) return;
           // La file de rendu a pu démarrer pendant l'attente.
           if (confirmClose && (await readCurrent().confirmClose?.()) === false) return;
-          if (blocked() || (needsDecision() && !await confirmMontage())) return;
+          if (blocked() || (unsettled() && !await settleWork())) return;
           // Projet modifié pendant l'attente : on redemande plutôt que de perdre le travail.
           if (readWorkSignature && readWorkSignature() !== signature) {
             const again = await readCurrent().askSaveBeforeLeave(readCurrent().saveHandlerRef.current);
@@ -122,7 +125,7 @@ export function createWindowCloseHandler({ readCurrent, win, lock = nativeGenera
           if (!(await luniiGuard.isBusy())) break;
         }
       }
-      if (blocked() || (needsDecision() && !await confirmMontage())) return;
+      if (blocked() || (unsettled() && !await settleWork())) return;
       // eslint-disable-next-line i18next/no-literal-string -- Diagnostic interne du verrou, jamais rendu par la garde.
       const permit = lock.acquire({ owner: 'closing', label: 'fermeture de fenêtre' });
       if (!permit) {

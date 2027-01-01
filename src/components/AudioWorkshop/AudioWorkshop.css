@@ -268,16 +268,6 @@ body:has(.app-modal-overlay .aw-ov[data-notifications-uncovered]) .notification-
 
 /* Questions (nom de l'extrait, fermeture sans valider) */
 .aw-ask-backdrop { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: var(--overlay-backdrop); }
-.aw-ask {
-  display: flex; flex-direction: column; gap: 10px; width: min(440px, 92%); padding: 18px 20px; border: 1px solid var(--borderLt);
-  border-radius: 12px; background: var(--bg1); box-shadow: var(--shadow-overlay);
-}
-dialog.aw-ask { margin: auto; color: inherit; }
-dialog.aw-ask:not([open]) { display: none; }
-dialog.aw-ask::backdrop { background: var(--overlay-backdrop, rgba(0, 0, 0, 0.55)); }
-.aw-ask h3 { margin: 0; font-family: var(--font-display, var(--font-sans)); font-size: 16px; font-weight: 600; }
-.aw-ask p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
-.aw-ask-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
 /* Barre du panneau Médias : éléments de la maquette absents de `MediaExplorer.css`. */
 .atelier .media-toolbar { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }

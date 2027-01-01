@@ -581,6 +581,14 @@ test('chaque texte FR du catalogue provient de la source BASE', () => {
     'pictograms.batch.alert.failed_other': "{{count}} éléments n’ont pas été modifiés.",
   };
   for (const [key, value] of Object.entries(pictogramBatch)) assert.equal(fr[key], value);
+  // Questions asked when the app closes over unsaved work: absent from BASE, explicit expectations.
+  const closeQuestions = {
+    'imageEditor.discard.title': 'Les retouches ne sont pas validées, elles seront perdues',
+    'imageEditor.discard.body': 'Fermer maintenant garde l’image telle qu’elle était.',
+    'imageEditor.discard.confirm': 'Fermer quand même',
+    'imageEditor.discard.cancel': 'Continuer',
+  };
+  for (const [key, value] of Object.entries(closeQuestions)) assert.equal(fr[key], value);
   const missing = [];
   const association = {
     'explorer.usage.associate': 'Associer…',
@@ -592,7 +600,7 @@ test('chaque texte FR du catalogue provient de la source BASE', () => {
   };
   for (const [key, value] of Object.entries(association)) assert.equal(fr[key], value);
   for (const [key, value] of Object.entries(fr)) {
-    if (Object.hasOwn(association, key)) continue;
+    if (Object.hasOwn(association, key) || Object.hasOwn(closeQuestions, key)) continue;
     if (Object.hasOwn(recipeRelinkRefusal, key) || Object.hasOwn(quickListen, key) || Object.hasOwn(newMontage, key)) continue;
     if (Object.hasOwn(rename, key)) continue;
     if (Object.hasOwn(recipeDeletion, key)) continue;

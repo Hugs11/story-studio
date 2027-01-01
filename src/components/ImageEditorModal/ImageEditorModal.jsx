@@ -1,4 +1,6 @@
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { useDiscardCloseGuard } from '../../hooks/useWindowCloseGuard.js';
+import { DiscardDialog } from '../AudioWorkshop/DiscardDialog.jsx';
 import { useProjectContext } from '../../store/ProjectContext';
 import { useState, useRef, useEffect } from 'react';
 import { logger } from '../../utils/logger';
@@ -79,7 +81,12 @@ export function ImageEditorModal({
   const [loadError, setLoadError] = useState(null);
   const [saving, setSaving] = useState(false);
 
+  const [discardAsk, setDiscardAsk] = useState(false);
+
   const isDirtyRef = useRef(false);
+  const answerDiscard = useDiscardCloseGuard(
+    imgLoaded && isDirtyRef.current ? JSON.stringify([transform, filters]) : null, setDiscardAsk,
+  );
 
   // Chargement de l'image source depuis le disque via Tauri
   useEffect(() => {
@@ -336,6 +343,16 @@ export function ImageEditorModal({
             {saving ? t('media:imageEditor.save.progress') : (confirmLabel ?? t('media:imageEditor.default.confirm'))}
           </Button>
         </div>
+        {discardAsk ? (
+          <DiscardDialog
+            title={t('media:imageEditor.discard.title')}
+            body={t('media:imageEditor.discard.body')}
+            confirm={t('media:imageEditor.discard.confirm')}
+            cancel={t('media:imageEditor.discard.cancel')}
+            onContinue={() => answerDiscard(false)}
+            onDiscard={() => answerDiscard(true)}
+          />
+        ) : null}
       </div>
     </div>
   );
