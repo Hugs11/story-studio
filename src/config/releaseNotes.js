@@ -1,21 +1,18 @@
 import i18next from 'i18next';
 
 export const RELEASE_NOTES = Object.freeze({
-  version: '0.9.15',
-  date: '2026-12-26',
-  highlights: [
-    ['common:releaseNotes.current.pictograms.title', 'common:releaseNotes.current.pictograms.detail'],
-    ['common:releaseNotes.current.podcastSearch.title', 'common:releaseNotes.current.podcastSearch.detail'],
-    ['common:releaseNotes.current.youtubeChapters.title', 'common:releaseNotes.current.youtubeChapters.detail'],
-    ['common:releaseNotes.current.dropFiles.title', 'common:releaseNotes.current.dropFiles.detail'],
-    ['common:releaseNotes.current.trimSeries.title', 'common:releaseNotes.current.trimSeries.detail'],
-    ['common:releaseNotes.current.voiceMicrophone.title', 'common:releaseNotes.current.voiceMicrophone.detail'],
-  ],
+  version: '0.9.16',
+  date: '2027-01-02',
+  highlights: [],
   fixes: [
-    ['common:releaseNotes.current.wholeImages.title', 'common:releaseNotes.current.wholeImages.detail'],
-    ['common:releaseNotes.current.storyEndings.title', 'common:releaseNotes.current.storyEndings.detail'],
-    ['common:releaseNotes.current.catalogueBackup.title', 'common:releaseNotes.current.catalogueBackup.detail'],
-    ['common:releaseNotes.current.helpfulMessages.title', 'common:releaseNotes.current.helpfulMessages.detail'],
+    ['common:releaseNotes.current.closingWarning.title', 'common:releaseNotes.current.closingWarning.detail'],
+    ['common:releaseNotes.current.soundsInPlace.title', 'common:releaseNotes.current.soundsInPlace.detail'],
+    ['common:releaseNotes.current.importedMedia.title', 'common:releaseNotes.current.importedMedia.detail'],
+    ['common:releaseNotes.current.correctTitles.title', 'common:releaseNotes.current.correctTitles.detail'],
+    ['common:releaseNotes.current.importOrder.title', 'common:releaseNotes.current.importOrder.detail'],
+    ['common:releaseNotes.current.betterSearch.title', 'common:releaseNotes.current.betterSearch.detail'],
+    ['common:releaseNotes.current.cataloguePlace.title', 'common:releaseNotes.current.cataloguePlace.detail'],
+    ['common:releaseNotes.current.macFixes.title', 'common:releaseNotes.current.macFixes.detail'],
   ],
   chores: [],
   discordUrl: 'https://discord.gg/XrpRm5PTG7',

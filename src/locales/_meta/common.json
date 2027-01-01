@@ -2031,223 +2031,179 @@
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.pictograms.title": {
-    "context": "Notes de version 0.9.15 (NEW) ; titre court : Une bibliothèque de pictogrammes.",
+  "releaseNotes.current.closingWarning.title": {
+    "context": "Notes de version 0.9.16 (FIX) ; titre court : Avertissement à la fermeture.",
     "en": {
-      "sourceHash": "b132c793c1e1",
+      "sourceHash": "a81bf1bbe86b",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "b132c793c1e1",
+      "sourceHash": "a81bf1bbe86b",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.pictograms.detail": {
-    "context": "Notes de version 0.9.15 (NEW) ; détail, commence en minuscule après le titre : Une bibliothèque de pictogrammes.",
+  "releaseNotes.current.closingWarning.detail": {
+    "context": "Notes de version 0.9.16 (FIX) ; détail, commence en minuscule après le titre : Avertissement à la fermeture.",
     "en": {
-      "sourceHash": "31a0a60665e9",
+      "sourceHash": "05496f27b785",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "31a0a60665e9",
+      "sourceHash": "05496f27b785",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.podcastSearch.title": {
-    "context": "Notes de version 0.9.15 (NEW) ; titre court : Podcasts : cherche par nom.",
+  "releaseNotes.current.soundsInPlace.title": {
+    "context": "Notes de version 0.9.16 (FIX) ; titre court : Les sons et les images restent à leur place.",
     "en": {
-      "sourceHash": "5c32d00273ae",
+      "sourceHash": "347141427e81",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "5c32d00273ae",
+      "sourceHash": "347141427e81",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.podcastSearch.detail": {
-    "context": "Notes de version 0.9.15 (NEW) ; détail, commence en minuscule après le titre : Podcasts : cherche par nom.",
+  "releaseNotes.current.soundsInPlace.detail": {
+    "context": "Notes de version 0.9.16 (FIX) ; détail, commence en minuscule après le titre : Les sons et les images restent à leur place.",
     "en": {
-      "sourceHash": "fb81e4cdfa64",
+      "sourceHash": "fac52ff4ee11",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "fb81e4cdfa64",
+      "sourceHash": "fac52ff4ee11",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.youtubeChapters.title": {
-    "context": "Notes de version 0.9.15 (NEW) ; titre court : Vidéos YouTube à chapitres.",
+  "releaseNotes.current.importedMedia.title": {
+    "context": "Notes de version 0.9.16 (FIX) ; titre court : Médias.",
     "en": {
-      "sourceHash": "848ee0aefd90",
+      "sourceHash": "15405707a271",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "848ee0aefd90",
+      "sourceHash": "15405707a271",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.youtubeChapters.detail": {
-    "context": "Notes de version 0.9.15 (NEW) ; détail, commence en minuscule après le titre : Vidéos YouTube à chapitres.",
+  "releaseNotes.current.importedMedia.detail": {
+    "context": "Notes de version 0.9.16 (FIX) ; détail, commence en minuscule après le titre : Médias.",
     "en": {
-      "sourceHash": "71af18cd2c25",
+      "sourceHash": "8676e232520c",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "71af18cd2c25",
+      "sourceHash": "8676e232520c",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.dropFiles.title": {
-    "context": "Notes de version 0.9.15 (NEW) ; titre court : Dépose tes fichiers.",
+  "releaseNotes.current.correctTitles.title": {
+    "context": "Notes de version 0.9.16 (FIX) ; titre court : Des titres corrects.",
     "en": {
-      "sourceHash": "7f4a31cfea84",
+      "sourceHash": "65a68564158a",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "7f4a31cfea84",
+      "sourceHash": "65a68564158a",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.dropFiles.detail": {
-    "context": "Notes de version 0.9.15 (NEW) ; détail, commence en minuscule après le titre : Dépose tes fichiers.",
+  "releaseNotes.current.correctTitles.detail": {
+    "context": "Notes de version 0.9.16 (FIX) ; détail, commence en minuscule après le titre : Des titres corrects.",
     "en": {
-      "sourceHash": "16b9a6d6ffc8",
+      "sourceHash": "a202d3080eb4",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "16b9a6d6ffc8",
+      "sourceHash": "a202d3080eb4",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.trimSeries.title": {
-    "context": "Notes de version 0.9.15 (NEW) ; titre court : Enlever un générique d'un coup.",
+  "releaseNotes.current.importOrder.title": {
+    "context": "Notes de version 0.9.16 (FIX) ; titre court : Imports et podcasts.",
     "en": {
-      "sourceHash": "affed178dfee",
+      "sourceHash": "42b251d94634",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "affed178dfee",
+      "sourceHash": "42b251d94634",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.trimSeries.detail": {
-    "context": "Notes de version 0.9.15 (NEW) ; détail, commence en minuscule après le titre : Enlever un générique d'un coup.",
+  "releaseNotes.current.importOrder.detail": {
+    "context": "Notes de version 0.9.16 (FIX) ; détail, commence en minuscule après le titre : Imports et podcasts.",
     "en": {
-      "sourceHash": "b3becf87f56e",
+      "sourceHash": "e45359f85664",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "b3becf87f56e",
+      "sourceHash": "e45359f85664",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.voiceMicrophone.title": {
-    "context": "Notes de version 0.9.15 (NEW) ; titre court : Voix et micro.",
+  "releaseNotes.current.betterSearch.title": {
+    "context": "Notes de version 0.9.16 (FIX) ; titre court : Recherches améliorées.",
     "en": {
-      "sourceHash": "8f702e39d2da",
+      "sourceHash": "ccaa702ce823",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "8f702e39d2da",
+      "sourceHash": "ccaa702ce823",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.voiceMicrophone.detail": {
-    "context": "Notes de version 0.9.15 (NEW) ; détail, commence en minuscule après le titre : Voix et micro.",
+  "releaseNotes.current.betterSearch.detail": {
+    "context": "Notes de version 0.9.16 (FIX) ; détail, commence en minuscule après le titre : Recherches améliorées.",
     "en": {
-      "sourceHash": "158bb57c29bc",
+      "sourceHash": "b86be62771b9",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "158bb57c29bc",
+      "sourceHash": "b86be62771b9",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.wholeImages.title": {
-    "context": "Notes de version 0.9.15 (FIX) ; titre court : Les images ne sont plus étirées.",
+  "releaseNotes.current.cataloguePlace.title": {
+    "context": "Notes de version 0.9.16 (FIX) ; titre court : Catalogue.",
     "en": {
-      "sourceHash": "587f66067c2d",
+      "sourceHash": "103451395067",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "587f66067c2d",
+      "sourceHash": "103451395067",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.wholeImages.detail": {
-    "context": "Notes de version 0.9.15 (FIX) ; détail, commence en minuscule après le titre : Les images ne sont plus étirées.",
+  "releaseNotes.current.cataloguePlace.detail": {
+    "context": "Notes de version 0.9.16 (FIX) ; détail, commence en minuscule après le titre : Catalogue.",
     "en": {
-      "sourceHash": "eeb991b93b57",
+      "sourceHash": "19d093449086",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "eeb991b93b57",
+      "sourceHash": "19d093449086",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.storyEndings.title": {
-    "context": "Notes de version 0.9.15 (FIX) ; titre court : Fins d'histoires et rangement.",
+  "releaseNotes.current.macFixes.title": {
+    "context": "Notes de version 0.9.16 (FIX) ; titre court : Sur Mac.",
     "en": {
-      "sourceHash": "788bf0591383",
+      "sourceHash": "dc62eee2579f",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "788bf0591383",
+      "sourceHash": "dc62eee2579f",
       "status": "ai-reviewed"
     }
   },
-  "releaseNotes.current.storyEndings.detail": {
-    "context": "Notes de version 0.9.15 (FIX) ; détail, commence en minuscule après le titre : Fins d'histoires et rangement.",
+  "releaseNotes.current.macFixes.detail": {
+    "context": "Notes de version 0.9.16 (FIX) ; détail, commence en minuscule après le titre : Sur Mac.",
     "en": {
-      "sourceHash": "7f91311c808d",
+      "sourceHash": "3a0126011df5",
       "status": "ai-reviewed"
     },
     "it": {
-      "sourceHash": "7f91311c808d",
-      "status": "ai-reviewed"
-    }
-  },
-  "releaseNotes.current.catalogueBackup.title": {
-    "context": "Notes de version 0.9.15 (FIX) ; titre court : Sauvegardes du catalogue.",
-    "en": {
-      "sourceHash": "74699ede30b4",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "74699ede30b4",
-      "status": "ai-reviewed"
-    }
-  },
-  "releaseNotes.current.catalogueBackup.detail": {
-    "context": "Notes de version 0.9.15 (FIX) ; détail, commence en minuscule après le titre : Sauvegardes du catalogue.",
-    "en": {
-      "sourceHash": "b194186d8bb0",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "b194186d8bb0",
-      "status": "ai-reviewed"
-    }
-  },
-  "releaseNotes.current.helpfulMessages.title": {
-    "context": "Notes de version 0.9.15 (FIX) ; titre court : Des messages plus utiles.",
-    "en": {
-      "sourceHash": "ec31d8b68b21",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "ec31d8b68b21",
-      "status": "ai-reviewed"
-    }
-  },
-  "releaseNotes.current.helpfulMessages.detail": {
-    "context": "Notes de version 0.9.15 (FIX) ; détail, commence en minuscule après le titre : Des messages plus utiles.",
-    "en": {
-      "sourceHash": "ecfac35b97fa",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "ecfac35b97fa",
+      "sourceHash": "3a0126011df5",
       "status": "ai-reviewed"
     }
   },

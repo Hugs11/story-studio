@@ -8,6 +8,87 @@ public version; this file stays as the concise project history.
 
 ---
 
+## [0.9.16] - 2027-01-02
+
+Story Studio 0.9.16 is a maintenance release with no new features. It closes the remaining ways to lose work when
+leaving the app, keeps sounds and titles intact, and fixes several dozen problems in the editors, the Media library,
+the Catalogue and on macOS.
+
+### Changed
+
+- The app can no longer be closed while a pack is being created. You can go back to the home screen: the creation
+  continues.
+- Chosen podcast episodes are imported from oldest to newest when their dates are known. The list still shows the
+  most recent first.
+- Simple editor: the story has a single form, which now includes "Pause button".
+- Deleting a media file from the disk is limited to files stored for the open project, so a file used by another
+  project is no longer lost.
+- File sizes in the Media library use the same units as the Catalogue.
+
+### Fixed
+
+**Closing the app**
+
+- macOS: Cmd+Q asks before closing a project with unsaved changes.
+- The app asks before closing with an unfinished audio montage, image edit or batch of pictograms.
+- Catalogue: the field being edited is saved when the app closes; if the value is refused, the app stays open and
+  shows why.
+- Escape in the image editor, or a text selection that ends outside a dialog, no longer closes it and loses your input.
+
+**Projects**
+
+- A sound renamed in a project is still found after leaving without saving.
+- Changes made in a safety copy are saved under a new name instead of being deleted with the copy, and audio edits
+  can be modified from it.
+- "Resume" in the Catalogue offers to save the open project first, and keeps it open if the recovery fails.
+- A story copied before the first save keeps its sound and image when pasted.
+- "Continue in the graph editor…" keeps podcast and YouTube follows.
+
+**Editors**
+
+- A generated voice or a microphone recording goes to the field it was made for, even if you select something else.
+- Menu editor: Shift+click and the arrow keys no longer select stories hidden by a search.
+- Menu editor: a folder containing packs can be imported or dropped on the tree, and a message explains why a folder
+  cannot go into its own subfolder.
+- Menu editor: stories whose title contains characters such as "?" or ":" can be merged.
+- Diagram: a mixed selection moves together, and refusals show while dragging.
+- Graph editor: the name being typed is saved with Ctrl+S; the start Screen can no longer be cut or removed by mistake.
+- Graph editor: canvas messages use the usual notifications instead of covering the graph.
+- Simple editor: the only story can no longer be deleted, and the diagram no longer adds entries the pack ignores.
+- Number fields keep what you type until you leave them.
+- Simulator: the pause button follows the actual playback.
+- Suggested voices follow the language of the app until you choose one, and no longer read emojis aloud.
+
+**Titles and images**
+
+- Hyphens and punctuation are kept in imported titles, and long names fit inside title images.
+- Packs without a title, and packs in the Lunii format, show a real name instead of a placeholder or an identifier.
+- The file name of a pack no longer repeats a producer or bonus already present in its title.
+- An edited image opens again from the original, and zooming out of a very large image no longer zooms in.
+
+**Media, search and imports**
+
+- Files just imported are shown and selected, even when a search, a filter or a tag was active.
+- Backspace, copy, cut and paste in the Media library no longer act on the story.
+- Numbered files are sorted naturally (1, 2, 10).
+- Searches ignore accents and the type of apostrophe, including in podcast and YouTube lists; pictograms are found from
+  plurals; the Catalogue can be searched by author and producer.
+- The "Missing media" window can be resized and shows the end of long paths.
+
+**Catalogue and Lunii**
+
+- Opening or simulating a pack with a single version no longer asks which version to use.
+- Favourites come back when a backup is imported, and the conflict choices are visible again.
+- Undo only reverts a bulk edit while it is the last change.
+- The grid keeps its position and keyboard focus when a card opens or closes.
+- With two Lunii connected, the active tab stands out.
+
+**macOS**
+
+- Files dragged from the Finder land where you drop them on Retina displays.
+- A keyboard shortcut can be changed after clicking it with the mouse.
+- Spelling correction no longer rewrites searches.
+
 ## [0.9.15] - 2026-12-26
 
 Story Studio 0.9.15 adds a library of pictograms suggested from your story names, podcast search by name, YouTube

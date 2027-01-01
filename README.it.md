@@ -10,7 +10,7 @@
   <a href=".github/workflows/ci.yml"><img alt="CI: build desktop" src="https://img.shields.io/badge/CI-desktop%20builds-2ea44f.svg"></a>
   <a href="LICENSE"><img alt="Licenza: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <a href="#installare-story-studio"><img alt="Piattaforme: Windows, Linux e macOS" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D4.svg"></a>
-  <a href="CHANGELOG.md"><img alt="Versione 0.9.15" src="https://img.shields.io/badge/version-0.9.15-2F80ED.svg"></a>
+  <a href="CHANGELOG.md"><img alt="Versione 0.9.16" src="https://img.shields.io/badge/version-0.9.16-2F80ED.svg"></a>
   <a href="#prima-di-scrivere-sulla-tua-lunii"><img alt="Stato: beta" src="https://img.shields.io/badge/status-beta-f59e0b.svg"></a>
   <a href="https://tauri.app/"><img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24C8DB.svg"></a>
   <a href="https://react.dev/"><img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB.svg"></a>
