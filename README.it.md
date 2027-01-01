@@ -45,6 +45,8 @@
   <tr>
     <td width="110"><a href="https://drive.proton.me/urls/5ND49D487R#IxRa3Bd0Lm8L"><img src="docs/public/assets/demo-packs/leo-la-licorne.png" width="96" alt="Copertina di Léo la licorne"></a></td>
     <td><strong><a href="https://drive.proton.me/urls/5ND49D487R#IxRa3Bd0Lm8L">Léo la licorne</a></strong><br>La rabbia, il primo giorno di scuola, imparare a dire di no… (in francese)</td>
+  </tr>
+  <tr>
     <td width="110"><a href="https://drive.proton.me/urls/H7ZTBC8S14#aj2WBn39jDRF"><img src="docs/public/assets/demo-packs/toudou-cache-cache.png" width="96" alt="Copertina di Toudou mon doudou + Cache-Cache"></a></td>
     <td><strong><a href="https://drive.proton.me/urls/H7ZTBC8S14#aj2WBn39jDRF">Toudou mon doudou + Cache-Cache</a></strong><br>Il treno, la piscina, la paura del buio… (in francese)</td>
   </tr>
