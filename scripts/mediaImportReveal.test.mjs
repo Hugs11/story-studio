@@ -42,7 +42,7 @@ test('imported media show up in the media panel', async t => {
       if (command === 'plugin:dialog|open') return picked;
       if (command === 'list_folder_media_files') return folderFiles;
       if (command === 'path_kinds') return args.paths.map(() => 'file');
-      if (command === 'plugin:window|scale_factor') return 1;
+      if (command === 'plugin:window|scale_factor') return window.devicePixelRatio || 1;
       if (command === 'plugin:event|listen') {
         if (args.event === 'tauri://drag-drop') drop = callbacks[args.handler];
         return args.handler;
@@ -81,7 +81,7 @@ test('imported media show up in the media panel', async t => {
       const imports = useMediaImport({
         store, projectIndex: buildProjectIndex(store.project), workspaceDirRef, homeDrop: null,
         maybeCopyToProject: path => c.copy(path), copyGeneratedMediaToProject: async path => path,
-        extractAudioEmbeddedImage: async () => null,
+        extractAudioEmbeddedImage: async () => c.cover ?? null,
         addPathsToMediaLibrary: added => setPaths(current => mergeMediaLibraryPaths(current, added)),
         onMediaPanelImport: added => setReveal({ paths: added }),
         setImportNotice: notice => c.notices.push(notice), setActiveDropZone: noop, showErrorDialog: assert.fail,
@@ -170,6 +170,23 @@ test('imported media show up in the media panel', async t => {
     await c.narrow();
     await c.drop(['/src/dropped.wav']);
     shown(c, '/w/dropped.wav');
+  });
+
+  await t.test('Finder drop on Retina reveals both the MP3 and its cover without creating a story', async t => {
+    window.navigator = { platform: 'MacIntel' };
+    window.devicePixelRatio = 2;
+    t.after(() => { delete window.navigator; delete window.devicePixelRatio; });
+    const c = await mount(t);
+    c.cover = '/w/metadata_123.png';
+    await c.type('Met');
+    const entries = c.store.project.rootEntries;
+    document.elementsFromPoint = (x, y) => {
+      const osDropZone = y >= 500 ? 'mediaexplorer' : x < 310 ? 'treepanel' : null;
+      return [{ closest: selector => selector === '[data-os-drop-zone]' ? { dataset: { osDropZone } } : null }];
+    };
+    await c.settle(() => drop({ payload: { paths: ['/src/story.mp3'], position: { x: 400, y: 640 } } }));
+    assert.deepEqual(c.store.project.rootEntries, entries);
+    shown(c, '/w/story.mp3', c.cover);
   });
 
   await t.test('file already in the library', async t => {

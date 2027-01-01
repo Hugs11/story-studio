@@ -2,6 +2,7 @@ import { translateImport as t } from '../i18n/importPresentation.js';
 import { open, save, message } from '@tauri-apps/plugin-dialog';
 import { KEYS, read, write } from '../store/persistentSettings';
 import { ARCHIVE_EXTENSIONS, AUDIO_EXTENSIONS, IMAGE_EXTENSIONS } from '../utils/mediaFormats';
+import { osDropPoint } from '../utils/osDropTarget.js';
 
 const LEGACY_IMPORT_KEY = KEYS.LAST_IMPORT_DIR;
 const EXPORT_KEYS = [KEYS.LAST_PACK_OUTPUT_DIR, KEYS.LAST_EXPORT_DIR];
@@ -180,12 +181,12 @@ export async function subscribeFolderDrops(callback, onHover = null) {
   let scale = globalThis.devicePixelRatio || 1;
   const readScale = () => win.scaleFactor().then((factor) => { if (factor > 0) scale = factor; }).catch(() => {});
   await readScale();
-  const pointOf = position => (position ? { x: position.x / scale, y: position.y / scale } : null);
   const stop = await win.onDragDropEvent(({ payload }) => {
     // La fenêtre a pu changer d'écran depuis le dernier glisser.
     if (payload.type === 'enter') void readScale();
-    if (payload.type === 'drop') callback(payload.paths ?? [], pointOf(payload.position));
-    else onHover?.(pointOf(payload.position), payload.paths);
+    const point = osDropPoint(payload.position, scale);
+    if (payload.type === 'drop') callback(payload.paths ?? [], point);
+    else onHover?.(point, payload.paths);
   });
   return () => { void releaseTauriListener(stop); };
 }
