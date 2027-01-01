@@ -1,6 +1,7 @@
 import { useHelpTranslation } from '../../i18n/helpPresentation.js';
 import { useMemo, useState } from 'react';
 import { Button } from '../common/Button';
+import { focusButtonOnMouseDown } from '../common/mouseFocus.js';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import {
   DEFAULT_SHORTCUTS,
@@ -187,6 +188,7 @@ export function KeyboardShortcutsModal({
                         <button
                           type="button"
                           className={`keyboard-shortcut-capture ${captureId === definition.id ? 'is-capturing' : ''}`}
+                          onMouseDown={focusButtonOnMouseDown}
                           onClick={() => {
                             setCaptureId(definition.id);
                             setMessage('');
