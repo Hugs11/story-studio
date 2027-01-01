@@ -30,12 +30,12 @@ export function EndSequenceEditor({
   useTreeTranslation();
   const { showConfirmDialog } = useErrorDialog();
 
-  function updateSequence(nextSteps) {
-    onUpdate({ afterPlaybackSequence: nextSteps });
+  function updateSequence(nextSteps, options) {
+    onUpdate({ afterPlaybackSequence: nextSteps }, node.id, options);
   }
 
-  function updateStep(index, fields) {
-    updateSequence(steps.map((s, i) => i === index ? { ...s, ...fields } : s));
+  function updateStep(index, fields, options) {
+    updateSequence(steps.map((s, i) => i === index ? { ...s, ...fields } : s), options);
   }
 
   function updateStepControls(index, key, value) {
@@ -82,7 +82,7 @@ export function EndSequenceEditor({
     ]);
   }
 
-  function updateHomeStep(fields) {
+  function updateHomeStep(fields, options) {
     onUpdate({
       afterPlaybackHomeStep: normalizeSequenceStep({
         ...(homeStep ?? {
@@ -91,7 +91,7 @@ export function EndSequenceEditor({
         }),
         ...fields,
       }, 0),
-    });
+    }, node.id, options);
   }
 
   function updateHomeStepControls(key, value) {
@@ -123,7 +123,9 @@ export function EndSequenceEditor({
                 <input
                   className="field-input sequence-step-name"
                   value={step.name || ''}
-                  onChange={(e) => updateStep(index, { name: e.target.value })}
+                  onChange={(e) => updateStep(index, { name: e.target.value }, {
+                    historyGroup: JSON.stringify([node.id, 'afterPlaybackSequence', step.id]),
+                  })}
                   placeholder={t("tree:story.sequence.stepName", { number: index + 1 })}
                 />
                 <div className="sequence-step-actions">
@@ -284,7 +286,9 @@ export function EndSequenceEditor({
             <input
               className="field-input sequence-step-name"
               value={homeStep.name || ''}
-              onChange={(e) => updateHomeStep({ name: e.target.value })}
+              onChange={(e) => updateHomeStep({ name: e.target.value }, {
+                historyGroup: JSON.stringify([node.id, 'afterPlaybackHomeStep', homeStep.id]),
+              })}
               placeholder={t("tree:story.home.reaction")}
             />
           </div>

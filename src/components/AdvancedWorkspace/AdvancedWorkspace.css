@@ -1034,6 +1034,15 @@
   border-color: var(--danger-1, #b3261e);
 }
 
+/* Above the scrolling settings: a long list of references scrolls on its own
+   instead of pushing them out of the panel. */
+.advanced-panel--inspector > .advanced-feedback--refusal {
+  flex: 0 0 auto;
+  max-height: 40%;
+  margin-bottom: 12px;
+  overflow-y: auto;
+}
+
 /* Le refus se lit sans couleur : son en-tête le nomme. */
 .advanced-feedback__head {
   margin: 0 0 4px;

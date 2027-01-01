@@ -536,6 +536,28 @@
       "status": "ai-reviewed"
     }
   },
+  "search.match.author": {
+    "context": "Catalogue, champ de la fiche correspondant à la recherche.",
+    "en": {
+      "sourceHash": "c9aec5a14a87",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c9aec5a14a87",
+      "status": "ai-reviewed"
+    }
+  },
+  "search.match.producer": {
+    "context": "Catalogue, champ de la fiche correspondant à la recherche.",
+    "en": {
+      "sourceHash": "d852bfdd5a2c",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "d852bfdd5a2c",
+      "status": "ai-reviewed"
+    }
+  },
   "search.match.description": {
     "context": "Bibliothèque de packs : explication d’un résultat de recherche quand le texte cherché n’est pas dans le titre mais dans la description.",
     "maxLength": 48,

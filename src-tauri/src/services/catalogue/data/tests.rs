@@ -1143,57 +1143,106 @@ fn undo(f: &Fixture, token: &Value) -> crate::services::catalogue::Result<Value>
     )
 }
 #[test]
-fn bulk_undo_is_atomic_field_sensitive_durable_and_latest_only() {
+fn bulk_undo_survives_scan_and_lunii_refresh() {
     let f = Fixture::new();
     let id = f.publish(&[f.item("one.mbah", Some("One"), Some(3), 1)]);
-    let before = f.store.get_card(&id).unwrap();
-    let first = bulk_edit(
-        &f,
-        &id,
-        json!({"ageMin":{"state":"defined","value":5},"language":{"state":"defined","value":"it"}}),
-    );
-    let card = f.store.get_card(&id).unwrap();
-    assert_ne!(before["fields"], card["fields"]);
-    // A title edit is compatible with undo of age/language.
-    f.mutate(
-        &id,
-        json!([{"field":"title","state":"defined","value":"Later"}]),
-    );
-    f.store.mutate(serde_json::from_value(json!({"kind":"undoMutation","requestKey":"stale-but-compatible","undoToken":first["undoToken"]})).unwrap(),first["catalogueRevision"].as_i64().unwrap()).unwrap();
-    let card = f.store.get_card(&id).unwrap();
-    assert!(card["fields"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|v| v["field"] == "title" && v["effective"]["value"] == "Later"));
-    assert_eq!(
-        undo(&f, &first["undoToken"]).unwrap_err().code,
-        "CATALOG_UNDO_EXPIRED"
-    );
-    let second = bulk_edit(
-        &f,
-        &id,
-        json!({"language":{"state":"defined","value":"en"}}),
-    );
-    let third = bulk_edit(
+    let edit = bulk_edit(
         &f,
         &id,
         json!({"language":{"state":"defined","value":"it"}}),
     );
+    f.publish(&[f.item("one.mbah", Some("Updated"), Some(3), 2)]);
+    official_lunii(&f);
+    assert_eq!(f.store.last_undo().unwrap()["undoToken"], edit["undoToken"]);
+    undo(&f, &edit["undoToken"]).unwrap();
+}
+#[test]
+fn editing_another_card_expires_bulk_undo_after_reopen() {
+    let mut f = Fixture::new();
+    let ids = unidentified_pair(&f);
+    let edit = bulk_edit(&f, &ids[0], json!({"ageMin":{"state":"defined","value":5}}));
+    f.mutate(
+        &ids[1],
+        json!([{"field":"title","state":"defined","value":"Later"}]),
+    );
+    let replacement = Store::open(&f.root.join("other-data"), &f.root.join("other-cache")).unwrap();
+    drop(std::mem::replace(&mut f.store, replacement));
+    f.store = Store::open(&f.root.join("data"), &f.root.join("cache")).unwrap();
+    assert_eq!(f.store.last_undo().unwrap()["undoToken"], Value::Null);
+    assert_eq!(
+        undo(&f, &edit["undoToken"]).unwrap_err().code,
+        crate::support::user_message::codes::CATALOG_UNDO_EXPIRED
+    );
+}
+#[test]
+fn only_the_latest_bulk_edit_can_be_undone_once() {
+    let f = Fixture::new();
+    let ids = unidentified_pair(&f);
+    let id = &ids[0];
+    let before = f.store.get_card(id).unwrap();
+    let first = bulk_edit(
+        &f,
+        id,
+        json!({"ageMin":{"state":"defined","value":5},"language":{"state":"defined","value":"it"}}),
+    );
+    assert_ne!(before["fields"], f.store.get_card(id).unwrap()["fields"]);
+    f.mutate(
+        id,
+        json!([{"field":"title","state":"defined","value":"Later"}]),
+    );
+    let card = f.store.get_card(id).unwrap();
+    assert_eq!(field_value(&f.store, id, "title"), "Later");
+    let stale = json!({"kind":"undoMutation","requestKey":"stale","undoToken":first["undoToken"]});
+    assert_eq!(
+        f.store
+            .mutate(
+                serde_json::from_value(stale).unwrap(),
+                first["catalogueRevision"].as_i64().unwrap()
+            )
+            .unwrap_err()
+            .code,
+        "CATALOG_UNDO_EXPIRED"
+    );
+    assert_eq!(card, f.store.get_card(id).unwrap());
+
+    let edit = |language: &str| {
+        bulk_edit(
+            &f,
+            id,
+            json!({"language":{"state":"defined","value":language}}),
+        )
+    };
+    let second = edit("en");
+    let third = edit("it");
     assert_eq!(
         undo(&f, &second["undoToken"]).unwrap_err().code,
         "CATALOG_UNDO_EXPIRED"
     );
+    assert_eq!(field_value(&f.store, id, "language"), "it");
+    undo(&f, &third["undoToken"]).unwrap();
+    assert_eq!(field_value(&f.store, id, "language"), "en");
+    let restored = f.store.get_card(id).unwrap();
+    for token in [&third["undoToken"], &second["undoToken"]] {
+        assert_eq!(undo(&f, token).unwrap_err().code, "CATALOG_UNDO_EXPIRED");
+        assert_eq!(restored, f.store.get_card(id).unwrap());
+    }
+
+    let last = edit("it");
     f.mutate(
-        &id,
+        &ids[1],
         json!([{"field":"language","state":"defined","value":"fr"}]),
     );
-    let state = f.store.get_card(&id).unwrap();
+    let cards = || {
+        ids.iter()
+            .map(|id| f.store.get_card(id).unwrap())
+            .collect::<Vec<_>>()
+    };
+    let current = cards();
     assert_eq!(
-        undo(&f, &third["undoToken"]).unwrap_err().code,
-        "CATALOG_UNDO_CONFLICT"
+        undo(&f, &last["undoToken"]).unwrap_err().code,
+        "CATALOG_UNDO_EXPIRED"
     );
-    assert_eq!(state, f.store.get_card(&id).unwrap());
+    assert_eq!(current, cards());
 }
 
 #[test]
@@ -1367,56 +1416,83 @@ fn bulk_thousand_cards_cost() {
 }
 
 #[test]
-fn bulk_multi_card_undo_conflict_rolls_back_every_card_and_tag_removal_is_compatible() {
+fn multi_card_undo_is_atomic_after_tag_edits_and_identity_convergence() {
     let f = Fixture::new();
-    let ids = unidentified_pair(&f);
-    let revisions: serde_json::Map<_, _> = ids
-        .iter()
-        .map(|id| {
-            (
-                id.clone(),
-                f.store.get_card(id).unwrap()["ficheRevision"].clone(),
-            )
-        })
-        .collect();
-    let batch=execute(&f,json!({"kind":"bulkSetMetadata","requestKey":"multi","ficheIds":ids,"changes":{"language":{"state":"defined","value":"it"}},"expectedFicheRevisions":revisions})).unwrap();
-    organize(&f,json!({"kind":"changeTags","ficheIds":ids,"addLabels":["A","B"],"addTagIds":[],"removeTagIds":[]})).unwrap();
-    let tags = f.store.list_tags().unwrap();
-    let tags = tags["items"].as_array().unwrap();
-    organize(&f,json!({"kind":"changeTags","ficheIds":ids,"addLabels":[],"addTagIds":[],"removeTagIds":[tags[0]["id"]]})).unwrap();
-    undo(&f, &batch["undoToken"]).unwrap();
-    for id in &ids {
+    let known = f.item("known.mbah", Some("Known"), None, 1);
+    let id = f.publish(std::slice::from_ref(&known));
+    let mut other = f.item("other.mbah", Some("Other"), None, 1);
+    other.observation.identity = None;
+    f.publish(&[known.clone(), other.clone()]);
+    let entries = f.store.query_entries(200, None, true).unwrap().items;
+    let other_id = entries.iter().find(|row| row["id"] != id).unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let ids = [other_id, id];
+    let cards = || {
+        ids.iter()
+            .map(|id| f.store.get_card(id).unwrap())
+            .collect::<Vec<_>>()
+    };
+    let edit = |key: &str, language: &str| {
+        let revisions: serde_json::Map<_, _> = ids
+            .iter()
+            .zip(cards())
+            .map(|(id, card)| (id.clone(), card["ficheRevision"].clone()))
+            .collect();
+        execute(&f,json!({"kind":"bulkSetMetadata","requestKey":key,"ficheIds":ids,"changes":{"language":{"state":"defined","value":language}},"expectedFicheRevisions":revisions})).unwrap()
+    };
+    let expired = |batch: Value| {
+        let before = cards();
         assert_eq!(
-            f.store.get_card(id).unwrap()["tagIds"]
-                .as_array()
-                .unwrap()
-                .len(),
-            1
+            undo(&f, &batch["undoToken"]).unwrap_err().code,
+            "CATALOG_UNDO_EXPIRED"
         );
+        assert_eq!(before, cards());
+    };
+    let batch = edit("before-add", "it");
+    organize(&f,json!({"kind":"changeTags","ficheIds":ids,"addLabels":["A","B"],"addTagIds":[],"removeTagIds":[]})).unwrap();
+    expired(batch);
+    let tags = f.store.list_tags().unwrap();
+    let batch = edit("before-remove", "en");
+    organize(&f,json!({"kind":"changeTags","ficheIds":ids,"addLabels":[],"addTagIds":[],"removeTagIds":[tags["items"][0]["id"]]})).unwrap();
+    expired(batch);
+    let batch = edit("restore", "it");
+    undo(&f, &batch["undoToken"]).unwrap();
+    for card in cards() {
+        assert_eq!(field(&card, "language")["effective"]["value"], "en");
+        assert_eq!(card["tagIds"].as_array().unwrap().len(), 1);
     }
-    let revisions: serde_json::Map<_, _> = ids
-        .iter()
-        .map(|id| {
-            (
-                id.clone(),
-                f.store.get_card(id).unwrap()["ficheRevision"].clone(),
-            )
-        })
-        .collect();
-    let batch=execute(&f,json!({"kind":"bulkSetMetadata","requestKey":"multi-conflict","ficheIds":ids,"changes":{"language":{"state":"defined","value":"en"}},"expectedFicheRevisions":revisions})).unwrap();
+    let batch = edit("before-language", "it");
     f.mutate(
         &ids[1],
         json!([{"field":"language","state":"defined","value":"fr"}]),
     );
-    let before: Vec<_> = ids.iter().map(|id| f.store.get_card(id).unwrap()).collect();
+    expired(batch);
+
+    let mut legacy = f.item("legacy.mbah", Some("Legacy"), None, 1);
+    legacy.observation.identity = None;
+    legacy.file_id = Some("legacy-file".into());
+    let mut saved = f.item("legacy.mbah", Some("Saved"), None, 2);
+    saved.save_prestate = Some(crate::services::catalogue::writes::SavePrestate {
+        token: legacy.token.clone(),
+        file_id: legacy.file_id.clone(),
+    });
+    f.publish(&[known.clone(), other.clone(), legacy]);
+    let batch = edit("before-convergence", "it");
+    f.publish(&[known, other, saved]);
+    let before = f.store.query_entries(200, None, true).unwrap().items;
+    assert_eq!(before.len(), 2);
     let error = undo(&f, &batch["undoToken"]).unwrap_err();
     assert_eq!(error.code, "CATALOG_UNDO_CONFLICT");
     assert_eq!(error.params["conflicts"][0]["ficheId"], ids[1]);
     assert_eq!(
         before,
-        ids.iter()
-            .map(|id| f.store.get_card(id).unwrap())
-            .collect::<Vec<_>>()
+        f.store.query_entries(200, None, true).unwrap().items
+    );
+    assert_eq!(
+        f.store.last_undo().unwrap()["undoToken"],
+        batch["undoToken"]
     );
 }
 
@@ -1495,15 +1571,26 @@ fn lot_4c_handwritten_mutation_contract_roundtrips() {
 }
 
 #[test]
-fn undo_revalidates_final_age_interval_and_rolls_back_all_cards() {
+fn undo_revalidates_final_age_interval_after_rescan() {
     let f = Fixture::new();
-    let ids = unidentified_pair(&f);
+    let reference = |age, version| f.item("one.mbah", Some("One"), Some(age), version);
+    let id = f.publish(&[reference(5, 1)]);
+    let mut other = f.item("other.mbah", Some("Other"), None, 1);
+    other.observation.identity = None;
+    let rescan = |age, version| f.publish(&[reference(age, version), other.clone()]);
+    rescan(5, 1);
+    let ids: Vec<_> = f
+        .store
+        .query_entries(200, None, true)
+        .unwrap()
+        .items
+        .iter()
+        .map(|v| v["id"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(ids.len(), 2);
     f.mutate(
-        &ids[0],
-        json!([
-            {"field":"ageMin","state":"defined","value":8},
-            {"field":"ageMax","state":"defined","value":10}
-        ]),
+        &id,
+        json!([{"field":"ageMin","state":"source"},{"field":"ageMax","state":"defined","value":6}]),
     );
     let revisions: serde_json::Map<_, _> = ids
         .iter()
@@ -1514,14 +1601,9 @@ fn undo_revalidates_final_age_interval_and_rolls_back_all_cards() {
             )
         })
         .collect();
-    let batch = execute(&f, json!({"kind":"bulkSetMetadata","requestKey":"age-undo-batch","ficheIds":ids,"changes":{"ageMin":{"state":"defined","value":5},"language":{"state":"defined","value":"it"}},"expectedFicheRevisions":revisions})).unwrap();
-    f.mutate(
-        &ids[0],
-        json!([
-            {"field":"ageMin","state":"defined","value":5},
-            {"field":"ageMax","state":"defined","value":6}
-        ]),
-    );
+    let batch = execute(&f, json!({"kind":"bulkSetMetadata","requestKey":"age-undo-batch","ficheIds":ids,"changes":{"ageMax":{"state":"defined","value":10},"language":{"state":"defined","value":"it"}},"expectedFicheRevisions":revisions})).unwrap();
+    rescan(8, 2);
+    assert_eq!(field_value(&f.store, &id, "ageMin"), 8);
     let before: Vec<_> = ids.iter().map(|id| f.store.get_card(id).unwrap()).collect();
     let error = undo(&f, &batch["undoToken"]).unwrap_err();
     assert_eq!(error.code, "CATALOG_UNDO_CONFLICT");
@@ -1530,7 +1612,7 @@ fn undo_revalidates_final_age_interval_and_rolls_back_all_cards() {
             .as_array()
             .unwrap()
             .iter()
-            .any(|item| item["ficheId"] == ids[0]
+            .any(|item| item["ficheId"] == id
                 && item["field"] == field
                 && item["rule"] == "interval"));
     }
@@ -1545,15 +1627,12 @@ fn undo_revalidates_final_age_interval_and_rolls_back_all_cards() {
         batch["undoToken"],
         "a refused undo consumes neither its token nor its receipt"
     );
-    // Repairing the other bound makes that same operation undoable again.
-    f.mutate(
-        &ids[0],
-        json!([
-            {"field":"ageMin","state":"defined","value":5},
-            {"field":"ageMax","state":"defined","value":10}
-        ]),
-    );
+    rescan(5, 3);
     undo(&f, &batch["undoToken"]).unwrap();
+    assert_eq!(field_value(&f.store, &id, "ageMax"), 6);
+    for id in &ids {
+        assert_ne!(field_value(&f.store, id, "language"), "it");
+    }
 }
 
 #[test]

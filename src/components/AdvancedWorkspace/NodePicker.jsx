@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { useMemo, useState } from 'react';
 
 import { Select } from '../common/Select';
+import { SEARCH_INPUT_PROPS } from '../common/searchInputProps.js';
 import { searchGraph } from '../../store/advancedGraphView/graphSearch.js';
 import { isEntryStage } from '../../store/advancedGraphView/graphViewModel.js';
 
@@ -51,6 +52,7 @@ export function NodePicker({
   return (
     <div className="advanced-picker">
       <input
+        {...SEARCH_INPUT_PROPS}
         type="search"
         className="advanced-picker__query"
         value={query}

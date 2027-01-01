@@ -270,3 +270,15 @@ test('le remplacement du store se calcule sur le projet vivant, pas sur celui du
   assert.ok(body.includes('replaceStoriesWithAssembledStory(projectMutationRef.current, options)'));
   assert.ok(!body.includes('replaceStoriesWithAssembledStory(project,'));
 });
+
+test('merge sanitizes only the audio filename', async () => {
+  const title = 'Où est-il : "ici/là" ?';
+  const h = harness();
+  const result = await h.run(project([
+    story('s1', title + ' (1)', 'A.mp3'),
+    story('s2', title + ' (2)', 'B.mp3'),
+  ]), ['s1', 's2']);
+  assert.equal(result.ok, true);
+  assert.equal(h.replacements[0].options.logicalName, title);
+  assert.equal(h.calls.at(-1).args.outputStem, 'Où est-il ici là');
+});

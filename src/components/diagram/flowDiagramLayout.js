@@ -6,7 +6,6 @@ import {
   getGeneratedStoryNavigation,
   resolveGeneratedTargetForStory,
 } from '../../store/generatedNavigation.js';
-import { canMoveEntryToContainer } from '../tree/treeOperations.js';
 import { compactNavigationPresentation } from './diagram/navigationPresentation.js';
 
 export const TYPE_LABEL_KEYS = { root: "tree:navigation.root.short", menu: "tree:menu.card.title", story: "tree:story.type.label", zip: 'tree:nodeType.zip', 'end-node': "common:status.end.fallback" };
@@ -208,7 +207,7 @@ function collectNavigationTransitions(entries, parentMenu = null, transitions = 
   return transitions;
 }
 
-export function getCompleteNavigationEdges(project, layout) {
+export function getCompleteNavigationEdges(visibleProject, layout, project = visibleProject) {
   const nodeMap = new Map(layout.nodes.map((node) => [node.entry.id, node]));
   const visibleTargetId = (targetId) => (
     nodeMap.has(targetId) ? targetId : (layout.hiddenStoryGroupByStoryId?.get(targetId) ?? targetId)
@@ -288,7 +287,7 @@ export function getCompleteNavigationEdges(project, layout) {
         seenEndNodeTargets.add(routeKey);
         const displayTo = visibleTargetId(edge.to);
         const selfLoop = edge.to === END_NODE_ID;
-        const returnTarget = selfLoop ? endNode : (nodeMap.get(displayTo) ?? nodeMap.get('root'));
+        const returnTarget = nodeMap.get(displayTo) ?? (visibleProject === project ? nodeMap.get('root') : null);
         if (!returnTarget) continue;
         const targetIsBelow = !selfLoop && returnTarget.y > endNode.y;
         const ex = selfLoop ? endNode.x + endNode.width : endNode.x + endNode.width / 2;
@@ -325,5 +324,3 @@ export function getCompleteNavigationEdges(project, layout) {
 
   return compactNavigationPresentation(project, regularEdges);
 }
-
-export { canMoveEntryToContainer };

@@ -1,7 +1,8 @@
+import { relinkMediaTags } from './missingMediaRelink.js';
 import { claimProjectAccess, releaseProjectAccess, withProjectSaveAccess } from './projectSessionAccess.js';
 import { FILE_REFRESH_THROTTLE_MS, readPathExistence, readPathSnapshot } from './fileMetadataCache.js';
 import { translateImport as t, importPresentationError } from '../i18n/importPresentation.js';
-import { presentUserMessage } from '../i18n/userMessage.js';
+import { isRustMessageCode, presentUserMessage, rustMessageEnvelope } from '../i18n/userMessage.js';
 import { withProjectMediaOutput } from './projectMediaOutput';
 import { announceSavedSubscriptions } from './mediaSubscriptionSource.js';
 import { open, save } from '@tauri-apps/plugin-dialog';
@@ -36,7 +37,7 @@ import {
   relativizeProjectMediaPaths,
   toProjectRelativeMediaPath,
 } from './projectMediaPaths';
-import { isProjectWorthAutosaving, selectStaleAutosaveBackups } from './autosaveDecision';
+import { BACKUP_SUFFIX, isProjectWorthAutosaving, selectStaleAutosaveBackups } from './autosaveDecision';
 import { withDeclaredWrite } from './catalogueWrites.js';
 import { KEYS, read as readSetting, write as writeSetting } from './persistentSettings';
 import {
@@ -49,8 +50,8 @@ import {
   ZIPS_EXTRAITS,
 } from './workspaceDirs';
 import { chooseCompatibleProjectPath, storedFolderCandidateForLegacyPath, workspaceFallbackForProjectRelativePath } from './projectPathCompatibility';
-import { audioRecipePaths, audioRecipeProductPaths, hasAudioRecipes, mapAudioRecipePaths } from './audioRecipes.js';
-import { prepareOpaqueRecipeActivation } from './projectModel/opaqueRecipeBytes.js';
+import { audioRecipePaths, audioRecipeProductPaths, dropAudioRecipes, hasAudioRecipes, hasOpaqueAudioRecipes, mapAudioRecipePaths } from './audioRecipes.js';
+import { mapKnownRecipeText, prepareOpaqueRecipeActivation } from './projectModel/opaqueRecipeBytes.js';
 import { reconcileMediaLibraryPaths } from './mediaLibrary';
 import { collectSessionBoundReferences } from './sessionMediaTriage';
 import { isAudioExtension } from '../utils/mediaFormats';
@@ -505,12 +506,32 @@ async function rebaseProjectTextForBackup(text, projectDir, backupDir) {
     const fromBackup = await resolveLoadedProjectPath(path, backupDir, workspaceDir, cache);
     if (pathKey(fromProject) !== pathKey(fromBackup)) replacements.set(path, fromProject);
   }
-  if (replacements.size === 0) return null;
-  return text.replace(/"(?:[^"\\]|\\.)*"/g, (token) => {
+  // The source of an audio edit is read at its own address, never through the workspace fallback:
+  // inside its recipe, it is always written as the address it has from the project.
+  const products = new Set(audioRecipeProductPaths(raw.audioRecipes).map(pathKey));
+  const sources = new Map(audioRecipePaths(raw.audioRecipes)
+    .filter((path) => relative.has(path) && !products.has(pathKey(path)))
+    .map((path) => [path, fromProjectRelativeMediaPath(path, projectDir)]));
+  if (replacements.size === 0 && sources.size === 0) return null;
+  const rewrite = (part, paths) => part.replace(/"(?:[^"\\]|\\.)*"/g, (token) => {
     if (!token.startsWith('"./') && !token.startsWith('"../')) return token;
     const value = JSON.parse(token);
-    return replacements.has(value) ? JSON.stringify(replacements.get(value)) : token;
+    return paths.has(value) ? JSON.stringify(paths.get(value)) : token;
   });
+  return rewrite(mapKnownRecipeText(text, raw.audioRecipes, (recipe) => rewrite(recipe, sources)), replacements);
+}
+
+async function digestText(text) {
+  // eslint-disable-next-line i18next/no-literal-string -- Web Crypto algorithm identifier.
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export function isProjectBackupPath(path) {
+  const dir = pathKey(dirname(path));
+  const backupFolder = basename(dir) === BACKUP_DIR_NAME
+    || (basename(dir) === VERSIONS_SECURITE && basename(dirname(dir)) === SAUVEGARDES);
+  return backupFolder && basename(path).search(BACKUP_SUFFIX) > 0;
 }
 
 async function backupProjectFile(path, limit = 0, backupDirOverride = null) {
@@ -521,9 +542,7 @@ async function backupProjectFile(path, limit = 0, backupDirOverride = null) {
   if (backupDirOverride !== null) {
     // Le dossier partagé ne permet pas d'attribuer les anciennes versions à
     // un chemin précis : elles restent lisibles, hors de cette rotation.
-    // eslint-disable-next-line i18next/no-literal-string -- Identifiant d'algorithme Web Crypto, pas un texte UI.
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pathKey(path)));
-    const pathId = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('').slice(0, 16);
+    const pathId = (await digestText(pathKey(path))).slice(0, 16);
     baseName = `${baseName}--${pathId}`;
   }
   const backupDir = backupDirOverride ?? joinPath(projectDir, BACKUP_DIR_NAME);
@@ -550,6 +569,117 @@ async function backupProjectFile(path, limit = 0, backupDirOverride = null) {
   const refreshed = await readDir(backupDir).catch(() => []);
   for (const stale of selectStaleAutosaveBackups(refreshed, baseName, keep)) {
     await remove(joinPath(backupDir, stale)).catch(() => {});
+  }
+}
+
+// Only an editor load or a successful publication establishes the disk baseline.
+// Background reads (catalogue, subscriptions) must never accept an external edit.
+const editorFileDigests = new Map();
+
+function rememberEditorFile(path, text) {
+  editorFileDigests.set(pathKey(path), digestText(text).catch(() => null));
+}
+
+async function writeEditorProjectFile(path, contents, options) {
+  await writeProjectFileAtomic(path, contents, options);
+  rememberEditorFile(path, contents);
+}
+
+export async function renameProjectMediaFile(path, source, name, move) {
+  const expected = await editorFileDigests.get(pathKey(path));
+  if (!expected) throw { key: 'media:rename.projectUnavailable' };
+  const token = await claimProjectAccess('save', path);
+  let result;
+  try {
+    const text = await readTextFile(path).catch(() => null);
+    if (text === null || await digestText(text) !== expected) throw { key: 'media:rename.projectUnavailable' };
+    const raw = JSON.parse(text);
+    if (hasOpaqueAudioRecipes(raw.audioRecipes)) throw { key: 'media:rename.opaqueRecipe' };
+    const dir = getProjectDir(path);
+    const workspace = await getWorkspaceDir();
+    const cache = new Map();
+    const file = basename(source);
+    const extension = file.lastIndexOf('.') > 0 ? splitFileName(file).ext : '';
+    const target = source.slice(0, -file.length) + name + extension;
+    const related = new Set();
+    let changed = false;
+    const replace = (value, resolved) => {
+      related.add(resolved);
+      if (pathKey(resolved) !== pathKey(source)) return value;
+      changed = true;
+      return /^\.\.?\//.test(value) ? toProjectRelativeMediaPath(target, dir) : target;
+    };
+    const resolve = value => resolveLoadedProjectPath(value, dir, workspace, cache);
+    for (const ref of walkProjectMediaReferences(raw, { includeRelativeZipCovers: true })) {
+      ref.obj[ref.key] = replace(ref.path, await resolve(ref.path));
+    }
+    if (Array.isArray(raw.mediaLibraryPaths)) {
+      raw.mediaLibraryPaths = await Promise.all(raw.mediaLibraryPaths.map(async value =>
+        replace(value, await resolveLegacyLibraryPath(await resolve(value), workspace, raw.storage?.folder))));
+    }
+    if (raw.mediaTags) {
+      const moves = new Map();
+      const destinations = [];
+      for (const value of Object.keys(raw.mediaTags)) {
+        const resolved = await resolve(value);
+        const replacement = replace(value, resolved);
+        if (replacement !== value) moves.set(pathKey(value), replacement);
+        if (pathKey(resolved) === pathKey(target)) destinations.push(value);
+      }
+      if (moves.size) {
+        const destination = moves.values().next().value;
+        for (const key of moves.keys()) moves.set(key, destination);
+        for (const value of destinations) moves.set(pathKey(value), destination);
+        raw.mediaTags = relinkMediaTags(raw.mediaTags, moves);
+      }
+    }
+    if (raw.audioRecipes) {
+      const products = new Set(audioRecipeProductPaths(raw.audioRecipes).map(pathKey));
+      const paths = new Map();
+      const displaced = new Set();
+      for (const value of audioRecipePaths(raw.audioRecipes)) {
+        const key = pathKey(value);
+        const resolved = products.has(key) ? await resolve(value) : fromProjectRelativeMediaPath(value, dir);
+        const replacement = replace(value, resolved);
+        if (replacement !== value) paths.set(key, replacement);
+        else if (pathKey(resolved) === pathKey(target)) displaced.add(key);
+      }
+      if ([...products].some(key => paths.has(key))) {
+        raw.audioRecipes = dropAudioRecipes(raw.audioRecipes, displaced);
+      }
+      raw.audioRecipes = mapAudioRecipePaths(raw.audioRecipes, value => paths.get(pathKey(value)) ?? value);
+    }
+    const contents = changed ? JSON.stringify(raw, null, 2) : text;
+    // Migration can expose references outside the current file schema.
+    const { project } = await decodeProjectFile(contents, {
+      fileName: basename(path),
+      savePath: path,
+      resolveMediaPaths: data => resolveLoadedProjectPaths(data, dir, workspace, cache),
+    });
+    for (const ref of walkProjectMediaReferences(project, { includeRelativeZipCovers: true })) {
+      const resolved = await resolve(ref.path);
+      related.add(resolved);
+      if (pathKey(resolved) === pathKey(source) && basename(resolved) !== basename(target)) {
+        throw { key: 'media:rename.saveFirst' };
+      }
+    }
+    const publish = async temporary => {
+      result = await move({ path, temporary, expected: text, target }, [...related]);
+    };
+    if (!changed || target === source) await publish(null);
+    else {
+      try {
+        await writeEditorProjectFile(path, contents, { publishProjectFile: publish });
+      } catch (error) {
+        if (error?.key || error?.presentationRef || error?.userMessage || isRustMessageCode(rustMessageEnvelope(error)?.code)) throw error;
+        // eslint-disable-next-line i18next/no-literal-string -- Registered message code translated by presentStoredError.
+        throw { code: 'output-write', params: { path }, cause: error };
+      }
+    }
+    return result;
+  } finally {
+    // A lease cleanup failure cannot undo an already committed rename.
+    await releaseProjectAccess(token).catch(() => {});
   }
 }
 
@@ -766,7 +896,7 @@ async function saveProjectInner(project, existingPath, onProgress, options) {
     const workspaceBackupDir = resolvedWs
       ? joinPath(resolvedWs, SAUVEGARDES, VERSIONS_SECURITE)
       : null;
-    await writeProjectFileAtomic(path, encodeProjectFile(projectToSave, { fileName: basename(path) }), {
+    await writeEditorProjectFile(path, encodeProjectFile(projectToSave, { fileName: basename(path) }), {
       publishProjectFile: options.publishProjectFile ?? null,
       backupLimit: options.backupLimit ?? 0,
       backupDirOverride: options.backupDirOverride ?? workspaceBackupDir,
@@ -847,6 +977,7 @@ export async function saveProjectAs(project, currentSavePath, onProgress = null,
 
   // eslint-disable-next-line i18next/no-literal-string -- Format I/O : chemin technique stable, pas un libellé UI.
   const newPath = /\.mbah$/i.test(chosenPath) ? chosenPath : `${chosenPath}.mbah`;
+  if (isProjectBackupPath(newPath)) throw importPresentationError('import:project.backup.reserved');
   const newProjectDir = getProjectDir(newPath);
 
   onProgress?.({ key: 'import:project.save.progress' });
@@ -888,7 +1019,7 @@ export async function saveProjectAs(project, currentSavePath, onProgress = null,
       ...recipeFileField(audioRecipes, newProjectDir),
       mediaLibraryPaths: catalog.mediaLibraryPaths,
     };
-    await writeProjectFileAtomic(newPath, encodeProjectFile(projectToSave, { fileName: basename(newPath) }));
+    await writeEditorProjectFile(newPath, encodeProjectFile(projectToSave, { fileName: basename(newPath) }));
   } catch (error) {
     await discardMediaCopies(createdCopies);
     throw error;
@@ -973,6 +1104,7 @@ async function readProjectFromPath(path, { preserveEmptyProjectName = false, inc
     ...(includeSourceText ? { sourceText: text } : {}),
     mediaTags,
     audioRecipes,
+    activateProjectFile() { rememberEditorFile(path, text); },
     activateOpaqueRecipeCache: prepareOpaqueRecipeActivation(text, fileRecipes, audioRecipes),
     mediaLibraryPaths: reconcileMediaLibraryPaths(data, mediaLibraryPaths),
   };

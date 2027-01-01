@@ -201,6 +201,39 @@
       "status": "ai-reviewed"
     }
   },
+  "audio.target.title": {
+    "context": "Titre de notification pour un son sans destination ; audio.target.title.",
+    "en": {
+      "sourceHash": "cc593f7b7f8b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "cc593f7b7f8b",
+      "status": "ai-reviewed"
+    }
+  },
+  "audio.target.recordingKept": {
+    "context": "Prise micro conservée dans Médias après un refus d’affectation ; audio.target.recordingKept.",
+    "en": {
+      "sourceHash": "45a193f62326",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "45a193f62326",
+      "status": "ai-reviewed"
+    }
+  },
+  "audio.target.removed": {
+    "context": "Champ audio ou dossier supprimé pendant la création du son ; audio.target.removed.",
+    "en": {
+      "sourceHash": "c06bffd24591",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "c06bffd24591",
+      "status": "ai-reviewed"
+    }
+  },
   "audio.unsaved.title": {
     "context": "Champ audio partagé des éditeurs arbre > unsaved / title ; Projet non enregistré ; sauvegarde du projet avant création audio.",
     "en": {
@@ -6426,6 +6459,17 @@
     "it": {
       "status": "ai-reviewed",
       "sourceHash": "8ba4af69e81d"
+    }
+  },
+  "depth.cycle.title": {
+    "context": "Arbre ou diagramme > titre de l’avertissement (depth.cycle.title) au dépôt d’un Dossier dans un de ses sous-dossiers.",
+    "en": {
+      "status": "ai-reviewed",
+      "sourceHash": "18e3c54274c8"
+    },
+    "it": {
+      "status": "ai-reviewed",
+      "sourceHash": "18e3c54274c8"
     }
   },
   "depth.cycle.message": {

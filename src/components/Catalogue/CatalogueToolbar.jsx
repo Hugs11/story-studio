@@ -14,6 +14,7 @@ import { CatalogueViewControls } from './CatalogueViewControls.jsx';
 import { CatalogueSortMenu } from './CatalogueSortMenu.jsx';
 import { Tooltip } from '../common/Tooltip.jsx';
 import { Button } from '../common/Button.jsx';
+import { SEARCH_INPUT_PROPS } from '../common/searchInputProps.js';
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, Search, X, ChevronDown, ChevronRight, Star, SlidersHorizontal, FileX, ListFilter, Tag, Layers, Languages, CircleDashed, EyeOff, Folder } from '../icons/LucideLocal.jsx';
 import { CatalogueFilterBar, ActiveFilterSummary } from './CatalogueFilterBar.jsx';
 import { MenuPopover } from '../layout/MenuPopover.jsx';
@@ -56,7 +57,7 @@ export function CatalogueToolbar({ view, searchRef, renderChrome, cards = [], so
       <div className="catalogue-search-wrap">
         <div className="catalogue-search">
           <span className="catalogue-search-icon" aria-hidden="true"><Search width={18} height={18} /></span>
-          <input id="catalogue-search" ref={searchRef} type="search" autoComplete="off" value={view.query}
+          <input {...SEARCH_INPUT_PROPS} id="catalogue-search" ref={searchRef} type="search" value={view.query}
             aria-keyshortcuts={ariaShortcut} aria-label={t('catalogue:toolbar.search.label')} placeholder={t('catalogue:toolbar.search.placeholder')}
             onFocus={() => { setMenu(null); setChipMenu(null); }}
             onChange={event => view.setQuery(event.target.value)}

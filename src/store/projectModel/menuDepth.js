@@ -17,6 +17,8 @@ export const MENU_DEPTH_LIMIT_CODE = 'VALIDATION_MENU_DEPTH_LIMIT';
 // Les chaînes historiques ci-dessous restent compatibles avec les usages techniques.
 export const MENU_DEPTH_LIMIT_TITLE_REF = { key: 'tree:depth.limit.title' };
 export const MENU_DEPTH_LIMIT_REACHED_REF = { key: 'tree:depth.limit.reached', params: { maxDepth: MAX_MENU_DEPTH } };
+export const MENU_CYCLE_TITLE_REF = { key: 'tree:depth.cycle.title' };
+export const MENU_CYCLE_MESSAGE_REF = { key: 'tree:depth.cycle.message' };
 export const MENU_CYCLE_PASTE_TITLE_REF = { key: 'tree:depth.paste.title' };
 export const MENU_CYCLE_PASTE_MESSAGE_REF = { key: 'tree:depth.paste.message' };
 
@@ -44,8 +46,7 @@ refreshMenuPresentation();
 i18next.on('languageChanged', refreshMenuPresentation);
 
 // L'autre contrainte de structure des Dossiers : aucun ne se range dans son
-// propre sous-arbre. Le glisser la montre au survol, le couper-coller la dit
-// au collage ; les deux emploient la même phrase.
+// propre sous-arbre.
 export const MENU_CYCLE_CODE = 'menu_cycle';
 
 

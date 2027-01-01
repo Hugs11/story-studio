@@ -183,3 +183,15 @@ test('Valider : la recette publiée et enregistrée garde le crossfadeIn de la j
   assert.equal(readAudioRecipe(stored)?.tracks[0].blocks[1].crossfadeIn, S(1.5), 'relu tel quel par le lecteur v1 du .mbah');
   driver.unmount();
 });
+
+
+test('fit button frames the entire montage even with a marked range', () => {
+  let view;
+  const hook = runner(() => useWorkshopEditing({
+    montage: { status: 'ready', recipe: { timelineRate: 48000, length: 480000 } },
+    lanes: [], transport: { time: 0 }, keys: {}, markIn: 2, markOut: 3,
+    extent: 60, setView: next => { view = next; },
+  }));
+  hook.render().actions.fitAll();
+  assert.deepEqual(view, { zoom: 5, anchor: { time: 0, x: 0 } });
+});

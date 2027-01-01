@@ -81,7 +81,7 @@ const config = [
   },
   {
     // Liste explicite des surfaces raccordées, à étendre par domaine.
-    files: ["src/components/AdvancedGraphCanvas/GraphCanvasStage.jsx","src/components/AdvancedGraphCanvas/GraphNodeOverlays.jsx","src/components/AdvancedGraphCanvas/GraphSearchPanel.jsx","src/components/AdvancedGraphCanvas/GraphSurfaceControls.jsx","src/components/AdvancedWorkspace/AdvancedDialog.jsx","src/components/AdvancedWorkspace/AdvancedWorkspace.jsx","src/components/AdvancedWorkspace/CreateConstructionDialog.jsx","src/components/AdvancedWorkspace/NewStageDefaultsDialog.jsx","src/components/AdvancedWorkspace/useGraphArrangement.js","src/hooks/graphCopyFlow.js","src/hooks/useAdvancedProjectEntry.js","src/store/advancedAuthoring/constructions.js","src/store/advancedAuthoring/defaultNodeNames.js","src/store/advancedGraphView/advancedViewSession.js","src/store/advancedGraphView/graphPresentation.js","src/store/advancedGraphView/graphViewModel.js","src/store/graphCopy.js",
+    files: ["src/components/AdvancedGraphCanvas/GraphCanvasNotices.jsx","src/components/AdvancedGraphCanvas/GraphCanvasStage.jsx","src/components/AdvancedGraphCanvas/GraphNodeOverlays.jsx","src/components/AdvancedGraphCanvas/GraphSearchPanel.jsx","src/components/AdvancedGraphCanvas/GraphSurfaceControls.jsx","src/components/AdvancedWorkspace/AdvancedDialog.jsx","src/components/AdvancedWorkspace/AdvancedWorkspace.jsx","src/components/AdvancedWorkspace/CreateConstructionDialog.jsx","src/components/AdvancedWorkspace/NewStageDefaultsDialog.jsx","src/components/AdvancedWorkspace/useGraphArrangement.js","src/hooks/graphCopyFlow.js","src/hooks/useAdvancedProjectEntry.js","src/store/advancedAuthoring/constructions.js","src/store/advancedAuthoring/defaultNodeNames.js","src/store/advancedGraphView/advancedViewSession.js","src/store/advancedGraphView/graphPresentation.js","src/store/advancedGraphView/graphViewModel.js","src/store/graphCopy.js",
       "src/components/editors/EndMessagePlaybackControl.jsx",
       "src/components/editors/EndNodeEditor.jsx",
       "src/components/editors/MenuEditor.jsx",
@@ -96,6 +96,7 @@ const config = [
       "src/store/packMetadataModel.js",
       "src/store/projectModel/index.js",
       "src/components/editors/AudioField.jsx",
+      "src/components/editors/AudioFieldDialogs.jsx",
       "src/components/editors/ImageField.jsx",
       "src/components/editors/RefEditor.jsx",
       "src/components/editors/ZipEditor.jsx",
@@ -125,6 +126,7 @@ const config = [
       'src/components/common/ReleaseNotesModal.jsx',
       'src/components/common/Toggle.jsx',
       'src/components/common/Tooltip.jsx',
+      'src/components/common/WindowEdges.jsx',
       'src/components/layout/ProjectMenuPopover.jsx',
       'src/components/layout/TitleBar.jsx',
       'src/components/layout/Toolbar.jsx',
@@ -244,6 +246,7 @@ const graphFiles = [
   "src/components/AdvancedWorkspace/ListenFromActionDialog.jsx",
   "src/components/AdvancedWorkspace/ControlsEditor.jsx",
 
+  "src/components/AdvancedGraphCanvas/GraphCanvasNotices.jsx",
   "src/components/AdvancedGraphCanvas/GraphCanvasStage.jsx",
 
   "src/components/AdvancedGraphCanvas/GraphNodeOverlays.jsx",
@@ -464,6 +467,7 @@ const checkerLiteralConfig = { ...mediaLiteralConfig, files: [
 // Réglages : identifiants fermés et chemins techniques, sans exemption de prose.
 const settingsLiteralConfig = { ...mediaLiteralConfig, files: [
   "src/tabs/OptionsTab.jsx",
+  "src/hooks/useNumberPreference.js",
   "src/tabs/OptionsTab/AdvancedSection.jsx",
   "src/tabs/OptionsTab/AiImagesSection.jsx",
   "src/tabs/OptionsTab/DiagnosticSection.jsx",

@@ -260,3 +260,12 @@ test('hors de ce cas, l’ouverture de projet reste celle d’avant', async () =
 test('le titre des dialogues est celui de la commande', () => {
   assert.equal(GRAPH_COPY_TITLE, 'Continuer dans l’éditeur graphe');
 });
+
+test('empty titles survive graph export', () => {
+  for (const namingMode of ['convention', 'legacy']) {
+    const project = freeProject({ packMetadata: { namingMode, title: '' } });
+    const exported = graphCopyRustExport(project, EDGE);
+    assert.equal(exported.name, '');
+    assert.equal(exported.packTitle ?? '', '');
+  }
+});

@@ -1,4 +1,4 @@
-//! Name normalization v1: shared semantics with normalizeSearchText (NFKD).
+//! Persisted name keys (v1, NFKD) keep straight and curly apostrophes distinct.
 use crate::services::catalogue::{store::error, Result};
 use crate::support::user_message::{codes, UserMessage};
 use rusqlite::{Connection, OptionalExtension};

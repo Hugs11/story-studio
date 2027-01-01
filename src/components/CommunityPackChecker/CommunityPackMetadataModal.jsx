@@ -4,6 +4,7 @@ import { Button } from '../common/Button';
 import { CircleCheck, FilePen, Package, TriangleAlert, X } from '../icons/LucideLocal';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { generateConventionName, parseConventionName, splitLeadingAge } from '../../utils/packConvention';
+import { preferredPackTitle, stripPackVersion } from '../../store/importedPackMetadata.js';
 import { generateUuid } from '../../utils/uuid';
 import { Tooltip } from '../common/Tooltip';
 import { checkPackIdentity, presentIdentityRefusal } from '../../store/packIdentityCheck';
@@ -42,14 +43,18 @@ function normalizeDraft(draft) {
 }
 
 function defaultDraft(report) {
-  const parsed = parseConventionName(report?.packTitle || '')
-    || parseConventionName(report?.packName || '')
-    || {};
+  const packTitle = withoutArchiveExtension(report?.packTitle);
+  const titleConvention = parseConventionName(packTitle);
+  const fileConvention = parseConventionName(report?.packName);
+  const parsed = titleConvention || fileConvention || {};
   const currentVersion = Math.max(
     normalizeVersion(parsed.version),
     normalizeVersion(report?.packVersion),
   );
-  const title = withoutArchiveExtension(parsed.title || report?.packTitle || report?.packName);
+  const title = preferredPackTitle(
+    stripPackVersion(titleConvention?.title || packTitle, report?.packVersion), report?.catalogueTitle,
+    fileConvention?.title || stripPackVersion(withoutArchiveExtension(report?.packName), report?.packVersion),
+  );
   const leading = splitLeadingAge(title);
   return {
     title: leading?.title || title,
@@ -187,7 +192,7 @@ export function CommunityPackMetadataModal({
     }
     setDraft((current) => ({
       ...current,
-      [field]: field === 'version' ? normalizeVersion(value) : value,
+      [field]: value,
     }));
   }
 
@@ -299,7 +304,12 @@ export function CommunityPackMetadataModal({
               </label>
               <label>
                 <span>{t('home:packName.version.label')}</span>
-                <input type="number" min="1" value={draft.version || 1} onChange={(event) => updateField('version', event.target.value)} />
+                <input type="number" min="1"
+                  value={draft.version ?? 1}
+                  onChange={(event) => updateField('version', event.target.value)}
+                  onBlur={() => setDraft(current => ({ ...current, version: normalizeVersion(current.version) }))}
+                  onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+                />
               </label>
             </div>
 

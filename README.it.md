@@ -10,7 +10,7 @@
   <a href=".github/workflows/ci.yml"><img alt="CI: build desktop" src="https://img.shields.io/badge/CI-desktop%20builds-2ea44f.svg"></a>
   <a href="LICENSE"><img alt="Licenza: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <a href="#installare-story-studio"><img alt="Piattaforme: Windows, Linux e macOS" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D4.svg"></a>
-  <a href="CHANGELOG.md"><img alt="Versione 0.9.15" src="https://img.shields.io/badge/version-0.9.15-2F80ED.svg"></a>
+  <a href="CHANGELOG.md"><img alt="Versione 0.9.16" src="https://img.shields.io/badge/version-0.9.16-2F80ED.svg"></a>
   <a href="#prima-di-scrivere-sulla-tua-lunii"><img alt="Stato: beta" src="https://img.shields.io/badge/status-beta-f59e0b.svg"></a>
   <a href="https://tauri.app/"><img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24C8DB.svg"></a>
   <a href="https://react.dev/"><img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB.svg"></a>
@@ -45,6 +45,8 @@
   <tr>
     <td width="110"><a href="https://drive.proton.me/urls/5ND49D487R#IxRa3Bd0Lm8L"><img src="docs/public/assets/demo-packs/leo-la-licorne.png" width="96" alt="Copertina di Léo la licorne"></a></td>
     <td><strong><a href="https://drive.proton.me/urls/5ND49D487R#IxRa3Bd0Lm8L">Léo la licorne</a></strong><br>La rabbia, il primo giorno di scuola, imparare a dire di no… (in francese)</td>
+  </tr>
+  <tr>
     <td width="110"><a href="https://drive.proton.me/urls/H7ZTBC8S14#aj2WBn39jDRF"><img src="docs/public/assets/demo-packs/toudou-cache-cache.png" width="96" alt="Copertina di Toudou mon doudou + Cache-Cache"></a></td>
     <td><strong><a href="https://drive.proton.me/urls/H7ZTBC8S14#aj2WBn39jDRF">Toudou mon doudou + Cache-Cache</a></strong><br>Il treno, la piscina, la paura del buio… (in francese)</td>
   </tr>

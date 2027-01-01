@@ -1,0 +1,8 @@
+.aw-edge { position: absolute; z-index: 10; touch-action: none; }
+.aw-edge-n, .aw-edge-s { left: 10px; right: 10px; height: 5px; }
+.aw-edge-e, .aw-edge-w { top: 10px; bottom: 10px; width: 5px; }
+.aw-edge-ne, .aw-edge-se, .aw-edge-sw, .aw-edge-nw { width: 11px; height: 11px; }
+.aw-edge-n, .aw-edge-ne, .aw-edge-nw { top: 0; }
+.aw-edge-e, .aw-edge-ne, .aw-edge-se { right: 0; }
+.aw-edge-s, .aw-edge-se, .aw-edge-sw { bottom: 0; }
+.aw-edge-w, .aw-edge-nw, .aw-edge-sw { left: 0; }

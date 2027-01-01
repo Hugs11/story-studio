@@ -110,3 +110,105 @@ test('dispatch global puis sélection : un alias actif prend la frappe, un alias
   dispatch();
   assert.deepEqual(calls, ['prefs', 'copy']);
 });
+
+// WebKit on macOS does not focus a clicked button: unless the page does it itself,
+// focus falls back to the body and key presses never reach the button.
+function webkitMouse(modal) {
+  let focused = null;
+  const button = (id) => elements(modal.render()).find((element) => element.key === id).props.children[1];
+  const nodes = new Map();
+  function node(id) {
+    if (!nodes.has(id)) {
+      const self = {
+        tagName: 'BUTTON', disabled: false,
+        closest: (selector) => (selector === 'button' ? self : null),
+        contains: (other) => other === self,
+        focus() { focused = id; },
+      };
+      nodes.set(id, self);
+    }
+    return nodes.get(id);
+  }
+  return {
+    button,
+    focus(id) { focused = id; },
+    click(id) {
+      const event = {
+        button: 0, target: node(id), currentTarget: node(id), defaultPrevented: false,
+        preventDefault() { event.defaultPrevented = true; },
+      };
+      button(id).props.onMouseDown?.(event);
+      if (!event.defaultPrevented) focused = null;
+      button(id).props.onClick({ target: node(id), currentTarget: node(id) });
+    },
+    press(init) {
+      const event = {
+        ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...init,
+        preventDefault() {}, stopPropagation() {},
+      };
+      if (focused) button(focused).props.onKeyDown(event);
+    },
+  };
+}
+
+function openModal(t) {
+  const state = { shortcuts: DEFAULT_SHORTCUTS, closed: 0 };
+  const modal = runner(() => KeyboardShortcutsModal({
+    shortcuts: state.shortcuts,
+    onChange: (next) => { state.shortcuts = next; },
+    onClose: () => { state.closed += 1; },
+  }));
+  t.after(() => modal.unmount());
+  return { state, mouse: webkitMouse(modal), modal };
+}
+
+const FREE_SHORTCUT = { ctrlKey: true, shiftKey: true, key: '9', code: 'Digit9' };
+const capturing = (mouse, id) => /is-capturing/.test(mouse.button(id).props.className);
+
+test('a shortcut clicked with the mouse receives the next key press in WebKit', (t) => {
+  const { state, mouse } = openModal(t);
+  mouse.click('selectionCopy');
+  assert.equal(capturing(mouse, 'selectionCopy'), true);
+  mouse.press(FREE_SHORTCUT);
+  assert.equal(state.shortcuts.selectionCopy.code, 'Digit9');
+  assert.equal(capturing(mouse, 'selectionCopy'), false);
+});
+
+test('after a click, Escape cancels the capture and leaves the window open', (t) => {
+  const { state, mouse } = openModal(t);
+  mouse.click('selectionCopy');
+  mouse.press({ key: 'Escape', code: 'Escape' });
+  assert.equal(capturing(mouse, 'selectionCopy'), false);
+  assert.equal(state.shortcuts, DEFAULT_SHORTCUTS);
+  assert.equal(state.closed, 0);
+});
+
+test('after a click, a conflict is shown and another combination can be tried', (t) => {
+  const { state, mouse, modal } = openModal(t);
+  const message = () => elements(modal.render()).find((element) => element.props.className === 'keyboard-shortcuts-message');
+  mouse.click('selectionCopy');
+  mouse.press(pressPreferencesAlias());
+  assert.ok(message());
+  assert.equal(capturing(mouse, 'selectionCopy'), true);
+  mouse.press(FREE_SHORTCUT);
+  assert.equal(state.shortcuts.selectionCopy.code, 'Digit9');
+  assert.equal(message(), undefined);
+});
+
+test('clicking another shortcut during a capture moves the capture there', (t) => {
+  const { state, mouse } = openModal(t);
+  mouse.click('selectionCopy');
+  mouse.click('selectionPaste');
+  assert.equal(capturing(mouse, 'selectionCopy'), false);
+  mouse.press(FREE_SHORTCUT);
+  assert.equal(state.shortcuts.selectionPaste.code, 'Digit9');
+  assert.equal(state.shortcuts.selectionCopy, DEFAULT_SHORTCUTS.selectionCopy);
+});
+
+test('a shortcut activated from the keyboard still captures the next key press', (t) => {
+  const { state, mouse } = openModal(t);
+  mouse.focus('selectionCopy');
+  mouse.button('selectionCopy').props.onClick({});
+  mouse.press(FREE_SHORTCUT);
+  assert.equal(state.shortcuts.selectionCopy.code, 'Digit9');
+});

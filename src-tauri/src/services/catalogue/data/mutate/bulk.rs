@@ -92,8 +92,7 @@ pub fn mutate(store: &Store, mutation: Mutation, expected: i64) -> Result<Value>
                     let after=corrections(tx,&id)?;
                     let untouched:BTreeMap<_,_>=["ageMin","ageMax"].into_iter().filter(|f|!changes.contains_key(*f)).map(|f|(f.to_owned(),before.get(f).cloned().unwrap_or(Value::Null))).collect();
                     restore(tx,&id,&untouched)?;
-                    // Only requested fields enter the undo snapshot. Unrelated
-                    // corrections, tag merges and rescans cannot block undo.
+                    // Only requested fields enter the undo snapshot.
                     let before: BTreeMap<_,_>=changes.keys().map(|f|(f.clone(),before.get(f).cloned().unwrap_or(Value::Null))).collect();
                     let after: BTreeMap<_,_>=changes.keys().map(|f|(f.clone(),after.get(f).cloned().unwrap_or(Value::Null))).collect();
 
@@ -124,10 +123,9 @@ pub fn mutate(store: &Store, mutation: Mutation, expected: i64) -> Result<Value>
                 let ids:Vec<_>=restore_rows.iter().map(|(id,_)|id.clone()).collect();
                 crate::services::catalogue::files::require_associations_available(tx,&ids)?;
                 for (id,before) in restore_rows {restore(tx,&id,&before)?;bump(tx,&id)?;}
-                // Restores are provisional until every final interval is valid.
-                // A newer edit to the other bound can make an otherwise
-                // value-compatible undo invalid. Returning an error rolls back
-                // all cards, revisions, projections and the undo receipt.
+                // A rescan can raise the file's minimum age above the restored
+                // maximum. An invalid interval rolls back all cards, revisions,
+                // projections and the undo receipt.
                 for id in &ids {
                     if !metadata::age_interval_valid(tx,id).map_err(error)? {
                         for field in ["ageMin","ageMax"] {conflicts.push(json!({"ficheId":id,"field":field,"rule":"interval"}));}

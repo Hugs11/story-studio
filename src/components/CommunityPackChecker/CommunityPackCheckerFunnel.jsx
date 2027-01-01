@@ -19,6 +19,7 @@ import {
 } from '../funnels/index.js';
 import { CommunityPackMetadataModal } from './CommunityPackMetadataModal';
 import {
+  ExportFeedback,
   FixableCorrectionsList,
   ProcessLog,
   ReportView,
@@ -125,6 +126,10 @@ export function CommunityPackCheckerFunnel({ onClose, initialEntry = null, prepa
     const body = contentRef.current?.closest('.funnel-body');
     if (body) body.scrollTop = 0;
   }, [step, phase]);
+
+  // An outcome belongs to the screen where the export was started.
+  const { clearExportFeedback } = checker;
+  useEffect(() => { clearExportFeedback(); }, [step, phase, clearExportFeedback]);
 
   const initialStarted = useRef(false);
   useEffect(() => {
@@ -295,6 +300,7 @@ export function CommunityPackCheckerFunnel({ onClose, initialEntry = null, prepa
             {t('checker:funnel.primary.finish')}
           </button>
         </FunnelDoneState>
+        <ExportFeedback feedback={checker.exportFeedback} />
         {openFolderFailure && (() => {
           // La pile des notifications reste sous le tunnel : le motif s'affiche ici.
           const { title, detail } = openFailureText(translateCommon, openFolderFailure);
@@ -320,7 +326,7 @@ export function CommunityPackCheckerFunnel({ onClose, initialEntry = null, prepa
                 <FunnelToolButton icon={<Package />} accent="neutral" onClick={pickPack} disabled={busy}>
                   {t('checker:funnel.pack.choose')}
                 </FunnelToolButton>
-                <FunnelToolButton icon={<FolderOpen />} accent="neutral" onClick={() => { void checker.pickFolderPack(); }} disabled={busy}>
+                <FunnelToolButton icon={<FolderOpen />} accent="neutral" onClick={async () => analyzePath(await checker.pickFolderPack())} disabled={busy}>
                   {t('checker:funnel.folder.choose')}
                 </FunnelToolButton>
               </FunnelDropZone>
@@ -346,6 +352,7 @@ export function CommunityPackCheckerFunnel({ onClose, initialEntry = null, prepa
                 busy={busy}
                 canFix={!reviewing && canCreateFixedPack}
                 onExportReport={checker.exportReport}
+                exportFeedback={checker.exportFeedback}
                 onFixPack={(metadataPatch) => fixPack(metadataPatch)}
                 onStartFix={() => setStep(2)}
                 showFixButton={false}
@@ -358,6 +365,7 @@ export function CommunityPackCheckerFunnel({ onClose, initialEntry = null, prepa
                 onCopyLog={checker.copyLog}
                 onExportLog={checker.exportReport}
                 onExportJson={checker.exportReport}
+                exportFeedback={checker.exportFeedback}
               />
             </div>
           ) : (
@@ -372,13 +380,13 @@ export function CommunityPackCheckerFunnel({ onClose, initialEntry = null, prepa
                 selectedOptionalSilences={selectedOptionalSilences}
                 onToggleOptionalSilence={toggleOptionalSilence}
               />
-              {checker.exportNotice ? <div className="info-box">{checker.exportNotice}</div> : null}
               {error ? <div className="funnel-error" role="alert">{error}<TechnicalDetail value={localError ? null : checker.technicalDetail} /></div> : null}
               <div className="pack-checker-inline-actions">
                 <FunnelToolButton icon={<Download />} accent="neutral" onClick={() => checker.exportReport('report')}>
                   {t('checker:report.export.action')}
                 </FunnelToolButton>
               </div>
+              <ExportFeedback feedback={checker.exportFeedback} />
               {metadataOpen ? (
                 <CommunityPackMetadataModal
                   report={checker.sourceFolder ? { ...checker.report, zipPath: checker.sourceFolder } : checker.report}

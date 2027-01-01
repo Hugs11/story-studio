@@ -6,7 +6,6 @@ import { cutPasteEntries, moveEntriesNextTo, moveEntryToContainer } from '../src
 import {
   TREE_COLOR_PALETTE,
   buildTopLevelMovePlan,
-  canMoveEntryToContainer,
   containsMenu,
   countDescendants,
   filterTopLevelSelectedIds,
@@ -49,10 +48,10 @@ test('wouldCreateMenuCycle blocks moving a menu into its descendant', () => {
   assert.equal(wouldCreateMenuCycle(project.rootEntries[0], 'menu-c', index), false);
 });
 
-test('canMoveEntryToContainer shares the same tree move guard for panels', () => {
+test('getMoveEntryToContainerStatus shares the same tree move guard for panels', () => {
   const index = buildProjectIndex(project);
-  assert.equal(canMoveEntryToContainer(project, index, 'menu-a', 'menu-b'), false);
-  assert.equal(canMoveEntryToContainer(project, index, 'story-1', 'menu-c'), true);
+  assert.equal(getMoveEntryToContainerStatus(project, index, 'menu-a', 'menu-b').allowed, false);
+  assert.equal(getMoveEntryToContainerStatus(project, index, 'story-1', 'menu-c').allowed, true);
 });
 
 test('move status distinguishes a depth refusal from a menu cycle', () => {

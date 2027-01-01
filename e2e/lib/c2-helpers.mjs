@@ -119,7 +119,8 @@ export async function openProjectDialog(page, path, { timeout = 60_000, backgrou
   // Une ouverture pendant un travail de fond demande maintenant le même accord
   // qu'un retour à l'accueil, avant tout dialogue d'enregistrement ou d'ouverture.
   if (backgroundWorkAnswer) {
-    await page.getByText('Un travail est encore en cours. Quitter maintenant l’interrompra.', { exact: true }).waitFor({ timeout });
+    await page.getByText('Un travail est encore en cours. Quitter maintenant l’interrompra.', { exact: true })
+      .or(page.getByText('La génération continue si tu quittes ce projet. Le pack sera écrit dans le dossier choisi.', { exact: true })).waitFor({ timeout });
     await page.getByRole('button', { name: backgroundWorkAnswer, exact: true }).click();
     if (backgroundWorkAnswer === 'Rester') {
       await discardPendingAnswer(page, 'open', path);
@@ -247,6 +248,8 @@ export async function assignMediaToGraphStage(page, events, { fileStem, stageNam
   await row.click();
   await page.waitForTimeout(300);
   await openMediaExplorer(page);
+  // Le dernier import filtre la liste sur son type : « Tout » est la première pastille.
+  await page.locator('.media-explorer .media-filter').first().click();
   const tile = page.locator('.media-explorer [data-media-id]').filter({ hasText: fileStem }).first();
   if (!await tile.waitFor({ timeout }).then(() => true, () => false)) return { via: null, reason: 'tuile absente de la médiathèque' };
   await tile.scrollIntoViewIfNeeded();

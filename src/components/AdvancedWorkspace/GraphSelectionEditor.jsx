@@ -31,7 +31,7 @@ import { generateTextImage } from '../TextImageGenerator/generateTextImage';
 import { PawPrint, Sparkles, Speech, Trash2 } from '../icons/LucideLocal';
 import { useProjectContext } from '../../store/ProjectContext';
 import { STAGE_KIND, isEntryStage } from '../../store/advancedGraphView/graphViewModel.js';
-import { batchTitleVoice, isTtsAvailable } from '../../store/xttsSettings';
+import { batchTitleVoice, isTtsAvailable, titleVoiceText } from '../../store/xttsSettings';
 import { readAuthoringPayload } from '../../store/projectModel/authoring.js';
 import { advancedStageBatchTargets } from '../../pictograms/batchTargets.js';
 
@@ -160,7 +160,7 @@ export function GraphSelectionEditor({
             targetLabelRef: { key: 'graph:selection.audio.target', params: { name: title } },
             voiceLabel: voice,
             request: {
-              text: title,
+              text: titleVoiceText(title),
               language: xttsSettings?.language || 'fr',
               speaker: null,
               voice,

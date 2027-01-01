@@ -36,3 +36,18 @@ pub(crate) use graph_import::story_audio;
 pub(crate) use extraction::{read_pack_uuid, write_project_thumbnail};
 
 pub(crate) use validation::{validate_pack_asset_name, MAX_STORY_JSON_BYTES};
+
+pub(crate) fn studio_placeholder(value: &str) -> bool {
+    let value = value.trim();
+    if matches!(
+        value,
+        "MISSING_PACK_TITLE" | "MISSING PACK TITLE" | "MISSING_NAME" | "MISSING NAME"
+    ) {
+        return true;
+    }
+    value.rsplit_once([' ', '_']).is_some_and(|(base, suffix)| {
+        matches!(base, "MISSING_NAME" | "MISSING NAME")
+            && !suffix.is_empty()
+            && suffix.bytes().all(|b| b.is_ascii_digit())
+    })
+}

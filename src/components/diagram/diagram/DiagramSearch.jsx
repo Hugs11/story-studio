@@ -7,6 +7,7 @@ import { NodeColorFilterChips } from '../../tree/NodeColorFilterChips.jsx';
 import { buildUsedNodeColors, toggleNodeColorFilter } from '../../tree/nodeColorFilter.js';
 import { END_NODE_ID } from '../flowDiagramLayout';
 import { filterDiagramSearchCandidates } from './diagramSearchFilter.js';
+import { SEARCH_INPUT_PROPS } from '../../common/searchInputProps.js';
 
 const TYPE_LABELS = {
   menu: "tree:menu.card.title",
@@ -125,6 +126,7 @@ export function DiagramSearch({ project, projectIndex, focusTrigger, onChoose, o
       <div className="fd-diagram-search-field">
         <Search aria-hidden="true" />
         <input
+          {...SEARCH_INPUT_PROPS}
           ref={inputRef}
           type="text"
           value={term}

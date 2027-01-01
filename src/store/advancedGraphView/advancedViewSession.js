@@ -119,12 +119,20 @@ export function createAdvancedViewSession({
       // La valeur est capturée avant son entrée dans la file inter-sessions.
       write: async value => {
         await retired;
-        return serializeCacheWrite(key, () => writeViewCache({ project, ...value }));
+        const written = await serializeCacheWrite(key, () => writeViewCache({ project, ...value }));
+        // The view is saved again: the failure notice no longer describes anything.
+        if (writer === bound && notices.some(notice => notice.kind === 'cache-failure')) {
+          notices = notices.filter(notice => notice.kind !== 'cache-failure');
+          emit();
+        }
+        return written;
       },
       now, setTimer, clearTimer,
       onFailure: (error, state) => {
         if (writer !== bound) return;
-        notices = [...notices, { kind: 'cache-failure', message: error, disarmed: state.disarmed }];
+        // A single write notice: the latest failure replaces the previous one.
+        notices = [...notices.filter(notice => notice.kind !== 'cache-failure'),
+          { kind: 'cache-failure', message: error, disarmed: state.disarmed }];
         onCacheFailure(error, state);
         emit();
       },
@@ -238,6 +246,12 @@ export function createAdvancedViewSession({
       if (event !== VIEW_EVENTS.DRAG_PREVIEW) writer?.noteChange();
       emit();
       return ticket;
+    },
+
+    // A closed notice leaves the session, so remounting the canvas does not repeat it.
+    dismissNotice(notice) {
+      notices = notices.filter(entry => entry !== notice);
+      emit();
     },
 
     async noteDocumentEvent(event) {

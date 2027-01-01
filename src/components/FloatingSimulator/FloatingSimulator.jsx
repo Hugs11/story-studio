@@ -120,18 +120,18 @@ export function FloatingSimulator({
 }) {
   const { t } = useCommonTranslation();
   const isOpen = Boolean(anchorId || zipPath || documentGraph || consultation);
+  const isShowingNotice = !documentGraph && !zipPath && !consultation
+    && (documentStatus === 'loading' || documentStatus === 'failed');
   const geometryKey = layoutScope ? editorLayoutKeys(layoutScope).floatingSimulatorGeometry : null;
   const { position, size, panelRef, beginDrag, beginResize } = useFloatingSimulator(
     hostSelector,
-    { storageKey: geometryKey, active: isOpen },
+    { storageKey: geometryKey, active: isOpen && !isShowingNotice },
   );
 
   const handleClose = useCallback(() => {
     onClose?.();
   }, [onClose]);
 
-  const isShowingNotice = !documentGraph && !zipPath && !consultation
-    && (documentStatus === 'loading' || documentStatus === 'failed');
   useEscapeKey(escapeEnabled && isOpen, handleClose);
 
   if (!isOpen) return null;
@@ -141,7 +141,7 @@ export function FloatingSimulator({
       ref={panelRef}
       className={`floating-simulator${isShowingNotice ? ' floating-simulator--notice' : ''}`}
       style={{
-        ...(size && !isShowingNotice ? { width: size.width, height: size.height } : {}),
+        ...(size && !isShowingNotice ? { width: size.width, height: size.height, minWidth: 0 } : {}),
         ...(position ? { left: position.x, top: position.y, transform: 'none' } : {}),
       }}
       onClick={(event) => event.stopPropagation()}

@@ -250,12 +250,11 @@ impl Store {
                     .get("title")
                     .cloned()
                     .or_else(|| {
-                        resolved
-                            .fields
+                        detail["fields"]
+                            .as_array()?
                             .iter()
-                            .find(|f| f.field == "title" && f.language.is_empty())
-                            .and_then(|f| f.derived.as_ref())
-                            .map(|v| v["value"].clone())
+                            .find(|f| f["field"] == "title" && f.get("language").is_none())
+                            .map(|f| f["derived"]["value"].clone())
                     })
                     .unwrap_or(Value::Null);
                 let mut cover = None;

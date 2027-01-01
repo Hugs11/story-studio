@@ -787,6 +787,7 @@ impl Store {
                     [fiche_id],
                 )
                 .map_err(error)?;
+                super::super::data::journal::expire_undo(tx)?;
                 tx.execute("UPDATE catalogue SET revision=revision+1", [])
                     .map_err(error)?;
             }

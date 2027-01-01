@@ -3,6 +3,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { Upload } from '../icons/LucideLocal';
 import { isTauriRuntime } from '../../utils/tauriRuntime';
 import { releaseTauriListener } from '../../utils/tauriListener';
+import { osDropPoint } from '../../utils/osDropTarget.js';
 
 /**
  * Zone de dépôt réutilisable du châssis — gabarit de la maquette :
@@ -38,8 +39,7 @@ export function FunnelDropZone({ icon, title, hint, onFiles, disabled = false, c
 
     const overZone = (position) => {
       if (!position) return false;
-      const x = position.x / (scaleRef.current || 1);
-      const y = position.y / (scaleRef.current || 1);
+      const { x, y } = osDropPoint(position, scaleRef.current);
       const el = document.elementFromPoint(x, y);
       return !!el?.closest('[data-funnel-drop]');
     };

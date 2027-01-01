@@ -15,6 +15,7 @@ export function useCatalogueWindow(items, mode, activeId, expanded, keyboardMove
   // `metrics.top` only changes when the rendered rows change; `top` keeps the exact position.
   const [metrics, setMetrics] = useState({ top: 0, height: 720, width: 1024, windowWidth: 1024, rem: 16 });
   const top = useRef(0);
+  const pendingKeyboardResize = useRef(false);
   const currentLayout = useRef(null);
   const ids = useMemo(() => items.map(item => item.card.id), [items]);
   const columns = mode === 'cards' ? gridColumnCount({ ...metrics, density }) : 1;
@@ -28,12 +29,17 @@ export function useCatalogueWindow(items, mode, activeId, expanded, keyboardMove
     if (!node) return;
     const { scroller } = viewport(node);
     scroller.scrollTop = restoreScroll({ scroll: Object.fromEntries(scroll.current) }, mode, Math.max(0,scroller.scrollHeight-scroller.clientHeight));
+    top.current = viewport(node).top;
     let frame;
     const measure = () => {
       cancelAnimationFrame(frame);
       if (scrollPositions) scrollPositions.current[mode] = scroller.scrollTop;
-      frame = requestAnimationFrame(() => {
+      // A resize can emit a scroll event after the browser has clamped scrollTop.
+      const old = previous.current;
+      if (old?.width === node.clientWidth && old.windowWidth === node.ownerDocument.documentElement.clientWidth) {
         top.current = viewport(node).top;
+      }
+      frame = requestAnimationFrame(() => {
         setMetrics(old => {
           const next = { top: top.current, height: scroller.clientHeight, width: node.clientWidth, windowWidth: node.ownerDocument.documentElement.clientWidth, rem: Number.parseFloat(getComputedStyle(node.ownerDocument.documentElement).fontSize) };
           const sameBox = old.height === next.height && old.width === next.width && old.windowWidth === next.windowWidth && old.rem === next.rem;
@@ -60,21 +66,27 @@ export function useCatalogueWindow(items, mode, activeId, expanded, keyboardMove
   useLayoutEffect(() => {
     const node = viewportRef.current;
     const old = previous.current;
-    if (node && old && old.mode === mode && !keyboardMove.current) {
-      const { scroller, offset, top } = viewport(node);
-      if (top >= 0) {
-        const anchor = windowAnchor(old.layout,old.ids,top);
-        scroller.scrollTop = offset + restoreWindowAnchor(layout,ids,anchor,top);
+    if (node && old && old.mode === mode && !keyboardMove.current && !pendingKeyboardResize.current) {
+      const { scroller, offset, top: liveTop } = viewport(node);
+      const resized = old.width !== metrics.width || old.windowWidth !== metrics.windowWidth;
+      const before = resized || ids.length < old.ids.length ? top.current : liveTop;
+      if (before >= 0) {
+        const anchor = windowAnchor(old.layout, old.ids, before);
+        scroller.scrollTop = offset + restoreWindowAnchor(layout, ids, anchor, before);
+        top.current = scroller.scrollTop - offset;
       }
     }
-    previous.current = { layout,ids,mode };
-  }, [layout, ids, mode, keyboardMove]);
+    previous.current = { layout, ids, mode, width: metrics.width, windowWidth: metrics.windowWidth };
+  }, [layout, ids, mode, keyboardMove, metrics.width, metrics.windowWidth]);
   useEffect(() => {
-    if (!keyboardMove.current || !viewportRef.current) return;
+    if ((!keyboardMove.current && !pendingKeyboardResize.current) || !viewportRef.current) return;
     const node = viewportRef.current;
-    const { scroller, offset, top } = viewport(node);
-    scroller.scrollTop = offset + scrollToIndex(layout,ids.indexOf(activeId),top,scroller.clientHeight);
-  }, [activeId, layout, ids, keyboardMove]);
+    // The host clears keyboardMove on focus, before the narrower layout commits.
+    pendingKeyboardResize.current = node.clientWidth !== metrics.width || node.ownerDocument.documentElement.clientWidth !== metrics.windowWidth;
+    const { scroller, offset, top: liveTop } = viewport(node);
+    scroller.scrollTop = offset + scrollToIndex(layout,ids.indexOf(activeId),liveTop,scroller.clientHeight);
+    top.current = scroller.scrollTop - offset;
+  }, [activeId, layout, ids, keyboardMove, metrics.width, metrics.windowWidth]);
   // reason: metrics.top triggers the update; top.current is the exact position.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const window = useMemo(() => catalogueWindow(layout,{ scrollTop:top.current, viewport:metrics.height, margin:WINDOW_MARGIN, pinned:[ids.indexOf(activeId), ids.indexOf(focusedId)] }),[layout,metrics.top,metrics.height,ids,activeId,focusedId]);

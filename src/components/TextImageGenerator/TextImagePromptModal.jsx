@@ -6,6 +6,7 @@ import { generateTextImage } from './generateTextImage';
 import { drawTextImage, TEXT_IMG_W, TEXT_IMG_H } from './drawTextImage';
 import { Button } from '../common/Button';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { useBackdropClick } from '../../hooks/useBackdropClick.js';
 import { useProjectContext } from '../../store/ProjectContext';
 import './TextImagePromptModal.css';
 
@@ -57,6 +58,7 @@ export function TextImagePromptModal({ defaultText, workspaceDir: workspaceOverr
   // Via la pile Escape partagée : ferme cette modale sans atteindre la surface
   // du dessous (funnel/éditeur), quel que soit l'élément qui a le focus.
   useEscapeKey(true, onCancel);
+  const backdrop = useBackdropClick(onCancel);
 
   function handleKeyDown(e) {
     if (e.key === 'Enter') handleGenerate();
@@ -65,7 +67,7 @@ export function TextImagePromptModal({ defaultText, workspaceDir: workspaceOverr
   return createPortal(
     // data-modal-surface : overlay à styles inline, reconnu par la garde des
     // raccourcis globaux (utils/modalSurfaces.js).
-    <div style={OVERLAY_STYLE} data-modal-surface="" onClick={onCancel}>
+    <div style={OVERLAY_STYLE} data-modal-surface="" {...backdrop}>
       <div className="text-img-box" onClick={e => e.stopPropagation()}>
         <div className="text-img-header">{t("ai:textImage.generation.title")}</div>
         <div className="text-img-body">

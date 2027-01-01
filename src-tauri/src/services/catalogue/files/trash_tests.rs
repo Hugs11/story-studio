@@ -698,6 +698,10 @@ fn trash_fs_directory_is_removed_as_a_complete_pack() {
         .find(|e| e["format"] == "fsDirectory")
         .unwrap()
         .clone();
+    crate::services::catalogue::tests::bulk_undo_token(
+        &f.store,
+        f.card["ficheId"].as_str().unwrap(),
+    );
     let p = plan(&f);
     assert_eq!(p.targets[0].source_format, "fsDirectory");
     injections()
@@ -710,6 +714,7 @@ fn trash_fs_directory_is_removed_as_a_complete_pack() {
         f.wait(receipt["operationId"].as_str().unwrap()).status,
         "success"
     );
+    assert!(f.store.last_undo().unwrap()["undoToken"].is_null());
     assert!(!f.source.exists());
 }
 

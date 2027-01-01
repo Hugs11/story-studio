@@ -57,7 +57,7 @@ export function suggestedPackTitle(project, view = null) {
   const title = advanced ? presenceValue(view?.metadata?.title) : project?.packMetadata?.title;
   if (String(title ?? '').trim()) return title;
   const root = String(advanced ? view?.entryTitle ?? '' : project?.rootName ?? '').trim();
-  if (!root || isDefaultNodeName(root) || automaticMenuNames.has(root)) return '';
+  if (!root || (advanced && root === 'Cover node') || isDefaultNodeName(root) || automaticMenuNames.has(root)) return '';
   return root;
 }
 

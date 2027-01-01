@@ -239,7 +239,7 @@ function toolbar(props = {}) {
 }
 
 test('Ranger et la vue d’ensemble rejoignent la colonne des commandes', () => {
-  const arrangement = { busy: false, failure: null, disabled: false, arrange: async () => true };
+  const arrangement = { busy: false, disabled: false, arrange: async () => true };
   const { html } = toolbar({ arrangement, onToggleOverview: () => {} });
   const column = html.slice(html.indexOf('advanced-graph-camera'), html.indexOf('advanced-graph-legend'));
   assert.match(column, /advanced-graph-tools/);
@@ -277,7 +277,7 @@ test('sans bascule, la vue d’ensemble reste ouverte et ne propose ni bouton ni
 });
 
 test('les boutons de la colonne annoncent la touche effective de leur commande', () => {
-  const arrangement = { busy: false, failure: null, disabled: false, arrange: async () => true };
+  const arrangement = { busy: false, disabled: false, arrange: async () => true };
   const { elements } = toolbar({ arrangement, onToggleOverview: () => {} });
   // Sans fournisseur, ce sont les libellés par défaut ; l'application fournit
   // ceux que l'auteur a configurés, par le même contexte. Ils vivent dans les
@@ -292,11 +292,25 @@ test('les boutons de la colonne annoncent la touche effective de leur commande',
   assert.ok(bubbles.includes('Replier la vue d’ensemble (M)'));
 });
 
-test('un rangement en cours ou refusé se lit sur le bouton, quel que soit son déclencheur', () => {
-  const busy = toolbar({ arrangement: { busy: true, failure: null, disabled: false, arrange: async () => true } });
+test('un rangement en cours se lit sur le bouton, quel que soit son déclencheur', () => {
+  const busy = toolbar({ arrangement: { busy: true, disabled: false, arrange: async () => true } });
   assert.match(busy.html, /aria-label="Rangement…"/);
-  const refused = toolbar({
-    arrangement: { busy: false, failure: 'Le rangement a été refusé : rien n’a été modifié.', disabled: false, arrange: async () => false },
-  });
-  assert.match(refused.html, /role="alert"[^>]*>Le rangement a été refusé/);
+});
+
+test('Ranger indisponible reste focalisable et explique pourquoi', () => {
+  const arrangement = { busy: false, disabled: true, duplicatesOnly: true, arrange: async () => false };
+  const { elements } = toolbar({ arrangement });
+  const trigger = elements.find((element) => element.props?.className === 'advanced-layout-control__trigger');
+  assert.equal(trigger.props['aria-disabled'], 'true');
+  assert.equal(trigger.props.disabled, false, 'a natively disabled button would not open its tooltip');
+  const bubbles = elements.filter((element) => element.props?.asChild).map((element) => element.props.text);
+  assert.ok(bubbles.includes('Rangement indisponible : tous les nœuds ont un identifiant dupliqué'));
+  assert.ok(!bubbles.some((text) => text?.startsWith('Ranger le graphe en suivant')));
+  const folds = elements.filter((element) => element.props?.className === 'advanced-layout-control__fold');
+  assert.ok(folds.length > 0 && folds.every((fold) => fold.props.disabled));
+
+  const suspended = toolbar({ arrangement: { ...arrangement, duplicatesOnly: false } });
+  const usual = suspended.elements.find((element) => element.props?.className === 'advanced-layout-control__trigger');
+  assert.equal(usual.props.disabled, true);
+  assert.equal(usual.props['aria-disabled'], undefined);
 });

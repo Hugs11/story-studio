@@ -204,3 +204,9 @@ test('assembly retains first position and visuals, uses the logical title, and t
   assert.equal(children[0].returnOnHome, 'story:a');
   assert.equal(children[0].afterPlaybackSequence[0].audio, 'end.mp3');
 });
+
+test('derive a safe assembly filename from story titles', () => {
+  assert.equal(getAudioAssemblyLogicalFileName({
+    storyNames: ['Arc-en-ciel : où/ça ? (1)', 'Arc-en-ciel : où/ça ? (2)'],
+  }), 'Arc-en-ciel où ça.flac');
+});

@@ -15,6 +15,7 @@ pub(super) fn prepare(
     c: &Connection,
     plan: &mut Plan,
     covered: &std::collections::BTreeSet<String>,
+    mut favorite_additions: std::collections::BTreeSet<String>,
     cancel: &std::sync::atomic::AtomicBool,
 ) -> Result<()> {
     let pending = plan.pending.clone();
@@ -73,25 +74,16 @@ pub(super) fn prepare(
                 transfers.push(action);
             }
         }
-        let old_favorite: i64 = c
-            .query_row("SELECT favorite FROM fiche WHERE id=?1", [old], |r| {
-                r.get(0)
-            })
+        let add_favorite: bool = c
+            .query_row(
+                "SELECT source.favorite AND NOT dest.favorite
+                 FROM fiche source, fiche dest WHERE source.id=?1 AND dest.id=?2",
+                params![old, target],
+                |r| r.get(0),
+            )
             .map_err(error)?;
-        let target_favorite: i64 = c
-            .query_row("SELECT favorite FROM fiche WHERE id=?1", [target], |r| {
-                r.get(0)
-            })
-            .map_err(error)?;
-        let before = plan.actions.len();
-        plan.action(
-            "pendingFavorite",
-            target,
-            json!(old_favorite),
-            Some(json!(target_favorite)),
-            "",
-        );
-        if plan.actions.len() > before {
+        if add_favorite && favorite_additions.insert(target.clone()) {
+            plan.action("pendingFavorite", target, json!(1), None, "");
             transfers.push(plan.actions.pop().unwrap());
         }
         let forgotten: bool = c

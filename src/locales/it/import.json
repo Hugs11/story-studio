@@ -199,6 +199,7 @@
   "names.video.numbered": "Video {{number}}",
   "names.episode.numbered": "Episodio {{number}}",
   "project.unnamed.label": "Progetto senza nome",
+  "project.backup.reserved": "Questa cartella è riservata alle copie di sicurezza. Scegli un’altra cartella.",
   "project.autosave.empty": "Salvataggio automatico annullato: il progetto attuale sembra vuoto.",
   "project.save.progress": "Salvataggio del progetto…",
   "project.save.done": "Progetto salvato",

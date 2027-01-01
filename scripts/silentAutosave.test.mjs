@@ -153,6 +153,7 @@ async function withApp(run, { transfer = null, realTransfer = false, wireRecipes
       get current() { return lockAuthorCommands({ save: api.handleSave }, () => false).save; },
     };
     const autosaveRunner = runner(() => useAutosave({
+      acquireRecoverySlot: api.acquireRecoverySlot,
       enabled: true,
       backupLimit: 3,
       projectRef: { get current() { return store.readProject(); } },
@@ -783,3 +784,24 @@ test('enregistrement avant envoi Lunii : fichier publié sans progression ni not
   assert.deepEqual(c.toasts, []);
   assert.ok(c.isClean());
 }));
+
+const { loadProjectFromPath } = await import('../src/store/projectIO.js');
+for (const ephemeral of [false, true]) {
+  test(`${ephemeral ? 'session' : 'never saved project'}: every automatic copy keeps tags, reserve sounds and audio edits`, () => withApp(async (c) => {
+    const sound = await c.harness.writeFile('projet/voix.wav', 'voix');
+    const reserve = await c.harness.writeFile('projet/reserve.wav', 'reserve');
+    c.store.updateRootMedia('rootAudio', sound);
+    c.refs.mediaLibraryPathsRef.current = [reserve];
+    c.store.setAudioRecipes({ [sound]: validAudioRecipe() });
+    // The first tick creates the file, the second one updates it.
+    for (const label of ['conte', 'récit']) {
+      c.store.setMediaTags({ [sound]: [label] });
+      await c.tick();
+      const path = ephemeral ? c.harness.dir('projet', '.session-recovery.mbah') : c.refs.autoSavePathRef.current;
+      const copy = await loadProjectFromPath(path);
+      assert.deepEqual(copy.mediaTags[sound], [label]);
+      assert.ok(copy.mediaLibraryPaths.includes(reserve));
+      assert.deepEqual(copy.audioRecipes[sound], validAudioRecipe());
+    }
+  }, { unsaved: true, ephemeral }));
+}

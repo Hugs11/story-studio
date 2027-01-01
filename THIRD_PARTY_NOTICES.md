@@ -529,7 +529,7 @@ per-file** limit.
 
 yt-dlp and Deno remain downloaded at runtime and are not bundled. Piper 1.6 is bundled
 without its voice models; corresponding-source availability for the exact
-runtime build must accompany each release, including Story Studio 0.9.15.
+runtime build must accompany each release, including Story Studio 0.9.16.
 
 ## cpal
 

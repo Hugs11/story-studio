@@ -100,6 +100,8 @@ export function createReloadScheduler({ delay = 250, run, setTimer = setTimeout,
   let loadedRevision = null;
   // Highest revision requested since the last start; Infinity for a request without one.
   let requestedRevision = null;
+  // Callers waiting for a load begun after the running one: { promise, resolve }.
+  let following = null;
 
   async function start() {
     timer = null;
@@ -115,7 +117,11 @@ export function createReloadScheduler({ delay = 250, run, setTimer = setTimeout,
       return revision;
     } finally {
       running = false;
-      if (pending && !disposed) schedule();
+      if (following && !disposed) {
+        const { resolve } = following;
+        following = null;
+        resolve(start());
+      } else if (pending && !disposed) schedule();
     }
   }
 
@@ -148,15 +154,26 @@ export function createReloadScheduler({ delay = 250, run, setTimer = setTimeout,
     },
     /** A load is in progress (set synchronously, before any dispatch). */
     isRunning() { return running; },
-    /** Chargement immédiat (premier affichage) ; rend la révision lue, sauf si un chargement était déjà en cours. */
-    now() {
+    /**
+     * Chargement immédiat (premier affichage) ; rend la révision lue, sauf si un chargement était déjà en cours.
+     * With `afterRunning`, a load in progress is waited for, then the list is
+     * read again: it may have been read before the change the caller reacts to.
+     */
+    now({ afterRunning = false } = {}) {
       if (timer !== null) { clearTimer(timer); timer = null; }
-      return start();
+      if (!afterRunning || !running || disposed) return start();
+      if (!following) {
+        following = {};
+        following.promise = new Promise(resolve => { following.resolve = resolve; });
+      }
+      return following.promise;
     },
     dispose() {
       disposed = true;
       if (timer !== null) clearTimer(timer);
       timer = null;
+      following?.resolve();
+      following = null;
     },
   };
 }

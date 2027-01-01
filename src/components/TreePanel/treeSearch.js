@@ -1,14 +1,16 @@
 import { normalizeSearchText } from '../../utils/frenchText.js';
 import { matchesNodeColor } from '../tree/nodeColorFilter.js';
 
-export function buildVisibleTreeSearchIds({
+export function buildTreeSearchIds({
   projectIndex,
   projectType,
   searchTerm,
   selectedColors = new Set(),
 }) {
   const normalizedTerm = normalizeSearchText(searchTerm).trim();
-  if ((!normalizedTerm && selectedColors.size === 0) || projectType !== 'pack') return null;
+  if ((!normalizedTerm && selectedColors.size === 0) || projectType !== 'pack') {
+    return { visibleIds: null, matchingIds: null };
+  }
 
   const matching = new Set();
   for (const flatEntry of projectIndex.flatEntries ?? []) {
@@ -27,5 +29,5 @@ export function buildVisibleTreeSearchIds({
       parentId = projectIndex.parentMenuById.get(parentId);
     }
   }
-  return visible;
+  return { visibleIds: visible, matchingIds: matching };
 }

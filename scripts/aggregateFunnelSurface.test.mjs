@@ -21,6 +21,7 @@ registerHooks({ load(url, context, next) {
   if (url.endsWith('/AppModalPortal.jsx')) return { format: 'module', source: 'export function AppModalPortal({ children }) { return children; }', shortCircuit: true };
   if (!url.endsWith('/AggregatePacksFunnel.jsx')) return next(url, context);
   const code = readFileSync(fileURLToPath(url), 'utf8')
+    .replace('const [voiceOpen, setVoiceOpen] = useState(false)', 'const [voiceOpen, setVoiceOpen] = useState(globalThis.__aggregateFixture.voice ?? false)')
     .replace('const [audioWorkshopOpen, setAudioWorkshopOpen] = useState(false)', 'const [audioWorkshopOpen, setAudioWorkshopOpen] = useState(globalThis.__aggregateFixture.workshop ?? false)')
     .replace("const sessionDirRef = useRef('')", "const sessionDirRef = useRef(globalThis.__aggregateFixture.workspace ?? '')")
     .replace('useState(0)', 'useState(globalThis.__aggregateFixture.step)')
@@ -181,4 +182,13 @@ test('root audio opens the workshop as a field in the aggregate session and conf
     assert.deepEqual(confirmed, ['aggregate']);
     assert.deepEqual(waitingPublications().map(entry => entry.publicationId), ['other', 'same-name']);
   } finally { resetWaitingPublications(); await harness.dispose(); }
+});
+
+test('aggregate voice suggests text without emoji and preserves registered marks', async () => {
+  const { ProjectContext } = await import('../src/store/ProjectContext.js');
+  globalThis.__aggregateFixture = { step: 1, packs: [], voice: true, metadata: { title: '🌙 Contes ®' } };
+  const surface = mountSurface(React.createElement(ProjectContext.Provider,
+    { value: { xttsSettings: { backend: 'piper' } } },
+    React.createElement(AggregatePacksFunnel)));
+  assert.equal(surface.elements.find(e => e.props.initialText)?.props.initialText, 'Contes ®');
 });

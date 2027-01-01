@@ -200,3 +200,18 @@ test('médiathèque et étiquettes ajoutées à une session intacte sont récup�
     assert.deepEqual(await c.recoveries(), []);
   });
 });
+
+test('the first session recovery file keeps tags, reserve sounds and audio edits', () => withSession(async c => {
+  const sound = await c.harness.writeFile('session/voix.wav', 'voix');
+  const reserve = await c.harness.writeFile('session/reserve.wav', 'reserve');
+  c.store.updateRootMedia('rootAudio', sound);
+  c.store.setAudioRecipes({ [sound]: validAudioRecipe() });
+  c.setLibrary([reserve], { [sound]: ['conte'] });
+  await c.settle();
+  const [recovery] = await c.recoveries();
+  const { loadProjectFromPath } = await import('../src/store/projectIO.js');
+  const copy = await loadProjectFromPath(recovery.snapshotPath);
+  assert.deepEqual(copy.mediaTags[sound], ['conte']);
+  assert.ok(copy.mediaLibraryPaths.includes(reserve));
+  assert.deepEqual(copy.audioRecipes[sound], validAudioRecipe());
+}));

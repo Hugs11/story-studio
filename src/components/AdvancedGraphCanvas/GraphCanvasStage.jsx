@@ -13,8 +13,7 @@ import { translateGraph as t, graphTranslationEngine } from '../../i18n/graphPre
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { UserMessage, TechnicalDetail } from '../common/UserMessage.jsx';
-import { presentUserMessage } from '../../i18n/userMessage.js';
+import { UserMessage } from '../common/UserMessage.jsx';
 import { ENGINE_IDS } from './engines/index.js';
 import { useGraphCanvasEngine } from './useGraphCanvasEngine.js';
 import {
@@ -28,6 +27,7 @@ import { MEDIA_BINDING_RESOLVED, mediaBindingsByAssetRef } from '../../store/pro
 import { MIME } from '../../utils/mimeTypes.js';
 import { DEFAULT_EDGE_VISIBILITY, PORT_OVERHANG } from './engines/engineContract.js';
 import { linkHandlePx } from './nodeOverlayMetrics.js';
+import { GraphCanvasNotices } from './GraphCanvasNotices.jsx';
 import { GraphSurfaceControls } from './GraphSurfaceControls.jsx';
 import { GraphGroupOverlays, GraphNodeOverlays } from './GraphNodeOverlays.jsx';
 import {
@@ -36,13 +36,6 @@ import {
   resolveGraphLinkDrop,
   startGraphLinkDraft,
 } from '../../store/advancedAuthoring/graphLinkDraft.js';
-
-const NOTICE_TEXT = {
-  'viewport-rejected': 'graph:canvas.savedCameraPositionCannotBeUsedViewFittedAgain.label',
-  'anchors-ignored': 'graph:canvas.anchors.ignoredCount',
-  'cache-unreadable': 'graph:canvas.previousViewCannotBeReadViewRebuilt.label',
-  'cache-failure': 'graph:canvas.cache.armed',
-};
 
 // L'étiquette d'un lien survolé : « départ → arrivée · sortie ». Un trait droit
 // croise parfois un nœud sur son chemin, et un bout peut être hors de l'écran ;
@@ -663,25 +656,14 @@ export default function GraphCanvasStage({
           <Trans i18n={graphTranslationEngine()} ns="graph" i18nKey="canvas.engine.unavailable" components={{ message: <UserMessage value={engineError} /> }} />
         </p>
       )}
-      {clampNotice && (
-        // La butée est **visible** : l'auteur doit voir que le nœud a cessé
-        // de suivre le pointeur, et pourquoi.
-        <p className="advanced-canvas__status advanced-canvas__status--warning" role="status">{clampNotice.axes.x && clampNotice.axes.y ? t('graph:canvas.position.both') : clampNotice.axes.x ? t('graph:canvas.position.x') : t('graph:canvas.position.y')}
-        </p>
-      )}
-      {linkNotice && (
-        <p className="advanced-canvas__status advanced-canvas__status--warning" role="status">
-          {t(linkNotice)}
-        </p>
-      )}
-      {view.notices.map((notice, position) => (
-        // Un `<div>` et non un `<p>` : le détail technique est un `<details>`,
-        // interdit dans un paragraphe. Même classe, donc même rendu.
-        <div key={`${notice.kind}-${position}`} className="advanced-canvas__status" role="status">
-          {notice.kind === 'cache-failure' && notice.disarmed ? t('graph:canvas.cache.disarmed') : NOTICE_TEXT[notice.kind] ? t(NOTICE_TEXT[notice.kind], { count: notice.count }) : t('graph:canvas.notice.fallback')}
-          <TechnicalDetail value={presentUserMessage(notice.message).technicalDetail} />
-        </div>
-      ))}
+      <GraphCanvasNotices
+        linkNotice={linkNotice}
+        onCloseLink={() => setLinkNotice(null)}
+        clampNotice={clampNotice}
+        onCloseClamp={() => setClampNotice(null)}
+        viewNotices={view.notices}
+        onCloseView={view.dismissNotice}
+      />
       {children}
     </div>
   );

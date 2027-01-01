@@ -93,6 +93,7 @@ export function buildToolbarInventory({
   // verrou équivalent aujourd'hui et passe donc `false` : c'est un état, pas
   // une branche par éditeur.
   editingLocked = false,
+  advancedWorkActive = false,
   // Vrai le temps d'un aller-retour de geste d'auteur.
   gestureBusy = false,
   generateDisabled = false,
@@ -126,7 +127,7 @@ export function buildToolbarInventory({
   universal('returnToCatalogue', 'catalogue:open.return.label', TOOLBAR_GROUPS.FILE, { shortcut: shortcutLabels.returnToCatalogue ?? null, available: fileAvailable, reason: SUSPENDED_BY_EXPORT_KEY });
   universal('newProject', 'common:project.home.label', TOOLBAR_GROUPS.FILE, {
     shortcut: shortcutLabels.newProject ?? null,
-    available: fileAvailable,
+    available: fileAvailable || advancedWorkActive,
     reason: SUSPENDED_BY_EXPORT_KEY,
   });
   universal('openProject', 'common:project.open.label', TOOLBAR_GROUPS.FILE, {

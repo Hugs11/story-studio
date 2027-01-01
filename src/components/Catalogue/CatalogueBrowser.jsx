@@ -72,7 +72,7 @@ const VIEWS = Object.freeze({ cards: CardGridView, list: ListView });
  * Les annonces et les erreurs remontent à l'écran, qui possède la seule
  * région `aria-live`.
  */
-export function CatalogueBrowser({ landing = null, abandonGuard, lunii, sendBridge, renderLunii, onLandAggregate, onAssemblyLanded, cards: allCards, revision, active = true, api, openApi = catalogueOpenApi(), onAnnounce, onError, onOpenEditor, onWarning, onRefresh, onFavoritePatch, ready = true, renderHeader, renderEmpty, sources = [], appVersion = '' }) {
+export function CatalogueBrowser({ landing = null, abandonGuard, modalAbandonGuard, selectionAbandonGuard, lunii, sendBridge, renderLunii, onLandAggregate, onAssemblyLanded, cards: allCards, revision, active = true, api, openApi = catalogueOpenApi(), onAnnounce, onError, onOpenEditor, onWarning, onRefresh, onFavoritePatch, ready = true, renderHeader, renderEmpty, sources = [], appVersion = '' }) {
   const favoriteOverrides = useCatalogueFavoriteOverrides(allCards, revision);
   const cards = useMemo(() => applyFavoriteOverrides(currentCatalogueCards(allCards), favoriteOverrides.overrides), [allCards, favoriteOverrides.overrides]);
   const tags = useCatalogueTags();
@@ -82,7 +82,7 @@ export function CatalogueBrowser({ landing = null, abandonGuard, lunii, sendBrid
   const [tagPopover, setTagPopover] = useState(null);
   useMessageLanguage();
   const language = i18next.resolvedLanguage ?? 'fr';
-  const view = useCatalogueView(cards, { language });
+  const view = useCatalogueView(cards, { language, tags, revision: ready ? revision : null });
   const order = useMemo(() => view.items.map((item) => item.card.id), [view.items]);
   const selection = useCatalogueSelection(order, cards, ready, lunii);
   const assembly = useCatalogueAssembly();
@@ -126,7 +126,7 @@ export function CatalogueBrowser({ landing = null, abandonGuard, lunii, sendBrid
   const cardsById = useMemo(() => new Map(cards.map((card) => [card.id, card])), [cards]);
   const [trashCard, setTrashCard] = useState(null);
   const ficheCard = trashCard ?? (ficheId ? (data.targets.length === 1 ? data.targets[0] : cardsById.get(ficheId)) ?? null : null);
-  const simulation = useCatalogueOpenSimulation({ api: openApi, active, cardsById, revision, ficheId, setFicheId, menus, onError });
+  const simulation = useCatalogueOpenSimulation({ api: openApi, active, cardsById, revision, ficheId, setFicheId, menus, onError, onRefresh });
 
   const editor = useCatalogueOpen({ api: openApi, cardsById, revision, onOpen: onOpenEditor, onWarning, onError, onRefresh });
   const sendUi = useCatalogueSendUi({ lunii, targets: data.targets });
@@ -160,11 +160,12 @@ export function CatalogueBrowser({ landing = null, abandonGuard, lunii, sendBrid
 
   useEffect(() => {
     const focused = focusedItem.current;
-    if (browserActive.current && focused && !focused.element.isConnected) {
+    // Changing the column count remounts the cards; never take the focus from another control.
+    if (browserActive.current && focused && !focused.element.isConnected && document.activeElement === document.body) {
       const target = document.getElementById(focused.id) ?? document.getElementById(domId('catalogue-item', selection.activeId));
       target?.focus({ preventScroll: true });
     }
-  }, [view.items, selection.activeId]);
+  }, [view.items, selection.activeId, window.columns]);
 
   const openFiche = useCallback((id, { selecting = false } = {}) => {
     if (id !== null) lastFocusedCard.current = id;
@@ -415,10 +416,10 @@ export function CatalogueBrowser({ landing = null, abandonGuard, lunii, sendBrid
   // Les commandes suivent la révision courante sans renouveler le contexte à chaque rendu.
   const selectionCommands = useRef(null);
   selectionCommands.current = { mutate: data.mutate, clear: clearSelection };
-  const selectionControls = useMemo(() => ({ busy: data.busy, error: data.error,
+  const selectionControls = useMemo(() => ({ busy: data.busy, error: data.error, abandonGuard: selectionAbandonGuard,
     mutate: (...args) => selectionCommands.current.mutate(...args),
     clear: () => selectionCommands.current.clear(),
-  }), [data.busy, data.error]);
+  }), [data.busy, data.error, selectionAbandonGuard]);
   const View = VIEWS[view.view];
   return <LuniiDndFrame dnd={dnd} send={lunii?.send} cardsById={cardsById}><SelectionControlsContext.Provider value={selectionControls}><section className="catalogue-browser" aria-labelledby="catalogue-title">
     <CatalogueToolbar tags={tags.items} view={{ ...view, toggleFichePanel: () => { void beforeFicheAbandon(ficheAbandon, view.toggleFichePanel); } }} cards={cards} sources={sources} searchRef={searchRef} renderChrome={renderHeader ? controls => renderHeader({ view, onDuplicates: () => setDuplicateScope(null), ...controls }) : undefined} />
@@ -464,7 +465,7 @@ export function CatalogueBrowser({ landing = null, abandonGuard, lunii, sendBrid
       }}
       onClose={closeFiche} onOpenLarge={() => viewProps.onOpenModal(ficheCard.id)} {...panelHandlers} />}
     </div>
-    <CatalogueFicheModal modal={ficheModal} cardsById={cardsById} {...ficheServices} />
+    <CatalogueFicheModal abandonGuard={modalAbandonGuard} modal={ficheModal} cardsById={cardsById} {...ficheServices} />
     <CatalogueStatusBar view={view} cards={cards} appVersion={appVersion} />
     <ExemplarChoiceDialog choice={simulation.choice.state} card={simulation.choice.card} items={simulation.choice.items} dispatch={simulation.choice.dispatch} onChoose={simulation.choice.choose} onCancel={simulation.choice.cancel} />
     <ExemplarChoiceDialog choice={editor.choice.state} card={editor.choice.card} items={editor.choice.items} dispatch={editor.choice.dispatch} onChoose={editor.choice.choose} onCancel={editor.choice.cancel} />

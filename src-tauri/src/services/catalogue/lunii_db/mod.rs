@@ -462,6 +462,49 @@ pub fn values(
     Ok((values, locale))
 }
 pub fn ordered_names(entries: &[Value]) -> Vec<String> {
+    ordered_files(entries)
+        .map(|(_, name)| name.to_owned())
+        .collect()
+}
+
+pub fn display_file(entry: &Value) -> Option<&str> {
+    let locator = &entry["locator"];
+    let path = locator["path"].as_str().map(basename);
+    let Some(member) = locator["member"].as_str() else {
+        return path;
+    };
+    let mut parts = member.rsplit(['/', '\\']);
+    let name = parts.next()?;
+    if uuid::Uuid::parse_str(name).is_err() {
+        return Some(name);
+    }
+    parts
+        .chain(path)
+        .find(|part| {
+            part.rsplit_once('.').is_some_and(|(_, ext)| {
+                ext.eq_ignore_ascii_case("zip") || ext.eq_ignore_ascii_case("7z")
+            })
+        })
+        .or(Some(name))
+}
+
+fn basename(path: &str) -> &str {
+    path.rsplit(['/', '\\']).next().unwrap_or(path)
+}
+
+pub fn display_names(entries: &[Value]) -> (Vec<String>, Vec<String>) {
+    // Age inference still uses the original member, even for an age-prefixed ZIP.
+    ordered_files(entries)
+        .map(|(entry, name)| {
+            (
+                name.to_owned(),
+                display_file(entry).unwrap_or(name).to_owned(),
+            )
+        })
+        .unzip()
+}
+
+fn ordered_files(entries: &[Value]) -> impl Iterator<Item = (&Value, &str)> {
     let mut entries: Vec<_> = entries
         .iter()
         .filter(|e| e["retired"] != true && e["state"] != "missing")
@@ -494,15 +537,12 @@ pub fn ordered_names(entries: &[Value]) -> Vec<String> {
             })
             .then_with(|| compare_text(a["id"].as_str(), b["id"].as_str()))
     });
-    entries
-        .iter()
-        .filter_map(|e| {
-            e["locator"]["member"]
-                .as_str()
-                .or_else(|| e["locator"]["path"].as_str())
-        })
-        .map(|p| p.rsplit(['/', '\\']).next().unwrap_or(p).to_owned())
-        .collect()
+    entries.into_iter().filter_map(|e| {
+        e["locator"]["member"]
+            .as_str()
+            .or_else(|| e["locator"]["path"].as_str())
+            .map(|p| (e, basename(p)))
+    })
 }
 fn image_path(pack: &Value, locale: &str) -> Option<String> {
     pack["localized_infos"][locale]["imagePath"]

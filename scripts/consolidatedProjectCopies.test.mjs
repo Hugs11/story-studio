@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { runner } from './reactHookDriver.mjs';
 import { createDiskHarness } from './tauriDiskHarness.mjs';
+import { validAudioRecipe } from './fixtures/validAudioRecipe.mjs';
 
 const { useProjectStore } = await import('../src/store/projectStore.js');
 const { useMediaLibraryPaths } = await import('../src/hooks/useMediaLibraryPaths.js');
@@ -20,6 +21,7 @@ const { loadProject } = await import('../src/store/projectIO.js');
 const { KEYS } = await import('../src/store/persistentSettings.js');
 const { normalizeWindowsPath } = await import('../src/utils/fileUtils.js');
 const { createMediaTagLookup } = await import('../src/store/mediaTags.js');
+const { findFieldRecipe } = await import('../src/components/AudioWorkshop/fieldMontage.js');
 
 const noop = () => {};
 const ref = (current) => ({ current });
@@ -67,6 +69,7 @@ async function consolidatedSession(t, { catalog = false } = {}) {
   if (catalog) {
     library.addPathsToMediaLibrary([used, reserve]);
     store.addMediaTag(used, 'Papa');
+    store.setAudioRecipes({ [used]: validAudioRecipe() });
   }
   render();
 
@@ -130,4 +133,9 @@ test('une version de sécurité d’une copie consolidée rouverte retrouve ses 
   assert.equal(stories.length, 1, 'la version précédente, à une histoire');
   assert.equal(stories[0].audio, session.audio, 'le son de la copie, pas un chemin sous versions-securite');
   assert.equal(await session.disk.exists(stories[0].audio), true, stories[0].audio);
+});
+
+test('an audio edit stays editable in the consolidated copy', async (t) => {
+  const { store, audio } = await consolidatedSession(t, { catalog: true });
+  assert.deepEqual(findFieldRecipe(store.audioRecipes, audio), validAudioRecipe());
 });

@@ -38,7 +38,7 @@ export function useCatalogueEntries({ api = catalogueApi() } = {}) {
       },
     });
     const unsubscribe = apiRef.current.subscribeChanges(({ revision }) => scheduler.request(revision));
-    reload.current = () => scheduler.now();
+    reload.current = options => scheduler.now(options);
     schedulerRef.current = scheduler;
     scheduler.now();
     return () => {
@@ -67,5 +67,5 @@ export function useCatalogueEntries({ api = catalogueApi() } = {}) {
     return true;
   }, []);
 
-  return { ...state, refresh: () => reload.current?.(), patchFavorite };
+  return { ...state, refresh: options => reload.current?.(options), patchFavorite };
 }

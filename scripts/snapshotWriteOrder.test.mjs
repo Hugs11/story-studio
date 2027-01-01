@@ -67,6 +67,7 @@ test('une tick périodique ancienne ne remplace pas l’instantané immédiat pl
     store.loadProject(normalizeProjectData({ projectType: 'pack', projectName: '', rootEntries: [] }));
     store = storeRunner.render();
     const refs = {
+      isSavingRef: ref(false),
       workspaceDirRef: ref(''),
       savedSnapshotRef: ref(null),
       autoSavePathRef: ref(null),
@@ -107,6 +108,7 @@ test('une tick périodique ancienne ne remplace pas l’instantané immédiat pl
 
     const projectRef = ref(store.project);
     const autosave = runner(() => useAutosave({
+      acquireRecoverySlot: saveWriteReporterRef.current.acquireRecoverySlot,
       enabled: true,
       backupLimit: 0,
       projectRef,
@@ -119,7 +121,7 @@ test('une tick périodique ancienne ne remplace pas l’instantané immédiat pl
       ephemeralSnapshotSeedStateRef: session.ephemeralSnapshotSeedStateRef,
       sessionModeRef: session.sessionModeRef,
       workEpochRef: store.workEpochRef,
-      isSavingRef: ref(false),
+      isSavingRef: refs.isSavingRef,
       mediaTagsRef: ref({}),
       readAudioRecipes: store.readAudioRecipes,
       mediaLibraryPathsRef: ref([]),

@@ -12,6 +12,16 @@ const { createRootMediaUpdate, createEntryMediaUpdate, createStoryAudioUpdate, c
 const { createStorySelectionAudioUpdate } = await import('../src/store/storyTitleStage.js');
 const { attachStoryEndToGlobalProject } = await import('../src/store/endMessageMutations.js');
 
+test('story audio preserves hyphens and converts underscores', async () => {
+  assert.equal((await createStoryAudioUpdate({}, '/Arc-en-ciel.mp3')).name, 'Arc-en-ciel');
+  assert.equal((await createStoryAudioUpdate({}, '/le_loup.mp3')).name, 'le loup');
+});
+
+test('story audio without a usable file name keeps the current name', async () => {
+  const entry = { name: 'Nouvelle histoire' };
+  assert.equal({ ...entry, ...await createStoryAudioUpdate(entry, '/🎵.mp3') }.name, 'Nouvelle histoire');
+});
+
 const fixture = () => normalizeProjectData({ projectType: 'pack', projectName: 'Recueil', rootEntries: [
   { id: 'a', type: 'story', name: 'Hayate', audio: 'C:/sons/recit.flac', itemAudio: null, itemImage: null },
   { id: 'b', type: 'story', name: 'Autre', audio: null },
@@ -87,7 +97,7 @@ test('couverture liée et récit automatique avec pochette, effets complets et a
   await assignMediaTarget({ ...store, extractAudioEmbeddedImage }, { entryId: 'b', field: 'recit' }, 'C:/Mon-recit.mp3');
   store = driver.render();
   const story = findEntryById(store.project, 'b');
-  assert.equal(story.name, 'Mon recit');
+  assert.equal(story.name, 'Mon-recit');
   assert.equal(story.itemImage, 'cover.png');
   const associated = store.project;
   store.undo(); store = driver.render();

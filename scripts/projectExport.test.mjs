@@ -312,3 +312,28 @@ test('projectToSerializable and projectToRustExport drop stale sharedEntries', (
   assert.equal(Object.hasOwn(serializable, 'sharedEntries'), false);
   assert.equal(Object.hasOwn(rustExport, 'sharedEntries'), false);
 });
+
+test('simple export omits unused story media without changing saved entries', () => {
+  const story = {
+    type: 'story', id: 'main', audio: '/story.wav',
+    itemAudio: '/title.wav', itemImage: '/title.png', afterPlaybackPromptAudio: '/prompt.wav',
+    afterPlaybackSequence: [{ id: 'step', audio: '/step.wav', image: '/step.png' }],
+    afterPlaybackHomeStep: { id: 'home', audio: '/home.wav', image: '/home.png' },
+  };
+  const project = { projectType: 'simple', rootEntries: [
+    { type: 'menu', id: 'folder', children: [] }, story, { ...story, id: 'extra' },
+  ] };
+  const saved = projectToSerializable(project).rootEntries;
+  const exported = projectToRustExport(project).rootEntries;
+  assert.deepEqual(exported, [saved[0], {
+    ...saved[1], itemAudio: null, itemImage: null, afterPlaybackPromptAudio: null,
+    afterPlaybackSequence: [], afterPlaybackHomeStep: null,
+  }, saved[2]]);
+  assert.deepEqual(projectToSerializable(project).rootEntries, saved);
+  assert.deepEqual(projectToRustExport({ ...project, projectType: 'pack' }).rootEntries, saved);
+  assert.equal(saved[1].itemAudio, story.itemAudio);
+  assert.equal(saved[1].itemImage, story.itemImage);
+  assert.equal(saved[1].afterPlaybackPromptAudio, story.afterPlaybackPromptAudio);
+  assert.equal(saved[1].afterPlaybackSequence[0].audio, '/step.wav');
+  assert.equal(saved[1].afterPlaybackHomeStep.image, '/home.png');
+});

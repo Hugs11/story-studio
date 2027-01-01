@@ -1,5 +1,5 @@
 // Recherche textuelle du catalogue : sans accents ni casse (ligatures
-// décomposées), tous les mots requis. Champs : titre, description,
+// décomposées), tous les mots requis. Champs : titre, sous-titre, auteur, producteur, description,
 // mots-clés, étiquettes, UUID et noms de fichiers de tous les exemplaires.
 //
 // Quand la correspondance n'est pas visible sur la ligne principale (le
@@ -11,6 +11,8 @@ import { normalizeSearchText } from '../../utils/frenchText.js';
 // Ordre de priorité des explications ; table fermée champ → clé.
 const EXPLANATION_KEYS = Object.freeze({
   subtitle: 'catalogue:search.match.subtitle',
+  author: 'catalogue:search.match.author',
+  producer: 'catalogue:search.match.producer',
   description: 'catalogue:search.match.description',
   keywords: 'catalogue:search.match.keywords',
   tags: 'catalogue:search.match.tags',
@@ -28,6 +30,8 @@ function searchIndex(card) {
       title: normalizeSearchText((card.displayTitle ?? card.title) ?? ''),
       fields: [
         { field: 'subtitle', text: normalizeSearchText(card.subtitle ?? '') },
+        { field: 'author', text: normalizeSearchText(card.author) },
+        { field: 'producer', text: normalizeSearchText(card.producer) },
         { field: 'description', text: normalizeSearchText(card.description ?? '') },
         { field: 'keywords', text: normalizeSearchText((card.keywords ?? []).join('\n')) },
         { field: 'tags', text: normalizeSearchText((card.tags ?? []).map((tag) => tag.label ?? '').join('\n')) },

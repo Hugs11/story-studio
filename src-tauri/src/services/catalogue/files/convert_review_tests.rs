@@ -232,3 +232,32 @@ fn official_catalogue_conversion_and_assembly_intermediate_preserve_identity() {
         assert!(recovery::matches(&f.source, &before));
     }
 }
+
+#[test]
+fn checker_title_uses_catalogue_card() {
+    use crate::services::catalogue::open::editor_extractions;
+    let f = device_zip_fixture(true);
+    let change = json!({
+        "kind":"setMetadataBatch","requestKey":uuid::Uuid::new_v4().to_string(),
+        "ficheId":f.card["ficheId"], "expectedFicheRevision":f.card["ficheRevision"],
+        "changes":[{"field":"title","state":"defined","value":"Bonne nuit!"}]
+    });
+    f.store
+        .mutate(
+            serde_json::from_value(change).unwrap(),
+            f.card["catalogueRevision"].as_i64().unwrap(),
+        )
+        .unwrap();
+    let registry = Arc::new(editor_extractions::Registry::new(f.root.join("checker")));
+    let entry = f
+        .store
+        .prepare_checker_entry(
+            &registry,
+            f.exemplar["id"].as_str().unwrap(),
+            f.store.list_sources().unwrap().catalogue_revision,
+        )
+        .unwrap();
+    let story = patch::read_story(Path::new(&entry.zip_path)).unwrap();
+    assert_eq!(story["title"], "Bonne nuit!");
+    registry.release(&entry.preparation_id).unwrap();
+}

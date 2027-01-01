@@ -266,3 +266,20 @@ export function readGraphClipboard() {
 export function clearGraphClipboard() {
   clipboard.current = null;
 }
+
+export function relocateGraphClipboard(remap) {
+  const graph = readGraphClipboard();
+  if (!graph?.stages) return;
+  const stages = graph.stages.map((stage) => {
+    let next = stage;
+    for (const key of ['audio', 'image']) {
+      const media = stage[key];
+      const file = media?.file;
+      if (!file?.path) continue;
+      const path = remap(file.path);
+      if (path !== file.path) next = { ...next, [key]: { ...media, file: { ...file, path } } };
+    }
+    return next;
+  });
+  if (stages.some((stage, i) => stage !== graph.stages[i])) writeGraphClipboard({ ...graph, stages });
+}

@@ -317,7 +317,7 @@ async function runParcours(ctx, args) {
       await setFilter(page, UNUSED, false);
 
       // (d) Suppression de A annulée.
-      await openDeleteDialog(page, a);
+      await openDeleteDialog(page, a, 'Backspace');
       const cancelled = await answerDeleteDialog(page, { disk: false, confirm: false });
       check('non-utilises : suppression de A annulée, A toujours listé et présent (SHA)', await mediaTile(page, a).count() === 1
         && existsSync(copies.A) && hash(copies.A) === tone('A').sha256, { cancelled });

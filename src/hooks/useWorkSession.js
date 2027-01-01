@@ -26,7 +26,8 @@ import {
   resetEphemeralSnapshotSeedState,
 } from '../store/ephemeralSnapshotSeed';
 import { logger } from '../utils/logger';
-import { isProjectMediaOutputBusy } from '../store/projectMediaOutput';
+import { pathKey } from '../utils/fileUtils';
+import { hasProjectMediaWriters, isProjectMediaOutputBusy, whenProjectMediaIdle } from '../store/projectMediaOutput';
 
 const SESSION_RECOVERY_FILE = '.session-recovery.mbah';
 // Un projet enregistré dépend de fichiers que l'inventaire ne sait pas lire :
@@ -88,6 +89,7 @@ export function useWorkSession({
   // montées une seule fois (garde de fermeture de fenêtre) doivent lire la valeur
   // courante, pas celle du rendu où la fermeture a été créée.
   const sessionWorkspaceDirRef = useRef('');
+  const pendingCleanups = useRef(new Map());
   const ephemeralSnapshotPathRef = useRef(null);
   const ephemeralSnapshotSeedStateRef = useRef(createEphemeralSnapshotSeedState());
   // Jeton d'identité de la session de travail courante. Il change à **chaque**
@@ -285,6 +287,7 @@ export function useWorkSession({
       workspaceDir = realWorkspace;
     } else {
       const sessionDir = await invoke('create_session_workspace');
+      pendingCleanups.current.delete(pathKey(sessionDir));
       // Les miroirs ref d'abord : une opération partie de la session
       // précédente doit voir la nouvelle session dès cette ligne, sans
       // attendre le rendu qui synchronise les états.
@@ -306,24 +309,50 @@ export function useWorkSession({
     return workspaceDir;
   }
 
+  async function cleanupWhenIdle(dir, workId, { promoted = false } = {}) {
+    const key = pathKey(dir);
+    const pending = pendingCleanups.current;
+    const ticket = {};
+    pending.set(key, ticket);
+    const removeFolder = async (deferred) => {
+      if (pending.get(key) !== ticket) return;
+      pending.delete(key);
+      if ((promoted || deferred) && pathKey(sessionWorkspaceDirRef.current) === key) return;
+      await invoke('cleanup_session_workspace', { path: dir }).catch(error => {
+        logger.warn('session:cleanup-error', error);
+      });
+    };
+
+    // A snapshot started during dependency checks can outlive promotion.
+    if (promoted) await ephemeralSnapshotSeedStateRef.current.writeChain.catch(() => {});
+    if (!isProjectMediaOutputBusy(workId)) return removeFolder(false);
+
+    async function finish() {
+      do {
+        await whenProjectMediaIdle(workId);
+        await ephemeralSnapshotSeedStateRef.current.writeChain.catch(() => {});
+      } while (pending.get(key) === ticket && isProjectMediaOutputBusy(workId));
+      await removeFolder(true);
+    }
+    void finish();
+  }
+
   // Nettoie le filet du travail volontairement quitté : copie automatique ou
   // dossier de session éphémère. Awaitable ;
   // les appelants fire-and-forget peuvent l'appeler sans await, l'échec est loggé ici.
   async function cleanupEphemeralSession(openedPath = null) {
+    const session = captureWorkSession();
     const autoSavePath = autoSavePathRef.current;
     await discardProjectAutosave(autoSavePath, openedPath).catch(error => logger.warn('autosave:cleanup-error', error));
     if (autoSavePathRef.current === autoSavePath) autoSavePathRef.current = null;
-    if (sessionModeRef.current !== 'ephemeral' || !sessionWorkspaceDirRef.current) return;
+    if (!isWorkSessionCurrent(session) || session.mode !== 'ephemeral' || !session.dir) return;
     // Une recette que ce build ne sait pas lire peut dépendre de fichiers de la
     // session : le dossier est conservé, seul son nettoyage est sauté.
     if (hasOpaqueAudioRecipes(store.readAudioRecipes())) {
       await retainSessionFolder(sessionWorkspaceDirRef.current);
       return;
     }
-    if (isProjectMediaOutputBusy((store.readProject?.() ?? store.project).storage?.workId)) return;
-    await invoke('cleanup_session_workspace', { path: sessionWorkspaceDirRef.current }).catch((error) => {
-      logger.warn('session:cleanup-error', error);
-    });
+    await cleanupWhenIdle(session.dir, (store.readProject?.() ?? store.project).storage?.workId);
   }
 
   // Retour à l'accueil : ferme la session sans toucher au
@@ -406,9 +435,19 @@ export function useWorkSession({
       // Une mutation pendant cette attente périme également la promotion.
       await ephemeralSnapshotSeedStateRef.current.writeChain.catch(() => {});
       const pending = await collectLiveSessionDependencies(project, sessionDir, savedAudioRecipes);
-      if (hasOpaqueAudioRecipes(savedAudioRecipes) || pending.length > 0 || isProjectMediaOutputBusy(project?.storage?.workId) || !canPromote()) {
+      if (hasOpaqueAudioRecipes(savedAudioRecipes) || pending.length > 0 || !canPromote()) {
         logger.warn(`session:cleanup-skipped dependencies=${pending.length} dir='${sessionDir}'`);
         if (hasOpaqueAudioRecipes(savedAudioRecipes)) await retainSessionFolder(sessionDir);
+        return;
+      }
+      if (hasProjectMediaWriters(project?.storage?.workId)) {
+        // Writers can still change the saved document or its media dependencies.
+        void whenProjectMediaIdle(project.storage.workId).then(() => {
+          if (!canPromote()) return;
+          return promoteSessionToProject({
+            session, isPublicationCurrent, project, audioRecipes: savedAudioRecipes, workspaceDir, cleanupSession,
+          });
+        }).catch(error => logger.warn('session:cleanup-error', error));
         return;
       }
     }
@@ -439,15 +478,7 @@ export function useWorkSession({
       workspaceDirRef.current = configuredWorkspaceDir;
     }
     if (!wasEphemeral) return;
-    // Le contrôle des dépendances a rendu la main : un instantané parti pendant
-    // cette attente a vu la session encore éphémère et écrit dans son dossier.
-    // La bascule ci-dessus annule ceux qui n'ont pas démarré ; celui qui est en
-    // vol doit finir avant la suppression, sinon il crée son fichier temporaire
-    // dans un dossier qui n'existe plus.
-    await ephemeralSnapshotSeedStateRef.current.writeChain.catch(() => {});
-    await invoke('cleanup_session_workspace', { path: sessionDir }).catch((error) => {
-      logger.warn('session:cleanup-error', error);
-    });
+    await cleanupWhenIdle(sessionDir, project?.storage?.workId, { promoted: true });
   }
 
   // Passage en mode projet après chargement d'un `.mbah` existant (pas de
@@ -464,7 +495,8 @@ export function useWorkSession({
 
   async function handleRecoverSession(recovery) {
     if (!recovery?.snapshotPath || !recovery?.sessionDir) return;
-    beginSessionTransition();
+    pendingCleanups.current.delete(pathKey(recovery.sessionDir));
+    const previous = captureWorkSession();
     let claimed = null;
     try {
       const result = await loadProjectFromPath(recovery.snapshotPath, {
@@ -472,7 +504,15 @@ export function useWorkSession({
         editorAccess: true,
       });
       claimed = result.accessToken;
+      if (isWorkSessionCurrent(previous) && previous.mode && pathKey(previous.dir) !== pathKey(recovery.sessionDir)) {
+        await cleanupEphemeralSession(recovery.snapshotPath);
+      }
+      if (!isWorkSessionCurrent(previous)) {
+        await releaseProjectAccess(claimed).catch(() => {});
+        return;
+      }
       store.loadProject(result.data);
+      result.activateProjectFile();
       result.activateOpaqueRecipeCache?.();
       store.setMediaTags(result.mediaTags ?? {});
       store.setAudioRecipes(result.audioRecipes);

@@ -49,6 +49,7 @@ async function runUntilIdle(authoring, run) {
  */
 export function runStageMediaAssignment(authoring, {
   stageUuid, kind, path, guard = null, history = true, onCommitted = null, historyType = null,
+  silentRefusalCode,
 }) {
   const build = (current) => {
     guard?.(current);
@@ -58,6 +59,7 @@ export function runStageMediaAssignment(authoring, {
     return plan.gesture;
   };
   return runUntilIdle(authoring, () => authoring.runGestureFor('set-stage-media', build, {
+    ...(silentRefusalCode ? { silentRefusalCode } : {}),
     history, ...(onCommitted ? { onCommitted } : {}), ...(historyType ? { historyType } : {}),
   }));
 }

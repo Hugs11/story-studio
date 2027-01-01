@@ -68,11 +68,22 @@ pub fn resolve_with_lunii(
     lunii: Map<String, Value>,
     locale: Option<String>,
 ) -> Resolution {
+    resolve_with_titles(reference, corrections, names, names, lunii, locale)
+}
+
+pub(super) fn resolve_with_titles(
+    reference: References,
+    corrections: Corrections,
+    names: &[String],
+    title_names: &[String],
+    lunii: Map<String, Value>,
+    locale: Option<String>,
+) -> Resolution {
     let explicit = reference
         .keys()
         .any(|(f, _)| matches!(f.as_str(), "ageMin" | "ageMax"));
     let explicit = explicit || lunii.contains_key("ageMin");
-    let titles: Vec<_> = names
+    let titles: Vec<_> = title_names
         .iter()
         .map(|n| super::super::lunii_db::clean(n))
         .collect();
@@ -193,7 +204,7 @@ pub fn resolve_with_lunii(
         };
         if field == "title" && !titles.is_empty() {
             derived = Some(
-                json!({"value":titles[0],"origin":"filename","filename":names[0],"conflict":if title_conflict {names.to_vec()} else {vec![]}}),
+                json!({"value":titles[0],"origin":"filename","filename":title_names[0],"conflict":if title_conflict {title_names.to_vec()} else {vec![]}}),
             );
         }
         let effective = if age_field && filename_value.is_some() {

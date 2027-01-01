@@ -89,15 +89,7 @@ impl Store {
             if !holds_a_pack(&items) {
                 return Err(unreadable(dropped));
             }
-            let revision = self
-                .publish_targeted(
-                    &uuid::Uuid::new_v4().to_string(),
-                    self.sources_revision()?,
-                    &source,
-                    &items,
-                    &[],
-                )?
-                .revision;
+            let revision = self.publish_dropped_items(&source, &items)?.revision;
             return self.added_pack(&path, already_present, revision);
         }
         if let Some(known) = self.identical_archive(&path, size)? {
@@ -201,6 +193,7 @@ impl Store {
                     .map_err(super::store::error)?;
             }
             if revived > 0 {
+                super::data::journal::expire_undo(tx)?;
                 tx.execute("UPDATE catalogue SET revision=revision+1", [])
                     .map_err(super::store::error)?;
                 return Ok((ids, revision + 1));

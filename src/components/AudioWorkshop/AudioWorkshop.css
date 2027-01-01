@@ -15,14 +15,6 @@
   overflow: hidden; background: var(--bg1); border: 1px solid var(--borderLt); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay);
   color: var(--text); font-family: var(--font-sans); font-size: 13px;
 }
-.atelier .aw-edge { position: absolute; z-index: 10; touch-action: none; }
-.aw-edge-n, .aw-edge-s { left: 10px; right: 10px; height: 5px; }
-.aw-edge-e, .aw-edge-w { top: 10px; bottom: 10px; width: 5px; }
-.aw-edge-ne, .aw-edge-se, .aw-edge-sw, .aw-edge-nw { width: 11px; height: 11px; }
-.aw-edge-n, .aw-edge-ne, .aw-edge-nw { top: 0; }
-.aw-edge-e, .aw-edge-ne, .aw-edge-se { right: 0; }
-.aw-edge-s, .aw-edge-se, .aw-edge-sw { bottom: 0; }
-.aw-edge-w, .aw-edge-nw, .aw-edge-sw { left: 0; }
 
 .atelier.is-dragging, .atelier.is-dragging * { cursor: grabbing !important; }
 .atelier button { font-family: inherit; }
@@ -276,13 +268,6 @@ body:has(.app-modal-overlay .aw-ov[data-notifications-uncovered]) .notification-
 
 /* Questions (nom de l'extrait, fermeture sans valider) */
 .aw-ask-backdrop { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: var(--overlay-backdrop); }
-.aw-ask {
-  display: flex; flex-direction: column; gap: 10px; width: min(440px, 92%); padding: 18px 20px; border: 1px solid var(--borderLt);
-  border-radius: 12px; background: var(--bg1); box-shadow: var(--shadow-overlay);
-}
-.aw-ask h3 { margin: 0; font-family: var(--font-display, var(--font-sans)); font-size: 16px; font-weight: 600; }
-.aw-ask p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
-.aw-ask-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
 /* Barre du panneau Médias : éléments de la maquette absents de `MediaExplorer.css`. */
 .atelier .media-toolbar { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }

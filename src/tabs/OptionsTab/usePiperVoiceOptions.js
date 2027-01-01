@@ -6,8 +6,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { KEYS, write } from '../../store/persistentSettings';
 import {
-  PIPER_DEFAULT_LANGUAGE,
-  PIPER_DEFAULT_VOICE,
+  resolvePiperSelection,
   piperDefaultVoiceForLanguage,
   piperLanguageForVoice,
 } from '../../store/xttsSettings';
@@ -20,8 +19,7 @@ export function usePiperVoiceOptions({ xttsSettings, onUpdateXttsSettings }) {
   const [piperVoices, setPiperVoices] = useState([]);
   const [piperProvision, setPiperProvision] = useState({ state: 'idle', message: '' });
 
-  const piperLanguage = xttsSettings.piperLanguage || PIPER_DEFAULT_LANGUAGE;
-  const piperVoice = xttsSettings.piperVoice || PIPER_DEFAULT_VOICE;
+  const { piperLanguage, piperVoice } = resolvePiperSelection(xttsSettings, piperVoices);
   const piperSpeed = Number.isFinite(Number(xttsSettings.piperSpeed)) && Number(xttsSettings.piperSpeed) > 0
     ? Number(xttsSettings.piperSpeed)
     : 1.0;
@@ -34,14 +32,10 @@ export function usePiperVoiceOptions({ xttsSettings, onUpdateXttsSettings }) {
       .then((status) => {
         const voices = status?.voices || [];
         setPiperVoices(voices);
-        const selected = voices.find((voice) => voice.id === piperVoice);
-        const language = selected?.language || piperLanguage;
-        const voice = selected?.language === language
-          ? selected.id
-          : piperDefaultVoiceForLanguage(voices, language);
-        if (language !== piperLanguage || voice !== piperVoice) {
-          write(KEYS.PIPER_LAST_VOICE, voice);
-          onUpdateXttsSettings({ piperLanguage: language, piperVoice: voice });
+        const selection = resolvePiperSelection(xttsSettings, voices);
+        if (selection.replaced) {
+          write(KEYS.PIPER_LAST_VOICE, selection.piperVoice);
+          onUpdateXttsSettings({ piperLanguage: selection.piperLanguage, piperVoice: selection.piperVoice });
         }
       })
       .catch(() => {});

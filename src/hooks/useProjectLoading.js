@@ -6,11 +6,12 @@ import { invoke } from '@tauri-apps/api/core';
 import { exists } from '@tauri-apps/plugin-fs';
 import {
   forgetRecentProject,
+  isProjectBackupPath,
   loadProject,
   loadProjectFromPath,
   rememberRecentProject,
 } from '../store/projectIO';
-import { sanitizeImportedName } from '../store/projectStore';
+import { normalizeImportedTitle } from '../store/importedNames.js';
 import { visitProjectEntries } from '../store/projectModel';
 import { createWorkSnapshot } from '../store/projectHelpers';
 import { logger } from '../utils/logger';
@@ -41,10 +42,12 @@ export function useProjectLoading({
     const entries = result?.data?.rootEntries?.length ?? 0;
     logger.info(`load:done path='${result.path}' projectType=${result.data?.projectType || 'none'} schemaVersion=${result.data?.schemaVersion ?? '?'} entries=${entries}`);
     store.loadProject(result.data);
+    result.activateProjectFile();
     result.activateOpaqueRecipeCache?.();
     store.setMediaTags(result.mediaTags ?? {});
     store.setAudioRecipes(result.audioRecipes);
-    store.setSavePath(result.path);
+    const backup = isProjectBackupPath(result.path);
+    store.setSavePath(backup ? null : result.path, backup ? result.path : null);
     setMediaLibraryPaths(result.mediaLibraryPaths ?? []);
     setRecentProjects(rememberRecentProject(result.data, result.path));
     savedSnapshotRef.current = createWorkSnapshot(
@@ -54,7 +57,7 @@ export function useProjectLoading({
       result.audioRecipes,
     );
     autoSavePathRef.current = null;
-    autoSaveSnapshotRef.current = null;
+    autoSaveSnapshotRef.current = backup ? savedSnapshotRef.current : null;
     setAutoSavedPath(null);
     await onProjectLoaded?.(result);
     await installProjectAccess(result.accessToken, result.data);
@@ -77,7 +80,7 @@ export function useProjectLoading({
         const squareOne = (data.stageNodes || []).find((node) => node.squareOne === true);
         if (!entry.coverImage && squareOne?.image) nextFields.coverImage = squareOne.image;
         if (!entry.coverAudio && squareOne?.audio) nextFields.coverAudio = squareOne.audio;
-        if (!entry.name?.trim() && data.title?.trim()) nextFields.name = sanitizeImportedName(data.title.trim(), t('import:names.zip.fallback'));
+        if (!entry.name?.trim() && data.title?.trim()) nextFields.name = normalizeImportedTitle(data.title, t('import:names.zip.fallback'));
         if (Object.keys(nextFields).length > 0) store.updateItem(entry.id, nextFields);
       } catch (e) {
         const scope = ancestors.map((parent) => parent.name).join(' / ') || 'racine';

@@ -1,6 +1,7 @@
 import { openEditorPack } from './store/editorDestination.js';
 import { ReleaseNotice } from './components/ReleaseNotice.jsx';
 import { ReleaseNotesStartup } from './components/common/ReleaseNotesModal';
+import { SessionMediaTriageModal } from './components/SessionMediaTriage/SessionMediaTriageModal.jsx';
 import { AppModals } from './components/AppModals.jsx';
 import { Upload } from './components/icons/LucideLocal';
 import { presentStoredError, presentUserMessage } from './i18n/userMessage.js';
@@ -77,6 +78,7 @@ import { useAuthorCommandLock } from './hooks/useAuthorCommandLock';
 import { useAutosave } from './hooks/useAutosave';
 import { useBottomWorkspacePanelModel } from './hooks/useBottomWorkspacePanelModel';
 import { useMediaImport } from './hooks/useMediaImport';
+import { useProjectScopedState } from './hooks/useProjectScopedState.js';
 import { useMediaLibraryPaths } from './hooks/useMediaLibraryPaths';
 import { useMediaToolBridge } from './hooks/useMediaToolBridge';
 import { useImageCacheNotice } from './hooks/useImageCacheNotice.js';
@@ -101,7 +103,7 @@ import { SaveFailureNotice } from './components/layout/SaveFailureNotice.jsx';
 import { askSaveBeforeLeave } from './hooks/saveBeforeLeave';
 import { useSessionMediaTriage } from './hooks/useSessionMediaTriage';
 import { useSyncedRef } from './hooks/useSyncedRef';
-import { useWindowCloseGuard } from './hooks/useWindowCloseGuard';
+import { confirmBackgroundWorkDialog, useWindowCloseGuard } from './hooks/useWindowCloseGuard';
 import { useLuniiCloseGuard } from './hooks/useLuniiCloseGuard';
 import { LuniiCloseNotice } from './components/LuniiCloseNotice.jsx';
 import { RecordingRecoveryNotice } from './components/RecordingRecovery/RecordingRecoveryNotice.jsx';
@@ -126,11 +128,15 @@ import './components/RenderQueuePanel/RenderQueuePanel.css';
 
 function AppContent() {
   const { t, language } = useCommonTranslation();
-  const store = useProjectStore();
-  const advancedAuthoring = useAdvancedAuthoring({ store });
+  // Force la modal de métadonnées (version suggérée) à la 1re génération d'un
+  // pack importé. Ref (pas state) : lu/écrit synchronement dans le flux de génération.
+  const importedPackPendingMetaRef = useRef(false);
+  const store = useProjectStore(importedPackPendingMetaRef);
+  const renderQueue = useRenderQueueStore(store.workEpochRef.current);
+  const { advancedWorkActive } = renderQueue;
+  const advancedAuthoring = useAdvancedAuthoring({ store, advancedWorkActive });
   const { showErrorDialog, showConfirmDialog, showChoiceDialog } = useErrorDialog();
   const menuMutationNotice = useMenuMutationNotice(store);
-  const renderQueue = useRenderQueueStore();
   const [saveToast, setSaveToast] = useState(null);
   const [, setAutoSavedPath] = useState(null); // path of last autosave (display only)
   const sdStore = useSdStore();
@@ -203,10 +209,7 @@ function AppContent() {
   // projet** : la révélation ne modifie le projet d'aucun côté, et prétendre
   // le contraire par un canal de contexte serait fabriquer une différence
   // entre les deux éditeurs.
-  const [pendingMediaReveal, setPendingMediaReveal] = useState(null);
-  // Force la modal de métadonnées (version suggérée) à la 1re génération d'un
-  // pack importé. Ref (pas state) : lu/écrit synchronement dans le flux de génération.
-  const importedPackPendingMetaRef = useRef(false);
+  const [pendingMediaReveal, setPendingMediaReveal] = useProjectScopedState(store.workEpochRef);
   const [importNotice, setImportNotice] = useState(null);
   const [activeDropZone, setActiveDropZone] = useState(null);
   const projectIndex = useMemo(() => buildProjectIndex(store.project), [store.project]);
@@ -283,6 +286,15 @@ function AppContent() {
     handleDeleteMedia,
     handleRenameMedia,
   } = useMediaLibraryPaths({
+    savedSnapshotRef,
+    autoSavePathRef,
+    autoSaveSnapshotRef,
+    isSavingRef,
+    acquireRenameSlot: () => acquireRenameSlot(),
+    readRecovery: () => ephemeralSnapshotPathRef.current && ({
+      path: ephemeralSnapshotPathRef.current,
+      state: ephemeralSnapshotSeedStateRef.current,
+    }),
     store,
     sdStore,
     xttsStore,
@@ -421,27 +433,19 @@ function AppContent() {
     };
   }, onSave, showChoiceDialog), [isPristineWork, readAudioRecipes, readLiveProject, showChoiceDialog]);
 
-  const askSaveBeforeLeaveCurrent = useCallback(async (onSave) => {
-    if (advancedAuthoring.isLocked()) return false;
+  const askSaveBeforeLeaveCurrent = useCallback(async (onSave, { deferCleanup = false } = {}) => {
+    if (advancedAuthoring.isLocked() && !advancedWorkActive) return false;
     const canLeave = await confirmSaveBeforeLeaveCurrent(onSave);
-    if (advancedAuthoring.isLocked()) return false;
-    if (canLeave) await cleanupEphemeralSession();
+    if (advancedAuthoring.isLocked() && !advancedWorkActive) return false;
+    if (canLeave && !deferCleanup) await cleanupEphemeralSession();
     return canLeave;
-  }, [advancedAuthoring.isLocked, cleanupEphemeralSession, confirmSaveBeforeLeaveCurrent]);
+  }, [advancedAuthoring.isLocked, advancedWorkActive, cleanupEphemeralSession, confirmSaveBeforeLeaveCurrent]);
 
-  const confirmBackgroundWorkBeforeClose = useCallback(async () => {
-    if (!backgroundWorkActiveRef.current) return true;
-    const choice = await showChoiceDialog({
-      get title() { return t('common:app.backgroundWork.title'); },
-      get message() { return t('common:app.backgroundWork.message'); },
-      cancelValue: 'stay',
-      actions: [
-        { value: 'stay', get label() { return t('common:app.backgroundWork.stay'); }, kind: 'primary', autoFocus: true },
-        { value: 'quit', get label() { return t('common:app.backgroundWork.quit'); }, kind: 'danger-outline' },
-      ],
-    });
-    return choice === 'quit';
-  }, [showChoiceDialog]);
+  const confirmBackgroundWork = useCallback(async () => {
+    const generating = renderQueue.isGenerating();
+    if (!generating && !backgroundWorkActiveRef.current) return true;
+    return confirmBackgroundWorkDialog(showChoiceDialog, { generating });
+  }, [renderQueue.isGenerating, showChoiceDialog]);
 
   const luniiGuard = useLuniiCloseGuard(showChoiceDialog);
   useWindowCloseGuard({
@@ -450,7 +454,9 @@ function AppContent() {
     askSaveBeforeLeave: confirmSaveBeforeLeaveCurrent,
     saveHandlerRef,
     isCloseBlocked: advancedAuthoring.isLocked,
-    confirmClose: confirmBackgroundWorkBeforeClose,
+    isGenerating: renderQueue.isGenerating,
+    showChoiceDialog,
+    confirmClose: confirmBackgroundWork,
     beforeClose: cleanupEphemeralSession,
   });
 
@@ -468,6 +474,7 @@ function AppContent() {
     sessionModeRef,
     workEpochRef: store.workEpochRef,
     isSavingRef,
+    acquireRecoverySlot: () => acquireRecoverySlot(),
     mediaTagsRef,
     readAudioRecipes,
     mediaLibraryPathsRef,
@@ -609,6 +616,8 @@ function AppContent() {
     handleSaveProject,
     handleSaveProjectAs,
     persistProjectSnapshot,
+    acquireRenameSlot,
+    acquireRecoverySlot,
   } = useSaveProgress({
     onMediaPathsRelocated: relocateMediaJobPaths,
     store,
@@ -665,7 +674,7 @@ function AppContent() {
     [],
   );
   const { applyLoadedProject, handleLoad, handleLoadRecent, handleForgetRecent, openProjectFromPath } = useProjectLoading({
-    confirmBackgroundWork: confirmBackgroundWorkBeforeClose,
+    confirmBackgroundWork,
     store,
     sdStore,
     xttsStore,
@@ -748,6 +757,8 @@ function AppContent() {
     unpackZipIntoBlankProject,
     handleImportMediaLibrary,
     handleImportMediaLibraryFolder,
+    handleImportMediaToPanel,
+    handleImportMediaFolderToPanel,
     homeFiles,
     importing,
     unpacking,
@@ -778,12 +789,12 @@ function AppContent() {
     importedPackPendingMetaRef,
     runFunnelLanding,
     onRevealImportedMedia: (paths) => handleRevealMediaInLibrary({ paths }),
+    onMediaPanelImport: (paths) => setPendingMediaReveal({ paths }),
     setImportNotice,
     setActiveDropZone,
     showErrorDialog,
   });
-  backgroundWorkActiveRef.current = renderQueue.activeCount > 0
-    || sdStore.pendingCount > 0
+  backgroundWorkActiveRef.current = sdStore.pendingCount > 0
     || xttsStore.pendingCount > 0
     || (importing && !importing.reading)
     || unpacking;
@@ -807,7 +818,7 @@ function AppContent() {
     handleSimulatePackReady,
   } = useProjectLifecycle({
     onOpenCatalogue: () => modals.open('catalogue'),
-    confirmBackgroundWork: confirmBackgroundWorkBeforeClose,
+    confirmBackgroundWork,
     store,
     askSaveBeforeLeaveCurrent,
     handleSave,
@@ -871,37 +882,14 @@ function AppContent() {
   });
   useSyncedRef(advancedTicketRef, advancedExport.readTicket);
 
-  // La suspension de l'édition pendant une fabrication graphe, **dérivée de la
-  // file**. C'est ce qui la fait survivre au déménagement : elle ne dépend plus
-  // du tiroir qui la portait, ni d'un composant qui peut se démonter pendant que
-  // l'archive s'écrit. Décision utilisateur du 16 septembre 2026 — l'auteur est
-  // suspendu dès le clic, attente dans la file comprise, et jusqu'à ce qu'il ne
-  // reste plus rien à fabriquer.
-  //
-  // La prise est demandée une seconde fois ici, et c'est voulu : elle a déjà été
-  // prise par la préparation, avant la capture du document. Cet effet est le
-  // **relâchement** qui manquait, et il ne se trompe pas de moment parce qu'il
-  // lit la file plutôt qu'une promesse.
-  const advancedWorkActive = renderQueue.advancedWorkActive;
-  const { hold: holdAuthoring, releaseHold: releaseAuthoring } = advancedAuthoring;
-  useEffect(() => {
-    if (advancedWorkActive) holdAuthoring('export');
-    else releaseAuthoring();
-  }, [advancedWorkActive, holdAuthoring, releaseAuthoring]);
+  const { releaseHold: releaseAuthoring } = advancedAuthoring;
   // « Voir le bilan » d'un transfert Lunii annoncé hors du Catalogue : le Catalogue l'affiche.
   useEffect(() => onLuniiReportRequest(() => modals.open('catalogue')), [modals]);
-
-  // Le verrou d'auteur de l'export tient les **commandes**, pas seulement les
-  // boutons de la barre avancée : clavier, garde de fermeture de la fenêtre et
-  // transitions de projet entrent par ces mêmes fonctions. Toutes les surfaces
-  // reçoivent désormais la table gardée, de sorte qu'aucune porte ne contourne
-  // le verrou. La navigation de vue et l'annulation de l'export n'en sont pas :
-  // elles ne mutent rien et restent la seule sortie pendant l'écriture.
-
 
   const historyNotice = useHistoryNotice({ undo: store.undo, redo: store.redo });
   const commands = useAuthorCommandLock({
     isLocked: advancedAuthoring.isLocked,
+    advancedWorkActive,
     commands: {
       undo: historyNotice.undo,
       redo: historyNotice.redo,
@@ -1058,21 +1046,28 @@ function AppContent() {
           advancedExport.refuseBeforeStart(prepared.refusal);
           return prepared;
         }
-        renderQueue.addJob({
-          nature: WORK_NATURE.ADVANCED,
-          ...(prepared.onGenerated ? { onGenerated: prepared.onGenerated } : {}),
-          projectName: packTitleBarName(validatedTitle, store.readProject()?.projectName),
-          savePath: store.savePath ?? null,
-          outputFolder,
-          request: prepared.request,
-          revision: prepared.revision,
-          epoch: prepared.epoch,
-          ticketDocument: prepared.ticketDocument,
-          // La qualification de **cette** révision part avec le travail : les
-          // limites lues sous une archive décrivent ce qui a été produit, pas
-          // ce que le document est devenu depuis.
-          readinessSummary,
-        });
+        try {
+          renderQueue.addJob({
+            sourceStorage: store.readProject()?.storage,
+            nature: WORK_NATURE.ADVANCED,
+            ...(prepared.onGenerated ? { onGenerated: prepared.onGenerated } : {}),
+            projectName: packTitleBarName(validatedTitle, store.readProject()?.projectName),
+            savePath: store.savePath ?? null,
+            outputFolder,
+            request: prepared.request,
+            revision: prepared.revision,
+            epoch: prepared.epoch,
+            ticketDocument: prepared.ticketDocument,
+            // La qualification de **cette** révision part avec le travail : les
+            // limites lues sous une archive décrivent ce qui a été produit, pas
+            // ce que le document est devenu depuis.
+            readinessSummary,
+          });
+        } catch (error) {
+          releaseAuthoring();
+          showErrorDialog({ title: t('production:generation.blocked.title'), message: error });
+          return;
+        }
         return prepared;
       },
       refuse: advancedExport.refuseBeforeStart,
@@ -1089,7 +1084,7 @@ function AppContent() {
       setAdvancedPendingCommand('export');
     }
     return result;
-  }, [store, advancedExport, renderQueue, pathAudit]);
+  }, [store, advancedExport, renderQueue, pathAudit, releaseAuthoring, showErrorDialog, t]);
 
   // Les deux chaînes proposent la fiche du pack, sauf nom libre confirmé
   // sans question d’identité d’import encore en attente.
@@ -1139,7 +1134,10 @@ function AppContent() {
     // demande en outre l'histoire, dans le dossier visé.
     setToolbarTtsTarget(mediaToolsLanding === MEDIA_LANDING_LIBRARY
       ? { kind: 'mediaLibrary', projectEpoch: store.workEpochRef.current }
-      : { kind: 'newStory', menuId: toolbarTargetMenuId() });
+      : {
+        kind: 'newStory', menuId: toolbarTargetMenuId(),
+        projectEpoch: store.workEpochRef.current, selectionRevision: store.selectionRef.current.revision,
+      });
     modals.open('tts');
   }
 
@@ -1182,6 +1180,7 @@ function AppContent() {
     canUndo: store.canUndo,
     canRedo: store.canRedo,
     editingLocked: advancedAuthoring.locked,
+    advancedWorkActive,
     gestureBusy: advancedAuthoring.busy,
     generateDisabled: isAdvanced ? advancedGenerateBlocked : !canGenerate,
     generatePending: advancedGeneratePending,
@@ -1192,7 +1191,7 @@ function AppContent() {
     documentUnread: isAdvanced && !advancedDocumentInfo,
   }), [
     authoringMode, shortcutLabels, store.canUndo, store.canRedo,
-    advancedAuthoring.locked, advancedAuthoring.busy, canGenerate,
+    advancedAuthoring.locked, advancedAuthoring.busy, advancedWorkActive, canGenerate,
     advancedGenerateBlocked, advancedGeneratePending,
     isAdvanced, advancedDocumentInfo, language,
   ]);
@@ -1439,7 +1438,7 @@ function AppContent() {
     replaceTrimmedSounds: store.replaceTrimmedSounds,
     replaceAudioEverywhere: store.replaceAudioEverywhere,
     assignAudioToField: store.assignAudioToField,
-    mediaMutations: { updateGlobalEndMessage: store.updateGlobalEndMessage, updateItem: store.updateItem, updateValidItems: store.updateValidItems, updateMenu: store.updateMenu, updateRootMedia: store.updateRootMedia, readProject: store.readProject },
+    mediaMutations: { reportMissingAudioTarget: store.reportMissingAudioTarget, updateGlobalEndMessage: store.updateGlobalEndMessage, updateItem: store.updateItem, updateValidItems: store.updateValidItems, updateMenu: store.updateMenu, updateRootMedia: store.updateRootMedia, readProject: store.readProject },
     selectedId: store.selectedId,
     mediaLibraryPaths,
     mediaTags: store.mediaTags,
@@ -1647,7 +1646,7 @@ function AppContent() {
         searchFocusTrigger: treeSearchFocusTrigger,
         // Vrai tant que la file porte une fabrication graphe : la pastille le
         // dit, et l'édition est suspendue pendant tout ce temps.
-        working: renderQueue.advancedWorkActive,
+        working: advancedWorkActive,
       } : null,
     },
     bottomPanel: {
@@ -1670,8 +1669,8 @@ function AppContent() {
       mediaLibraryPaths,
       advancedMediaUsages,
       onImportStories: () => handleAddStory(),
-      onImportMedia: handleImportMediaLibrary,
-      onImportMediaFolder: handleImportMediaLibraryFolder,
+      onImportMedia: handleImportMediaToPanel,
+      onImportMediaFolder: handleImportMediaFolderToPanel,
       onRegenerateImage: handleRegenerateImageJob,
       onClearAiDone: () => {
         sdStore.clearDone();
@@ -1742,7 +1741,9 @@ function AppContent() {
   if (modals.isOpen('catalogue')) return <ProjectContext.Provider value={projectContextValue}><MediaSubscriptionsToast {...subscriptions.panelProps} onOpenPreferences={optionsTabProps.openPreferences} /><HistoryToast notice={historyNotice.notice} onClose={historyNotice.close} /><OpenFailureNotice projectKey={store.workEpochRef.current} /><CatalogueScreen leaveGuard={catalogueLeaveGuard} onLandAggregate={handleLandAggregate} workspaceDir={useWorkspaceForNewProjects ? configuredWorkspaceDir : null} editorHost={catalogueEditorHost}
     sessionRecoveries={sessionRecoveries} onRecoverSession={catalogueEditorHost.recover}
     titleBar={{ onOpenCredits: appShellProps.titleBar.onOpenCredits, preferencesShortcut: shortcutLabels?.tabOptions }} bottomBar={appShellProps.bottomBar}
-    preferencesSurface={modals.isOpen('prefs') || modals.isOpen('credits') ? <AppModals {...appModalsProps} /> : null} onPreferences={() => optionsTabProps.openPreferences({ section: 'catalogue' })}
+    preferencesSurface={modals.isOpen('prefs') || modals.isOpen('credits')
+      ? <AppModals {...appModalsProps} />
+      : triageRequest && <SessionMediaTriageModal items={triageRequest.items} onResolve={triageRequest.resolve} />} onPreferences={() => optionsTabProps.openPreferences({ section: 'catalogue' })}
     onIgnoreSessionRecovery={handleIgnoreSessionRecovery} onClose={() => modals.close('catalogue')} /></ProjectContext.Provider>;
   return <><MediaSubscriptionsToast {...subscriptions.panelProps} onOpenPreferences={optionsTabProps.openPreferences} /><HistoryToast notice={historyNotice.notice} onClose={historyNotice.close} /><AppShell {...appShellProps} />
     <OpenFailureNotice projectKey={store.workEpochRef.current} />

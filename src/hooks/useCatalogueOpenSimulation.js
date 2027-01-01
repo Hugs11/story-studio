@@ -14,7 +14,7 @@ import { useCatalogueConsultation } from './useCatalogueConsultation.js';
  * carte (ou au déclencheur) d'origine. La boîte de choix suit les
  * actualisations sans jamais viser un autre fichier.
  */
-export function useCatalogueOpenSimulation({ api, active, cardsById, revision, ficheId, setFicheId, menus, onError }) {
+export function useCatalogueOpenSimulation({ api, active, cardsById, revision, ficheId, setFicheId, menus, onError, onRefresh = null }) {
   const restore = useCallback((origin) => {
     if (origin?.ficheId) {
       setFicheId(origin.ficheId);
@@ -22,14 +22,14 @@ export function useCatalogueOpenSimulation({ api, active, cardsById, revision, f
     if (!origin?.focusId) return;
     requestAnimationFrame(() => document.getElementById(origin.focusId)?.focus({ preventScroll: true }));
   }, [setFicheId]);
-  const consultation = useCatalogueConsultation({ api, active, onClosed: restore, onCleanupFailed: onError });
+  const consultation = useCatalogueConsultation({ api, active, onClosed: restore, onCleanupFailed: onError, onRefresh });
   const pendingOrigin = useRef(null);
   const { choice, dispatchChoice } = menus;
 
   const start = useCallback((card, exemplar, expectedRevision, origin) => {
     // La fiche se ferme pendant l'écoute (sans retour de focus) et revient après.
     if (ficheId !== null) setFicheId(null);
-    void consultation.launch({ exemplar, cardId: card.id, expectedRevision }, { ...origin, ficheId: origin?.ficheId ?? ficheId });
+    void consultation.launch({ exemplar, cardId: card.id, expectedRevision, onlyFile: card.exemplars?.length === 1 }, { ...origin, ficheId: origin?.ficheId ?? ficheId });
   }, [consultation, ficheId, setFicheId]);
 
   /**
@@ -72,8 +72,9 @@ export function useCatalogueOpenSimulation({ api, active, cardsById, revision, f
     }
     const previous = shownItems.current;
     shownItems.current = items;
-    if (previous === items || !previous.length) return;
-    dispatchChoice({ type: 'refresh', items, revision, activeId: previous[choice.activeIndex]?.id ?? null });
+    // Same files, newer catalogue: the revision still has to follow. On opening, the
+    // reference copy is the active row, whatever the order the action was taken from.
+    dispatchChoice({ type: 'refresh', items, revision, activeId: (previous.length ? previous[choice.activeIndex]?.id : choiceCard?.referenceExemplarId) ?? null });
   // reason: seule une nouvelle liste ou révision déclenche l'actualisation ;
   // la ligne active est lue au moment de celle-ci.
   // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -13,6 +13,19 @@ const { shouldProposeMissingMediaRelink } = await import('../src/store/missingMe
 const { mediaTagsFor } = await import('../src/store/mediaTags.js');
 const { pathKey } = await import('../src/utils/fileUtils.js');
 
+test('a second backup reopens relinking for the same missing sound', () => {
+  const store = { savePath: null, backupPath: '/first.mbah', project: { projectType: 'pack', rootAudio: '/a.wav', rootEntries: [] } };
+  const hook = runner(() => useMissingMediaRelink({ store, pathAudit: { '/a.wav': false } }));
+  const render = () => { hook.render(); hook.flush(); return hook.render(); };
+  const api = render();
+  assert.ok(api.missingMediaSignature);
+  api.setDismissedMissingMediaSignature(api.missingMediaSignature);
+  assert.equal(render().dismissedMissingMediaSignature, api.missingMediaSignature);
+  store.backupPath = '/second.mbah';
+  assert.equal(render().dismissedMissingMediaSignature, '');
+  hook.unmount();
+});
+
 function harness(t, acceptedSteps, { sharedPath = false, free = false, windowsAliases = false, audioRecipes = {} } = {}) {
   const oldA = windowsAliases ? 'C:\\ANCIEN\\A.WAV' : '/ancien/a.wav';
   const oldB = sharedPath ? (windowsAliases ? 'c:/ancien/a.wav' : oldA) : '/ancien/b.wav';

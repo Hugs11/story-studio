@@ -275,3 +275,21 @@ test('un geste fait de plusieurs gestes moteur est tout ou rien : un refus tardi
     } finally { hook.unmount(); }
   } finally { globalThis.__workshopKeyboardInvoke = originalInvoke; }
 });
+
+test('workshop ignores handled keys and dialogs above it', t => {
+  const ui = setup(t, { modal: true });
+  const press = (defaultPrevented = false) => {
+    ui.press('z', { ctrlKey: true, defaultPrevented });
+    ui.press('Escape', { defaultPrevented });
+  };
+  for (const surface of ['.dialog-overlay', '.modal-overlay', 'dialog[open]']) {
+    document.querySelectorAll = selector => selector.includes(surface) ? [{ contains: () => false }] : [];
+    press();
+    assert.deepEqual(ui.workshop, [], surface);
+  }
+  document.querySelectorAll = () => [];
+  press(true);
+  assert.deepEqual(ui.workshop, []);
+  press();
+  assert.deepEqual(ui.workshop, ['undo', 'close']);
+});

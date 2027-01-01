@@ -76,6 +76,25 @@ for (const source of ['podcast', 'youtube']) {
   const id = source === 'podcast' ? 'podcast-url-input' : 'youtube-funnel-url';
   const url = source === 'podcast' ? 'https://example.com/feed' : 'https://www.youtube.com/playlist?list=PL1';
   const config = { id: 'one', source, url, title: 'Ma source', state: 'active' };
+  for (const Screen of source === 'podcast' ? [PodcastImportModal, PodcastImportFunnel] : [YoutubeImportFunnel]) {
+    test(`${Screen.name} filters accented titles`, async t => {
+      const invoke = globalThis.__followedImportInvoke;
+      t.after(() => { globalThis.__followedImportInvoke = invoke; });
+      const items = ['Épisode de L’Île', 'Forêt'].map((title, i) => ({ id: String(i), title, audioUrl: url }));
+      globalThis.__followedImportInvoke = async () => ({ title: 'Source', episodes: items, videos: items, hasNext: false });
+      const initialSource = { source, url };
+      const host = runner(() => Screen({ mode: 'editor', initialSource, onClose() {}, onImport() {} }));
+      t.after(() => host.unmount());
+      host.render();
+      host.flush();
+      await new Promise(resolve => setImmediate(resolve));
+      const render = () => elements(host.render());
+      const titles = () => render().filter(n => n.props.className?.endsWith('-row-name')).map(n => n.props.title);
+      assert.deepEqual(titles(), items.map(item => item.title));
+      render().find(n => n.type === 'input' && n.props.type === 'text').props.onChange({ target: { value: "episode de l'ile" } });
+      assert.deepEqual(titles(), [items[0].title]);
+    });
+  }
   const checkbox = (nodes) => nodes.filter((n) => n.type === 'input' && n.props.type === 'checkbox');
   const input = (nodes) => nodes.find((n) => n.props.id === id);
   function mount(sources, props = {}) {

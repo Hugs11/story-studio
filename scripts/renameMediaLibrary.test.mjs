@@ -13,6 +13,14 @@ const { audioClipboard, imageClipboard } = await import('../src/store/fieldClipb
 const { pathKey } = await import('../src/utils/fileUtils.js');
 const recipeFixture = JSON.parse((await import('node:fs')).readFileSync(new URL('./fixtures/audio-recipe-v1.json', import.meta.url), 'utf8'));
 
+const renameSession = () => ({
+  readRecovery: () => null,
+  isSavingRef: { current: false },
+  autoSavePathRef: { current: null },
+  autoSaveSnapshotRef: { current: null },
+  acquireRenameSlot: async () => () => {},
+});
+
 test('rename sends field, library and recipe companions to native refusal without publishing', async () => {
   const path = 'C:/media/rec.flac';
   const field = 'C:/media/rec.original.flac';
@@ -32,7 +40,7 @@ test('rename sends field, library and recipe companions to native refusal withou
   try {
     const hook = runner(() => {
       const store = useProjectStore();
-      return { store, library: useMediaLibraryPaths({ store, sdStore: { jobs: [] }, xttsStore: { jobs: [] }, workspaceDirRef: { current: 'C:/media' } }) };
+      return { store, library: useMediaLibraryPaths({ ...renameSession(), store, sdStore: { jobs: [] }, xttsStore: { jobs: [] }, workspaceDirRef: { current: 'C:/media' } }) };
     });
     let { store, library } = hook.render();
     store.syncProjectWithoutHistory({ ...store.readProject(), rootAudio: field });
@@ -60,7 +68,7 @@ test('library rename integration updates jobs, clipboard, tags and the synchrono
   const xttsStore = { jobs: [{ id: 'voice', resultPath: path }], updateJob: sdStore.updateJob };
   const hook = runner(() => {
     const store = useProjectStore();
-    return { store, library: useMediaLibraryPaths({ store, sdStore, xttsStore, workspaceDirRef: { current: 'C:/media' } }) };
+    return { store, library: useMediaLibraryPaths({ ...renameSession(), store, sdStore, xttsStore, workspaceDirRef: { current: 'C:/media' } }) };
   });
   let { store, library } = hook.render();
   store.syncProjectWithoutHistory({ ...store.readProject(), rootAudio: path });

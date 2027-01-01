@@ -16,8 +16,10 @@ import {
 } from '../store/projectIO';
 import {
   sanitizeImportedEntries,
+  normalizeImportedTitle,
   sanitizeImportedName,
-} from '../store/projectStore';
+} from '../store/importedNames.js';
+import { preferredPackTitle } from '../store/importedPackMetadata.js';
 import {
   appendEntries,
   buildProjectIndex,
@@ -45,14 +47,13 @@ import { errorMessage, isYoutubeBlocked, youtubeErrorCode } from '../utils/youtu
 import { isFreeEditorRefusal } from '../components/EditPack/importErrorPresentation';
 import { HISTORY_TYPE, historyAction } from '../store/historyActions.js';
 
-// Recipe names retain author intent; only labels restored from the pack use
-// the existing import name sanitizer, including sequence and Home steps.
+// Only labels restored from the pack are normalized. Recipe names are author data.
 function sanitizeRestoredPackNames(entries, restoredIds = []) {
   const ids = new Set(restoredIds);
   function visit(entry, nameId = entry.id) {
     return {
       ...entry,
-      ...(ids.has(nameId) ? { name: sanitizeImportedName(entry.name) } : {}),
+      ...(ids.has(nameId) ? { name: normalizeImportedTitle(entry.name) } : {}),
       ...(entry.children ? { children: entry.children.map(child => visit(child)) } : {}),
       ...(entry.afterPlaybackSequence ? { afterPlaybackSequence: entry.afterPlaybackSequence.map(step => visit(step, `${entry.id}/${step.id}`)) } : {}),
       ...(entry.afterPlaybackHomeStep ? { afterPlaybackHomeStep: visit(entry.afterPlaybackHomeStep, `${entry.id}/${entry.afterPlaybackHomeStep.id}`) } : {}),
@@ -195,6 +196,7 @@ export function useImportSession({
     const token = {};
     activeImports.current.add(token);
     return {
+      folderFailures: [],
       copies: { mediaStorage, mediaOutput },
       isCurrent: () => (epoch == null || store.workEpochRef.current === epoch)
         && workspaceDirRef?.current === mediaStorage.root
@@ -206,7 +208,7 @@ export function useImportSession({
   }, [mediaStorageRef, sessionModeRef, store, workspaceDirRef]);
 
   // Un pack ajouté à l'arbre : titre, couverture et identité lus dans l'archive, ou refus nommé.
-  const addPack = useCallback(async (menuId, file, request, progress) => {
+  const addPack = useCallback(async (menuId, file, request, progress, archivePath = null) => {
     let zipTitle = null;
     let zipCoverImage = null;
     let zipCoverAudio = null;
@@ -218,38 +220,50 @@ export function useImportSession({
       });
       const json = await invoke('load_pack_zip', { zipPath: file });
       const data = JSON.parse(json);
-      zipTitle = sanitizeImportedName(data.title?.trim(), null);
+      zipTitle = preferredPackTitle(data.title);
       const sq = (data.stageNodes || []).find(n => n.squareOne === true);
       zipCoverImage = sq?.image || null;
       zipCoverAudio = sq?.audio || null;
       zipIdentity = { packUuid: sq?.uuid || data.uuid || '', officialProvenance: data.officialProvenance ?? 'unknown', ...(data.officialOriginUuid ? { officialOriginUuid: data.officialOriginUuid } : {}) };
     } catch (e) {
+      if (!request.isCurrent()) return;
       const presented = presentUserMessage(e);
-      showErrorDialog({
+      const failure = {
         get title() {
           return presented.code === 'IMPORT_BUNDLE_SELECTION_REQUIRED'
             ? t('import:bundle.archive.title') : t('import:pack.invalid.title');
         },
         get message() {
-          return presented.code ? presentUserMessage(e).message : t('import:pack.invalid.message');
+          const reason = presented.code ? presentUserMessage(e).message : t('import:pack.invalid.message');
+          return archivePath ? t('import:media.batch.item.failedReason', { title: archivePath, reason }) : reason;
         },
         technicalDetail: [file, presented.technicalDetail].filter(Boolean).join('\n'),
-      });
+      };
+      if (archivePath) request.folderFailures.push(failure);
+      else showErrorDialog(failure);
       return;
     }
     if (!request.isCurrent()) return;
     store.addZip(menuId, file, zipTitle, zipCoverImage, zipCoverAudio, zipIdentity);
   }, [setImporting, showErrorDialog, store]);
 
+  function reportFolderFailures({ folderFailures, isCurrent }) {
+    if (!folderFailures.length || !isCurrent()) return;
+    if (folderFailures.length === 1) return showErrorDialog(folderFailures[0]);
+    showErrorDialog({
+      get title() { return t('import:folder.import.title'); },
+      get message() { return folderFailures.map(failure => failure.message).join('\n\n'); },
+      technicalDetail: folderFailures.map(failure => failure.technicalDetail).filter(Boolean).join('\n\n'),
+    });
+  }
+
   // `folders` : chemins de `files` qui sont des dossiers (type réel lu par le moteur).
   // Un dossier de pack vaut une archive : converti par le lecteur unique, puis
   // rangé avec les fichiers importés (le cache applicatif est purgé après un
   // jour) et traité comme le `.zip` qu'il est devenu.
-  const dispatchFiles = useCallback(async (menuId, files, capturedRequest = null, { folders = null } = {}) => {
+  const dispatchFiles = useCallback(async (menuId, files, capturedRequest = null, { folders = null, folderMenuId = menuId } = {}) => {
     const request = capturedRequest ?? captureImport();
     const folderSet = new Set(folders ?? []);
-    // Un dépôt de plusieurs dossiers invalides donne un seul message, pas une rafale.
-    const folderFailures = [];
     try {
       for (let index = 0; index < files.length; index += 1) {
         const f = files[index];
@@ -273,7 +287,19 @@ export function useImportSession({
             });
             if (!file) break;
           } catch (e) {
-            folderFailures.push({ path: f, error: e });
+            if (!request.isCurrent()) break;
+            if (e?.code === 'IMPORT_EXTRACTED_LUNII_PACK_MISSING' && store.project.projectType === 'pack') {
+              await importFolderAt(f, folderMenuId, request);
+              if (!request.isCurrent()) break;
+            } else {
+              request.folderFailures.push({
+                get title() { return t('import:folder.import.title'); },
+                get message() {
+                  return t('import:folder.pack.invalid.message', { path: f, reason: presentUserMessage(e).message });
+                },
+                technicalDetail: presentUserMessage(e).technicalDetail,
+              });
+            }
             continue;
           }
         } else {
@@ -295,20 +321,9 @@ export function useImportSession({
           if (embeddedImage && storyId) store.updateItem(storyId, { itemImage: embeddedImage });
         }
       }
-      if (folderFailures.length > 0 && request.isCurrent()) {
-        const details = folderFailures.map(({ error }) => presentUserMessage(error).technicalDetail).filter(Boolean);
-        showErrorDialog({
-          get title() { return t('import:folder.import.title'); },
-          get message() {
-            return folderFailures
-              .map(({ path, error }) => t('import:folder.pack.invalid.message', { path, reason: presentUserMessage(error).message }))
-              .join('\n\n');
-          },
-          technicalDetail: details.join('\n\n'),
-        });
-      }
+      reportFolderFailures(request);
     } finally { request.release(); }
-  }, [addPack, captureImport, copyGeneratedMediaToProject, extractAudioEmbeddedImage, getImportDisplayName, isImportedPackPath, maybeCopyToProject, setImporting, showErrorDialog, store]);
+  }, [addPack, captureImport, copyGeneratedMediaToProject, extractAudioEmbeddedImage, getImportDisplayName, isImportedPackPath, maybeCopyToProject, projectIndex, setImporting, setImportNotice, showErrorDialog, store]);
 
   const handleAddStory = useCallback(async () => {
     const request = captureImport();
@@ -371,14 +386,14 @@ export function useImportSession({
     return height;
   }
 
-  async function processFolderNode(node, parentMenuId, counter, total, request, readPacks = false) {
+  async function processFolderNode(node, parentMenuId, counter, total, request) {
     if (!request.isCurrent()) return;
     if (node.type === 'folder') {
       const menuId = store.addMenu(parentMenuId);
       if (!menuId) throw importPresentationError(MENU_DEPTH_LIMIT_REACHED_REF, {}, { code: 'VALIDATION_MENU_DEPTH_LIMIT' });
       store.updateMenu(menuId, { name: node.name });
       for (const child of (node.children ?? [])) {
-        await processFolderNode(child, menuId, counter, total, request, readPacks);
+        await processFolderNode(child, menuId, counter, total, request);
       }
     } else if (node.type === 'audio') {
       counter.value += 1;
@@ -393,8 +408,7 @@ export function useImportSession({
       setImporting({ name: node.name, index: counter.value, total, get phase() { return t('import:archive.import.progress'); } });
       const copiedPath = await maybeCopyToProject(node.path, request.copies);
       if (!request.isCurrent()) return;
-      if (readPacks) await addPack(parentMenuId, copiedPath, request, { name: node.name, index: counter.value, total });
-      else store.addZip(parentMenuId, copiedPath, null, null, null);
+      await addPack(parentMenuId, copiedPath, request, { name: node.name, index: counter.value, total }, node.path);
     }
   }
 
@@ -415,7 +429,8 @@ export function useImportSession({
     const total = nodes.reduce((sum, node) => sum + countFolderFiles(node), 0);
     const counter = { value: 0 };
     try {
-      for (const node of nodes) await processFolderNode(node, null, counter, total, request, true);
+      for (const node of nodes) await processFolderNode(node, null, counter, total, request);
+      reportFolderFailures(request);
     } finally {
       setImporting(null);
       request.release();
@@ -431,45 +446,51 @@ export function useImportSession({
     const request = captureImport();
     try {
       const folderPath = await pickFolder();
-      if (!folderPath) return;
-      logger.info(`import-folder:start path='${folderPath}' targetMenuId=${targetMenuId ?? 'root'}`);
-      let tree;
-      try {
-        tree = await invoke('scan_import_folder', { folderPath, proposedFolderName: t('import:names.folder.fallback') });
-      } catch (e) {
-        logger.error(`import-folder:scan-error path='${folderPath}' error=${presentUserMessage(e).message}`);
-        showErrorDialog({
-          get title() { return t('import:folder.import.title'); },
-          message: { userMessage: e, prefix: { key: 'import:folder.read.prefix' }, suffix: `` },
-        });
-        return;
-      }
-      const total = countFolderFiles(tree);
-      if (total === 0) {
-        logger.warn(`import-folder:empty path='${folderPath}'`);
-        setImportNotice({ kind: 'operation', severity: 'warning',
-          get title() { return t('import:folder.import.title'); },
-          get message() { return tree.skippedVideos ? videosLeftOut(tree.skippedVideos) : t('import:folder.import.empty'); },
-          variant: 'info',
-        });
-        return;
-      }
-      if (isFolderTooDeep([tree], store.project, targetMenuId, projectIndex)) return;
-      logger.info(`import-folder:found count=${total}`);
-      setImporting({ name: tree.name, index: 0, total, get phase() { return t('import:folder.analysis.progress'); } });
-      try {
-        await processFolderNode(tree, targetMenuId, { value: 0 }, total, request);
-      } finally {
-        setImporting(null);
-      }
-      if (tree.skippedVideos && request.isCurrent()) {
-        setImportNotice({ kind: 'operation', severity: 'warning',
-          get title() { return t('import:folder.import.title'); },
-          get message() { return videosLeftOut(tree.skippedVideos); },
-          variant: 'info',
-        });
-      }
+      if (folderPath && request.isCurrent()) await importFolderAt(folderPath, targetMenuId, request);
+      reportFolderFailures(request);
     } finally { request.release(); }
+  }
+
+  async function importFolderAt(folderPath, targetMenuId, request) {
+    logger.info(`import-folder:start path='${folderPath}' targetMenuId=${targetMenuId ?? 'root'}`);
+    let tree;
+    try {
+      tree = await invoke('scan_import_folder', { folderPath, proposedFolderName: t('import:names.folder.fallback') });
+    } catch (e) {
+      if (!request.isCurrent()) return;
+      logger.error(`import-folder:scan-error path='${folderPath}' error=${presentUserMessage(e).message}`);
+      showErrorDialog({
+        get title() { return t('import:folder.import.title'); },
+        message: { userMessage: e, prefix: { key: 'import:folder.read.prefix' }, suffix: `` },
+      });
+      return;
+    }
+    if (!request.isCurrent()) return;
+    const total = countFolderFiles(tree);
+    if (total === 0) {
+      logger.warn(`import-folder:empty path='${folderPath}'`);
+      setImportNotice({ kind: 'operation', severity: 'warning',
+        get title() { return t('import:folder.import.title'); },
+        get message() { return tree.skippedVideos ? videosLeftOut(tree.skippedVideos) : t('import:folder.import.empty'); },
+        variant: 'info',
+      });
+      return;
+    }
+    if (isFolderTooDeep([tree], store.project, targetMenuId, projectIndex)) return;
+    logger.info(`import-folder:found count=${total}`);
+    setImporting({ name: tree.name, index: 0, total, get phase() { return t('import:folder.analysis.progress'); } });
+    try {
+      await processFolderNode(tree, targetMenuId, { value: 0 }, total, request);
+    } finally {
+      setImporting(null);
+    }
+    if (tree.skippedVideos && request.isCurrent()) {
+      setImportNotice({ kind: 'operation', severity: 'warning',
+        get title() { return t('import:folder.import.title'); },
+        get message() { return videosLeftOut(tree.skippedVideos); },
+        variant: 'info',
+      });
+    }
   }
 
   async function handleUnpackZip(itemId) {
@@ -604,8 +625,10 @@ export function useImportSession({
   function reportMediaLibraryImportFailure(error, request, title) {
     logger.error('media-library:import-error', error);
     reportSharedMediaLibraryImportFailure({ error, request, addPathsToMediaLibrary, setImportNotice, title });
+    return request.isCurrent() ? error?.importedPaths : undefined;
   }
 
+  // Les deux imports vers la médiathèque rendent les chemins ajoutés ; rien si le projet de départ n'est plus ouvert.
   async function handleImportMediaLibrary() {
     const request = captureImport();
     try {
@@ -622,9 +645,11 @@ export function useImportSession({
           setImporting,
           getImportDisplayName: (path) => basename(path) || path,
         });
-        if (request.isCurrent()) addPathsToMediaLibrary(nextPaths);
+        if (!request.isCurrent()) return;
+        addPathsToMediaLibrary(nextPaths);
+        return nextPaths;
       } catch (e) {
-        reportMediaLibraryImportFailure(e, request, () => t('import:media.files.failed.title'));
+        return reportMediaLibraryImportFailure(e, request, () => t('import:media.files.failed.title'));
       } finally {
         setImporting(null);
       }
@@ -657,9 +682,11 @@ export function useImportSession({
           setImporting,
           getImportDisplayName: (path) => basename(path) || path,
         });
-        if (request.isCurrent()) addPathsToMediaLibrary(nextPaths);
+        if (!request.isCurrent()) return;
+        addPathsToMediaLibrary(nextPaths);
+        return nextPaths;
       } catch (e) {
-        reportMediaLibraryImportFailure(e, request, () => t('import:folder.import.title'));
+        return reportMediaLibraryImportFailure(e, request, () => t('import:folder.import.title'));
       } finally {
         setImporting(null);
       }
@@ -932,7 +959,7 @@ export function useImportSession({
           } else {
             if (isStorySlotOccupied()) throw importPresentationError('home:project.audio.alreadySet');
             const storyId = store.addStory(plan.menuId, plan.audioPath, {
-              name: sanitizeImportedName(episode.title), anchor,
+              name: normalizeImportedTitle(episode.title), anchor,
             });
             entryIds[rank] = storyId;
             if (plan.imagePath) store.updateItem(storyId, { itemImage: plan.imagePath });

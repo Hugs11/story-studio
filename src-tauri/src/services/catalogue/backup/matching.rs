@@ -493,6 +493,7 @@ pub(super) fn plan_cancellable(
         },
     };
     let mut used_targets = BTreeSet::new();
+    let mut favorite_additions = BTreeSet::new();
     for card in rows(doc, "cards") {
         super::export::check(cancel)?;
         let id = text(card, "id")?;
@@ -643,13 +644,21 @@ pub(super) fn plan_cancellable(
             )
             .optional()
             .map_err(error)?;
-        plan.action(
-            "favorite",
-            &target,
-            card["favorite"].clone(),
-            local.map(|v| json!(v)),
-            "",
-        );
+        let favorite = &card["favorite"];
+        if local == Some(0) && favorite == 1 {
+            // Different group members can share the same canonical fiche.
+            if favorite_additions.insert(data_target) {
+                plan.action("favorite", &target, favorite.clone(), None, "");
+            }
+        } else {
+            plan.action(
+                "favorite",
+                &target,
+                favorite.clone(),
+                local.map(Value::from),
+                "",
+            );
+        }
         if !used_targets.insert(target.clone()) {
             return Err(super::import::association_invalid());
         }
@@ -916,7 +925,7 @@ pub(super) fn plan_cancellable(
     for (old, target) in &plan.pending {
         plan.preview.changes.push(json!({"id":stable(&["reconcile",old,target]),"kind":"reconcile","target":target,"incoming":{"from":old,"to":target}}));
     }
-    super::reconcile::prepare(c, &mut plan, &covered, cancel)?;
+    super::reconcile::prepare(c, &mut plan, &covered, favorite_additions, cancel)?;
     super::relations::prepare(c, doc, &mut plan, cancel)?;
     for target in plan.cards.values() {
         if !plan.titles.contains_key(target) {

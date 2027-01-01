@@ -1,5 +1,6 @@
 import { useCommonTranslation } from '../i18n/commonPresentation.js';
 import { Fragment, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { AudioFieldDialogs } from '../components/editors/AudioFieldDialogs.jsx';
 import { DiagramPanel } from '../components/diagram/DiagramPanel';
 import { FloatingSimulator } from '../components/FloatingSimulator/FloatingSimulator';
 import { EDITOR_LAYOUT_SCOPE } from '../store/persistentSettings';
@@ -10,6 +11,7 @@ import {
 } from '../components/structure/panelResize';
 import { PanelResizeHandle } from '../components/structure/PanelResizeHandle';
 import { startStageForEntry, useProjectedSimulation } from '../hooks/useProjectedSimulation';
+import { editorSelectionId, editorSelectionIds } from '../store/projectModel.js';
 import { useProjectActions } from '../store/ProjectActionsContext';
 import { shouldOpenSettingsForSelection } from '../store/selectionOpensSettings';
 import {
@@ -198,10 +200,10 @@ export function WorkspaceView({
 
   const commitSelectionChange = useCallback((ids) => {
     pendingInternalSelectedIdRef.current = null;
-    const nextIds = ids?.size > 0 ? ids : new Set([selectedIdRef.current]);
+    const nextIds = editorSelectionIds(project, ids?.size ? ids : new Set([selectedIdRef.current]));
     selectedIdsRef.current = nextIds;
     setSelectedIds(nextIds);
-  }, []);
+  }, [project]);
 
   // Une sélection choisie dans l'arbre ou le diagramme rouvre les Réglages
   // fermés, pour éditer ce qui vient d'être désigné — sauf si la préférence
@@ -221,23 +223,26 @@ export function WorkspaceView({
     }
   }, [commitSelectionChange, restoreSettings, showSettings]);
 
-  const handleTreeNodeSelect = useCallback((id) => {
+  const selectWorkspaceNode = useCallback((requestedId, reveal) => {
+    const id = editorSelectionId(project, requestedId);
+    if (id !== requestedId) {
+      commitSelectionChange(new Set([id]));
+    }
     pendingInternalSelectedIdRef.current = getPendingInternalSelectedId({
       currentSelectedId: selectedIdRef.current,
       nextSelectedId: id,
     });
     onSelect(id);
-    setDiagramRevealRequest({ id, requestId: ++revealRequestIdRef.current });
-  }, [onSelect]);
+    reveal({ id, requestId: ++revealRequestIdRef.current });
+  }, [commitSelectionChange, onSelect, project]);
+
+  const handleTreeNodeSelect = useCallback((id) => {
+    selectWorkspaceNode(id, setDiagramRevealRequest);
+  }, [selectWorkspaceNode]);
 
   const handleDiagramNodeSelect = useCallback((id) => {
-    pendingInternalSelectedIdRef.current = getPendingInternalSelectedId({
-      currentSelectedId: selectedIdRef.current,
-      nextSelectedId: id,
-    });
-    onSelect(id);
-    setTreeRevealRequest({ id, requestId: ++revealRequestIdRef.current });
-  }, [onSelect]);
+    selectWorkspaceNode(id, setTreeRevealRequest);
+  }, [selectWorkspaceNode]);
 
   const handleOpenAutoNextSettingsFromTree = useCallback(() => {
     commitSelectionChange(new Set(['root']));
@@ -258,7 +263,7 @@ export function WorkspaceView({
   }, []);
 
   const handleSimulatorActiveNodeChange = useCallback((id) => {
-    const sync = buildSimulatorSelectionSync(id, ++revealRequestIdRef.current);
+    const sync = buildSimulatorSelectionSync(id, ++revealRequestIdRef.current, projectType);
     if (!sync) return;
     commitSelectionChange(sync.selectedIds);
     pendingInternalSelectedIdRef.current = getPendingInternalSelectedId({
@@ -268,7 +273,7 @@ export function WorkspaceView({
     onSelect(id);
     setTreeRevealRequest(sync.revealRequest);
     setDiagramRevealRequest(sync.revealRequest);
-  }, [commitSelectionChange, onSelect]);
+  }, [commitSelectionChange, onSelect, projectType]);
 
   // L'Écran qui joue désigne le nœud d'auteur dont il vient. Un Écran qui n'en
   // désigne aucun — le générateur en produit qui n'appartiennent à aucune
@@ -401,7 +406,9 @@ export function WorkspaceView({
       <div className="screen visible">
         <div className="workspace workspace--advanced">
           <Suspense fallback={<p className="workspace-advanced-loading">{t('common:workspace.graph.loading')}</p>}>
-            <AdvancedWorkspace {...advanced} project={project} />
+            <AudioFieldDialogs projectEpoch={projectEpoch}>
+              <AdvancedWorkspace {...advanced} project={project} />
+            </AudioFieldDialogs>
           </Suspense>
         </div>
       </div>
@@ -499,6 +506,7 @@ export function WorkspaceView({
   return (
     <div className="screen visible">
       <div className={workspaceClass} style={style}>
+        <AudioFieldDialogs projectEpoch={projectEpoch}>
         {!hasVisiblePanel ? (
           <WorkspaceEmptyState
             onShowTree={toggleTree}
@@ -550,6 +558,7 @@ export function WorkspaceView({
           onActiveNodeChange={handleSimulatorActiveNode}
           onClose={handleCloseSimulator}
         />
+        </AudioFieldDialogs>
       </div>
     </div>
   );

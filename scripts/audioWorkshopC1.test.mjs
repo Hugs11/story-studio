@@ -266,3 +266,234 @@ test('R18 : le trait du montage défile sans autre mouvement et libère la boucl
   window.dispatchEvent(new Event('pointerup'));
   assert.equal(pending, null);
 });
+
+const { createWindowCloseHandler } = await import('../src/hooks/useWindowCloseGuard.js');
+
+function windowFixture(t, field = null) {
+  t.after(() => hook.unmount());
+  environment(t);
+  const calls = [];
+  boundary.context = { audioRecipes: {} };
+  boundary.transport = { time: 1, duration: 10, pause() {}, seek() {} };
+  boundary.montage = { status: 'ready', recipe: recipe(), modified: true, sources: {} };
+  const hook = runner(() => AudioWorkshop({ field, item: { path: '/a.wav', name: 'a.wav' }, onClose: () => { calls.push('workshop'); hook.unmount(); } }));
+  const render = () => {
+    const tree = hook.render();
+    hook.flush();
+    return nodes(tree);
+  };
+  render();
+  const current = {
+    saveHandlerRef: { current: null },
+    askSaveBeforeLeave: async () => { calls.push('save'); return true; },
+    beforeClose: async () => calls.push('cleanup'),
+  };
+  const handler = createWindowCloseHandler({ readCurrent: () => current, win: { destroy: async () => calls.push('destroy') } });
+  const close = () => handler({ preventDefault() {} });
+  const dialog = () => render().find(node => node.props?.onDiscard)?.props;
+  return { calls, current, close, dialog, render, hook };
+}
+
+test('window close asks about the montage before saving', async t => {
+  const f = windowFixture(t);
+  const closing = f.close();
+  await settle();
+  assert.deepEqual(f.calls, []);
+  await f.close();
+  f.dialog().onContinue();
+  await closing;
+  assert.deepEqual(f.calls, []);
+  const again = f.close();
+  await settle();
+  f.dialog().onDiscard();
+  await again;
+  assert.deepEqual(f.calls, ['save', 'cleanup', 'destroy']);
+});
+
+test('window close joins the open discard dialog', async t => {
+  const f = windowFixture(t);
+  await f.render().find(node => node.props?.children === 'Fermer').props.onClick();
+  assert.ok(f.dialog());
+  const closing = f.close();
+  f.dialog().onDiscard();
+  await closing;
+  assert.deepEqual(f.calls, ['save', 'cleanup', 'destroy']);
+});
+
+test('clean and unmounted workshops do not prompt', async t => {
+  const f = windowFixture(t);
+  boundary.montage.modified = false;
+  f.render();
+  await f.close();
+  boundary.montage.modified = true;
+  f.render();
+  const closing = f.close();
+  assert.ok(f.dialog());
+  f.hook.unmount();
+  await closing;
+  await f.close();
+  assert.deepEqual(f.calls, ['save', 'cleanup', 'destroy', 'save', 'cleanup', 'destroy']);
+});
+
+test('a new recipe during the device wait needs another decision', async t => {
+  const f = windowFixture(t);
+  let signature = 0;
+  f.current.readWorkSignature = () => signature;
+  f.current.luniiGuard = {
+    confirm: async () => 'wait',
+    waitIdle: async () => {
+      signature++;
+      boundary.montage.recipe = recipe();
+      f.render();
+      return true;
+    },
+    isBusy: async () => false,
+  };
+  const closing = f.close();
+  f.dialog().onDiscard();
+  await settle();
+  assert.deepEqual(f.calls, ['save']);
+  f.dialog().onContinue();
+  await closing;
+  assert.deepEqual(f.calls, ['save']);
+});
+
+test('export blocks closing before and during the decision', async t => {
+  const f = windowFixture(t);
+  f.current.isCloseBlocked = () => true;
+  await f.close();
+  assert.equal(f.dialog(), undefined);
+  f.current.isCloseBlocked = () => false;
+  const closing = f.close();
+  f.current.isCloseBlocked = () => true;
+  f.dialog().onDiscard();
+  await closing;
+  assert.deepEqual(f.calls, []);
+});
+
+for (const modified of [true, false]) {
+  test(`stalled validation allows close (modified=${modified})`, async t => {
+    const f = windowFixture(t, { file: '/a.wav', onPick: () => new Promise(() => {}) });
+    boundary.context.workspaceDir = '/work';
+    boundary.montage.modified = modified;
+    void f.render().find(node => node.props?.children === 'Valider').props.onClick();
+    await settle();
+    assert.ok(f.render().some(node => node.props?.children === 'Validation…'));
+    const closing = f.close();
+    if (modified) f.dialog().onDiscard();
+    else assert.equal(f.dialog(), undefined);
+    await closing;
+    assert.deepEqual(f.calls, ['save', 'cleanup', 'destroy']);
+  });
+}
+
+test('validation finishing during the question cancels window close', async t => {
+  let picks = 0;
+  const f = windowFixture(t, { file: '/a.wav', onPick() { picks++; } });
+  boundary.context.workspaceDir = '/work';
+  const save = f.render().find(node => node.props?.children === 'Valider');
+  const publishing = save.props.onClick();
+  await save.props.onClick();
+  const closing = f.close();
+  assert.ok(f.dialog());
+  await publishing;
+  await closing;
+  assert.equal(picks, 1);
+  assert.deepEqual(f.calls, ['workshop']);
+});
+
+test('discard covers edits visible when answering', async t => {
+  const f = windowFixture(t);
+  const closing = f.close();
+  assert.ok(f.dialog());
+  boundary.montage.recipe = recipe();
+  f.dialog().onDiscard();
+  await closing;
+  assert.deepEqual(f.calls, ['save', 'cleanup', 'destroy']);
+});
+
+test('the same montage needs one decision across the device wait', async t => {
+  const f = windowFixture(t);
+  f.current.luniiGuard = {
+    confirm: async () => { f.calls.push('device'); return 'wait'; },
+    waitIdle: async () => { f.render(); return true; },
+    isBusy: async () => false,
+  };
+  const closing = f.close();
+  f.dialog().onDiscard();
+  await closing;
+  assert.deepEqual(f.calls, ['device', 'save', 'cleanup', 'destroy']);
+});
+
+test('cancelling project close keeps the montage for the next attempt', async t => {
+  const f = windowFixture(t);
+  f.current.askSaveBeforeLeave = async () => false;
+  const closing = f.close();
+  f.dialog().onDiscard();
+  await closing;
+  assert.deepEqual(f.calls, []);
+  const again = f.close();
+  f.dialog().onContinue();
+  await again;
+  assert.deepEqual(f.calls, []);
+});
+
+test('discard enters the modal layer and restores focus', async t => {
+  environment(t);
+  const { DiscardDialog } = await import('../src/components/AudioWorkshop/DiscardDialog.jsx');
+  const calls = [];
+  document.activeElement = { isConnected: true, focus: () => calls.push('restore') };
+  const hook = runner(() => DiscardDialog({ onContinue: () => calls.push('stay') }));
+  const tree = hook.render();
+  assert.equal(tree.type, 'dialog');
+  tree.props.ref.current = { showModal: () => calls.push('modal'), close: () => calls.push('close') };
+  nodes(tree).find(node => node.props?.variant === 'primary').props.ref.current = { focus: () => calls.push('focus') };
+  hook.flush();
+  tree.props.onCancel({ preventDefault() {} });
+  hook.unmount();
+  assert.deepEqual(calls, ['modal', 'focus', 'stay', 'close', 'restore']);
+});
+
+test('Escape outside the discard buttons leaves the recorder open', async t => {
+  environment(t);
+  const { useEscapeKey } = await import('../src/hooks/useEscapeKey.js');
+  const { DiscardDialog } = await import('../src/components/AudioWorkshop/DiscardDialog.jsx');
+  const calls = [];
+  const recorder = runner(() => useEscapeKey(true, () => calls.push('record')));
+  const discard = runner(() => DiscardDialog({ onContinue: () => calls.push('stay') }));
+  recorder.render();
+  recorder.flush();
+  const tree = discard.render();
+  tree.props.ref.current = { showModal() {}, close() {} };
+  discard.flush();
+  const escape = () => window.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { key: 'Escape' }));
+  try {
+    assert.equal(escape(), false);
+    assert.deepEqual(calls, ['stay']);
+    discard.unmount();
+    escape();
+    assert.deepEqual(calls, ['stay', 'record']);
+  } finally {
+    discard.unmount();
+    recorder.unmount();
+  }
+});
+
+test('discard dismisses the reopen question before project save', async t => {
+  const f = windowFixture(t);
+  boundary.context.audioRecipes = { '/a.wav': recipe() };
+  const reopen = () => f.render().find(node => node.props?.label === 'Rouvrir le montage ?');
+  f.render().find(node => node.props?.onReopen).props.onReopen();
+  assert.ok(reopen());
+  const first = f.close();
+  f.dialog().onContinue();
+  await first;
+  assert.ok(reopen());
+  f.current.askSaveBeforeLeave = async () => {
+    assert.equal(!!reopen(), false);
+    return false;
+  };
+  const second = f.close();
+  f.dialog().onDiscard();
+  await second;
+});

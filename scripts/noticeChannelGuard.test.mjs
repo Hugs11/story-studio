@@ -45,6 +45,7 @@ const STATUS_SURFACES = {
   'src/components/YoutubeImport/YoutubeImportFunnel.jsx#youtube-funnel-notice': 'règle 2 : plafond de sélection, durée de l’état',
   'src/components/common/ImportNoticeToast.jsx#import-notice': 'règle 6, info porteuse d’une action d’invitation (annonce de langue)',
   'src/components/funnels/FunnelDoneState.jsx#funnel-done-notice': 'règle 5 : bilan dans l’étape finale du parcours',
+  'src/components/CommunityPackChecker/CommunityPackChecker.jsx#checker-export-notice': 'règle 5 : résultat d’un export ou d’une copie, près de son bouton, jusqu’au geste ou à l’écran suivant',
   'src/components/layout/PackNameModal.jsx#pack-meta-notice': 'règle 5 : avis local dans la fenêtre, jusqu’au geste suivant',
   'src/components/layout/Toolbar.jsx#chrome-toolbar-notice': 'règle 2 : édition suspendue, durée de l’état',
   'src/components/AdvancedWorkspace/ZipReviewPanel.jsx#advanced-review-banner': 'règle 2 : revue d’une archive en cours, durée de la revue',

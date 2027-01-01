@@ -370,6 +370,50 @@ fn with_audio_bench(
     }
 }
 
+// The default macOS Quit item sends terminate: without a window close request.
+#[cfg(target_os = "macos")]
+fn guard_quit_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<()> {
+    use tauri::menu::{MenuItem, MenuItemKind, PredefinedMenuItem};
+    let Some(menu) = app.menu() else {
+        return Ok(());
+    };
+    let items = menu.items()?;
+    let Some(MenuItemKind::Submenu(application)) = items.first() else {
+        return Ok(());
+    };
+    let title = PredefinedMenuItem::quit(app, None)?.text()?;
+    for item in application.items()? {
+        let MenuItemKind::Predefined(quit) = item else {
+            continue;
+        };
+        if quit.text()? != title {
+            continue;
+        }
+        let guarded = MenuItem::new(app, &title, true, Some("CmdOrCtrl+Q"))?;
+        let id = guarded.id().clone();
+        application.append(&guarded)?;
+        application.remove(&quit)?;
+        app.on_menu_event(move |app, event| {
+            if event.id() == &id {
+                request_main_close(app);
+            }
+        });
+        break;
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn request_main_close<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    use tauri::Manager;
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+        let _ = window.close();
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Warn stays the threshold if the frontend never loads or set_log_level fails.
@@ -430,6 +474,10 @@ pub fn run() {
             &NativeStartupWriter(app.handle()),
         )? {
             return Ok(());
+        }
+        #[cfg(target_os = "macos")]
+        if let Err(error) = guard_quit_menu(app.handle()) {
+            log::warn!("Failed to install the Quit menu guard: {error}");
         }
         services::storyteller_device::platform::initialize_discovery(
             &app.config().identifier,
@@ -616,7 +664,8 @@ pub fn run() {
             commands::audio_workshop::audio_workshop_confirm_assigned,
             commands::audio_workshop::audio_workshop_roll_back,
             commands::audio_workshop::audio_workshop_recover,
-            commands::files::delete_workspace_media_file,
+            commands::files::media::deletable_project_media,
+            commands::files::media::delete_workspace_media_file,
             commands::files::extract_audio_embedded_image,
             commands::files::audio_original_available,
             commands::files::restore_audio_original,

@@ -3,7 +3,7 @@ import { lazy, Suspense, useMemo, useState, useRef, useEffect, useCallback } fro
 import { getIntlLocale } from '../../i18n/language.js';
 import { presentMedia, translateMedia } from '../../i18n/mediaPresentation.js';
 import { useMediaTranslation } from '../../i18n/useMediaTranslation.js';
-import { collectMediaLibrary } from '../../store/mediaLibrary';
+import { collectMediaLibrary, compareMediaNames } from '../../store/mediaLibrary';
 import { useProjectContext } from '../../store/ProjectContext';
 import { createMediaTagLookup } from '../../store/mediaTags';
 import { audioClipboard } from '../../store/fieldClipboard';
@@ -12,8 +12,10 @@ import { UserMessage } from '../common/UserMessage.jsx';
 import { Copy, Scissors, FolderInput, Trash2, ListMusic, Download, Search } from '../icons/LucideLocal';
 import { findShortcutAction, getCurrentShortcuts } from '../../store/keyboardShortcuts';
 import { normalizeSearchText } from '../../utils/frenchText';
+import { surfaceShortcutsSuspended } from '../../utils/shortcutTarget';
 import { isModalSurfaceOpen } from '../../utils/modalSurfaces';
 import { useMediaTransfer } from '../../store/MediaTransferContext';
+import { invoke } from '@tauri-apps/api/core';
 import { isDeletableWorkspaceMediaPath } from '../../store/workspaceDirs';
 import { ContextMenu } from '../TreePanel/ContextMenu';
 import { MediaExplorerActions } from './MediaExplorerActions';
@@ -32,6 +34,7 @@ import './MediaExplorer.css';
 import { canRenameMedia } from '../../store/renameMedia.js';
 import { MediaRenameDialog } from './MediaRenameDialog';
 import { AssociatePopover } from '../common/AssociatePopover.jsx';
+import { SEARCH_INPUT_PROPS } from '../common/searchInputProps.js';
 import { attemptAssociation } from '../AudioWorkshop/fieldPublish.js';
 import { mediaUsageLabel, projectMediaUsages } from './usageLabel.js';
 import { revealUsageField } from './usageTarget.js';
@@ -66,8 +69,8 @@ export function MediaExplorer({
   onImportStories,
   onImportMedia,
   onImportMediaFolder,
-  onSelectNode,
-  onRevealGraphNode,
+  onSelectNode: selectNode,
+  onRevealGraphNode: revealGraphNode,
   mediaTags = {},
   onAddMediaTag,
   onRemoveMediaTag,
@@ -126,22 +129,21 @@ export function MediaExplorer({
   const listScrollRef = useRef(null);
   const containerRef = useRef(null);
   const searchInputRef = useRef(null);
-  const lastSelectedIndexRef = useRef(null);
+  const firstClickId = useRef(null);
+  const lastSelectedIdRef = useRef(null);
 
   // Popover state — lifted here so arrow-key navigation can move between tiles.
-  const [activePopover, setActivePopover] = useState(null); // { idx, rect } | null
+  const [popover, setActivePopover] = useState(null); // { id, rect } | null
   const workshop = useAudioWorkshopLauncher({
     onInvalidateMediaToolRequest, setCreationNotice, setPendingSelectPaths, setActivePopover, getMeta,
   });
-
-
 
   function openPopoverAt(idx) {
     const el = containerRef.current?.querySelector(`[data-tile-idx="${idx}"]`);
     const rect = el?.getBoundingClientRect() ?? null;
     el?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     el?.focus();
-    setActivePopover(rect ? { idx, rect } : null);
+    setActivePopover(rect ? { id: sortedVisible[idx].id, rect } : null);
   }
 
   // Double clic (#15) : un son s'ouvre dans l'atelier (source, montage vide) ; une image garde son aperçu.
@@ -150,6 +152,23 @@ export function MediaExplorer({
     if (!item) return;
     if (tileDoubleClickAction(item) === 'workshop') workshop.openWorkshop(item);
     else openPopoverAt(idx);
+  }
+
+  // The selection bar can move a different row or the header under the pointer.
+  function captureClick(event) {
+    if (event.detail === 2 && firstClickId.current != null) {
+      event.stopPropagation();
+      return;
+    }
+    firstClickId.current = null;
+  }
+
+  function captureDoubleClick(event) {
+    if (firstClickId.current == null) return;
+    event.stopPropagation();
+    const id = firstClickId.current;
+    firstClickId.current = null;
+    openTileAt(sortedVisible.findIndex(item => item.id === id));
   }
 
   // Flèche dans l'aperçu : il passe au son voisin (D4) et la sélection le suit.
@@ -161,9 +180,9 @@ export function MediaExplorer({
     const el = containerRef.current?.querySelector(`[data-tile-idx="${next}"]`);
     el?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     el?.focus();
-    lastSelectedIndexRef.current = next;
+    lastSelectedIdRef.current = sortedVisible[next].id;
     setSelectedIds(new Set([sortedVisible[next].id]));
-    setActivePopover({ idx: next, rect: el?.getBoundingClientRect() ?? activePopover.rect });
+    setActivePopover({ id: sortedVisible[next].id, rect: el?.getBoundingClientRect() ?? activePopover.rect });
   }
 
   const gridCols = colsToGrid(colWidths, visibleCols);
@@ -175,6 +194,27 @@ export function MediaExplorer({
   const [association, setAssociation] = useState(null);
   const [associationNotice, setAssociationNotice] = useState(null);
   const [associationFailed, setAssociationFailed] = useState(false);
+
+  const layerOpen = Boolean(popover || renameItem || deleteConfirm
+    || workshop.session || imageEdit.editSession || trim || association);
+  const hadLayer = useRef(false);
+  useEffect(() => {
+    // The focused control can still be mounted during effect cleanup.
+    if (hadLayer.current && !layerOpen && document.activeElement === document.body && !isModalSurfaceOpen()) {
+      containerRef.current?.focus({ preventScroll: true });
+    }
+    hadLayer.current = layerOpen;
+  }, [layerOpen]);
+
+  function usageNavigation(navigate) {
+    return navigate && ((target) => {
+      hadLayer.current = false;
+      return navigate(target);
+    });
+  }
+  const onSelectNode = usageNavigation(selectNode);
+  const onRevealGraphNode = usageNavigation(revealGraphNode);
+
   // Les avis d'un projet ne passent pas au suivant, même si la médiathèque reste montée.
   useEffect(() => {
     setAssociation(null); setAssociationNotice(null); setAssociationFailed(false);
@@ -319,7 +359,7 @@ export function MediaExplorer({
   const sortedVisible = useMemo(() => (sortCol === null ? visible : [...visible].sort((a, b) => {
     const dir = sortDir === 'asc' ? 1 : -1;
     switch (sortCol) {
-      case 'name':  return dir * a.name.localeCompare(b.name, getIntlLocale(), { sensitivity: 'base' });
+      case 'name':  return dir * compareMediaNames(a.name, b.name);
       case 'usage': return dir * (a.usedCount - b.usedCount);
       case 'size':  { const sa = getMeta(a.path)?.size_bytes ?? -1; const sb = getMeta(b.path)?.size_bytes ?? -1; return dir * (sa - sb); }
       case 'dim': {
@@ -330,11 +370,20 @@ export function MediaExplorer({
       case 'dur': { const da = getMeta(a.path)?.duration_secs ?? -1; const db = getMeta(b.path)?.duration_secs ?? -1; return dir * (da - db); }
       case 'fmt':   return dir * (a.ext ?? '').localeCompare(b.ext ?? '', undefined, { sensitivity: 'base' });
       case 'date':  { const da = getMeta(a.path)?.modified_at ?? 0; const db = getMeta(b.path)?.modified_at ?? 0; return dir * (da - db); }
-      case 'path':  return dir * a.path.localeCompare(b.path, undefined, { sensitivity: 'base' });
+      case 'path':  return dir * compareMediaNames(a.path, b.path);
       case 'tags':  { const ta = tagsOf(a.path).join(','); const tb = tagsOf(b.path).join(','); return dir * ta.localeCompare(tb, getIntlLocale(), { sensitivity: 'base' }); }
       default:      return 0;
     }
   })), [visible, sortCol, sortDir, getMeta, tagsOf]);
+
+  const activePopover = popover && {
+    rect: popover.rect,
+    idx: sortedVisible.findIndex(item => item.id === popover.id),
+  };
+  const previewItem = popover && (sortedVisible[activePopover.idx] ?? items.find(item => item.id === popover.id));
+  useEffect(() => {
+    if (popover && !previewItem) setActivePopover(null);
+  }, [popover, previewItem]);
 
   const visibleSelectedItems = visible.filter((item) => selectedIds.has(item.id));
   const selectedAudioItems = sortedVisible.filter((item) => selectedIds.has(item.id) && item.kind === 'audio' && item.exists);
@@ -444,32 +493,20 @@ export function MediaExplorer({
     });
   }, [allTags]);
 
-  // Touche Suppr : la ref garde la sélection courante sans réenregistrer l'écouteur à chaque rendu.
-  const visibleSelectedRef = useRef(visibleSelectedItems);
-  useEffect(() => { visibleSelectedRef.current = visibleSelectedItems; }, [visibleSelectedItems]);
-  useEffect(() => {
-    if (!onDeleteMedia) return undefined;
-    function onKey(e) {
-      if (e.key !== 'Delete') return;
-      const t = e.target;
-      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable) return;
-      const items = visibleSelectedRef.current;
-      if (!items.length) return;
-      e.preventDefault();
-      setDeleteDisk(false);
-      setDeleteConfirm({ items });
-    }
-    const el = containerRef.current;
-    if (!el) return undefined;
-    el.addEventListener('keydown', onKey);
-    return () => el.removeEventListener('keydown', onKey);
-  }, [onDeleteMedia]);
-
   const handleDeleteRequest = useCallback((items) => {
     if (!items?.length) return;
     setDeleteDisk(false);
-    setDeleteConfirm({ items });
-  }, []);
+    const request = { items };
+    setDeleteConfirm(request);
+    const paths = items.map((item) => item.path).filter((path) => isDeletableWorkspaceMediaPath(path, workspaceDir));
+    invoke('deletable_project_media', { paths, workspaceDir, project: project?.storage ?? null })
+      .catch(() => [])
+      .then((allowed) => {
+        const diskPaths = new Set(allowed);
+        const keptOnDisk = items.filter((item) => !diskPaths.has(item.path));
+        setDeleteConfirm((current) => current === request ? { items, diskPaths, keptOnDisk } : current);
+      });
+  }, [project?.storage, workspaceDir]);
 
   async function confirmDelete({ deleteFromDisk = deleteDisk } = {}) {
     setOperationNotice(null);
@@ -481,7 +518,7 @@ export function MediaExplorer({
     const blockedItems = [];
     let removedCount = 0;
     for (const item of items) {
-      const result = await onDeleteMedia(item, { deleteFromDisk });
+      const result = await onDeleteMedia(item, { deleteFromDisk: deleteFromDisk && deleteConfirm.diskPaths?.has(item.path) });
       if (result?.removed) removedCount += 1;
       if (result?.blocked) {
         blockedItems.push(item.name || item.path);
@@ -553,37 +590,38 @@ export function MediaExplorer({
 
   function handleSelectItem(item, index, event) {
     if (event.defaultPrevented) return;
+    if (event.detail === 1) firstClickId.current = item.id;
     setActivePopover(null);
+    const anchor = event.shiftKey ? sortedVisible.findIndex(entry => entry.id === lastSelectedIdRef.current) : -1;
+    if (anchor < 0) lastSelectedIdRef.current = item.id;
     setSelectedIds((prev) => {
       const next = new Set(prev);
-      if (event.shiftKey && lastSelectedIndexRef.current != null) {
-        const start = Math.min(lastSelectedIndexRef.current, index);
-        const end = Math.max(lastSelectedIndexRef.current, index);
+      if (anchor >= 0) {
+        const start = Math.min(anchor, index);
+        const end = Math.max(anchor, index);
         for (let i = start; i <= end; i++) {
           if (sortedVisible[i]) next.add(sortedVisible[i].id);
         }
       } else if (event.ctrlKey || event.metaKey) {
         if (next.has(item.id)) next.delete(item.id);
         else next.add(item.id);
-        lastSelectedIndexRef.current = index;
       } else {
         next.clear();
         next.add(item.id);
-        lastSelectedIndexRef.current = index;
       }
       return next;
     });
   }
 
-  function handleContextMenuSelect(item, index) {
+  function handleContextMenuSelect(item) {
     if (selectedIds.has(item.id)) return;
-    lastSelectedIndexRef.current = index;
+    lastSelectedIdRef.current = item.id;
     setSelectedIds(new Set([item.id]));
   }
 
   function clearSelection() {
     setSelectedIds(new Set());
-    lastSelectedIndexRef.current = null;
+    lastSelectedIdRef.current = null;
   }
 
   function copySelectedAudio(mode = 'copy') {
@@ -646,12 +684,17 @@ export function MediaExplorer({
   ) : null;
 
   return (
-    <div ref={containerRef} className="media-explorer" data-os-drop-zone="mediaexplorer" onKeyDownCapture={(event) => {
-      if (isModalSurfaceOpen() || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
-      if (findShortcutAction(event, getCurrentShortcuts(), 'selection') !== 'selectionRename') return;
+    <div ref={containerRef} tabIndex={-1} className="media-explorer" data-os-drop-zone="mediaexplorer"
+      onClickCapture={captureClick} onDoubleClickCapture={captureDoubleClick} onKeyDownCapture={(event) => {
+      if (surfaceShortcutsSuspended(event)) return;
+      const action = findShortcutAction(event, getCurrentShortcuts(), 'selection');
+      if (!action) return;
       event.preventDefault();
       event.stopPropagation();
-      if (onRenameMedia && selectedCount === 1 && canRenameMedia(visibleSelectedItems[0])) setRenameItem(visibleSelectedItems[0]);
+      if (action === 'selectionDelete' && onDeleteMedia) handleDeleteRequest(visibleSelectedItems);
+      if (action === 'selectionRename' && onRenameMedia && selectedCount === 1 && canRenameMedia(visibleSelectedItems[0])) {
+        setRenameItem(visibleSelectedItems[0]);
+      }
     }}>
       <div className="media-toolbar">
         <div className="media-filter-pills">{filterPills}{tagPills}</div>
@@ -660,6 +703,7 @@ export function MediaExplorer({
             <Search width={12} height={12} strokeWidth={1.8} />
           </span>
           <input
+            {...SEARCH_INPUT_PROPS}
             ref={searchInputRef}
             className="media-search"
             value={query}
@@ -753,20 +797,20 @@ export function MediaExplorer({
         onImportStories={onImportStories}
         onImportMediaFolder={onImportMediaFolder}
       />
-      {activePopover && sortedVisible[activePopover.idx] && (
+      {previewItem && (
         <MediaPopover
-          item={sortedVisible[activePopover.idx]}
+          item={previewItem}
           anchorRect={activePopover.rect}
           getMeta={getMeta}
           onSelectNode={onSelectNode}
           onRevealGraphNode={onRevealGraphNode}
           onClose={() => setActivePopover(null)}
           onNavigate={handleNavigate}
-          itemTags={tagsOf(sortedVisible[activePopover.idx]?.path)}
+          itemTags={tagsOf(previewItem.path)}
           allProjectTags={allTags}
           onAddMediaTag={onAddMediaTag}
           onRemoveMediaTag={onRemoveMediaTag}
-          onOpenWorkshop={() => workshop.openWorkshop(sortedVisible[activePopover.idx])}
+          onOpenWorkshop={() => workshop.openWorkshop(previewItem)}
           onEditImage={(item) => {
             setActivePopover(null);
             void imageEdit.openImageEditor(item);
@@ -858,9 +902,9 @@ export function MediaExplorer({
       <MediaDeleteDialog
         items={deleteConfirm?.items}
         deleteDisk={deleteDisk}
-        canDeleteFromDisk={!!deleteConfirm?.items?.length && deleteConfirm.items.every((item) => (
-          isDeletableWorkspaceMediaPath(item.path, workspaceDir)
-        ))}
+        canDeleteFromDisk={deleteConfirm?.diskPaths?.size > 0}
+        keptOnDisk={deleteConfirm?.keptOnDisk}
+        checkingDisk={!!deleteConfirm && !deleteConfirm.diskPaths}
         onDeleteDiskChange={setDeleteDisk}
         onCancel={() => { setDeleteConfirm(null); setDeleteDisk(false); }}
         onConfirm={confirmDelete}

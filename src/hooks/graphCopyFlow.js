@@ -40,7 +40,7 @@ const SAVE_ORIGINAL_FIRST_KEY = 'graph:copy.saveYourProjectFirstTheGraphCopyWill
  * @param {(original) => Promise<Object>} deps.buildCopy  copie complète, garde comprise
  * @param {(project, path, catalog) => Promise<void>} deps.writeNewFile  écriture
  *   sans écrasement ; la copie reprend tags, sons en réserve et recettes audio
- * @param {(path) => Promise<void>} deps.openCopy  ouverture dans le graphe
+ * @param {(path, originalPath) => Promise<void>} deps.openCopy  ouverture dans le graphe
  */
 export function createGraphCopyFlow(deps) {
   async function confirmCopy(copyPath) {
@@ -79,13 +79,13 @@ export function createGraphCopyFlow(deps) {
 
   // Tout ce qui peut refuser — moteur, disposition, garde — passe avant
   // l'écriture. Une copie écrite qui ne s'ouvre pas est signalée comme telle.
-  async function writeAndOpen(original, catalog, copyPath) {
+  async function writeAndOpen(original, originalPath, catalog, copyPath) {
     let written = false;
     try {
       const copy = await deps.buildCopy(original);
       await deps.writeNewFile(copy, copyPath, catalog);
       written = true;
-      await deps.openCopy(copyPath);
+      await deps.openCopy(copyPath, originalPath);
       return true;
     } catch (error) {
       const presented = presentUserMessage(error);
@@ -112,7 +112,7 @@ export function createGraphCopyFlow(deps) {
     // La copie reprend ce qui est à l'écran ; l'original reçoit la question
     // habituelle s'il porte des modifications non enregistrées.
     if (!(await deps.confirmLeaveOriginal(deps.saveOriginal))) return false;
-    return writeAndOpen(deps.currentProject(), deps.currentCatalog?.() ?? {}, copyPath);
+    return writeAndOpen(deps.currentProject(), savePath, deps.currentCatalog?.() ?? {}, copyPath);
   }
 
   /**
@@ -125,7 +125,7 @@ export function createGraphCopyFlow(deps) {
     const copyPath = await nextGraphCopyPath(result.path, deps.fileExists);
     if (await confirmCopy(copyPath)) {
       const { mediaTags, mediaLibraryPaths, audioRecipes } = result;
-      await writeAndOpen(result.data, { mediaTags, mediaLibraryPaths, audioRecipes }, copyPath);
+      await writeAndOpen(result.data, result.path, { mediaTags, mediaLibraryPaths, audioRecipes }, copyPath);
     }
     return true;
   }

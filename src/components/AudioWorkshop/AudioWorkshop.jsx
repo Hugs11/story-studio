@@ -24,6 +24,7 @@ import { Tooltip } from '../common/Tooltip';
 import { ContentDialog } from '../common/ContentDialog.jsx';
 import { Button } from '../common/Button';
 import { Loader2 } from '../icons/LucideLocal';
+import { useDiscardCloseGuard } from '../../hooks/useWindowCloseGuard.js';
 import { DiscardDialog } from './DiscardDialog.jsx';
 import { ExtractNameDialog } from './ExtractNameDialog.jsx';
 import { SourcePanel } from './SourcePanel.jsx';
@@ -46,6 +47,7 @@ import { associateNotice, mediaRowMenu, poseMenu, reopenState, sharedFoot } from
 import { presentWorkshopError, reopenFallbackMessage, workshopErrorNotice } from './workshopErrors.js';
 import { assignEverywhere, attemptAssociation, ensureFieldAssigned, FIELD_ASSIGN_REFUSED_CODE, publishFieldRecipe } from './fieldPublish.js';
 import { findFieldRecipe, rangeGesture, timelineLanes } from './fieldMontage.js';
+import { WindowEdges } from '../common/WindowEdges.jsx';
 import { useHeightDrag, useWorkshopSizes } from './useWorkshopSizes.js';
 import { MEDIA_MIN, trackHeightAt } from './workshopSizes.js';
 import { holdPublication } from './pendingPublications.js';
@@ -211,6 +213,7 @@ export function AudioWorkshop({
   const markers = useMemo(() => (montage.recipe?.markers ?? []).map((frame) => framesToSeconds(frame.at ?? frame)), [montage.recipe]);
   const targetIndex = Math.min(target, Math.max(0, lanes.length - 1));
   const busy = working !== null;
+  const answerDiscard = useDiscardCloseGuard(montage.modified ? montage.recipe : null, setDiscardAsk);
   // Messages : plus dans l'en-tête, dans les notifications d'Annuler / Rétablir, au-dessus de l'atelier.
   const inspectFailed = extract.sourceStatus === 'failed'
     ? translateMedia('workshop:error.inspect.failed', { reason: presentWorkshopError(extract.sourceError) })
@@ -665,10 +668,11 @@ export function AudioWorkshop({
 
   // `mode` : 'here' (ce champ seulement) ou 'all' (« Mettre à jour les N endroits » : une seule étape d'arbre).
   async function validate(mode = 'here') {
-    if (!field || working || workshopBusyForbids({ extractBusy: extract.busy }) || montage.status !== 'ready' || !montage.recipe) return;
+    if (!field || gestureLock.current || working || workshopBusyForbids({ extractBusy: extract.busy }) || montage.status !== 'ready' || !montage.recipe) return;
     if (!workspaceDir) { setFieldFailure(t('workshop:error.validate.workspace')); return; }
     montageTransport.pause();
     setFieldFailure(null);
+    gestureLock.current = true;
     setWorking('validate');
     let partial = null;
     try {
@@ -680,7 +684,8 @@ export function AudioWorkshop({
         // Une affectation refusée (graphe : statut rendu sans exception) lève et déclenche le roll_back.
         assign: mode === 'all'
           ? assignEverywhere({
-            from: field.file, replaceEverywhere: replaceAudioEverywhere, addRecipe: addAudioRecipe, onMediaCreated,
+            from: field.file, replaceEverywhere: (...args) => field.check?.() === false ? 0 : replaceAudioEverywhere?.(...args),
+            addRecipe: addAudioRecipe, onMediaCreated,
             onPartial: (info) => { partial = info; },
           })
           : async ({ output, recipe }) => {
@@ -715,7 +720,7 @@ export function AudioWorkshop({
         setFieldFailure(workshopErrorNotice(error, t('workshop:error.validate.failed', { reason: presentWorkshopError(error) })));
       }
     } finally {
-      if (mounted.current) setWorking(null);
+      releaseGestureLock();
     }
   }
 
@@ -777,10 +782,7 @@ export function AudioWorkshop({
   return (
     <div className="aw-ov" data-modal-surface data-notifications-uncovered={notices.covered ? undefined : true}>
       <div className={`atelier audio-workshop${drag ? ' is-dragging' : ''}`} style={{ width, height, '--aw-media-width': media + 'px' }} role="dialog" aria-modal="true" aria-labelledby="aw-title" onClick={(event) => event.stopPropagation()}>
-        {['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'].map(edge => (
-          <div key={edge} aria-hidden="true" className={`aw-edge aw-edge-${edge}`}
-            style={{ cursor: edge + '-resize' }} onPointerDown={event => sizes.resizeWindow(event, edge)} />
-        ))}
+        <WindowEdges onResize={sizes.resizeWindow} />
         <header className="at-head">
           <h2 id="aw-title">{t('workshop:window.title')}</h2>
           <HeadSub text={subText} name={field ? subName : null} />
@@ -995,8 +997,11 @@ export function AudioWorkshop({
         ) : null}
         {discardAsk ? (
           <DiscardDialog
-            onContinue={() => setDiscardAsk(false)}
-            onDiscard={() => { setDiscardAsk(false); void finishClose(); }}
+            onContinue={() => answerDiscard(false)}
+            onDiscard={() => {
+              setReopenAsk(null);
+              if (!answerDiscard(true)) void finishClose();
+            }}
           />
         ) : null}
       </div>

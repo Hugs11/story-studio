@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { pathKey } from '../utils/fileUtils';
-import { renameMedia } from '../store/renameMedia.js';
+import { enqueueEphemeralSnapshotWrite } from '../store/ephemeralSnapshotSeed.js';
+import { renameMedia, renamedSnapshot } from '../store/renameMedia.js';
 import { playbackArbiter } from '../audio/playbackArbiter.js';
 import { getNativeTransport } from '../audio/nativeTransport.js';
 import { walkProjectMediaReferences } from '../store/projectModel/index.js';
-import { audioClipboard, imageClipboard } from '../store/fieldClipboard.js';
 import { audioRecipePaths, hasOpaqueAudioRecipes } from '../store/audioRecipes.js';
 import {
   collectMediaLibrary,
@@ -20,6 +20,12 @@ export function useMediaLibraryPaths({
   xttsStore,
   workspaceDirRef,
   mediaCatalogChangedRef = null,
+  savedSnapshotRef,
+  autoSavePathRef,
+  autoSaveSnapshotRef,
+  isSavingRef,
+  acquireRenameSlot,
+  readRecovery,
 }) {
   const [mediaLibraryPaths, setMediaLibraryPaths] = useState([]);
   const mediaLibraryPathsRef = useRef([]);
@@ -61,8 +67,9 @@ export function useMediaLibraryPaths({
       // Visible : la médiathèque annonce que ce média est retenu par un montage.
       return { removed: false, blocked: true, diskDeleted: false, diskError: null };
     }
+    const project = store.readProject?.() ?? store.project;
     const liveLibrary = collectMediaLibrary({
-      project: store.project,
+      project,
       sdJobs: sdStore.jobs,
       xttsJobs: xttsStore.jobs,
       extraPaths: mediaLibraryPathsRef.current,
@@ -79,9 +86,7 @@ export function useMediaLibraryPaths({
       deleteFromDisk,
       deleteDisk: () => invoke('delete_workspace_media_file', {
         path: item.path,
-        // Seuls les médias rangés dans l'emplacement de travail (ou la session)
-        // sont supprimables du disque ; ceux d'un ancien projet rangés à côté
-        // de son `.mbah` restent en place.
+        project: project.storage ?? null,
         workspaceDir: workspaceDirRef.current || '',
         preservePaths,
       }),
@@ -103,18 +108,62 @@ export function useMediaLibraryPaths({
     });
   }, [sdStore, store, workspaceDirRef, xttsStore]);
 
-  const handleRenameMedia = (path, name) => renameMedia({
+  const handleRenameMedia = async (path, name) => {
+    const recovery = readRecovery();
+    if (isSavingRef.current || (recovery && recovery.state.inFlight)) throw { key: 'media:rename.busy' };
+    const epoch = store.workEpochRef.current;
+    const release = await acquireRenameSlot();
+    if (!release) throw { key: 'media:rename.busy' };
+    const run = async () => {
+      if (store.workEpochRef.current !== epoch) return null;
+      const projectFile = store.savePath || store.backupPath;
+      const ephemeral = !projectFile && recovery && recovery.state.seeded;
+      const file = projectFile || (ephemeral ? recovery.path : autoSavePathRef.current);
+      const ref = projectFile ? savedSnapshotRef : autoSaveSnapshotRef;
+      const snapshot = ephemeral ? recovery.state.savedSnapshot : ref.current;
+      const next = await rename(path, name, file, epoch);
+      if (next && snapshot && next !== path) {
+        const updated = renamedSnapshot(snapshot, path, next);
+        if (ephemeral) recovery.state.savedSnapshot = updated;
+        else ref.current = updated;
+        if (store.backupPath) {
+          // A separate recovery file still contains the old name until the next autosave.
+          autoSaveSnapshotRef.current = autoSavePathRef.current ? null : updated;
+        }
+      }
+      return next;
+    };
+    try {
+      if (recovery) {
+        return await enqueueEphemeralSnapshotWrite(recovery.state, run);
+      }
+      return await run();
+    } finally {
+      release();
+    }
+  };
+
+  const rename = (path, name, file, epoch) => renameMedia({
     path, name, store,
     validateName: (path, name) => invoke('validate_media_rename_name', { path, name }),
     releaseAudio: async () => {
       await playbackArbiter.stopAll();
       await getNativeTransport().releaseAll();
     },
-    renameDisk: (path, name) => invoke('rename_media_file', { path, name, relatedPaths: [
-      ...mediaLibraryPathsRef.current,
-      ...[...walkProjectMediaReferences(store.readProject())].map((ref) => ref.path),
-      ...audioRecipePaths(store.readAudioRecipes()),
-    ] }),
+    renameDisk: async (path, name) => {
+      const move = (publication, related = []) => {
+        if (store.workEpochRef.current !== epoch) throw { key: 'media:rename.projectUnavailable' };
+        return invoke('rename_media_file', { path, name, publication, relatedPaths: [
+          ...related,
+          ...mediaLibraryPathsRef.current,
+          ...[...walkProjectMediaReferences(store.readProject())].map((ref) => ref.path),
+          ...audioRecipePaths(store.readAudioRecipes()),
+        ] });
+      };
+      if (!file) return move();
+      const { renameProjectMediaFile } = await import('../store/projectIO.js');
+      return renameProjectMediaFile(file, path, name, move);
+    },
     readLibrary: () => mediaLibraryPathsRef.current,
     publishLibrary: (paths) => {
       mediaLibraryPathsRef.current = paths;
@@ -123,10 +172,6 @@ export function useMediaLibraryPaths({
     },
     relocateJobs: (replacements) => {
       const remap = (path) => replacements.get(pathKey(path)) ?? path;
-      for (const clipboard of [audioClipboard, imageClipboard]) {
-        const entry = clipboard.getEntry();
-        if (entry?.paths.some((path) => replacements.has(pathKey(path)))) clipboard.set(entry.paths.map(remap), entry);
-      }
       for (const job of sdStore.jobs) {
         if (job.resultPaths?.some((path) => replacements.has(pathKey(path)))) {
           sdStore.updateJob(job.id, { resultPaths: job.resultPaths.map(remap) });

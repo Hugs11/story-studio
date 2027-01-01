@@ -49,6 +49,12 @@ const correction = tree => find(tree, e => e.props.className?.includes('checker-
 const heading = tree => find(tree, e => e.type === 'h2').props.children;
 const field = (tree, key) => find(tree, e => e.type === 'input' && e.props.placeholder === key);
 
+test('the preview strips only the matching pack version', () => {
+  const report = { packTitle: 'Le loup V2', packName: '3+]Le_loup[by_Marie_V2.zip' };
+  assert.equal(heading(modal({ ...report, packVersion: 2 }).render()), '3+]Le_loup[by_Marie_V3');
+  assert.equal(heading(modal({ ...report, packVersion: 5 }).render()), '3+]Le_loup_V2[by_Marie_V6');
+});
+
 test('D10: explain the missing age, then hide the message once an age is chosen', () => {
   const message = tree => find(tree, e => e.props.children === 'checker:metadata.age.requiredForCorrection');
   const hook = modal({ packTitle: 'Le prince' });
@@ -174,5 +180,36 @@ test('D16: heading and preview use the same font to render U+0027', () => {
   for (const selector of ['.checker-meta-heading h2', '.checker-meta-preview > div']) {
     const rule = css.slice(css.indexOf(`${selector} {`)).split('}')[0];
     assert.match(rule, /font-family: var\(--font-mono\)/);
+  }
+});
+
+test('catalogue titles precede archive naming conventions', () => {
+  for (const packTitle of ['', 'Le vrai titre']) {
+    const tree = modal({ packName: '6+]Archive[by_Auteur.zip', packTitle, catalogueTitle: 'Fiche' }).render();
+    assert.equal(titleInput(tree).props.value, packTitle || 'Fiche');
+  }
+});
+
+test('studio markers yield to catalogue and file titles', () => {
+  for (const packTitle of ['MISSING_PACK_TITLE', 'MISSING PACK TITLE', 'MISSING_NAME', 'MISSING NAME 2']) {
+    const report = { packName: 'Contes.zip', packTitle };
+    assert.equal(titleInput(modal({ ...report, catalogueTitle: 'Fiche' }).render()).props.value, 'Fiche');
+    assert.equal(titleInput(modal(report).render()).props.value, 'Contes');
+  }
+  assert.equal(titleInput(modal({ packTitle: 'My MISSING NAME' }).render()).props.value, 'My MISSING NAME');
+});
+
+test('correction keeps the pack title and reads naming fields from the archive', async () => {
+  const title = "L'été du loup";
+  const packName = '6+]Studio_-_Autre_nom_(Extra)[by_Marie_V3.zip';
+  let patch;
+  const tree = modal({ packName, packTitle: title }, { onSubmit: value => { patch = value; } }).render();
+  assert.equal(titleInput(tree).props.value, title);
+  await correction(tree).props.onClick();
+  assert.equal(patch.title, title);
+  assert.equal(patch.exportName, "6+]Studio_-_L'été_du_loup_(Extra)[by_Marie_V4");
+  for (const packTitle of ['', '  ', 'MISSING NAME 3', 'MISSING_PACK_TITLE']) {
+    assert.equal(titleInput(modal({ packName, packTitle }).render()).props.value, 'Autre nom');
+    assert.equal(resolveImportedPackMetadata({ pack: { title: packTitle }, fileName: packName }).title, 'Autre nom');
   }
 });

@@ -456,6 +456,19 @@ impl Store {
         })
     }
 
+    pub(super) fn publish_dropped_items(
+        &self,
+        source: &str,
+        items: &[Scanned],
+    ) -> Result<Published> {
+        let expected = self.sources_revision()?;
+        self.restore_trashed_items(items)?;
+        self.write(|tx| {
+            let current = check_sources_revision(tx, &expected.into())?;
+            publish_added_items(tx, current, source, items)
+        })
+    }
+
     pub(crate) fn publish_repatriated_items(
         &self,
         directory: &std::path::Path,
@@ -481,7 +494,7 @@ impl Store {
                 tx.execute("UPDATE catalogue SET sources_revision=sources_revision+1", []).map_err(error)?;
             }
             let current = tx.query_row("SELECT sources_revision FROM catalogue", [], |r| r.get(0)).map_err(error)?;
-            publish_targeted_tx(tx, &uuid::Uuid::new_v4().to_string(), current, source, &items, &[])
+            publish_added_items(tx, current, source, &items)
         })
     }
 
@@ -1141,7 +1154,6 @@ fn entry_item(
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let mut entries = Vec::new();
-    let mut names = Vec::new();
     let mut reference_unavailable = true;
     for (exemplar, anchor, retired, exemplar_added_at) in exemplars {
         let anchor: Value = serde_json::from_str(&anchor).unwrap_or(Value::Null);
@@ -1173,19 +1185,6 @@ fn entry_item(
         });
         if reference.as_deref() == Some(&exemplar) {
             reference_unavailable = retired || state != "available";
-        }
-        if !retired && state != "missing" {
-            let name = anchor
-                .get("member")
-                .and_then(Value::as_str)
-                .or_else(|| anchor.get("path").and_then(Value::as_str));
-            if let Some(name) = name {
-                let file = std::path::Path::new(name)
-                    .file_name()
-                    .and_then(|n| n.to_str())
-                    .unwrap_or("");
-                names.push(file.to_owned());
-            }
         }
         let source_ids = covering_sources(c, &exemplar)?;
         let source_unavailable = !source_ids.is_empty()
@@ -1255,8 +1254,8 @@ fn entry_item(
             })
     });
     // Filename fallback uses the principal exemplar, in the same order as the UI.
-    names = super::lunii_db::ordered_names(&entries);
-    let resolved = super::data::card::resolution(c, &id, &names)?;
+    let (names, title_names) = super::lunii_db::display_names(&entries);
+    let resolved = super::data::card::resolution_with_titles(c, &id, &names, &title_names)?;
     #[cfg(test)]
     let cover_signature = cover_signature && !SKIP_COVER_SIGNATURE.with(|skip| skip.get());
     let cover_signature = if cover_signature {
@@ -1321,7 +1320,7 @@ fn entry_item(
         "referenceExemplarId": reference,
         "referenceUnavailable": reference_unavailable,
         "values": values,
-        "displayTitle": values.get("title").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(str::to_owned).or_else(|| names.first().map(|name| super::lunii_db::clean(name))).or_else(|| entries.iter().filter(|e| e["retired"] != true).find_map(|e| e["locator"]["member"].as_str().or_else(|| e["locator"]["path"].as_str())).map(super::lunii_db::clean)),
+        "displayTitle": values.get("title").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(str::to_owned).or_else(|| title_names.first().map(|name| super::lunii_db::clean(name))).or_else(|| entries.iter().filter(|e| e["retired"] != true).find_map(super::lunii_db::display_file).map(super::lunii_db::clean)),
         "ageFromName": age_from_name,
         "ageOrigin": age_origin,
         "ageConflict": age_conflict,
@@ -1351,6 +1350,26 @@ fn parse_cursor(cursor: &str, revision: i64, include: bool, limit: usize) -> Opt
         return None;
     }
     parts[3].parse().ok()
+}
+
+fn publish_added_items(
+    tx: &Transaction<'_>,
+    current: i64,
+    source: &str,
+    items: &[Scanned],
+) -> Result<Published> {
+    let result = publish_targeted_tx(
+        tx,
+        &uuid::Uuid::new_v4().to_string(),
+        current,
+        source,
+        items,
+        &[],
+    )?;
+    if result.changed {
+        super::data::journal::expire_undo(tx)?;
+    }
+    Ok(result)
 }
 
 fn publish_targeted_tx(

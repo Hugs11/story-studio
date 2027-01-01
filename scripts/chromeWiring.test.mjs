@@ -1148,3 +1148,16 @@ test('AppShell expose l’échec dans la barre de titre, même pendant le flash 
   assert.equal(indicator.props['aria-label'], 'Échec de l’enregistrement');
   assert.equal(elementByClass(elements, 'is-saved'), null);
 });
+
+test('a refused gesture stays above the scrolling settings, and the blocked arrange key is swallowed', () => {
+  const source = readFileSync(
+    new URL('../src/components/AdvancedWorkspace/AdvancedWorkspace.jsx', import.meta.url),
+    'utf8',
+  );
+  const panel = source.slice(source.indexOf('const renderInspectorPanel'));
+  const scroller = panel.indexOf('ref={inspectorScrollRef}');
+  assert.ok(panel.indexOf('<RefusalNotice') < panel.lastIndexOf('<aside', scroller));
+  assert.equal(source.split('<RefusalNotice').length, 2);
+  // Handed back to the web view, Ctrl+Shift+R would reload the page.
+  assert.match(source, /case 'graphArrange':\s*(?:\/\/[^\n]*\s*)*if \(arrangement\.duplicatesOnly\) return true;/);
+});

@@ -1,17 +1,16 @@
 import { normalizeNavigationTarget } from './navigationTargets.js';
-import { basename } from '../utils/fileUtils.js';
-import { AUDIO_EXTENSION_SUFFIX } from '../utils/mediaFormats.js';
+import { nameFromPath } from './importedNames.js';
 import { createStorySelectionAudioUpdate } from './storyTitleStage.js';
 
 // Noms automatiques historiques persistés, indépendants de la langue active.
 const AUTOMATIC_STORY_NAMES = new Set(['Nouvelle histoire', 'New story', 'Nuova storia']);
 
 export async function createStoryAudioUpdate(node, path, extractEmbeddedImage) {
-  const autoName = basename(path).replace(AUDIO_EXTENSION_SUFFIX, '').replace(/[-_]/g, ' ').trim();
+  const autoName = nameFromPath(path);
   const embeddedImage = await extractEmbeddedImage?.(path);
   return {
     audio: path,
-    ...(!node.name || AUTOMATIC_STORY_NAMES.has(node.name) ? { name: autoName } : {}),
+    ...(autoName && (!node.name || AUTOMATIC_STORY_NAMES.has(node.name)) ? { name: autoName } : {}),
     ...(!node.itemImage && embeddedImage ? { itemImage: embeddedImage } : {}),
   };
 }

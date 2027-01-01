@@ -2,6 +2,7 @@ import { releaseProjectAccess } from '../store/projectSessionAccess.js';
 import { exists } from '@tauri-apps/plugin-fs';
 import { getPackAudioEdgeSilenceSettings } from '../config/audioProcessing.js';
 import { buildGraphCopy } from '../store/graphCopy.js';
+import { announceSavedSubscriptions } from '../store/mediaSubscriptionSource.js';
 import { loadProjectFromPath, writeNewProjectFile } from '../store/projectIO.js';
 import { logger } from '../utils/logger.js';
 import { createGraphCopyFlow } from './graphCopyFlow.js';
@@ -46,10 +47,12 @@ export function useGraphCopy({
       audioEdgeSilence: getPackAudioEdgeSilenceSettings(),
     }),
     writeNewFile: writeNewProjectFile,
-    openCopy: async (path) => {
+    openCopy: async (path, originalPath) => {
       const result = await loadProjectFromPath(path, { editorAccess: true });
       try { await onBeforeProjectReplaced?.(); await applyLoadedProject(result); }
       catch (error) { await releaseProjectAccess(result.accessToken).catch(() => {}); throw error; }
+      // As with Save As, the local follows move to the copy, only once it is open.
+      announceSavedSubscriptions(path, result.data, originalPath);
       logger.info(`graph-copy:opened path='${path}'`);
     },
   });

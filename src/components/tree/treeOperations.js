@@ -57,10 +57,6 @@ export function wouldCreateMenuCycle(entry, targetContainerId, projectIndex = nu
   return containsMenu(entry, targetContainerId);
 }
 
-export function canMoveEntryToContainer(project, projectIndex, entryId, targetContainerId) {
-  return getMoveEntryToContainerStatus(project, projectIndex, entryId, targetContainerId).allowed;
-}
-
 export function getMoveEntryToContainerStatus(project, projectIndex, entryId, targetContainerId) {
   if (!entryId || entryId === 'root') return { allowed: false, reason: 'entry_missing' };
   const entry = findEntryById(project, entryId, projectIndex);

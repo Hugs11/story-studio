@@ -1,20 +1,26 @@
 import { aiRef } from '../i18n/aiPresentation.js';
 import { useState } from 'react';
-import { sanitizeImportedName } from '../store/projectStore';
 import { getImageJobTargetRef } from '../store/aiJobLabels';
 import { captureProjectMediaJob } from '../store/projectMediaOutput';
 import { applyGeneratedAudioToTarget as dispatchGeneratedAudioToTarget } from '../store/generatedAudioTarget';
 
 function getTtsStoryName(text) {
-  const normalized = String(text || '').replace(/\s+/g, ' ').trim();
-  if (!normalized) return '';
-  const punctuationIndexes = ['.', '!', '?']
-    .map((mark) => normalized.indexOf(mark))
-    .filter((index) => index >= 0);
-  const firstStop = punctuationIndexes.length > 0 ? Math.min(...punctuationIndexes) : -1;
-  const firstSentence = firstStop >= 0 ? normalized.slice(0, firstStop) : normalized;
-  const clipped = firstSentence.length > 72 ? `${firstSentence.slice(0, 72).trim()}...` : firstSentence;
-  return sanitizeImportedName(clipped, '');
+  const lines = String(text ?? '').trim().split(/\r\n?|\n/);
+  let name = '';
+  for (const line of lines) {
+    name = line.replace(/[\s\p{Cc}]+/gu, ' ').trim();
+    if (name) break;
+  }
+  if (lines.length === 1 || name.length > 72) {
+    for (const match of name.matchAll(/^\d+\.|\bM\.|[.!?]/gu)) {
+      if (match[0].length > 1) continue;
+      name = name.slice(0, match.index).trim();
+      break;
+    }
+  }
+  if (name.length <= 72) return name;
+  const boundary = name.lastIndexOf(' ', 72);
+  return boundary > 0 ? name.slice(0, boundary) : name.slice(0, 72).replace(/[\uD800-\uDBFF]$/, '');
 }
 
 // Dispatch de génération IA extrait d'AppContent : ouverture de la file IA,
@@ -76,6 +82,7 @@ export function useAiGeneration({
     if (job.target?.kind === 'mediaLibrary' && job.target.projectEpoch !== projectEpoch) return;
     const settings = { ...xttsSettings };
     const target = job.target ? { projectEpoch, ...job.target } : null;
+    if (target?.kind === 'newStory') target.selectionRevision ??= store.selectionRef.current.revision;
     const mediaOutput = await captureProjectMediaJob(mediaStorageRef.current);
     if (target?.onlyMissing && store.workEpochRef.current !== projectEpoch) return;
     const labelRef = job.targetLabelRef || (!job.targetLabel ? aiRef("ai:queue.audio.name") : null);

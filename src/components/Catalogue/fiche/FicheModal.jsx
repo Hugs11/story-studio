@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Trans } from 'react-i18next';
 import { useCatalogueCard } from '../../../hooks/useCatalogueCard.js';
 import { useEscapeKey } from '../../../hooks/useEscapeKey.js';
+import { useBackdropClick } from '../../../hooks/useBackdropClick.js';
 import { useCatalogueTranslation } from '../../../i18n/useCatalogueTranslation.js';
 import { presentCatalogueError } from '../../../store/catalogue/catalogueApi.js';
 import { beforeFicheAbandon } from '../../../store/catalogue/metadataDraft.js';
@@ -31,14 +32,14 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
  * au-dessus et gardent leur Échap ; Simuler et Ouvrir dans l'éditeur la
  * ferment avant de lancer l'action.
  */
-export function FicheModal({ card, position, onStep, onClose, onSimulate, onEdit, onTrashActivity, ...props }) {
+export function FicheModal({ abandonGuard, card, position, onStep, onClose, onSimulate, onEdit, onTrashActivity, ...props }) {
   const { t, cell } = useCatalogueTranslation();
   const { card: detail, archiveRemovals, reload, error: loadError } = useCatalogueCard(card.id, undefined, { inspectArchives: true });
   const row = detailsRow(card);
-  const abandon = useRef(null);
+  const localAbandon = useRef(null);
+  const abandon = abandonGuard ?? localAbandon;
   const dialog = useRef(null);
   const title = useRef(null);
-  const pressedOnBackdrop = useRef(false);
   const editTrigger = useRef(null);
   const [editing, setEditing] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -49,6 +50,7 @@ export function FicheModal({ card, position, onStep, onClose, onSimulate, onEdit
   const guarded = action => { if (!busyRef.current) void beforeFicheAbandon(abandon, action); };
   const closeEdit = () => { setEditing(null); requestAnimationFrame(() => document.getElementById(editTrigger.current)?.focus()); };
   const requestClose = () => guarded(onClose);
+  const backdrop = useBackdropClick(requestClose);
   const requestStep = delta => guarded(() => onStep(delta));
   const beforeAction = async () => { if (!editing) return true; if (await abandon.current?.()) { setEditing(null); return true; } return false; };
   // Simuler et Ouvrir dans l'éditeur quittent la fiche avant de lancer l'action.
@@ -93,8 +95,7 @@ export function FicheModal({ card, position, onStep, onClose, onSimulate, onEdit
     onFavorite, dataBusy, onTags, onRemoveTag, onFilterTag, onCopyUuid, onExemplarAction, onTrashDone, onTrashFailed,
   } = props;
 
-  return <div className="catalogue-fiche-modal-overlay" onMouseDown={event => { pressedOnBackdrop.current = event.target === event.currentTarget; }}
-    onClick={event => { if (event.target === event.currentTarget && pressedOnBackdrop.current) requestClose(); }}>
+  return <div className="catalogue-fiche-modal-overlay" {...backdrop}>
     <div ref={dialog} className="catalogue-fiche-modal" role="dialog" aria-modal="true" aria-labelledby={`${PREFIX}-title`} onKeyDown={trapFocus}>
       <div className="catalogue-fiche-modal-panel">
         <header className="catalogue-fiche-modal-header">

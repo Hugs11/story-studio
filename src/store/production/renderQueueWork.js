@@ -163,9 +163,10 @@ export function jobAwaitingCancelSignal(jobs, alreadySentFor = null) {
  * l'archive s'écrit. L'auteur est suspendu **dès le clic**, attente comprise,
  * et pas seulement pendant l'écriture.
  */
-export function hasActiveAdvancedWork(jobs) {
+export function hasActiveAdvancedWork(jobs, projectEpoch) {
   return (Array.isArray(jobs) ? jobs : [])
-    .some((job) => job.nature === WORK_NATURE.ADVANCED && isActiveStatus(job.status));
+    .some((job) => job.nature === WORK_NATURE.ADVANCED && isActiveStatus(job.status)
+      && (projectEpoch === undefined || job.epoch === projectEpoch));
 }
 
 /**

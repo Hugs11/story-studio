@@ -11,7 +11,8 @@
 // s'éprouvent sans monter d'écran.
 
 import { useState, useCallback, useRef } from 'react';
-import { releaseProjectMediaJob } from './projectMediaOutput';
+import { nativeGenerationLock, GENERATION_OWNER_ADVANCED, GENERATION_OWNER_FREE } from './nativeGenerationLock.js';
+import { captureGraphMediaJob, releaseProjectMediaJob } from './projectMediaOutput';
 
 import {
   JOB_STATUS,
@@ -25,7 +26,7 @@ function genId() {
   return Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 
-export function useRenderQueueStore() {
+export function useRenderQueueStore(projectEpoch) {
   const [jobs, setJobs] = useState([]);
   const [panelOpen, setPanelOpen] = useState(false);
   const jobsRef = useRef(jobs);
@@ -36,6 +37,7 @@ export function useRenderQueueStore() {
 
   const addJob = useCallback((descriptor) => {
     const job = newRenderJob({ ...descriptor, id: genId(), createdAt: Date.now() });
+    if (descriptor.sourceStorage) job.mediaOutput = captureGraphMediaJob(descriptor.sourceStorage);
     mutateJobs(prev => [...prev, job]);
     setPanelOpen(true);
     return job.id;
@@ -85,6 +87,11 @@ export function useRenderQueueStore() {
     mutateJobs(prev => prev.filter(j => !isTerminalStatus(j.status)));
   }, [mutateJobs]);
 
+  const isGenerating = useCallback(() => {
+    const owner = nativeGenerationLock.holder?.owner;
+    return owner === GENERATION_OWNER_FREE || owner === GENERATION_OWNER_ADVANCED || owner === 'aggregate'
+      || jobsRef.current.some(job => isActiveStatus(job.status));
+  }, []);
   const activeCount = jobs.filter(j => isActiveStatus(j.status)).length;
   const hasResults = jobs.some(j => j.status === JOB_STATUS.DONE);
   const hasErrors = jobs.some(j => j.status === JOB_STATUS.ERROR);
@@ -92,7 +99,7 @@ export function useRenderQueueStore() {
   // La suspension de l'édition d'un projet graphe est dérivée de la file, jamais
   // tenue à côté : c'est ce qui la fait survivre à une annulation, à une panne
   // et au démontage d'un composant.
-  const advancedWorkActive = hasActiveAdvancedWork(jobs);
+  const advancedWorkActive = hasActiveAdvancedWork(jobs, projectEpoch);
 
   return {
     jobs,
@@ -103,6 +110,7 @@ export function useRenderQueueStore() {
     cancelJob,
     clearDone,
     activeCount,
+    isGenerating,
     hasResults,
     hasErrors,
     runningJob,

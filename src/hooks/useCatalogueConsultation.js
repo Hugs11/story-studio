@@ -4,8 +4,10 @@ import {
   consultationReducer,
   consultationVisible,
   IDLE_CONSULTATION,
+  isStaleTarget,
   tokenToClose,
 } from '../store/catalogue/consultationLifecycle.js';
+import { ONLY_FILE_RETRIES, withinReloadLimit } from './useCatalogueOpen.js';
 import { toCatalogueError } from '../store/catalogue/catalogueApi.js';
 import { consultationFlatGraph } from '../tabs/EmulatorTab/flatGraph.js';
 import { createConsultationMediaLoader } from '../tabs/EmulatorTab/flatMedia.js';
@@ -42,16 +44,17 @@ async function readCatalogueProject(path) {
  * elle.
  *
  * @param {{api: object, active?: boolean, readProject?: Function,
- *   onClosed?: Function, onCleanupFailed?: Function}} options
+ *   onClosed?: Function, onCleanupFailed?: Function, onRefresh?: Function}} options
+ *   `onRefresh` : relit la liste et rend sa révision, pour relancer la simulation d'une fiche à un seul fichier.
  */
-export function useCatalogueConsultation({ api, active = true, readProject = readCatalogueProject, onClosed = null, onCleanupFailed = null }) {
+export function useCatalogueConsultation({ api, active = true, readProject = readCatalogueProject, onClosed = null, onCleanupFailed = null, onRefresh = null }) {
   const [state, dispatch] = useReducer(consultationReducer, IDLE_CONSULTATION);
   const current = useRef(null);
   const stateRef = useRef(state);
   stateRef.current = state;
   const loader = useRef(null);
-  const callbacks = useRef({ onClosed, onCleanupFailed });
-  callbacks.current = { onClosed, onCleanupFailed };
+  const callbacks = useRef({ onClosed, onCleanupFailed, onRefresh });
+  callbacks.current = { onClosed, onCleanupFailed, onRefresh };
 
   const disposeLoader = useCallback(() => {
     loader.current?.dispose();
@@ -76,16 +79,29 @@ export function useCatalogueConsultation({ api, active = true, readProject = rea
     if (previous) void release(previous);
     try {
       const { exemplar } = target;
-      const projectJson = exemplar.format === 'project'
-        ? await readProject(exemplar.path)
-        : null;
-      if (current.current !== token) return;
-      const handle = await api.openConsultation({
-        consultationId: token,
-        exemplarId: exemplar.id,
-        expectedRevision: target.expectedRevision,
-        projectJson,
-      });
+      let expectedRevision = target.expectedRevision;
+      let retries = target.onlyFile ? ONLY_FILE_RETRIES : 0;
+      let projectJson, handle;
+      for (;;) {
+        // Read again at each attempt: the project itself may be what changed.
+        projectJson = exemplar.format === 'project'
+          ? await readProject(exemplar.path)
+          : null;
+        if (current.current !== token) return;
+        try {
+          handle = await api.openConsultation({ consultationId: token, exemplarId: exemplar.id, expectedRevision, projectJson });
+          break;
+        } catch (error) {
+          if (current.current !== token) return;
+          if (!isStaleTarget(error) || retries <= 0) throw error;
+          retries -= 1;
+          // Same exemplar, at the reloaded revision; the engine has freed the token.
+          const fresh = await withinReloadLimit(callbacks.current.onRefresh?.({ afterRunning: true }));
+          if (current.current !== token) return;
+          if (!Number.isInteger(fresh) || fresh === expectedRevision) throw error;
+          expectedRevision = fresh;
+        }
+      }
       // Résultat d'un lancement fermé ou remplacé : refusé et nettoyé.
       if (current.current !== token) {
         void release(token);

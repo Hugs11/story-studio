@@ -104,6 +104,12 @@ export function splitLeadingAge(name) {
   return match && match[2].trim() ? { minAge: match[1], title: match[2].trim() } : null;
 }
 
+function sameName(left, right) {
+  const key = value => value.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const expected = key(right);
+  return !!expected && key(left) === expected;
+}
+
 export function generateConventionName(metadata = {}) {
   // Un titre qui porte déjà la convention complète (« 3+]Titre[by_Auteur_V5 »,
   // repris tel quel d'un pack produit) n'est composé qu'une fois : on repart de
@@ -136,11 +142,15 @@ export function generateConventionName(metadata = {}) {
   // retomber sur 3 renommait « 3+] » un pack importé de 5 ans.
   const minAge = String(metadata.minAge === 0 ? 0 : metadata.minAge || metadata.age || leading?.minAge || '').replace(/\D/g, '');
   const version = toIntVersion(metadata.version);
-  const bonusPart = bonus ? `_(${bonus})` : '';
+  const parts = title.split('_-_');
+  const hasProducer = parts.length > 1 && sameName(parts[0], producer);
+  const hasBonus = sameName(title.match(/\(([^()]+)\)$/)?.[1] ?? '', bonus)
+    || (parts.length > 1 && sameName(parts.at(-1), bonus));
+  const bonusPart = bonus && !hasBonus ? `_(${bonus})` : '';
   const maxAge = String(metadata.maxAge ?? '').replace(/\D/g, '');
   const prefixMin = maxAge && !metadata.minAge && !metadata.age && !leading?.minAge ? '' : minAge;
   const prefix = prefixMin || maxAge ? prefixMin + (maxAge ? '-' + maxAge : '') + '+]' : '';
-  const titlePart = producer && (!author || rawProducer !== rawAuthor)
+  const titlePart = producer && (!author || rawProducer !== rawAuthor) && !hasProducer
     ? `${producer}_-_${title}${bonusPart}`
     : `${title}${bonusPart}`;
   const versionSuffix = version > 1 ? `_V${version}` : '';

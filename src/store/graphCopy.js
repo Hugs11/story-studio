@@ -66,7 +66,7 @@ export function graphCopyRustExport(project, audioEdgeSilence) {
   const exported = projectToRustExport(project, audioEdgeSilence);
   const title = String(project?.packMetadata?.title ?? '').trim()
     || (project?.projectType === 'simple' ? String(project?.projectName ?? '').trim() : '');
-  return title ? { ...exported, name: title } : exported;
+  return { ...exported, name: title, ...('packTitle' in exported ? { packTitle: title } : {}) };
 }
 
 /**
@@ -90,6 +90,7 @@ export function graphCopyProject(original, acquired) {
       mediaBindings: acquired.mediaBindings ?? [],
       thumbnailImage: sameImage ? null : original.thumbnailImage,
     }),
+    ...(original?.mediaSubscriptions?.length ? { mediaSubscriptions: original.mediaSubscriptions } : {}),
     globalOptions: {
       ...readPackAudioProcessing(original?.globalOptions),
       ...edgeSilenceOverrides,

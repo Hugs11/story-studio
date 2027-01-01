@@ -25,6 +25,7 @@ export function useAutosave({
   sessionModeRef,
   workEpochRef,
   isSavingRef,
+  acquireRecoverySlot,
   mediaTagsRef,
   readAudioRecipes,
   mediaLibraryPathsRef,
@@ -55,6 +56,7 @@ export function useAutosave({
       const workspaceDir = workspaceDirRef.current
         || (sessionMode === 'ephemeral' ? '' : await getWorkspaceDir().catch(() => ''))
         || null;
+      if (projectRef.current !== project || mediaLibraryPathsRef.current !== mediaLibraryPaths) return;
       const action = decideAutosaveAction({
         isSaving: isSavingRef.current,
         currentSnapshot: current,
@@ -112,6 +114,8 @@ export function useAutosave({
       }
       // Project never manually saved — autosave to workspace/sauvegardes/ WITHOUT setting
       // store.savePath, so that recording/generation paths are never derived from the autosave file.
+      const release = await acquireRecoverySlot();
+      if (!release) return;
       try {
         if (!isCurrentRecovery()) return;
         if (isEphemeralWrite) {
@@ -197,6 +201,8 @@ export function useAutosave({
         if (isCurrentRecovery()) {
           saveWriteReporterRef?.current?.reportFailure(workEpochAtStart, 'auto', e, action.path ?? null, { recovery: true });
         }
+      } finally {
+        release();
       }
     }, 5 * 60 * 1000);
     return () => clearInterval(interval);

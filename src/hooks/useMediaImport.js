@@ -3,13 +3,12 @@ import { presentUserMessage } from '../i18n/userMessage.js';
 import { translateImport as t, importPresentationError } from '../i18n/importPresentation.js';
 import { useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
-import { sanitizeImportedName } from '../store/projectStore';
+import { nameFromPath, normalizeImportedTitle, sanitizeImportedName } from '../store/importedNames.js';
 import { MEDIA_LANDING_LIBRARY, MEDIA_LANDING_TREE, mediaToolLanding } from '../store/mediaToolSurface';
 import { authoringWorkspaceMode } from '../store/projectWorkState';
 import { isFallbackProjectName } from '../store/projectSaveName.js';
 import { projectSessionGuard } from '../store/projectScopedState.js';
 import { basename } from '../utils/fileUtils';
-import { stripAudioExtension } from '../utils/mediaFormats.js';
 import { createRootMediaUpdate } from '../store/mediaFieldUpdates.js';
 import { importDropIntoMediaLibrary } from './mediaLibraryImport';
 import { logger } from '../utils/logger';
@@ -61,6 +60,24 @@ function withStorySettings(request, images, targetMenuId) {
   };
 }
 
+function podcastImportOrder(episodes, feed) {
+  if (episodes.length < 2) return episodes;
+  const dated = episodes.map((episode, index) => ({ episode, index, time: Date.parse(episode.pubDate) }));
+  if (dated.some(item => Number.isNaN(item.time))) return episodes;
+
+  // Equal timestamps need the direction of the whole feed, even for a single-day selection.
+  let direction = 0;
+  let previous;
+  for (const episode of feed?.episodes ?? episodes) {
+    const time = Date.parse(episode.pubDate);
+    if (Number.isNaN(time)) continue;
+    if (previous !== undefined) direction += Math.sign(time - previous);
+    previous = time;
+  }
+  return dated.sort((a, b) => a.time - b.time || (direction < 0 ? b.index - a.index : a.index - b.index))
+    .map(item => item.episode);
+}
+
 function checkBatchResult(source, result) {
   if (result.total > 0 && !result.imported) {
     if (result.stopReason && !result.failed) throw result.stopReason;
@@ -101,6 +118,7 @@ export function useMediaImport({
   importedPackPendingMetaRef,
   runFunnelLanding,
   onRevealImportedMedia,
+  onMediaPanelImport = null,
   setImportNotice,
   setActiveDropZone,
   showErrorDialog,
@@ -197,7 +215,7 @@ export function useMediaImport({
       try {
         const singleVideo = source === 'youtube' && items.length === 1 && items[0].selectedChapters?.length;
         const coverSource = singleVideo ? items[0] : list;
-        const listTitle = String(coverSource?.title || '').trim();
+        const listTitle = normalizeImportedTitle(coverSource?.title);
         onProgress?.({ name: listTitle || copy.defaultTitle, index: 0, total: items.length, get phase() { return t('import:media.session.progress'); } });
         let listCover = null;
         if (items.length > 0 && coverSource?.imageUrl) {
@@ -245,7 +263,7 @@ export function useMediaImport({
   }
 
   async function handlePodcastFunnelImport(episodes, feed, options) {
-    await landMediaFunnel('podcast', episodes, feed, options);
+    await landMediaFunnel('podcast', podcastImportOrder(episodes, feed), feed, options);
   }
 
   // Dans l'éditeur, podcast et YouTube partagent la même arrivée : histoires
@@ -265,7 +283,7 @@ export function useMediaImport({
       imageMode: images?.mode, pictogramKeys: images?.keys,
     });
     const liveStore = liveStoreRef.current;
-    const sourceTitle = String(list?.title ?? '').trim();
+    const sourceTitle = normalizeImportedTitle(list?.title);
     if (result.imported > 0 && sourceTitle
       && projectEpoch === liveStore.workEpochRef.current
       && !liveStore.savePath && isFallbackProjectName((liveStore.readProject?.() ?? liveStore.project).projectName)) {
@@ -289,7 +307,7 @@ export function useMediaImport({
 
   async function handlePodcastEditorImport(episodes, feed, options) {
     try {
-      return await importIntoEditor('podcast', episodes, feed, options);
+      return await importIntoEditor('podcast', podcastImportOrder(episodes, feed), feed, options);
     } catch (error) {
       showErrorDialog({
         get title() { return t('import:podcast.import.title'); },
@@ -372,7 +390,7 @@ export function useMediaImport({
         ? await maybeCopyToProject(picture, request.copies)
         : await extractAudioEmbeddedImage(audio, request.copies);
       if (!request.isCurrent()) return;
-      const name = stripAudioExtension(basename(sound)).replace(/[-_\s]+/g, ' ').trim();
+      const name = nameFromPath(sound);
       store.setProject(project => ({
         ...project, projectName: name, packMetadata: { ...project.packMetadata, title: name },
         ...(image ? createRootMediaUpdate(project, 'rootImage', image) : {}),
@@ -408,7 +426,12 @@ export function useMediaImport({
     return true;
   }
 
+  function showInMediaPanel(paths) {
+    if (paths?.length) onMediaPanelImport?.(paths);
+  }
+
   const homeFiles = useOsFileDrop({
+    projectIndex,
     homeDrop: homeDrop && {
       ...homeDrop,
       showErrorDialog,
@@ -421,6 +444,7 @@ export function useMediaImport({
     copyGeneratedMediaToProject,
     extractAudioEmbeddedImage,
     addPathsToMediaLibrary,
+    onMediaPanelDrop: showInMediaPanel,
     setImporting,
     setActiveDropZone,
     getImportDisplayName,
@@ -429,6 +453,9 @@ export function useMediaImport({
 
   return {
     ...importSession,
+    // Gestes du panneau Médias ; l'atelier audio garde les imports nus, sans effet sur ce panneau.
+    handleImportMediaToPanel: async () => showInMediaPanel(await importSession.handleImportMediaLibrary()),
+    handleImportMediaFolderToPanel: async () => showInMediaPanel(await importSession.handleImportMediaLibraryFolder()),
     homeFiles,
     importing,
     unpacking,

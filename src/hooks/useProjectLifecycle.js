@@ -9,7 +9,7 @@ import { presentUserMessage } from '../i18n/userMessage.js';
 import { presentImportWarning } from '../i18n/importWarnings.js';
 import { ensureProjectStorage } from '../store/projectStorage';
 import { logger } from '../utils/logger';
-import { DEFAULT_PROJECT } from '../store/projectStore';
+import { DEFAULT_PROJECT, sanitizeImportedName } from '../store/projectStore';
 import { OWN_PACK } from './importedUuidRevision.js';
 
 // Grappe « cycle de vie du projet » extraite d'AppContent : retour à l'accueil
@@ -65,9 +65,9 @@ export function useProjectLifecycle({
 
   // Retour à l'accueil : PAS de nouvelle session, c'est un reset. Nettoyage
   // complet mémoire + session + jobs ; après quoi projectType est null → ModeSelector.
-  async function confirmProjectReplacement() {
+  async function confirmProjectReplacement({ deferCleanup = false } = {}) {
     if (!await confirmBackgroundWork()) return false;
-    return askSaveBeforeLeaveCurrent(handleSave);
+    return askSaveBeforeLeaveCurrent(handleSave, { deferCleanup });
   }
 
   async function leaveProject(beforeReset = null) {
@@ -186,7 +186,7 @@ export function useProjectLifecycle({
   // minimale + pack en entrée ZIP + ouverture du simulateur (lecture seule).
   async function handleSimulatePackReady({ zipPath, packLabel }) {
     await prepareNewWorkSession('pack');
-    store.addZip(null, zipPath, packLabel, null, null);
+    store.addZip(null, zipPath, sanitizeImportedName(packLabel), null, null);
     setPendingSimulateZip(zipPath);
   }
 

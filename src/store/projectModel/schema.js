@@ -614,8 +614,23 @@ export function projectToSerializable(project) {
   };
 }
 
+export function primarySimpleStory(project) {
+  return project?.projectType === 'simple'
+    ? project.rootEntries?.find(entry => entry.type === 'story')
+    : null;
+}
+
 export function projectToRustExport(project, audioEdgeSilence = getPackAudioEdgeSilenceSettings()) {
   const { storage: _storage, mediaSubscriptions: _mediaSubscriptions, ...serializable } = projectToSerializable(project);
+  // Simple packs never play these stages, and the archive rejects unused assets.
+  const story = primarySimpleStory(serializable);
+  if (story) {
+    story.itemAudio = null;
+    story.itemImage = null;
+    story.afterPlaybackPromptAudio = null;
+    story.afterPlaybackSequence = [];
+    story.afterPlaybackHomeStep = null;
+  }
   const packMetadata = normalizePackMetadata(serializable.packMetadata);
   if (serializable.projectType === 'simple' && !String(packMetadata.title || '').trim()) {
     const fallback = String(serializable.projectName || '').trim();

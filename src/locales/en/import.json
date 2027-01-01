@@ -192,6 +192,7 @@
   "names.video.numbered": "Video {{number}}",
   "names.episode.numbered": "Episode {{number}}",
   "project.unnamed.label": "Unnamed project",
+  "project.backup.reserved": "This folder is reserved for backups. Choose another folder.",
   "project.autosave.empty": "Autosave canceled: the current project appears to be empty.",
   "project.save.progress": "Saving the project…",
   "project.save.done": "Project saved",

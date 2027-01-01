@@ -7,9 +7,9 @@ import { focusButtonOnMouseDown } from '../../common/mouseFocus.js';
  * Enter/blur saves, Escape cancels, check and cross buttons. Plain render
  * helper (not a component) so the callers' element trees stay flat.
  */
-export function inlineEditShell({ t, children, invalid, saving, saveDisabled, onSave, onCancel }) {
+export function inlineEditShell({ t, children, invalid, saving, saveDisabled, onSave, onCancel, shellRef }) {
   const save = () => { if (!invalid && !saving) onSave(); };
-  return <section className="catalogue-inline-editor" aria-label={t('catalogue:fiche.inline.edit')}
+  return <section ref={shellRef} className="catalogue-inline-editor" aria-label={t('catalogue:fiche.inline.edit')}
     onMouseDown={focusButtonOnMouseDown}
     onBlur={event => { if (event.relatedTarget && event.currentTarget.contains(event.relatedTarget)) return; save(); }}
     onKeyDown={event => {

@@ -4,9 +4,9 @@ import { lazy, memo, Suspense, useMemo, useState } from 'react';
 import { useOptionalErrorDialog } from '../common/Dialog.jsx';
 import { Toggle } from '../common/Toggle';
 import { Tooltip } from '../common/Tooltip';
-import { findEntryById } from '../../store/projectModel';
+import { canDeleteEntry, findEntryById } from '../../store/projectModel';
 import { useProjectContext } from '../../store/ProjectContext';
-import { batchTitleVoice, isTtsAvailable } from '../../store/xttsSettings';
+import { batchTitleVoice, isTtsAvailable, titleVoiceText } from '../../store/xttsSettings';
 import { rootTitle } from '../../store/packMetadataModel.js';
 import { titleText } from '../../store/titleText.js';
 import { generateTextImage } from '../TextImageGenerator/generateTextImage';
@@ -364,7 +364,7 @@ export const MultiEditor = memo(function MultiEditor({
             targetLabelRef: { key: "tree:multi.voice.target", params: { name: targetName } },
             voiceLabel: voice,
             request: {
-              text,
+              text: titleVoiceText(text),
               language: xttsSettings?.language || 'fr',
               speaker: null,
               voice,
@@ -904,22 +904,24 @@ export const MultiEditor = memo(function MultiEditor({
         );
       })()}
 
-      <div className="card card--danger card--danger-compact">
-        <div className="card-danger-row">
-          <button
-            className="card-danger-trash"
-            type="button"
-            onClick={() => onBulkDeleteItems?.(ids)}
-            aria-label={t("tree:multi.delete.action")}
-          >
-            <Trash2 className="card-danger-icon" />
-          </button>
-          <span className="card-danger-title">{t("tree:multi.delete.action")}</span>
-          <p className="card-danger-desc">
-            {t("tree:multi.delete.description", { count: nodes.length, items: bannerParts.join(", ") })}
-          </p>
+      {(project?.projectType !== 'simple' || ids.every(id => canDeleteEntry(project, id))) && (
+        <div className="card card--danger card--danger-compact">
+          <div className="card-danger-row">
+            <button
+              className="card-danger-trash"
+              type="button"
+              onClick={() => onBulkDeleteItems?.(ids)}
+              aria-label={t("tree:multi.delete.action")}
+            >
+              <Trash2 className="card-danger-icon" />
+            </button>
+            <span className="card-danger-title">{t("tree:multi.delete.action")}</span>
+            <p className="card-danger-desc">
+              {t("tree:multi.delete.description", { count: nodes.length, items: bannerParts.join(", ") })}
+            </p>
+          </div>
         </div>
-      </div>
+      )}
     </>
   );
 });

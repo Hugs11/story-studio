@@ -16,6 +16,7 @@ import { ImageField } from '../editors/ImageField';
 import { createPictogramDraftHolder } from '../../pictograms/pictogramDraftHolder.js';
 import { PackAudioProcessingFields } from './PackAudioProcessingFields';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { useBackdropClick } from '../../hooks/useBackdropClick.js';
 import { useLocalFile } from '../../hooks/useLocalFile';
 import { generateConventionName } from '../../utils/packConvention';
 import {
@@ -232,6 +233,7 @@ export function PackNameModal({
   const shownCover = catalogEditable ? (catalogDraft || fallbackImage) : coverImage;
   const coverUrl = useLocalFile(catalogEditable ? null : shownCover);
   useEscapeKey(open && !embedded, onClose);
+  const backdrop = useBackdropClick(onClose);
 
   // Pictogramme choisi pour la vignette : le PNG est prêt dans le projet, mais rien
   // n'est écrit dans le projet avant « Appliquer » ; les récents ne bougent qu'après son succès.
@@ -348,15 +350,15 @@ export function PackNameModal({
     if (field === 'uuid' && (uuidLocked || identityLockPending)) return;
     const next = {
       ...draft,
-      // Côté graphe, un champ vidé reste vide : il repartira en « absent ».
-      // Le replier sur 1 en ferait une valeur d'auteur que personne n'a posée.
-      [field]: field === 'version' && !isAdvanced ? normalizeVersion(value) : value,
+      [field]: value,
       namingMode: namingChosen || NAMING_NEUTRAL_FIELDS.includes(field)
         ? draft.namingMode
         : ARCHIVE_NAMING_CONVENTION,
     };
     setDraft(next);
-    onDraftChange?.(next, field);
+    onDraftChange?.(field === 'version' && !isAdvanced
+      ? { ...next, version: normalizeVersion(value) }
+      : next, field);
   }
 
   function chooseNamingMode(mode) {
@@ -679,7 +681,12 @@ export function PackNameModal({
                 ) : null}
               </div>
             ) : (
-              <input className="pack-meta-input pack-meta-version-input" type="number" min="1" value={draft.version || 1} onChange={(event) => updateField('version', event.target.value)} />
+              <input className="pack-meta-input pack-meta-version-input" type="number" min="1"
+                value={draft.version ?? 1}
+                onChange={(event) => updateField('version', event.target.value)}
+                onBlur={() => setDraft(current => ({ ...current, version: normalizeVersion(current.version) }))}
+                onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+              />
             )}
           </div>
 
@@ -828,7 +835,7 @@ export function PackNameModal({
   if (embedded) return modalContent;
 
   return (
-    <div className="modal-overlay pack-meta-overlay" onClick={onClose}>
+    <div className="modal-overlay pack-meta-overlay" {...backdrop}>
       {modalContent}
     </div>
   );

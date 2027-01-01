@@ -50,6 +50,17 @@ pub(super) fn view(
     owned: &Path,
     cancel: &AtomicBool,
 ) -> Result<PathBuf> {
+    catalogue_view(None, source, format, chain, owned, cancel)
+}
+
+pub(super) fn catalogue_view(
+    store: Option<&crate::services::catalogue::store::Store>,
+    source: &Path,
+    format: &str,
+    chain: &[serde_json::Value],
+    owned: &Path,
+    cancel: &AtomicBool,
+) -> Result<PathBuf> {
     if chain.is_empty() && matches!(format, "zip" | "studioDirectory") {
         return Ok(source.to_owned());
     }
@@ -65,7 +76,7 @@ pub(super) fn view(
         },
         owned,
         cancel,
-        None,
+        store,
     )
     .map_err(|error| {
         if cancel.load(std::sync::atomic::Ordering::Relaxed) {

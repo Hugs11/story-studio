@@ -1,4 +1,5 @@
 @import '../common/ColumnControls.css';
+.media-explorer:focus { outline: none; }
 .media-explorer {
   container: media-explorer / inline-size;
   --accent: var(--accent-2);

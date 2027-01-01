@@ -489,3 +489,56 @@ fn successive_archive_openings_reuse_one_shared_conversion() {
         assert!(cached.with_extension("context.json").is_file());
     }
 }
+
+#[test]
+fn device_title_uses_source_archive() {
+    for extension in ["zip", "7z"] {
+        let scratch = Scratch::new();
+        let tree = scratch.0.join("tree");
+        write_cleartext_pack(&tree.join(PACK_ID), true);
+        let archive = scratch.0.join(format!("Bonne nuit!.{extension}"));
+        if extension == "zip" {
+            zip_folder(&archive, &tree.join(PACK_ID));
+        } else {
+            seven_zip(&archive, &tree, &[PACK_ID]);
+        }
+        let out = analyze(&archive).remove(0);
+        let target = Target {
+            path: archive,
+            observation: Some(Observed {
+                format: out.format.clone(),
+                state: out.state.clone(),
+                token: String::new(),
+                raw: serde_json::to_value(out).unwrap(),
+            }),
+        };
+        let owned = scratch.0.join("owned");
+        std::fs::create_dir_all(&owned).unwrap();
+        let zip = materialize::pack_zip(&target, &owned, &AtomicBool::new(false), None).unwrap();
+        assert_eq!(converted_assets(&zip).0["title"], "Bonne nuit!");
+    }
+}
+
+#[test]
+fn storyteller_keeps_converter_title() {
+    let scratch = Scratch::new();
+    let folder = scratch.0.join(PACK_ID);
+    write_cleartext_pack(&folder, true);
+    let archive = scratch.0.join("Contes.zip");
+    zip_folder(&archive, &folder);
+    let out = analyze(&archive).remove(0);
+    let target = Target {
+        path: archive,
+        observation: Some(Observed {
+            format: out.format.clone(),
+            state: out.state.clone(),
+            token: String::new(),
+            raw: serde_json::to_value(out).unwrap(),
+        }),
+    };
+    let owned = scratch.0.join("send");
+    std::fs::create_dir_all(&owned).unwrap();
+    let zip = materialize::pack_zip_for_storyteller(&target, &owned, &AtomicBool::new(false), None)
+        .unwrap();
+    assert_eq!(converted_assets(&zip).0["title"], "member-1");
+}

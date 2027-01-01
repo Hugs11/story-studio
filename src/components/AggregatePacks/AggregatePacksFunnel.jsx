@@ -5,6 +5,7 @@ import { copyAggregatePack, moveAggregatePack, refreshAggregateMetadata, aggrega
 import { confirmSavedPublications } from '../AudioWorkshop/pendingPublications.js';
 import { workshopProjectKey } from '../AudioWorkshop/workshopProject.js';
 import { nativeGenerationLock } from '../../store/nativeGenerationLock.js';
+import { readReopenableImageEdit } from '../../store/imageEditMetadata.js';
 import { catalogueAssemblyApi } from '../../store/catalogue/catalogueAssemblyApi.js';
 import { assemblyPacks } from '../../store/catalogue/assemblySelection.js';
 import { AssemblyExcludedList } from '../Catalogue/assembly/AssemblyExcludedList.jsx';
@@ -51,10 +52,11 @@ import { convertFolderPackToZip, readPathKinds } from '../../utils/packFolder';
 import { pickAudio, pickFolder, pickImage, pickMultipleZip, getLastExportDir, saveLastExportDir } from '../../hooks/useFileDialog';
 import { copyMediaToWorkspace, projectToRustExport } from '../../store/projectIO';
 import { buildAggregateProject, defaultMetadataForPacks } from './aggregateProject.js';
-import { sanitizeImportedName } from '../../store/projectStore';
+import { sanitizeImportedName } from '../../store/importedNames.js';
+import { preferredPackTitle } from '../../store/importedPackMetadata.js';
 import { titleRecordingName } from '../RecordModal/recordingNames.js';
 import { ProjectContext, useProjectContext } from '../../store/ProjectContext';
-import { isTtsAvailable } from '../../store/xttsSettings';
+import { isTtsAvailable, titleVoiceText } from '../../store/xttsSettings';
 import { parseConventionName, generateConventionName } from '../../utils/packConvention';
 import { generateUuid } from '../../utils/uuid';
 import { basename, basenameNoExt, pathKey } from '../../utils/fileUtils';
@@ -143,7 +145,7 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
   errorRef.current = error;
   const [result, setResult] = useState(null);
   const [audioWorkshopOpen, setAudioWorkshopOpen] = useState(false);
-  const [imageEditorOpen, setImageEditorOpen] = useState(false);
+  const [imageEditor, setImageEditor] = useState(null);
   const [textImageOpen, setTextImageOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [recordOpen, setRecordOpen] = useState(false);
@@ -234,7 +236,8 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
           const sq = getSquareOne(data);
           const fileName = basename(sourcePath) || sourcePath;
           const parsed = parseConventionName(fileName);
-          const title = sanitizeImportedName(data.title?.trim() || parsed?.title || basenameNoExt(sourcePath), fileName);
+          const title = preferredPackTitle(data.title, '',
+            sanitizeImportedName(parsed?.title || basenameNoExt(sourcePath), fileName));
           nextPacks.push({
             id: crypto.randomUUID(),
             path,
@@ -693,7 +696,8 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
               >{t('home:aggregate.image.generate')}</FunnelToolButton>
               <FunnelToolButton icon={<Crop />} accent="violet" variant="outline" onClick={async () => {
                 await ensureSessionDir();
-                setImageEditorOpen(true);
+                const metadata = await readReopenableImageEdit(rootImage);
+                setImageEditor({ path: rootImage, metadata });
               }} disabled={!rootImage}>{t('home:aggregate.image.edit')}</FunnelToolButton>
               <div className="aggregate-inline-note">{t('home:aggregate.image.dimensionsHint')}</div>
             </div>
@@ -790,7 +794,7 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
             xttsSettings={xttsSettings}
             label={t('home:aggregate.audio.title')}
             labelRef={{ key: 'home:aggregate.audio.title' }}
-            initialText={metadata.title || t('home:aggregate.creation.title')}
+            initialText={titleVoiceText(metadata.title) || t('home:aggregate.creation.title')}
             filenameHint={`menu-${metadata.title || 'agregation'}`}
             target={null}
             onUpdateXttsSettings={onUpdateXttsSettings}
@@ -800,17 +804,19 @@ export function AggregatePacksFunnel({ onClose, preparation = null, onReleasePre
         </Suspense>
       )}
 
-      {imageEditorOpen && rootImage && (
+      {rootImage && imageEditor?.path === rootImage && (
         <Suspense fallback={null}>
           <ImageEditorModal
-            sourcePath={rootImage}
+            sourcePath={imageEditor.metadata?.sourcePath || rootImage}
+            initialTransform={imageEditor.metadata?.transform ?? null}
+            initialFilters={imageEditor.metadata?.filters ?? null}
             workspaceDir={sessionDirRef.current || ''}
             forceExport
             onConfirm={(path) => {
               if (path) setRootImage(path);
-              setImageEditorOpen(false);
+              setImageEditor(null);
             }}
-            onCancel={() => setImageEditorOpen(false)}
+            onCancel={() => setImageEditor(null)}
           />
         </Suspense>
       )}

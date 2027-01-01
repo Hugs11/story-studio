@@ -34,6 +34,33 @@ const { readImageEditMetadata, writeImageEditMetadata, withImageEditSourcePath }
   await server.ssrLoadModule('/src/store/imageEditMetadata.js');
 const photo = { naturalWidth: 480, naturalHeight: 240 };
 
+test('wheel zoom respects full image scale and ordinary limits', () => {
+  function wheel(image, start, deltaY = 1) {
+    let transform = start;
+    function Probe() {
+      const { handleWheel } = useImageCanvasInteractions({
+        imgRef: { current: image },
+        transform, setTransform: update => { transform = update(transform); },
+        canvasRef: { current: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 320 }) } },
+      });
+      handleWheel({ preventDefault() {}, clientX: 160, clientY: 120, deltaY });
+      return null;
+    }
+    renderToStaticMarkup(createElement(Probe));
+    return transform.scale;
+  }
+  const large = { naturalWidth: 8000, naturalHeight: 6000 };
+  for (const rotation of [0, 90]) {
+    const fit = containFit(large, { rotation });
+    assert.equal(wheel(large, fit), fit.scale);
+    assert.equal(wheel(large, { ...fit, scale: 0.02 }), 0.02);
+    assert.equal(wheel(large, { ...fit, scale: fit.scale * 1.01 }), fit.scale);
+    assert.equal(wheel(large, { ...fit, scale: 0.05 }), 0.05 * 0.92);
+  }
+  assert.equal(wheel(photo, { ...containFit(photo), scale: 0.051 }), 0.05);
+  assert.equal(wheel(photo, { ...containFit(photo), scale: 19 }, -1), 20);
+});
+
 test('quatre clics à droite, image entière puis retour au cadrage initial', () => {
   const start = containFit(photo);
   let t = rotateRight(photo, { ...start, scale: 4, offsetX: 123 });
@@ -66,6 +93,7 @@ test('glisser dans les axes de l’écran et zoomer sous le pointeur après rota
   let gestures;
   function Probe() {
     gestures = useImageCanvasInteractions({
+      imgRef: { current: photo },
       transform, setTransform: update => { transform = update(transform); },
       canvasRef: { current: { getBoundingClientRect: () => ({ left: 10, top: 20, width: 640 }) } },
     });

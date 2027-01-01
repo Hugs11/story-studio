@@ -33,6 +33,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '..');
 
 const BASE = '9e730689c3943cda333b1d7eb92e4d7f06524c77';
+// The disk notice now explains project ownership and lists the files kept.
+const diskNotice = 'Tu peux effacer du disque uniquement les fichiers rangés dans les dossiers de ce projet. Les fichiers ci-dessous resteront sur le disque et seront seulement retirés de l’onglet Médias.';
 const audioCreationLabels = {
   'explorer.record.tooltip': 'Enregistrer un son',
   'explorer.voice.tooltip': 'Générer une voix',
@@ -125,6 +127,8 @@ async function surfaces(s, original = false) {
     ['subscriptions', { subscriptions: [{ id: 's', title: '_AUTHOR_SRC_', projectName: '_AUTHOR_P_', source: 'youtube', status: 'missing', enabled: false }], notifications: [], toast: { id: 'n', title: '_AUTHOR_SRC_', projectName: '_AUTHOR_P_', source: 'podcast', count: 3 } }],
     ['subscriptions', { subscriptions: [{ id: 's', title: '_AUTHOR_SRC_', projectName: '_AUTHOR_P_', source: 'youtube', status: 'active', enabled: true }], notifications: [{ id: 'n' }, { id: 'm' }], toast: { id: 'n', title: '_AUTHOR_SRC_', projectName: '_AUTHOR_P_', source: 'youtube', count: 1 } }],
   ];
+  // Keep the empty case and exercise the complete notice in every language.
+  scenarios.push(['deletion', { ...scenarios[9][1], keptOnDisk: [audio2] }]);
   const render = () => scenarios.map(([name, props]) => renderToStaticMarkup(React.createElement(I18nextProvider, { i18n: runtime }, React.createElement(components[name], props))));
   return { runtime, render, components, s };
 }
@@ -149,7 +153,7 @@ test('Médias : FR identique à la source BASE indépendante, puis EN/IT/pseudo 
     const current = await surfaces(now), before = await surfaces(original, true);
     // M23 a supprimé le déclencheur permanent. Vérifier les anciens déclencheurs avant retrait.
     const withoutRemovedTrigger = (html, index) => {
-      if (index < 21) return html;
+      if (index !== 21 && index !== 22) return html;
       const count = index === 21 ? '' : '<span class="media-subscriptions-count">2</span>';
       const label = index === 21 ? 'Notifications' : '2 notifications';
       const trigger = `<div class="media-subscriptions"><button type="button" class="media-subscriptions-trigger" aria-expanded="false" aria-controls="media-subscriptions-panel" aria-label="${label}">Notifications${count}</button></div>`;
@@ -181,6 +185,17 @@ test('Médias : FR identique à la source BASE indépendante, puis EN/IT/pseudo 
     const currentHtml = current.render();
     const beforeHtml = before.render().map((html, index) => withKeyboardEntry(withCommonToast(withUsageCells(withoutRemovedTrigger(
       applyShiftLabels(applyFrenchSourceCorrections(html)), index), index), index)));
+    // A settled disk check exposes its state even when there is no notice.
+    for (const index of [6, 7, 8, 9, 23]) {
+      beforeHtml[index] = beforeHtml[index].replace('class="gen-modal"', 'class="gen-modal" aria-busy="false"');
+    }
+    const oldBox = '<div class="info-box">La suppression disque est disponible uniquement pour les médias placés dans les dossiers gérés par Story Studio. Les fichiers externes peuvent seulement être retirés de l’onglet Médias.</div>';
+    assert.ok(beforeHtml[9].includes(oldBox));
+    assert.equal(beforeHtml[23], beforeHtml[9]);
+    // No files kept means no box. Otherwise the full path distinguishes duplicate names.
+    beforeHtml[9] = beforeHtml[9].replace(oldBox, '');
+    beforeHtml[23] = beforeHtml[23].replace(oldBox, `<div class="info-box">${diskNotice}`
+      + '<ul style="max-height:20vh;overflow-y:auto;overflow-wrap:anywhere;padding-left:18px"><li>/w/_AUTHOR_c.mp3</li></ul></div>');
     // Deux sons sélectionnés : la coupe précède le bouton principal d’assemblage.
     beforeHtml[4] = beforeHtml[4].replace('<button type="button" class="btn btn-primary media-selection-btn">Assembler les audios</button>',
       '<button type="button" class="btn media-selection-btn">Enlever le début ou la fin…</button>$&');
@@ -197,6 +212,32 @@ test('Médias : FR identique à la source BASE indépendante, puis EN/IT/pseudo 
       [['/_AUTHOR_s/voix-generees/_AUTHOR_1.wav', '_AUTHOR_1.wav'], ['/_AUTHOR_s/enregistrements/_AUTHOR_2.webm', '_AUTHOR_2.webm']]);
     beforeHtml[15] = triageBox('1 fichier n’est utilisé nulle part dans ton projet :',
       'Si tu le gardes, il reste disponible dans « Médias ». Sinon, il est supprimé.', [['/_AUTHOR_s/_AUTHOR_1.wav', '_AUTHOR_1.wav']]);
+    // Changement volontaire : fenêtre redimensionnable, fin des longs chemins visible, infobulles de l'app.
+    const relink = 13;
+    const replaceOnce = (from, to) => {
+      assert.equal(beforeHtml[relink].split(from).length, 2, from);
+      beforeHtml[relink] = beforeHtml[relink].replace(from, () => to);
+    };
+    replaceOnce('<header class="relink-head">', ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw']
+      .map(edge => `<div aria-hidden="true" class="aw-edge aw-edge-${edge}" style="cursor:${edge}-resize"></div>`).join('')
+      + '<header class="relink-head">');
+    for (const dir of ['/_AUTHOR_old', '/_AUTHOR_other']) {
+      replaceOnce(`<div class="relink-ghead-path" title="${dir}">${dir}</div>`,
+        `<span title="${dir}"><div class="relink-ghead-path"><span>${dir}</span><span class="relink-path-end"><bdi dir="ltr"></bdi></span></div></span>`);
+    }
+    for (const [dir, base, ext, kind, meta] of [
+      ['/_AUTHOR_old', '_AUTHOR_x', '.mp3', 'audio', '_AUTHOR_LABEL_'],
+      ['/_AUTHOR_old', '_AUTHOR_y', '.png', 'image', 'Introuvable'],
+      ['/_AUTHOR_other', '_AUTHOR_z', '.zip', 'archive', 'Introuvable'],
+    ]) {
+      const name = `${base}<span class="relink-row-ext">${ext}</span></div>`;
+      const details = `<div class="relink-row-meta"><span class="relink-kind">${kind}</span>`;
+      replaceOnce(`<div class="relink-row-name" title="${dir}/${base}${ext}">${name}${details}<span>${meta}</span>`,
+        `<span title="${dir}/${base}${ext}"><div class="relink-row-name">${name}</span>${details}<span title=""><span>${meta}</span></span>`);
+    }
+    replaceOnce('<input type="text" placeholder="', '<input autoComplete="off" autoCorrect="off" spellCheck="false" type="text" placeholder="');
+    const scan = beforeHtml[relink].match(/<button type="button" class="relink-btn relink-btn-ghost" title="\/_AUTHOR_w">.*?<\/button>/)[0];
+    replaceOnce(scan, `<span title="/_AUTHOR_w">${scan.replace(' title="/_AUTHOR_w"', '')}</span>`);
     // Rotation ajoutée après Centrer, désactivée pendant le chargement. Le reset inclut l’angle.
     const editor = 16;
     assert.match(beforeHtml[editor], /Réinitialiser les filtres/);
@@ -255,7 +296,10 @@ test('chaque texte FR du catalogue provient de la source BASE', () => {
   const sourcesFixed = applyShiftLabels(applyFrenchSourceCorrections(sources));
   // Gabarits réassemblés depuis des ternaires/fragments BASE, vérifiés par le rendu SSR ci-dessus
   // ou par les tests ciblés de ce fichier ; libellés neutres de pluriels créés par CLDR.
+  // The project-specific notice replaces the workspace wording in BASE.
+  assert.equal(fr['delete.disk.unavailable'], diskNotice);
   const composed = new Set([
+    'delete.disk.unavailable',
     // Attentes exactes dans le rendu HTML de l’éditeur ci-dessus.
     'imageEditor.rotate.action', 'imageEditor.rotate.tooltip', 'imageEditor.filters.reset',
     'delete.reason.count_one', 'delete.used.count_one', 'delete.used.message_one',
@@ -375,6 +419,9 @@ test('chaque texte FR du catalogue provient de la source BASE', () => {
     'rename.cancel': 'Annuler',
     'rename.confirm': 'Renommer',
     'rename.unavailable': 'Sélectionnez un seul fichier existant.',
+    'rename.saveFirst': 'Enregistre d’abord le projet, puis renomme ce média.',
+    'rename.busy': 'Un enregistrement est en cours. Réessaie dans un instant.',
+    'rename.projectUnavailable': 'Le fichier du projet ou de récupération a changé ou est inaccessible. Vérifie-le avant de renommer ce média.',
     'rename.opaqueRecipe': 'Renommage impossible : un montage utilise une recette que cette version ne peut pas lire.',
   };
   for (const [key, value] of Object.entries(rename)) assert.equal(fr[key], value);
@@ -534,6 +581,18 @@ test('chaque texte FR du catalogue provient de la source BASE', () => {
     'pictograms.batch.alert.failed_other': "{{count}} éléments n’ont pas été modifiés.",
   };
   for (const [key, value] of Object.entries(pictogramBatch)) assert.equal(fr[key], value);
+  // Questions asked when the app closes over unsaved work: absent from BASE, explicit expectations.
+  const closeQuestions = {
+    'imageEditor.discard.title': 'Les retouches ne sont pas validées, elles seront perdues',
+    'imageEditor.discard.body': 'Fermer maintenant garde l’image telle qu’elle était.',
+    'imageEditor.discard.confirm': 'Fermer quand même',
+    'imageEditor.discard.cancel': 'Continuer',
+    'pictograms.batch.discard.title': 'Tes choix ne sont pas validés, ils seront perdus',
+    'pictograms.batch.discard.body': 'Fermer maintenant n’applique aucun de ces choix.',
+    'pictograms.batch.discard.confirm': 'Fermer quand même',
+    'pictograms.batch.discard.cancel': 'Continuer',
+  };
+  for (const [key, value] of Object.entries(closeQuestions)) assert.equal(fr[key], value);
   const missing = [];
   const association = {
     'explorer.usage.associate': 'Associer…',
@@ -545,7 +604,7 @@ test('chaque texte FR du catalogue provient de la source BASE', () => {
   };
   for (const [key, value] of Object.entries(association)) assert.equal(fr[key], value);
   for (const [key, value] of Object.entries(fr)) {
-    if (Object.hasOwn(association, key)) continue;
+    if (Object.hasOwn(association, key) || Object.hasOwn(closeQuestions, key)) continue;
     if (Object.hasOwn(recipeRelinkRefusal, key) || Object.hasOwn(quickListen, key) || Object.hasOwn(newMontage, key)) continue;
     if (Object.hasOwn(rename, key)) continue;
     if (Object.hasOwn(recipeDeletion, key)) continue;

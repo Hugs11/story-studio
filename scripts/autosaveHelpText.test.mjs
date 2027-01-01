@@ -55,6 +55,7 @@ async function autosaveNewProject(t, useWorkspaceForNewProjects) {
   // L'échéance de 5 minutes est capturée puis déclenchée, sans attente réelle.
   const timer = t.mock.method(globalThis, 'setInterval', () => 0);
   const autosave = runner(() => useAutosave({
+    acquireRecoverySlot: async () => () => {},
     ...refs, ...session, enabled: true, backupLimit: 3, projectRef: ref(store.project),
     workEpochRef: store.workEpochRef, mediaTagsRef: ref(store.mediaTags),
     mediaLibraryPathsRef: ref([]), readAudioRecipes: store.readAudioRecipes,

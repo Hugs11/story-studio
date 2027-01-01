@@ -1,7 +1,8 @@
+import { commitNodeName } from '../store/advancedAuthoring/pendingNodeName.js';
 import { claimProjectAccess, installProjectAccess, releaseActiveProjectAccess, releaseProjectAccess } from '../store/projectSessionAccess.js';
 import { presentUserMessage } from '../i18n/userMessage.js';
 import { productionRef, translateProduction } from '../i18n/productionPresentation.js';
-import { isProjectMediaOutputBusy } from '../store/projectMediaOutput';
+import { hasProjectMediaReaders, isProjectMediaOutputBusy } from '../store/projectMediaOutput';
 import { prepareProjectStorageSave, remapStoragePath, relocateStorageTags } from '../store/projectStorageSave';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { FICHIERS_IMPORTES } from '../store/workspaceDirs';
@@ -66,6 +67,7 @@ export function useSaveProgress({
       get title() { return translateProduction('production:save.error.title'); },
       get message() {
         const cause = presentUserMessage(error, { allowLegacyFrench: false });
+        if (error?.presentationRef?.key === 'import:project.backup.reserved') return cause.message;
         return translateProduction('production:save.error.message', {
           reason: cause.fallback || cause.message === cause.technicalDetail ? '' : cause.message,
         }).trim();
@@ -410,6 +412,8 @@ export function useSaveProgress({
     mediaLibraryPathsOverride = null,
     returnResult = false,
   } = {}) => {
+    const pending = !silent && !projectOverride && commitNodeName();
+    if (pending) await pending;
     // Serializes saves inside the app; external edits to the same .mbah remain
     // outside this guard and are handled by the next explicit load/save cycle.
     // Un enregistrement manuel attend la fin de l'écriture en cours ; un
@@ -582,6 +586,8 @@ export function useSaveProgress({
   ]);
 
   const handleSaveProjectAs = useCallback(async ({ targetPath = null, quiet = false } = {}) => {
+    const pending = commitNodeName();
+    if (pending) await pending;
     let storageTransaction = null;
     let storageWritten = false;
     let progressStarted = false;
@@ -804,8 +810,9 @@ export function useSaveProgress({
                 audioRecipes: current.readAudioRecipes(),
               });
         };
+        const workId = result.project.storage?.workId;
         const promote = decision === SAVE_PUBLICATION.CURRENT && isPublicationCurrent()
-          && !isProjectMediaOutputBusy(result.project.storage?.workId);
+          && (!isProjectMediaOutputBusy(workId) || (isEphemeralSession && hasProjectMediaReaders(workId)));
         if (!promote && sessionAtStart) {
           logger.warn(`save-as:promotion-skipped decision=${decision} session-current=${sessionStillCurrent()}`);
         }
@@ -899,5 +906,8 @@ export function useSaveProgress({
     handleSaveProjectAs,
     handleSave,
     persistProjectSnapshot,
+    acquireRecoverySlot: () => acquireSaveSlot('auto', { skipIfBusy: true }),
+    // eslint-disable-next-line i18next/no-literal-string -- Internal save slot identifier.
+    acquireRenameSlot: () => acquireSaveSlot('rename', { skipIfBusy: true }),
   };
 }

@@ -21,6 +21,8 @@ import {
   moveEntriesNextTo,
   moveEntriesToContainer,
   MENU_CYCLE_CODE,
+  MENU_CYCLE_TITLE_REF,
+  MENU_CYCLE_MESSAGE_REF,
   MENU_CYCLE_PASTE_MESSAGE,
   MENU_CYCLE_PASTE_MESSAGE_REF,
   MENU_CYCLE_PASTE_TITLE,
@@ -32,7 +34,8 @@ import {
   MENU_DEPTH_LIMIT_TITLE_REF,
   makeId,
   normalizeProjectData,
-  removeEntry,
+  canDeleteEntry,
+  editorSelectionId,
   removeEntries,
   reorderMenuVisibleChildren,
   reorderRootVisibleEntries,
@@ -59,7 +62,7 @@ import {
 import { normalizeNavigationTarget } from './navigationTargets';
 import { logger } from '../utils/logger';
 import { basenameNoExt, pathKey } from '../utils/fileUtils';
-import { sanitizeImportedEntries, sanitizeImportedName } from './importedNames';
+import { nameFromPath, normalizeImportedTitle, sanitizeImportedEntries, sanitizeImportedName } from './importedNames';
 import { dropAudioRecipes } from './audioRecipes';
 import { HISTORY_TYPE, createHistoryLabels, historyAction } from './historyActions';
 import { commitAssignAudio, commitAudioReplacements, commitReplaceEverywhere } from './audioProjectActions';
@@ -111,11 +114,6 @@ const DEFAULT_PROJECT = normalizeProjectData({
 
 export { DEFAULT_PROJECT };
 
-function nameFromPath(path) {
-  if (!path) return '';
-  return sanitizeImportedName(basenameNoExt(path), '', { preserveHyphens: true });
-}
-
 function rewritePromotedRootTarget(target, promotedMenuId) {
   const normalized = normalizeNavigationTarget(target);
   if (!normalized) return null;
@@ -156,12 +154,14 @@ function entryNameIn(project, id) {
   return typeof name === 'string' ? name : '';
 }
 
-export function useProjectStore() {
+export function useProjectStore(importedPackPendingMetaRef) {
   const [project, setProjectRaw] = useState(() => ensureProjectStorage({ ...DEFAULT_PROJECT, rootName: t('home:project.creation.rootName'), endNodeName: t('home:project.creation.endName') }));
   const projectMutationRef = useRef(project);
   // Le choix du mode, pas le rendu de l’accueil, capture les noms proposés.
   const creationNamesPendingRef = useRef(true);
+  const selectionRef = useRef({ id: 'root', revision: 0 });
   const [selectedId, setSelectedIdRaw] = useState('root');
+  const [backupPath, setBackupPath] = useState(null);
   const [savePath, setSavePathRaw] = useState(null); // chemin du .mbah sauvegardé
   const historyRef = useRef([]);
   const redoRef = useRef([]);
@@ -169,11 +169,14 @@ export function useProjectStore() {
   // Le geste qui a produit chaque étape, noté hors de l'historique (voir historyActions.js).
   const historyLabelsRef = useRef(null);
   historyLabelsRef.current ??= createHistoryLabels();
-  const setSelectedId = useCallback((id) => {
+  const setSelectedId = useCallback((requestedId, { fromVoice = false } = {}) => {
+    const id = editorSelectionId(projectMutationRef.current, requestedId);
     historyGroupRef.current = null;
+    if (selectionRef.current.id !== id) selectionRef.current = { id, revision: selectionRef.current.revision + (fromVoice ? 0 : 1) };
     setSelectedIdRaw(id);
   }, []);
-  const setSavePath = useCallback((path) => {
+  const setSavePath = useCallback((path, backup = null) => {
+    setBackupPath(backup);
     historyGroupRef.current = null;
     setSavePathRaw(path);
   }, []);
@@ -233,6 +236,11 @@ export function useProjectStore() {
     setProjectRaw(next);
     setMutationError(null);
   }, []);
+
+  const reportMissingAudioTarget = useCallback(({ recordingKept = false } = {}) => setMutationError({
+    titleRef: { key: 'tree:audio.target.title' },
+    messageRef: recordingKept ? { key: 'tree:audio.target.recordingKept' } : { key: 'tree:audio.target.removed' },
+  }), []);
 
   const clearMutationError = useCallback(() => setMutationError(null), []);
 
@@ -332,6 +340,7 @@ export function useProjectStore() {
     historyGroupRef.current = null;
     creationNamesPendingRef.current = true;
     workEpochRef.current += 1;
+    if (importedPackPendingMetaRef) importedPackPendingMetaRef.current = false;
     setMutationError(null);
     historyRef.current = [];
     redoRef.current = [];
@@ -343,7 +352,7 @@ export function useProjectStore() {
     setSavePath(null);
     setMediaTagsRaw({});
     setAudioRecipes({});
-  }, [setAudioRecipes]);
+  }, [setAudioRecipes, importedPackPendingMetaRef]);
 
   // Installation d'un projet acquis ou relu. L'historique est vidé : une identité
   // générée à l'initialisation ne peut donc pas disparaître au premier undo, et
@@ -353,6 +362,8 @@ export function useProjectStore() {
     if (!diagnostic.allowed) return rejectMenuDepthMutation(diagnostic);
     historyGroupRef.current = null;
     workEpochRef.current += 1;
+    if (importedPackPendingMetaRef) importedPackPendingMetaRef.current = false;
+    setBackupPath(null);
     setMutationError(null);
     historyRef.current = [];
     redoRef.current = [];
@@ -363,7 +374,7 @@ export function useProjectStore() {
     setProjectRaw(normalized);
     setSelectedId('root');
     return { ...diagnostic, project: normalized };
-  }, [rejectMenuDepthMutation]);
+  }, [rejectMenuDepthMutation, importedPackPendingMetaRef]);
 
   const setMediaTags = useCallback((tags) => {
     setMediaTagsRaw(tags && typeof tags === 'object' ? tags : {});
@@ -561,10 +572,20 @@ export function useProjectStore() {
     });
   }, [setProject]);
 
-  const deleteMenu = useCallback((menuId) => {
-    setProject(p => removeEntry(p, menuId), { action: historyAction(HISTORY_TYPE.MENU_DELETE, { name: entryNameIn(projectMutationRef.current, menuId) }) });
+  const deleteEntries = useCallback((ids, type) => {
+    const current = projectMutationRef.current;
+    const targets = ids.filter(id => canDeleteEntry(current, id));
+    if (!targets.length) return;
+    const details = type === HISTORY_TYPE.ENTRIES_DELETE
+      ? { count: targets.length }
+      : { name: entryNameIn(current, targets[0]) };
+    setProject(removeEntries(current, targets), { action: historyAction(type, details) });
     setSelectedId('root');
   }, [setProject]);
+
+  const deleteMenu = useCallback((menuId) => {
+    deleteEntries([menuId], HISTORY_TYPE.MENU_DELETE);
+  }, [deleteEntries]);
 
   const promoteMenuToRoot = useCallback((menuId) => {
     const promotedMenuName = entryNameIn(projectMutationRef.current, menuId);
@@ -656,7 +677,9 @@ export function useProjectStore() {
         : {}),
     });
     setProject(p => appendEntries(p, menuId, [newStory], options.anchor), { action: historyAction(HISTORY_TYPE.STORY_ADD, { name: newStory.name }) });
-    setSelectedId(newStory.id);
+    if (options.selectionRevision === undefined || options.selectionRevision === selectionRef.current.revision) {
+      setSelectedId(newStory.id, { fromVoice: options.selectionRevision !== undefined });
+    }
     return newStory.id;
   }, [setProject]);
 
@@ -670,8 +693,8 @@ export function useProjectStore() {
       });
       return null;
     }
-    const rawName = preferredName || basenameNoExt(zipPath);
-    const name = sanitizeImportedName(rawName, t('home:project.creation.importedZip'));
+    const name = normalizeImportedTitle(preferredName)
+      || sanitizeImportedName(basenameNoExt(zipPath), t('home:project.creation.importedZip'));
     const newZip = createZipEntry({ name, zipPath: zipPath || null, coverImage, coverAudio, ...packIdentity });
     setProject(p => appendEntry(p, menuId, newZip), { action: historyAction(HISTORY_TYPE.ZIP_ADD, { name: newZip.name }) });
     setSelectedId(newZip.id);
@@ -708,14 +731,12 @@ export function useProjectStore() {
   }, [setProject]);
 
   const bulkDeleteItems = useCallback((ids) => {
-    setProject(p => removeEntries(p, ids), { action: historyAction(HISTORY_TYPE.ENTRIES_DELETE, { count: ids.length }) });
-    setSelectedId('root');
-  }, [setProject]);
+    deleteEntries(ids, HISTORY_TYPE.ENTRIES_DELETE);
+  }, [deleteEntries]);
 
   const deleteItem = useCallback((itemId) => {
-    setProject(p => removeEntry(p, itemId), { action: historyAction(HISTORY_TYPE.ENTRY_DELETE, { name: entryNameIn(projectMutationRef.current, itemId) }) });
-    setSelectedId('root');
-  }, [setProject]);
+    deleteEntries([itemId], HISTORY_TYPE.ENTRY_DELETE);
+  }, [deleteEntries]);
 
   const replaceStoriesWithAssembly = useCallback((options) => {
     // Projet vivant, pas celui du dernier rendu : un rendu long laisse l'arbre se modifier (et la surface
@@ -828,7 +849,9 @@ export function useProjectStore() {
     const current = projectMutationRef.current;
     const targetPath = toMenuId == null ? [] : (findEntryPath(current, toMenuId) ?? []);
     if (targetPath.some((entry) => itemIds.includes(entry.id))) {
-      return { allowed: false, code: MENU_CYCLE_CODE };
+      const rejection = { allowed: false, code: MENU_CYCLE_CODE };
+      setMutationError({ ...rejection, titleRef: MENU_CYCLE_TITLE_REF, messageRef: MENU_CYCLE_MESSAGE_REF });
+      return rejection;
     }
     const diagnostic = validateMenuDepthMove(current, itemIds, toMenuId);
     // Avant/après une ancre, pour un élément comme pour une sélection ; une
@@ -874,9 +897,9 @@ export function useProjectStore() {
     project, setProject, setProjectWithDepthGuard, loadProject, resetProject, syncProjectWithoutHistory,
     markPristine, isPristine, readProject,
     workEpochRef,
-    mutationError, clearMutationError,
-    savePath, setSavePath,
-    selectedId, setSelectedId,
+    mutationError, clearMutationError, reportMissingAudioTarget,
+    savePath, setSavePath, backupPath,
+    selectedId, setSelectedId, selectionRef,
     canUndo, undo, canRedo, redo, relocateHistory, readHistoryMark,
     setProjectType, updateStoryAudio,
     updateProjectName, updatePackMetadata, updateRootMedia, updateGlobalOption, updateGlobalEndMessage, updateGlobalEndPlayback, addGlobalEndMessage, attachStoryEndToGlobal, removeGlobalEndMessage,

@@ -4,6 +4,7 @@
 // jobs des stores — changent par rendu ; un useMemo les figerait sans warning.
 // Les stores SD/XTTS sont passés entiers : le hook en dérive
 // sdSettings/sdJobs/xttsJobs/onRemoveSdResult.
+import { checkAudioTarget, applyGeneratedAudioToTarget } from '../store/generatedAudioTarget.js';
 import { collectMediaLibrary } from '../store/mediaLibrary.js';
 import { pathKey } from '../utils/fileUtils.js';
 import { isAdvancedProject } from '../store/projectModel/envelope.js';
@@ -119,7 +120,17 @@ export function useProjectContextValue({
       return assignMediaTarget(mediaMutations, target, path);
     },
   };
+  const audioStore = { ...mediaMutations, workEpochRef };
   return {
+    checkAudioTarget: (target, notify) => checkAudioTarget(target, audioStore, notify),
+    checkAudioStage: stageId => pictogramHost.readAdvancedStages().some(stage => stage.uuid === stageId),
+    keepUnassignedRecording: handleMediaCreated && ((path, target, outcome) => {
+      if (target.projectEpoch !== workEpochRef?.current) return;
+      handleMediaCreated(path, target);
+      if (target.kind === 'advancedStage' && outcome?.status === 'refused' && outcome.error) advancedAuthoring?.clearRefusal?.();
+      mediaMutations.reportMissingAudioTarget({ recordingKept: true });
+    }),
+    applyStepAudio: (target, path) => applyGeneratedAudioToTarget({ target, path, store: audioStore }),
     onImportMedia,
     onImportMediaFolder,
     mediaStorage,

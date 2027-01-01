@@ -4,7 +4,93 @@ use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::{is_original_backup, AUDIO_EDIT_DIR};
+use super::project_storage::{direct_directory, is_link, owns_folder};
+use super::{is_original_backup, ProjectMediaDestination, AUDIO_EDIT_DIR};
+
+pub enum MediaDeletionScope {
+    Session,
+    Project(ProjectMediaDestination),
+}
+
+impl MediaDeletionScope {
+    fn directory(&self, root: &Path, category: &str) -> Option<PathBuf> {
+        let parent = direct_directory(&root.join(category), root).ok()?;
+        match self {
+            Self::Session => Some(parent),
+            Self::Project(destination) => {
+                let name = super::resolve_project_media_folder(
+                    root.to_str()?,
+                    &destination.folder,
+                    &destination.work_id,
+                    category,
+                    false,
+                )
+                .ok()?;
+                let folder = parent.join(name);
+                owns_folder(&folder, &parent, &destination.work_id).then_some(folder)
+            }
+        }
+    }
+
+    pub fn permitted_paths(&self, workspace: &str, paths: Vec<String>) -> Vec<String> {
+        let Ok(root) = fs::canonicalize(workspace) else {
+            return vec![];
+        };
+        let mut directories = std::collections::HashMap::new();
+        paths
+            .into_iter()
+            .filter(|path| {
+                let Ok(target) = fs::canonicalize(path) else {
+                    return false;
+                };
+                let Some(category) = media_category(&root, Path::new(path), &target) else {
+                    return false;
+                };
+                directories
+                    .entry(category)
+                    .or_insert_with(|| self.directory(&root, category))
+                    .as_ref()
+                    .is_some_and(|folder| target.starts_with(folder))
+            })
+            .collect()
+    }
+}
+
+// Reject links below the workspace, including a link pointing back into this project.
+fn media_category(root: &Path, path: &Path, target: &Path) -> Option<&'static str> {
+    if !path.is_absolute()
+        || !target.is_file()
+        || path
+            .components()
+            .any(|c| c == std::path::Component::ParentDir)
+    {
+        return None;
+    }
+    let relative = target.strip_prefix(root).ok()?;
+    let mut current = path;
+    for _ in relative.components() {
+        if is_link(&fs::symlink_metadata(current).ok()?) {
+            return None;
+        }
+        current = current.parent()?;
+    }
+    if fs::canonicalize(current).ok()? != root {
+        return None;
+    }
+    let category = relative.iter().next()?.to_str()?;
+    DELETABLE_WORKSPACE_DIRS
+        .into_iter()
+        .find(|name| *name == category)
+}
+
+pub fn delete_project_media_file(
+    path: &str,
+    workspace: &str,
+    preserve: &[String],
+    scope: &MediaDeletionScope,
+) -> Result<(), String> {
+    delete_workspace_media_file_with_cascade(path, workspace, preserve, true, Some(scope))
+}
 
 /// Sous-dossiers du workspace dans lesquels la suppression disque est autorisée.
 /// `zips-extraits` est volontairement exclu : il contient des extractions de packs
@@ -23,13 +109,13 @@ pub fn delete_workspace_media_file(
     workspace_dir: &str,
     preserve_paths: &[String],
 ) -> Result<(), String> {
-    delete_workspace_media_file_with_cascade(path, workspace_dir, preserve_paths, true)
+    delete_workspace_media_file_with_cascade(path, workspace_dir, preserve_paths, true, None)
 }
 
 /// Retire une sortie abandonnée : aucune sauvegarde, aucun sidecar ni voisin
 /// ne lui appartient implicitement. Partage les gardes de la suppression média.
 pub fn delete_workspace_media_file_only(path: &str, workspace_dir: &str) -> Result<(), String> {
-    delete_workspace_media_file_with_cascade(path, workspace_dir, &[], false)
+    delete_workspace_media_file_with_cascade(path, workspace_dir, &[], false, None)
 }
 
 fn delete_workspace_media_file_with_cascade(
@@ -37,6 +123,7 @@ fn delete_workspace_media_file_with_cascade(
     workspace_dir: &str,
     preserve_paths: &[String],
     cascade: bool,
+    scope: Option<&MediaDeletionScope>,
 ) -> Result<(), String> {
     let workspace_dir = workspace_dir.trim();
     if workspace_dir.is_empty() {
@@ -105,33 +192,36 @@ fn delete_workspace_media_file_with_cascade(
         });
     }
 
-    for dir_name in DELETABLE_WORKSPACE_DIRS {
-        let managed_dir = workspace_canonical.join(dir_name);
-        let managed_canonical = match fs::canonicalize(&managed_dir) {
-            Ok(value) => value,
-            Err(_) => continue,
-        };
-        if target_canonical.starts_with(&managed_canonical) {
-            fs::remove_file(&target_canonical).map_err(|e| {
-                let _msg_error = (e).to_string();
-                user_message::UserMessage::new(codes::FILES_DELETION_IMPOSSIBLE)
-                    .param("error", user_message::transport_param(_msg_error.clone()))
-                    .with_detail(format!(
-                        "Suppression impossible : {_msg_error}",
-                        _msg_error = user_message::transport_detail(&_msg_error)
-                    ))
-                    .into_transport()
-            })?;
-            if cascade {
-                cascade_delete_audio_edit_artifacts(
-                    &target_canonical,
-                    &managed_canonical,
-                    preserve_paths,
-                );
-                cascade_delete_image_edit_artifacts(&target_canonical, &managed_canonical);
-            }
-            return Ok(());
+    let allowed = match scope {
+        Some(scope) => media_category(&workspace_canonical, Path::new(path), &target_canonical)
+            .and_then(|category| scope.directory(&workspace_canonical, category))
+            .filter(|directory| target_canonical.starts_with(directory) && path == path_trimmed),
+        None => DELETABLE_WORKSPACE_DIRS.iter().find_map(|name| {
+            let dir =
+                direct_directory(&workspace_canonical.join(name), &workspace_canonical).ok()?;
+            target_canonical.starts_with(&dir).then_some(dir)
+        }),
+    };
+    if let Some(managed_canonical) = allowed {
+        fs::remove_file(&target_canonical).map_err(|e| {
+            let _msg_error = (e).to_string();
+            user_message::UserMessage::new(codes::FILES_DELETION_IMPOSSIBLE)
+                .param("error", user_message::transport_param(_msg_error.clone()))
+                .with_detail(format!(
+                    "Suppression impossible : {_msg_error}",
+                    _msg_error = user_message::transport_detail(&_msg_error)
+                ))
+                .into_transport()
+        })?;
+        if cascade {
+            cascade_delete_audio_edit_artifacts(
+                &target_canonical,
+                &managed_canonical,
+                preserve_paths,
+            );
+            cascade_delete_image_edit_artifacts(&target_canonical, &managed_canonical);
         }
+        return Ok(());
     }
 
     Err({

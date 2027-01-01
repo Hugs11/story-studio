@@ -7,13 +7,15 @@ import {
 } from '../src/utils/frenchText.js';
 import { buildProjectIndex } from '../src/store/projectModel/index.js';
 import {
-  buildVisibleTreeSearchIds,
+  buildTreeSearchIds,
 } from '../src/components/TreePanel/treeSearch.js';
 import {
   filterDiagramSearchCandidates,
 } from '../src/components/diagram/diagram/diagramSearchFilter.js';
 
 const SEARCH_CASES = [
+  ["l'île", 'L’Île violette', true],
+  ['l’agence', "L'Agence des nuages", true],
   ['ecole', 'École', true],
   ['ÉCOLE', 'école', true],
   ['garcon', 'Garçon', true],
@@ -67,11 +69,11 @@ test('tree search keeps the matching entry and its ancestors visible', () => {
       { id: 'college', type: 'story', name: 'Collège' },
     ],
   };
-  const visibleIds = buildVisibleTreeSearchIds({
+  const visibleIds = buildTreeSearchIds({
     projectIndex: buildProjectIndex(project),
     projectType: 'pack',
     searchTerm: 'ecole',
-  });
+  }).visibleIds;
 
   assert.deepEqual([...visibleIds].sort(), ['school', 'summer']);
 });

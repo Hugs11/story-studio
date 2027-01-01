@@ -60,6 +60,7 @@ export const NodeEditorContent = memo(function NodeEditorContent({
         onUpdateRoot={onUpdateRoot}
         onUpdateMedia={onUpdateMedia}
         onUpdateStoryAudio={onUpdateStoryAudio}
+        onUpdateItem={onUpdateItem}
         onUpdateOption={onUpdateOption}
         autoNextFocus={autoNextFocus}
         onAutoNextFocusConsumed={onAutoNextFocusConsumed}

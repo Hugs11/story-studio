@@ -199,6 +199,13 @@ export function FlatSimulator({
         setSilentStageId(stageId);
       } else if (outcome === 'applied' && audioRef.current) {
         const audio = audioRef.current;
+        const syncPause = () => {
+          if (current && mountedRef.current && audioRef.current === audio && !audio.ended) {
+            setPaused(audio.paused);
+          }
+        };
+        audio.onpause = syncPause;
+        audio.onplay = syncPause;
         // Le lecteur natif publie les refus d'ouverture par `error`, même avant
         // l'attachement de l'autoplay. La garde du chargement exclut l'ancien nœud.
         audio.addEventListener('error', (event) => {
@@ -209,6 +216,7 @@ export function FlatSimulator({
         }, { once: true });
         try {
           await audio.play();
+          syncPause();
         } catch (error) {
           if (!current || !mountedRef.current) return;
           logger.error('flat-simulator:audio-play-error', error);
@@ -308,11 +316,19 @@ export function FlatSimulator({
     };
   }, []);
 
-  function handlePause() {
+  async function handlePause() {
     if (currentStage?.controlSettings?.pause !== true) return;
-    if (!audioRef.current) return;
-    if (paused) { audioRef.current.play().catch(() => {}); setPaused(false); }
-    else { audioRef.current.pause(); setPaused(true); }
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (paused) {
+      const playing = audio.play();
+      setPaused(audio.paused);
+      await playing.catch(() => {});
+      if (audioRef.current === audio && !audio.ended) setPaused(audio.paused);
+    } else {
+      audio.pause();
+      setPaused(true);
+    }
   }
 
   // ── Navigation ──

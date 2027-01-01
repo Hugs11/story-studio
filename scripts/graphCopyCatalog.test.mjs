@@ -130,3 +130,68 @@ test('depuis le graphe, un projet par menus ouvert puis copiÃ© garde aussi sa mÃ
     await harness.dispose();
   }
 });
+
+const FOLLOW = {
+  id: 'follow-1', source: 'podcast', url: 'https://example.com/feed.xml', title: 'Flux',
+  baselineIds: ['ep-1'], enabled: true,
+};
+
+async function withFollowedProject(t, run) {
+  const setup = await setUp();
+  const announced = [];
+  const previous = { dispatchEvent: window.dispatchEvent, CustomEvent: globalThis.CustomEvent };
+  window.dispatchEvent = (event) => { announced.push(event.detail); return true; };
+  globalThis.CustomEvent = class { constructor(type, init) { this.type = type; this.detail = init.detail; } };
+  t.after(async () => {
+    window.dispatchEvent = previous.dispatchEvent;
+    globalThis.CustomEvent = previous.CustomEvent;
+    await setup.harness.dispose();
+  });
+  const project = normalizeWorkProject({ ...setup.project, mediaSubscriptions: [FOLLOW] });
+  await io.saveProject(project, setup.original, null, setup.catalog);
+  announced.length = 0;
+  const flow = (current, overrides = {}) => useGraphCopy({
+    projectRef: { current },
+    savePathRef: { current: setup.original },
+    handleSave: async () => setup.original,
+    confirmSaveBeforeLeaveCurrent: async () => true,
+    applyLoadedProject: async () => {},
+    showChoiceDialog: async () => CREATE_COPY,
+    showErrorDialog: (dialog) => assert.fail(dialog.message),
+    ...overrides,
+  });
+  await run({ ...setup, project, announced, flow, copyPath: `${setup.dir}/Contes - graphe.mbah` });
+}
+
+function assertFollowMoved(announced, { original, copyPath }) {
+  assert.equal(announced.length, 1);
+  assert.equal(announced[0].projectPath, copyPath);
+  assert.equal(announced[0].previousProjectPath, original);
+  assert.deepEqual(announced[0].configs, [FOLLOW]);
+}
+
+test('continuing in the graph editor moves the follows to the copy, as Save As does', (t) => withFollowedProject(t, async (c) => {
+  assert.equal(await c.flow(c.project).continueInGraph(), true);
+  const copy = await io.loadProjectFromPath(c.copyPath);
+  assert.deepEqual(copy.data.mediaSubscriptions, [FOLLOW]);
+  assertFollowMoved(c.announced, c);
+  const original = await io.loadProjectFromPath(c.original);
+  assert.deepEqual(original.data.mediaSubscriptions, [FOLLOW], 'the original file is untouched');
+}));
+
+test('a followed project opened from the graph editor moves its follows to the copy too', (t) => withFollowedProject(t, async (c) => {
+  const loaded = await io.loadProjectFromPath(c.original);
+  assert.equal(await c.flow({ authoringMode: 'advanced' }).routeLoadedProject(loaded), true);
+  assertFollowMoved(c.announced, c);
+}));
+
+test('a graph copy that does not open leaves the follows on the original', (t) => withFollowedProject(t, async (c) => {
+  const errors = [];
+  const flow = c.flow(c.project, {
+    applyLoadedProject: async () => { throw new Error('refused'); },
+    showErrorDialog: (dialog) => errors.push(dialog),
+  });
+  assert.equal(await flow.continueInGraph(), false);
+  assert.equal(errors.length, 1);
+  assert.deepEqual(c.announced, []);
+}));

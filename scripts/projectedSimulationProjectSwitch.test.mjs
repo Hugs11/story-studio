@@ -257,7 +257,7 @@ for (const [from, to] of [['simple', 'pack'], ['pack', 'simple']]) {
     assert.equal(oldSimulator.anchorId, 'root');
     assert.equal(oldSimulator.documentStatus, 'ready');
     oldSimulator.onActiveNodeChange('stage');
-    assert.deepEqual(f.selections, ['identique'], 'la sélection fonctionne pendant l’écoute de A');
+    assert.deepEqual(f.selections, from === 'simple' ? [] : ['identique'], 'l’écoute de A suit la sélection, sauf en Simplifié');
     f.selections.length = 0;
     f.replace(to);
     const closed = f.props('FloatingSimulator');

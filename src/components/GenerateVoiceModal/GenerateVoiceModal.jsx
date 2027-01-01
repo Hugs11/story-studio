@@ -8,8 +8,7 @@ import { usePiperPreview } from '../../hooks/usePiperPreview.js';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { KEYS, read, write } from '../../store/persistentSettings';
 import {
-  PIPER_DEFAULT_LANGUAGE,
-  PIPER_DEFAULT_VOICE,
+  resolvePiperSelection,
   PIPER_LANGUAGE_OPTIONS,
   piperDefaultVoiceForLanguage,
 } from '../../store/xttsSettings';
@@ -132,12 +131,9 @@ function PiperVoiceModal({
   const [text, setText] = useState(initialText);
   const [voices, setVoices] = useState([]);
   const [binaryInstalled, setBinaryInstalled] = useState(false);
-  const [selectedLanguage, setSelectedLanguage] = useState(
-    xttsSettings.piperLanguage || PIPER_DEFAULT_LANGUAGE,
-  );
-  const [selectedVoice, setSelectedVoice] = useState(() => (
-    xttsSettings.piperVoice || read(KEYS.PIPER_LAST_VOICE) || PIPER_DEFAULT_VOICE
-  ));
+  const [choice, setChoice] = useState(null);
+  const { piperLanguage: selectedLanguage, piperVoice: selectedVoice, replaced } =
+    resolvePiperSelection(choice ?? xttsSettings, voices);
   const [speed, setSpeed] = useState(() => {
     const value = Number(xttsSettings.piperSpeed);
     return Number.isFinite(value) && value > 0 ? value : 1.0;
@@ -168,8 +164,6 @@ function PiperVoiceModal({
     installed: !needsProvision, onInstalled: markInstalled,
   });
 
-  // reason: chargement one-shot du catalogue de voix Piper au montage.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     let cancelled = false;
     invoke('piper_list_voices')
@@ -178,15 +172,6 @@ function PiperVoiceModal({
         const list = status?.voices || [];
         setVoices(list);
         setBinaryInstalled(!!status?.binaryInstalled);
-        const currentVoice = list.find((voice) => voice.id === selectedVoice);
-        const language = currentVoice?.language
-          || xttsSettings.piperLanguage
-          || status?.defaultLanguage
-          || PIPER_DEFAULT_LANGUAGE;
-        setSelectedLanguage(language);
-        setSelectedVoice(currentVoice?.language === language
-          ? currentVoice.id
-          : piperDefaultVoiceForLanguage(list, language));
       })
       .catch((e) => {
         if (!cancelled) setError({ userMessage: e, codedOnly: true });
@@ -237,12 +222,12 @@ function PiperVoiceModal({
         voiceLabel: selectedVoiceInfo?.label || selectedVoice,
         request: { text, voice: selectedVoice, speed, savePath, filenameHint },
       });
-      write(KEYS.PIPER_LAST_VOICE, selectedVoice);
-      onUpdateXttsSettings?.({
-        piperLanguage: selectedLanguage,
-        piperVoice: selectedVoice,
-        piperSpeed: speed,
-      });
+      if (replaced) {
+        write(KEYS.PIPER_LAST_VOICE, selectedVoice);
+        onUpdateXttsSettings?.({ piperLanguage: selectedLanguage, piperVoice: selectedVoice, piperSpeed: speed });
+      } else {
+        onUpdateXttsSettings?.({ piperSpeed: speed });
+      }
       onClose();
     } catch (e) {
       setError({ userMessage: e, codedOnly: true, suffix: aiRef("ai:voice.piper.retry") });
@@ -287,8 +272,7 @@ function PiperVoiceModal({
             value={selectedLanguage}
             onChange={(language) => {
               const voice = piperDefaultVoiceForLanguage(voices, language);
-              setSelectedLanguage(language);
-              setSelectedVoice(voice);
+              setChoice({ piperLanguage: language, piperVoice: voice });
               write(KEYS.PIPER_LAST_VOICE, voice);
               onUpdateXttsSettings?.({ piperLanguage: language, piperVoice: voice });
             }}
@@ -303,7 +287,7 @@ function PiperVoiceModal({
             aria-labelledby="tts-piper-voice-label"
             value={selectedVoice}
             onChange={(voiceId) => {
-              setSelectedVoice(voiceId);
+              setChoice({ piperLanguage: selectedLanguage, piperVoice: voiceId });
               write(KEYS.PIPER_LAST_VOICE, voiceId);
               onUpdateXttsSettings?.({
                 piperLanguage: selectedLanguage,

@@ -492,3 +492,78 @@ fn nested_project_media_keep_existing_delete_and_audio_edit_permissions() {
     assert!(extraction.is_file());
     fs::remove_dir_all(workspace).unwrap();
 }
+
+#[cfg(unix)]
+#[test]
+fn deletion_rejects_linked_categories() {
+    let workspace = temp_workspace_with_dirs("linked_category");
+    let category = workspace.join("voix-generees");
+    let other = workspace.join("other");
+    write_temp_file(&other.join("voice.wav"), b"audio");
+    fs::remove_dir(&category).unwrap();
+    std::os::unix::fs::symlink(&other, &category).unwrap();
+    let result = delete_workspace_media_file(
+        category.join("voice.wav").to_str().unwrap(),
+        workspace.to_str().unwrap(),
+        &[],
+    );
+    let preserved = other.join("voice.wav").exists();
+    fs::remove_dir_all(workspace).unwrap();
+    assert!(result.is_err() && preserved);
+}
+
+#[test]
+fn deletion_checks_project_ownership_again_at_confirmation() {
+    let workspace = temp_workspace_with_dirs("owned_media");
+    let root = workspace.to_str().unwrap();
+    let destination = ProjectMediaDestination {
+        folder: "Story".into(),
+        work_id: uuid::Uuid::new_v4().to_string(),
+    };
+    let other = ProjectMediaDestination {
+        work_id: uuid::Uuid::new_v4().to_string(),
+        ..destination.clone()
+    };
+    let foreign = project_media_dir(root, "enregistrements", Some(&other))
+        .unwrap()
+        .join("take.wav");
+    let own = project_media_dir(root, "enregistrements", Some(&destination))
+        .unwrap()
+        .join("take.wav");
+    let shared = workspace.join("enregistrements/take.wav");
+    let scope = MediaDeletionScope::Project(destination);
+    for path in [&foreign, &shared, &own] {
+        write_temp_file(path, b"audio");
+    }
+    let paths = [&foreign, &shared, &own]
+        .map(|path| path.to_str().unwrap().to_string())
+        .to_vec();
+    assert_eq!(scope.permitted_paths(root, paths), [own.to_str().unwrap()]);
+    #[cfg(unix)]
+    {
+        let link = own.with_file_name("link.wav");
+        std::os::unix::fs::symlink(&foreign, &link).unwrap();
+        assert!(scope
+            .permitted_paths(root, vec![link.to_str().unwrap().into()])
+            .is_empty());
+        assert!(delete_project_media_file(link.to_str().unwrap(), root, &[], &scope).is_err());
+    }
+    for path in [&foreign, &shared] {
+        assert!(delete_project_media_file(path.to_str().unwrap(), root, &[], &scope).is_err());
+        assert!(path.exists());
+    }
+    let marker = own.with_file_name(".story-studio-dossier.json");
+    let bytes = fs::read(&marker).unwrap();
+    fs::remove_file(&marker).unwrap();
+    assert!(delete_project_media_file(own.to_str().unwrap(), root, &[], &scope).is_err());
+    assert!(own.exists());
+    fs::write(marker, bytes).unwrap();
+    delete_project_media_file(own.to_str().unwrap(), root, &[], &scope).unwrap();
+    assert!(!own.exists());
+    let flat = shared.to_str().unwrap();
+    assert_eq!(
+        MediaDeletionScope::Session.permitted_paths(root, vec![flat.into()]),
+        [flat]
+    );
+    fs::remove_dir_all(workspace).unwrap();
+}

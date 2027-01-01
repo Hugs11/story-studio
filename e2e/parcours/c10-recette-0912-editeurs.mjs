@@ -409,7 +409,7 @@ async function generation(ctx, app, longAudio, action) {
     } else {
       await answerNext(page, 'open', other);
       await page.keyboard.press('Control+o');
-      const guard = page.locator(MODALS).filter({ hasText: 'Un travail est encore en cours.' });
+      const guard = page.locator(MODALS).filter({ hasText: 'La génération continue si tu quittes ce projet. Le pack sera écrit dans le dossier choisi.' });
       await guard.getByRole('button', { name: 'Rester', exact: true }).click();
       await discardPendingAnswer(page, 'open', other);
       must(await page.locator('[data-media-node-type="story"]').count() === 3, 'Rester conserve le projet de génération');

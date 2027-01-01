@@ -155,6 +155,8 @@ function renderToast(props) {
 
 
 const saveAndMenuNoticeDeps = {
+  triageRequest: null,
+  SessionMediaTriageModal: 'media-triage',
   projectOpen: false,
   menuMutationNotice: null,
   GenerationNotice: 'generation-notice',

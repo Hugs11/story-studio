@@ -10,7 +10,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { normalizeProjectData, removeEntry } from '../src/store/projectModel.js';
+import { normalizeProjectData, removeEntries } from '../src/store/projectModel.js';
 import { getGenerateErrors, getProjectValidationIssues } from '../src/store/projectValidation.js';
 
 const FILES = [
@@ -156,7 +156,7 @@ for (const field of ['nightModeReturn', 'nightModeHomeReturn']) {
     });
     assert.deepEqual(getGenerateErrors(before, audit()), [], 'témoin : la destination existe');
 
-    const after = removeEntry(before, 'b');
+    const after = removeEntries(before, ['b']);
     assert.equal(after[field], 'story:b', 'la destination supprimée reste visible, pas vidée en silence');
     const issues = getProjectValidationIssues(after, audit());
     const issue = issues.find((candidate) => candidate.id === 'end-node');
@@ -236,7 +236,7 @@ test('une réaction Accueil que le constructeur n\'écrit pas (séquence d\'une 
 function deletedTargetProject(storyA) {
   const before = project({ rootEntries: [story('a', storyA), story('b'), story('c')] });
   assert.deepEqual(getGenerateErrors(before, audit()), [], 'témoin : la destination existe');
-  return removeEntry(before, 'c');
+  return removeEntries(before, ['c']);
 }
 
 function errorsOfA(p) {
@@ -305,7 +305,7 @@ test('témoin : sous Auto-next, les choix OK d’une étape de fin ne sont pas v
     globalOptions: { autoNext: true },
     rootEntries: [story('a', { afterPlaybackSequence: [step('s1', { okChoiceTargets: ['story:c'] })] }), story('b'), story('c')],
   });
-  assert.deepEqual(getGenerateErrors(removeEntry(before, 'c'), audit()), []);
+  assert.deepEqual(getGenerateErrors(removeEntries(before, ['c']), audit()), []);
 });
 
 // --- Une cible « Retour de fin – X » suit l'activité de la réaction de X ---

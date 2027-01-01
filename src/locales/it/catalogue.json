@@ -45,6 +45,8 @@
   "filter.family.missing": "Metadati mancanti",
   "filter.favorites.only": "Preferiti",
   "filter.availability.unavailable": "Copie non disponibili",
+  "search.match.author": "Trovato nel nome dell’autore",
+  "search.match.producer": "Trovato nel nome del produttore",
   "search.match.description": "Trovato nella descrizione",
   "search.match.keywords": "Trovato nelle parole chiave",
   "search.match.tags": "Trovato nelle etichette",

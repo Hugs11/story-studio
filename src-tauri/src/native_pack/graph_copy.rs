@@ -77,6 +77,14 @@ pub(crate) fn graph_copy_of_project(project: &Project) -> Result<GraphCopy, Stri
         .collect();
 
     let mut document = projection.story.clone();
+    if project.name.trim().is_empty()
+        && project
+            .pack_title
+            .as_deref()
+            .is_none_or(|s| s.trim().is_empty())
+    {
+        document.title = Presence::Value(String::new());
+    }
     let mut bindings: BTreeMap<String, AdvancedMediaBinding> = BTreeMap::new();
     let mut order: Vec<String> = Vec::new();
     let mut absent_count = 0usize;

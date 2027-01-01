@@ -1,7 +1,28 @@
+import { createWorkSnapshot } from './projectHelpers.js';
 import { pathKey } from '../utils/fileUtils.js';
-import { hasOpaqueAudioRecipes } from './audioRecipes.js';
+import { audioRecipeProductPaths, dropAudioRecipes, hasOpaqueAudioRecipes } from './audioRecipes.js';
 import { relocateHistoryMedia } from './relocateHistoryMedia.js';
 import { relinkProjectMedia, relinkAudioRecipes, relinkMediaLibraryPaths, relinkMediaTags } from './missingMediaRelink.js';
+
+function renamedRecipes(recipes, replacements) {
+  const displaced = new Set();
+  for (const path of audioRecipeProductPaths(recipes)) {
+    const next = replacements.get(pathKey(path));
+    if (next && pathKey(next) !== pathKey(path)) displaced.add(pathKey(next));
+  }
+  return relinkAudioRecipes(dropAudioRecipes(recipes, displaced), replacements);
+}
+
+export function renamedSnapshot(snapshot, path, nextPath) {
+  const { project, mediaLibraryPaths, mediaTags, audioRecipes } = JSON.parse(snapshot);
+  const replacements = new Map([[pathKey(path), nextPath]]);
+  return createWorkSnapshot(
+    relinkProjectMedia(project, replacements),
+    relinkMediaLibraryPaths(mediaLibraryPaths, replacements),
+    relinkMediaTags(mediaTags, replacements),
+    renamedRecipes(audioRecipes, replacements),
+  );
+}
 
 export function canRenameMedia(item) {
   return !!item?.exists && /^(?:[A-Za-z]:[\\/]|\/|\\\\)/.test(item.path ?? '');
@@ -21,7 +42,7 @@ export async function renameMedia({ path, name, validateName = () => {}, release
   if (nextPath === path) return nextPath;
   const replacements = new Map([[pathKey(path), nextPath]]);
   const nextProject = relinkProjectMedia(store.readProject(), replacements);
-  const nextRecipes = relinkAudioRecipes(store.readAudioRecipes(), replacements);
+  const nextRecipes = renamedRecipes(store.readAudioRecipes(), replacements);
   const nextTags = relinkMediaTags(store.readMediaTags(), replacements);
   const nextLibrary = relinkMediaLibraryPaths(readLibrary(), replacements);
   relocateHistoryMedia(store, [...replacements]);

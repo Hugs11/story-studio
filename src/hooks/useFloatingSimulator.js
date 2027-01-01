@@ -97,18 +97,34 @@ export function useFloatingSimulator(hostSelector, options = {}) {
   }, [hostSelector, panelClass]);
 
   useLayoutEffect(() => {
-    if (!active) return;
+    const saved = geometryRef.current;
+    if (!active) {
+      if (!saved) {
+        setPosition(null);
+        setSize(null);
+      }
+      return;
+    }
     const panel = panelRef.current;
-    const geometry = geometryRef.current;
-    if (!panel || !geometry) return;
+    if (!panel) return;
     const host = hostSelector ? panel.closest(hostSelector) : panel.parentElement;
     if (!host) return;
     const hostRect = host.getBoundingClientRect();
+    const rect = saved ? null : panel.getBoundingClientRect();
+    const geometry = saved ?? {
+      x: rect.left - hostRect.left, y: rect.top - hostRect.top, width: rect.width,
+    };
     const fitted = clampFloatingSimulatorGeometry(
       geometry,
       { width: hostRect.width, height: hostRect.height },
       { aspectRatio, minWidth, maxWidth, hostPadding },
     );
+    if (!saved) {
+      if (fitted.width === Math.round(rect.width) && fitted.y === Math.round(geometry.y)) return;
+      setSize({ width: fitted.width, height: fitted.height });
+      setPosition({ x: Math.round((hostRect.width - fitted.width) / 2), y: fitted.y });
+      return;
+    }
     const nextGeometry = { x: fitted.x, y: fitted.y, width: fitted.width };
     const changed = nextGeometry.x !== geometry.x
       || nextGeometry.y !== geometry.y

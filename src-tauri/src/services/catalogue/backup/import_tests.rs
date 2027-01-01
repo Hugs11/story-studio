@@ -122,6 +122,28 @@ fn identified() -> Value {
     doc
 }
 #[test]
+fn only_a_committed_import_expires_bulk_undo() {
+    let f = Fixture::new();
+    f.local();
+    let card = f.store.get_card("local").unwrap();
+    let edit = json!({
+        "kind":"bulkSetMetadata","requestKey":"before-import","ficheIds":["local"],
+        "changes":{"language":{"state":"defined","value":"it"}},
+        "expectedFicheRevisions":{"local":card["ficheRevision"]}
+    });
+    let outcome = f
+        .store
+        .mutate(serde_json::from_value(edit).unwrap(), 0)
+        .unwrap();
+    let preview = f.prepare(&f.archive(&Fixture::document())).unwrap();
+    assert_eq!(
+        f.store.last_undo().unwrap()["undoToken"],
+        outcome["undoToken"]
+    );
+    f.apply(&preview, BTreeMap::new()).unwrap();
+    assert_eq!(f.store.last_undo().unwrap()["undoToken"], Value::Null);
+}
+#[test]
 fn unassociated_data_cleared_source_languages_retained_and_idempotent() {
     let f = Fixture::new();
     let path = f.archive(&Fixture::document());
@@ -151,7 +173,16 @@ fn uuid_match_ignores_paths_and_defaults_to_local_then_allows_individual_incomin
         let p = f.prepare(&path).unwrap();
         assert_eq!(p.plan.cards["card"], "local");
         assert!(p.plan.preview.unresolved.is_empty());
-        assert_eq!(p.plan.preview.conflicts.len(), 2);
+        assert_eq!(p.plan.preview.conflicts.len(), 1);
+        let conflict = &p.plan.preview.conflicts[0];
+        assert_eq!(conflict.target["kind"], "corrections");
+        assert_eq!(conflict.target["key"], "title:fr");
+        assert!(p
+            .plan
+            .preview
+            .additions
+            .iter()
+            .any(|a| a["kind"] == "favorite" && a["target"] == "local" && a["incoming"] == 1));
         let choices = if incoming {
             p.plan
                 .preview
@@ -183,7 +214,15 @@ fn explicit_association_requires_existing_target_and_produces_conflicts() {
         .store
         .write(|tx| matching::plan(tx, &staged, "preview", &good))
         .unwrap();
-    assert_eq!(plan.preview.conflicts.len(), 2);
+    assert_eq!(plan.preview.conflicts.len(), 1);
+    let conflict = &plan.preview.conflicts[0];
+    assert_eq!(conflict.target["kind"], "corrections");
+    assert_eq!(conflict.target["key"], "title:fr");
+    assert!(plan
+        .preview
+        .additions
+        .iter()
+        .any(|a| a["kind"] == "favorite" && a["target"] == "local" && a["incoming"] == 1));
     assert_eq!(plan.cards["card"], "local");
     let bad = BTreeMap::from([("card".into(), "missing".into())]);
     assert!(f
@@ -4407,4 +4446,169 @@ fn legacy_mixed_uuid_card_waits_without_blocking_other_cards() {
     f.apply(&p, BTreeMap::new()).unwrap();
     assert_eq!(f.count("fiche"), 3);
     assert_eq!(f.count("pending_import"), 1);
+}
+
+#[test]
+fn backup_favorite_is_an_addition_and_local_favorite_is_kept_by_default() {
+    for local in [0, 1] {
+        let f = Fixture::new();
+        f.local();
+        f.store
+            .write(|tx| {
+                tx.execute("UPDATE fiche SET favorite=?1 WHERE id='local'", [local])
+                    .map_err(error)?;
+                Ok(())
+            })
+            .unwrap();
+        let mut doc = identified();
+        doc["corrections"] = json!([]);
+        doc["cards"][0]["favorite"] = json!(1 - local);
+        let p = f.prepare(&f.archive(&doc)).unwrap();
+        let preview = &p.plan.preview;
+        if local == 0 {
+            assert!(preview.conflicts.is_empty());
+            assert!(preview.changes.is_empty());
+            assert_eq!(preview.additions.len(), 1);
+            assert_eq!(preview.additions[0]["kind"], "favorite");
+        }
+        let result = f.apply(&p, BTreeMap::new()).unwrap();
+        assert_eq!(result["imported"], 1 - local);
+        assert_eq!(result["keptLocal"], local);
+        assert_eq!(f.count("fiche WHERE id='local' AND favorite=1"), 1);
+    }
+}
+
+#[test]
+fn favorite_survives_import_before_source_scan() {
+    check_favorite_before_scan(true);
+}
+
+#[test]
+fn waiting_favorite_survives_import_before_source_scan() {
+    check_favorite_before_scan(false);
+}
+
+fn check_favorite_before_scan(saved: bool) {
+    use std::io::Write;
+    let f = Fixture::new();
+    let mut doc = identified();
+    doc["corrections"] = json!([]);
+    doc["cards"][0]["favorite"] = json!(i64::from(saved));
+    let archive = f.archive(&doc);
+    let first = f.prepare(&archive).unwrap();
+    assert_eq!(first.plan.preview.unresolved.len(), 1);
+    let waiting = &first.plan.cards["card"];
+    f.apply(&first, BTreeMap::new()).unwrap();
+    if !saved {
+        let card = f.store.get_card(waiting).unwrap();
+        let edit = json!({"kind":"setFavorite","requestKey":"waiting-favorite","ficheIds":[waiting],
+            "value":true,"expectedFicheRevisions":{waiting:card["ficheRevision"]}});
+        f.store
+            .mutate(
+                serde_json::from_value(edit).unwrap(),
+                card["catalogueRevision"].as_i64().unwrap(),
+            )
+            .unwrap();
+    }
+    assert_eq!(f.count("fiche WHERE favorite=1"), 1);
+
+    let root = f.root.join("packs");
+    fs::create_dir(&root).unwrap();
+    let mut zip = zip::ZipWriter::new(fs::File::create(root.join("pack.zip")).unwrap());
+    zip.start_file("story.json", zip::write::SimpleFileOptions::default())
+        .unwrap();
+    let story = json!({"title":"Story","stageNodes":[{"uuid":doc["identities"][0]["packUuid"],"squareOne":true}],"actionNodes":[]});
+    zip.write_all(story.to_string().as_bytes()).unwrap();
+    zip.finish().unwrap();
+    f.store.add_source(&root, 0).unwrap();
+    let receipt = f
+        .store
+        .start_scan(
+            None,
+            "scan".into(),
+            f.store.list_sources().unwrap().sources_revision,
+            f.root.join("cache"),
+            f.root.join("data"),
+            Arc::new(|_, _| {}),
+        )
+        .unwrap();
+    assert_eq!(
+        wait(&f.store, &serde_json::to_value(receipt).unwrap()).status,
+        "success"
+    );
+    let scanned: String = f
+        .store
+        .read(|c| {
+            c.query_row(
+                "SELECT fiche_id FROM exemplar WHERE verified_uuid IS NOT NULL",
+                [],
+                |r| r.get(0),
+            )
+        })
+        .unwrap();
+    assert_ne!(waiting, &scanned);
+    assert_eq!(f.count("fiche WHERE favorite=1"), 1);
+    assert_eq!(
+        f.count("fiche JOIN exemplar ON fiche.id=exemplar.fiche_id WHERE favorite=1"),
+        0
+    );
+
+    let next = f.prepare(&archive).unwrap();
+    assert_eq!(next.plan.pending.get(waiting), Some(&scanned));
+    let result = f.apply(&next, BTreeMap::new()).unwrap();
+    assert_eq!(
+        f.count("fiche JOIN exemplar ON fiche.id=exemplar.fiche_id WHERE favorite=1"),
+        1
+    );
+    let preview = &next.plan.preview;
+    assert!(preview.conflicts.is_empty());
+    assert_eq!(preview.additions.len(), 1);
+    let addition = &preview.additions[0];
+    assert_eq!(
+        addition["kind"],
+        if saved { "favorite" } else { "pendingFavorite" }
+    );
+    assert_eq!(addition["target"], scanned);
+    assert_eq!(addition["incoming"], 1);
+    assert_eq!(result["imported"], 1);
+    assert_eq!(result["keptLocal"], 0);
+}
+
+#[test]
+fn waiting_favorites_share_one_canonical_target() {
+    for (saved, already_favorite) in [(false, false), (true, false), (true, true)] {
+        let f = Fixture::new();
+        let mut doc = identified();
+        doc["corrections"] = json!([]);
+        doc["cards"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"id":"other","createdAt":1,"favorite":1,"revision":1}));
+        doc["identities"].as_array_mut().unwrap().push(json!({"packUuid":"bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee","ficheId":"other","provenance":{}}));
+        let first = f.prepare(&f.archive(&doc)).unwrap();
+        f.apply(&first, BTreeMap::new()).unwrap();
+        f.local();
+        f.store.write(|tx| {
+            tx.execute_batch("INSERT INTO fiche VALUES ('member',1,0,1);
+                INSERT INTO fiche_grouping VALUES ('member','local');
+                INSERT INTO pack_identity VALUES ('bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee','member','{}');").map_err(error)?;
+            tx.execute("UPDATE fiche SET favorite=?1 WHERE id='local'", [already_favorite]).map_err(error)?;
+            Ok(())
+        }).unwrap();
+        for card in doc["cards"].as_array_mut().unwrap() {
+            card["favorite"] = json!(i64::from(saved));
+        }
+        let next = f.prepare(&f.archive(&doc)).unwrap();
+        assert_eq!(next.plan.pending.len(), 2);
+        assert!(next.plan.preview.conflicts.is_empty());
+        let expected = usize::from(!already_favorite);
+        assert_eq!(next.plan.preview.additions.len(), expected);
+        if !saved {
+            assert_eq!(next.plan.preview.additions[0]["target"], "local");
+        }
+        let result = f.apply(&next, BTreeMap::new()).unwrap();
+        assert_eq!(result["imported"], expected);
+        assert_eq!(result["keptLocal"], 0);
+        assert_eq!(f.count("fiche WHERE id='local' AND favorite=1"), 1);
+    }
 }

@@ -1,8 +1,13 @@
 import { translateImport as t } from '../i18n/importPresentation.js';
+import { basenameNoExt } from '../utils/fileUtils.js';
 const IMPORT_CONTROL_CHARS_REGEX = /[\u0000-\u001f\u007f]/g;
 const IMPORT_FILENAME_UNSAFE_REGEX = /[<>:"/\\|?*]/g;
 const IMPORT_EMOJI_REGEX = /[\p{Extended_Pictographic}\u200d\ufe0f]/gu;
 const IMPORT_TRAILING_PUNCTUATION_REGEX = /^[\s._-]+|[\s._-]+$/g;
+
+export function normalizeImportedTitle(value, fallback = '') {
+  return String(value ?? '').replace(/[\s_\p{Cc}]+/gu, ' ').trim() || fallback;
+}
 
 export function sanitizeImportedName(value, fallback = '', options = {}) {
   const separatorPattern = options.preserveHyphens ? /_+/g : /[_-]+/g;
@@ -21,6 +26,11 @@ export function sanitizeImportedName(value, fallback = '', options = {}) {
   return normalized || fallback;
 }
 
+export function nameFromPath(path) {
+  if (!path) return '';
+  return sanitizeImportedName(basenameNoExt(path), '', { preserveHyphens: true });
+}
+
 function importedNameKey(name) {
   return String(name || '').trim().toLocaleLowerCase();
 }
@@ -36,7 +46,7 @@ function importedEntryFallbackName(entry) {
 function collectImportedNameCounts(entries = [], counts = new Map()) {
   for (const entry of entries ?? []) {
     if (!entry || typeof entry !== 'object') continue;
-    const sanitizedName = sanitizeImportedName(entry.name, importedEntryFallbackName(entry));
+    const sanitizedName = normalizeImportedTitle(entry.name, importedEntryFallbackName(entry));
     const key = importedNameKey(sanitizedName);
     counts.set(key, (counts.get(key) ?? 0) + 1);
     if (entry.type === 'menu' && Array.isArray(entry.children)) {
@@ -71,7 +81,7 @@ function makeUniqueImportedName(name, state) {
 function sanitizeImportedEntriesWithState(entries = [], state) {
   return (entries ?? []).map((entry) => {
     if (!entry || typeof entry !== 'object') return entry;
-    const sanitizedName = sanitizeImportedName(entry.name, importedEntryFallbackName(entry));
+    const sanitizedName = normalizeImportedTitle(entry.name, importedEntryFallbackName(entry));
     const nextEntry = {
       ...entry,
       name: makeUniqueImportedName(sanitizedName, state),

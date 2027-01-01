@@ -100,6 +100,8 @@ export function useAdvancedGraphView({
     session.noteViewEvent(VIEW_EVENTS.FOCUS, { focus: path });
   }, [session]);
 
+  const dismissNotice = useCallback((notice) => session.dismissNotice(notice), [session]);
+
   const search = useCallback(
     (options) => (state?.index ? searchGraph(state.index, options) : { results: [], total: 0, truncated: false }),
     [state?.index],
@@ -141,6 +143,7 @@ export function useAdvancedGraphView({
     noteViewport,
     noteSelection,
     noteFocus,
+    dismissNotice,
     initialViewport,
     session,
   };

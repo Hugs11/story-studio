@@ -9,9 +9,8 @@
 //   MediaExplorerImpl.jsx:626-636). Rend false sans cliquer si la pastille est absente (compte nul, l. 626).
 //   Fragile : le compte suit le catalogue ; « Tout » n'a pas d'état propre (actif quand aucun filtre).
 // visibleTileNames(page) : instantané des noms visibles, aucune attente.
-// openDeleteDialog(page, name) : clic sur le nom (sélection unique, MediaExplorerImpl.jsx:561-583), attente de
-//   aria-selected, puis Suppr sur la tuile (écouteur du conteneur, l. 457-473). Fin : dialogue MediaDeleteDialog visible.
-//   Fragile : un focus dans un champ de saisie ignore Suppr (l. 462).
+// openDeleteDialog(page, name, key) selects one tile and waits for the removal dialog.
+// Send Delete or Backspace to the tile itself so text fields keep their editing shortcuts.
 // answerDeleteDialog(page, { disk, confirm }) : choisit l'option (« Retirer de l’onglet Médias » / « Supprimer
 //   définitivement du disque ») puis « Annuler » ou l'action (« Retirer » / « Supprimer définitivement ») ; média
 //   retenu par le projet : seul « Fermer » existe, `blocked: true` (MediaDeleteDialog.jsx:30-90).
@@ -86,17 +85,18 @@ export async function visibleTileNames(page) {
   return tiles(page).locator('.media-item-name:visible').allTextContents();
 }
 
-export async function openDeleteDialog(page, name) {
+export async function openDeleteDialog(page, name, key = 'Delete') {
   const tile = mediaTile(page, name);
   await tile.locator('.media-item-name').click();
   await until(page, `openDeleteDialog : ${name} sélectionné`, async () => await tile.getAttribute('aria-selected') === 'true');
-  await tile.press('Delete');
+  await tile.press(key);
   await deleteDialog(page).waitFor({ timeout: 30_000 });
 }
 
 export async function answerDeleteDialog(page, { disk, confirm }) {
   const dialog = deleteDialog(page);
   await dialog.waitFor({ timeout: 30_000 });
+  await until(page, 'answerDeleteDialog : vérification du dossier', async () => await dialog.getAttribute('aria-busy') !== 'true');
   const blocked = await dialog.getByRole('button', { name: 'Fermer', exact: true }).isVisible();
   const diskBlocked = await dialog.locator('[data-recipe-delete-blocked]').isVisible();
   if (disk && diskBlocked && confirm) throw named('DELETE_DISK_PROTECTED', await dialog.innerText());

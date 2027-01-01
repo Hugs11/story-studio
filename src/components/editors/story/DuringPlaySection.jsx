@@ -23,6 +23,28 @@ const PLAY_CONTROLS = [
   },
 ];
 
+export function StoryPauseControl({ node, onUpdate }) {
+  useTreeTranslation();
+  const controls = node.controlSettings ?? {};
+  const pauseEnabled = controls.pause ?? PLAY_CONTROLS[0].def;
+  return (
+    <div className="sequence-controls during-play-toggles">
+      {PLAY_CONTROLS.map(({ key, label, onText, offText, def }) => (
+        <label key={key} className="sequence-control">
+          <Toggle
+            on={controls[key] ?? def}
+            onChange={(v) => onUpdate({ controlSettings: { ...controls, [key]: v } })}
+            ariaLabel={t(label)}
+          />
+          <Tooltip text={t(pauseEnabled ? onText : offText)} placement="above" style={{ minWidth: 0 }}>
+            <span className="during-play-control-title">{t(label)}</span>
+          </Tooltip>
+        </label>
+      ))}
+    </div>
+  );
+}
+
 const TITLE_CONTROLS = [
   { key: 'autoplay', label: "tree:story.titleAutoplay.label", tip: "tree:story.titleAutoplay.description", def: false },
   { key: 'ok',       label: "tree:control.ok.label",            tip: "tree:story.titleOk.description",                   def: true },
@@ -43,7 +65,6 @@ export function DuringPlaySection({ node, project = null, allMenus = [], allStor
   const titleControls = node.titleControlSettings ?? {};
   const navigation = getGeneratedStoryNavigation(node, parentMenu, project, project?.rootEntries ?? []);
   const parentMenuTarget = parentMenu?.id ? encodeMenuNavigationTarget(parentMenu.id) : null;
-  const pauseEnabled = controls.pause ?? PLAY_CONTROLS[0].def;
   const homeEnabled = controls.home ?? true;
   const silentSelectionEnabled = isExplicitSilentStoryTitle(node);
   const effectiveHomeSelectValue = navigation.storyHome.effectiveTargetId
@@ -66,20 +87,7 @@ export function DuringPlaySection({ node, project = null, allMenus = [], allStor
       </div>
 
       <div className="during-play-stack">
-        <div className="sequence-controls during-play-toggles">
-          {PLAY_CONTROLS.map(({ key, label, onText, offText, def }) => (
-            <label key={key} className="sequence-control">
-              <Toggle
-                on={controls[key] ?? def}
-                onChange={(v) => onUpdate({ controlSettings: { ...controls, [key]: v } })}
-                ariaLabel={t(label)}
-              />
-              <Tooltip text={t(pauseEnabled ? onText : offText)} placement="above" style={{ minWidth: 0 }}>
-                <span className="during-play-control-title">{t(label)}</span>
-              </Tooltip>
-            </label>
-          ))}
-        </div>
+        <StoryPauseControl node={node} onUpdate={onUpdate} />
 
         <div className="during-play-home">
           <div className="sequence-control during-play-home-head">

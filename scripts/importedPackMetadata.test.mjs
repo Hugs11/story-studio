@@ -235,3 +235,26 @@ for (const editor of ['menus', 'graphe']) {
     for (const field of ['title', 'minAge', 'author', 'description']) assert.equal(project.packMetadata[field] ?? '', '');
   });
 }
+
+test('distinguish pack titles from filename fallbacks', () => {
+  const title = 'Équipe Bleu-Vert : ici/là ?';
+  const fileName = 'nom-de_fichier.zip';
+  assert.equal(resolveImportedPackMetadata({ pack: { title }, fileName }).title, title);
+  assert.equal(resolveImportedPackMetadata({ fileName }).title, 'nom de fichier');
+});
+
+test('decode underscores in unversioned pack titles', () => {
+  assert.equal(resolveImportedPackMetadata({ pack: { title: 'Arc-en-ciel_du_soir' } }).title, 'Arc-en-ciel du soir');
+});
+
+test('device metadata uses the card and original filename', () => {
+  const work = '8+]Worker_-_Temporary_(Extra)[by_Robot_V4';
+  const imported = title => resolveImportedPackMetadata({
+    pack: { title: work }, fileName: work + '.zip',
+    catalogue: { title, deviceSourceName: 'Contes.7z' },
+  });
+  assert.equal(imported('Bonne nuit!').title, 'Bonne nuit!');
+  const fallback = imported('');
+  assert.equal(fallback.title, 'Contes');
+  for (const field of ['author', 'producer', 'bonus', 'minAge']) assert.equal(fallback[field], '');
+});

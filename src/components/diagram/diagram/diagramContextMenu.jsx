@@ -1,5 +1,5 @@
 import { translateTree as t } from '../../../i18n/treePresentation.js';
-import { findEntryById, findParentMenuId } from '../../../store/projectModel';
+import { canDeleteEntry, findEntryById, findParentMenuId } from '../../../store/projectModel';
 import { audioClipboard, imageClipboard } from '../../../store/fieldClipboard';
 import { TREE_COLOR_PALETTE } from '../../tree/treeOperations';
 import { AudioLines, Copy, ListMusic, Scissors, ClipboardPaste, Trash2, FolderPlus, Music, Image as ImageIcon, Moon, House, FilePen, Play } from '../../icons/LucideLocal';
@@ -24,6 +24,7 @@ function setNodeColor({ nodeId, nodeType, color, onUpdateMedia, onUpdateMenu, on
 
 export function buildDiagramContextActions({
   project,
+  canAddStories = project?.projectType !== 'simple',
   projectIndex,
   selectedIds,
   nodeId,
@@ -67,50 +68,52 @@ export function buildDiagramContextActions({
     : (findParentMenuId(project, nodeId, projectIndex) ?? null);
   const actions = [];
 
-  const addFolderDepth = validateMenuDepthPlacement(
-    project,
-    menuId,
-    [{ type: 'menu', children: [] }],
-    projectIndex,
-  );
-  actions.push({
-    icon: <FolderPlus />,
-    label: t("tree:context.folder.add"),
-    fn: () => onAddMenu?.(menuId),
-    disabledReason: addFolderDepth.allowed ? null : MENU_DEPTH_LIMIT_REACHED_MESSAGE,
-  });
-  actions.push({ icon: <Music />, label: t("tree:context.media.import"), fn: () => onAddStory?.(menuId) });
+  if (canAddStories) {
+    const addFolderDepth = validateMenuDepthPlacement(
+      project,
+      menuId,
+      [{ type: 'menu', children: [] }],
+      projectIndex,
+    );
+    actions.push({
+      icon: <FolderPlus />,
+      label: t("tree:context.folder.add"),
+      fn: () => onAddMenu?.(menuId),
+      disabledReason: addFolderDepth.allowed ? null : MENU_DEPTH_LIMIT_REACHED_MESSAGE,
+    });
+    actions.push({ icon: <Music />, label: t("tree:context.media.import"), fn: () => onAddStory?.(menuId) });
+  }
 
   if (nodeType === 'root' && !hasVisibleEndNode(project)) {
-    actions.push('sep');
+    if (actions.length) actions.push('sep');
     actions.push({ icon: <Moon />, label: t("tree:context.end.add"), fn: () => onAddEndNode?.() });
   }
 
-  if (nodeType === 'menu' && onSetMenuAsRoot && project.rootEntries?.[0]?.id === nodeId) {
+  if (canAddStories && nodeType === 'menu' && onSetMenuAsRoot && project.rootEntries?.[0]?.id === nodeId) {
     actions.push('sep');
     actions.push({ icon: <House />, label: t("tree:context.root.promote"), fn: () => onSetMenuAsRoot(nodeId) });
   }
 
-  if (nodeType === 'zip' && entry?.zipPath) {
+  if (canAddStories && nodeType === 'zip' && entry?.zipPath) {
     actions.push('sep');
     actions.push({ icon: <Play />, label: t("tree:context.pack.preview"), fn: () => onSimulateZip?.(entry.zipPath) });
     actions.push({ icon: <FilePen />, label: t("tree:context.story.extract"), fn: () => onUnpackZip?.(nodeId) });
   }
 
-  if ((nodeType === 'zip' || nodeType === 'story' || nodeType === 'menu') && menuId != null) {
+  if (canAddStories && (nodeType === 'zip' || nodeType === 'story' || nodeType === 'menu') && menuId != null) {
     actions.push('sep');
     actions.push({ icon: '↖', label: t("tree:context.folder.moveOut"), fn: () => onMoveToMenu?.(nodeId, menuId, null) });
   }
 
-  if (nodeType === 'menu' || nodeType === 'story' || nodeType === 'zip') {
+  if (canAddStories && (nodeType === 'menu' || nodeType === 'story' || nodeType === 'zip')) {
     actions.push('sep');
     actions.push({ icon: '⧉', label: t("tree:context.node.duplicate"), fn: () => onDuplicate?.(nodeId), get shortcut() { return shortcutLabels.selectionDuplicate ?? null; } });
     actions.push({ icon: <Copy />, label: t("tree:media.clipboard.copy"), fn: () => handleCopy(nodeId), get shortcut() { return shortcutLabels.selectionCopy ?? null; } });
     actions.push({ icon: <Scissors />, label: t("tree:media.clipboard.cut"), fn: () => handleCut(nodeId), get shortcut() { return shortcutLabels.selectionCut ?? null; } });
   }
 
-  if (clipboardRef.current?.entries?.length) {
-    if (!actions.some((action) => action === 'sep')) actions.push('sep');
+  if (canAddStories && clipboardRef.current?.entries?.length) {
+    if (actions.length && !actions.includes('sep')) actions.push('sep');
     const pasteDepth = validateMenuDepthPlacement(
       project,
       menuId,
@@ -131,10 +134,11 @@ export function buildDiagramContextActions({
     });
   }
 
-  if ((nodeType === 'root' || nodeType === 'menu' || nodeType === 'story') && audioClipboard.get()) {
+  const canPasteMedia = nodeType === 'root' || (canAddStories && (nodeType === 'menu' || nodeType === 'story'));
+  if (canPasteMedia && audioClipboard.get()) {
     const audioClip = audioClipboard.getEntry();
     const audioCount = audioClip?.paths?.length ?? 1;
-    if (!actions.some((action) => action === 'sep')) actions.push('sep');
+    if (actions.length && !actions.includes('sep')) actions.push('sep');
     actions.push({
       icon: <Music />,
       label: audioClip?.mode === 'cut'
@@ -144,8 +148,8 @@ export function buildDiagramContextActions({
     });
   }
 
-  if ((nodeType === 'root' || nodeType === 'menu' || nodeType === 'story') && imageClipboard.get()) {
-    if (!actions.some((action) => action === 'sep')) actions.push('sep');
+  if (canPasteMedia && imageClipboard.get()) {
+    if (actions.length && !actions.includes('sep')) actions.push('sep');
     actions.push({
       icon: <ImageIcon />,
       label: imageClipboard.getEntry()?.mode === 'cut' ? t("tree:context.image.move") : t("tree:context.image.paste"),
@@ -158,7 +162,7 @@ export function buildDiagramContextActions({
     : [nodeId];
   const audioContext = resolveAudioStoriesInProjectOrder(project, selectedForAudio);
   if (onOpenMediaAudioTool && audioContext.valid) {
-    actions.push('sep');
+    if (actions.length) actions.push('sep');
     if (audioContext.stories.length === 1) {
       actions.push({
         icon: <AudioLines />,
@@ -199,10 +203,10 @@ export function buildDiagramContextActions({
     }
   }
 
-  if (nodeType === 'menu' || nodeType === 'story' || nodeType === 'zip') {
-    actions.push('sep');
+  if (canDeleteEntry(project, nodeId) && (nodeType === 'menu' || nodeType === 'story' || nodeType === 'zip')) {
+    if (actions.length) actions.push('sep');
     const selectedForDelete = selectedIds?.has(nodeId) && selectedIds?.size > 1
-      ? getTopLevelSelected(nodeId)
+      ? getTopLevelSelected(nodeId).filter(id => canDeleteEntry(project, id))
       : [nodeId];
     const deleteFn = selectedForDelete.length > 1
       ? () => handleDeleteSelection(nodeId)
@@ -252,7 +256,7 @@ export function buildDiagramContextActions({
       ? t("tree:context.color.selectionCount", { count: colorTargetIds.length + (includesRoot ? 1 : 0) })
       : t("tree:multi.color.label");
 
-    actions.push('sep');
+    if (actions.length) actions.push('sep');
     actions.push({
       type: 'node',
       render: () => (

@@ -7,6 +7,7 @@ import { translateMedia } from '../../i18n/mediaPresentation.js';
 import { fmtSize, useMediaMetadata } from '../../hooks/useMediaMetadata';
 import { pathKey } from '../../utils/fileUtils.js';
 import { Tooltip } from '../common/Tooltip';
+import { SEARCH_INPUT_PROPS } from '../common/searchInputProps.js';
 import { AudioWave } from '../MediaExplorer/AudioWave.jsx';
 import { formatDate, tagStyle } from '../MediaExplorer/helpers.js';
 import '../MediaExplorer/MediaExplorer.css';
@@ -190,10 +191,9 @@ export function WorkshopMediaPanel({ items, mediaTags = {}, recipes = {}, source
               <div className="media-search-wrap">
                 <span className="media-search-icon"><IconSearch /></span>
                 <input
+                  {...SEARCH_INPUT_PROPS}
                   className="media-search"
                   placeholder={t('media:explorer.search.placeholder')}
-                  spellCheck={false}
-                  autoComplete="off"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                 />

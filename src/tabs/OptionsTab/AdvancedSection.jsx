@@ -1,3 +1,4 @@
+import { useNumberPreference } from '../../hooks/useNumberPreference.js';
 import { useTranslation } from 'react-i18next';
 import {
   PACK_AUDIO_EDGE_SILENCE_MAX_SECONDS,
@@ -15,6 +16,7 @@ const SILENCE_CODEC = {
 
 function SilenceDurationRow({ value, onChange, label }) {
   const { t } = useTranslation('settings');
+  const input = useNumberPreference(value, raw => onChange(normalizePackAudioEdgeSilence(raw)));
   return (
     <div className="opts-row">
       <div className="opts-row-info">
@@ -29,8 +31,7 @@ function SilenceDurationRow({ value, onChange, label }) {
         min={PACK_AUDIO_EDGE_SILENCE_MIN_SECONDS}
         max={PACK_AUDIO_EDGE_SILENCE_MAX_SECONDS}
         step="0.1"
-        value={value}
-        onChange={(event) => onChange(normalizePackAudioEdgeSilence(event.target.value))}
+        {...input}
       />
     </div>
   );

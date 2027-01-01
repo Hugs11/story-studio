@@ -34,7 +34,7 @@
     }
   },
   "canvas.previousViewCannotBeReadViewRebuilt.label": {
-    "context": "Éditeur graphe > canvas ; src/components/AdvancedGraphCanvas/GraphCanvasStage.jsx ; ArrowFunctionExpression. Sens et rôle : « Vue précédente illisible : vue reconstruite. ». Action courte, onglet, badge ou libellé accessible ; conserver la formulation compacte.",
+    "context": "Éditeur graphe > canvas ; src/components/AdvancedGraphCanvas/GraphCanvasNotices.jsx ; ArrowFunctionExpression. Sens et rôle : « Vue précédente illisible : vue reconstruite. ». Action courte, onglet, badge ou libellé accessible ; conserver la formulation compacte.",
     "maxLength": 100,
     "en": {
       "sourceHash": "f1334319ac27",
@@ -1239,18 +1239,6 @@
       "status": "ai-reviewed"
     }
   },
-  "arrangement.arrangementWasRefusedNothingWasChanged.label": {
-    "context": "Éditeur graphe > arrangement ; src/components/AdvancedWorkspace/useGraphArrangement.js ; VariableDeclarator. Sens et rôle : « Le rangement a été refusé : rien n’a été modifié. ». Action courte, onglet, badge ou libellé accessible ; conserver la formulation compacte.",
-    "maxLength": 110,
-    "en": {
-      "sourceHash": "6d9b33eb77fb",
-      "status": "ai-reviewed"
-    },
-    "it": {
-      "sourceHash": "6d9b33eb77fb",
-      "status": "ai-reviewed"
-    }
-  },
   "copy.continueInTheGraphEditor.label": {
     "context": "Éditeur graphe > copy ; src/hooks/graphCopyFlow.js ; VariableDeclarator. Sens et rôle : « Continuer dans l’éditeur graphe ». Action courte, onglet, badge ou libellé accessible ; conserver la formulation compacte.",
     "maxLength": 74,
@@ -1524,6 +1512,18 @@
     },
     "it": {
       "sourceHash": "2fec265aebcb",
+      "status": "ai-reviewed"
+    }
+  },
+  "surface.arrange.duplicatesOnly": {
+    "context": "Éditeur graphe > surface ; src/components/AdvancedGraphCanvas/GraphSurfaceControls.jsx ; infobulle du bouton Ranger quand il est indisponible : aucun nœud n’a d’identifiant unique, donc aucun ne peut être déplacé.",
+    "maxLength": 118,
+    "en": {
+      "sourceHash": "854425f1957b",
+      "status": "ai-reviewed"
+    },
+    "it": {
+      "sourceHash": "854425f1957b",
       "status": "ai-reviewed"
     }
   },
@@ -1839,7 +1839,7 @@
     }
   },
   "canvas.position.both": {
-    "context": "Éditeur graphe > canvas ; src/components/AdvancedGraphCanvas/GraphCanvasStage.jsx ; présentation paramétrée au rendu. Sens et rôle : « Position bornée au domaine sûr [-32768, 32767] en X et en Y. ». Action courte, onglet, badge ou libellé accessible ; conserver la formulation compacte.",
+    "context": "Éditeur graphe > canvas ; src/components/AdvancedGraphCanvas/GraphCanvasNotices.jsx ; présentation paramétrée au rendu. Sens et rôle : « Position bornée au domaine sûr [-32768, 32767] en X et en Y. ». Action courte, onglet, badge ou libellé accessible ; conserver la formulation compacte.",
     "maxLength": 126,
     "en": {
       "sourceHash": "fa029b7b9492",
@@ -1851,7 +1851,7 @@
     }
   },
   "canvas.position.x": {
-    "context": "Éditeur graphe > canvas ; src/components/AdvancedGraphCanvas/GraphCanvasStage.jsx ; présentation paramétrée au rendu. Sens et rôle : « Position bornée au domaine sûr [-32768, 32767] en X. ». Action courte, onglet, badge ou libellé accessible ; conserver la formulation compacte.",
+    "context": "Éditeur graphe > canvas ; src/components/AdvancedGraphCanvas/GraphCanvasNotices.jsx ; présentation paramétrée au rendu. Sens et rôle : « Position bornée au domaine sûr [-32768, 32767] en X. ». Action courte, onglet, badge ou libellé accessible ; conserver la formulation compacte.",
     "maxLength": 116,
     "en": {
       "sourceHash": "8c653f199394",
@@ -1863,7 +1863,7 @@
     }
   },
   "canvas.position.y": {
-    "context": "Éditeur graphe > canvas ; src/components/AdvancedGraphCanvas/GraphCanvasStage.jsx ; présentation paramétrée au rendu. Sens et rôle : « Position bornée au domaine sûr [-32768, 32767] en Y. ». Action courte, onglet, badge ou libellé accessible ; conserver la formulation compacte.",
+    "context": "Éditeur graphe > canvas ; src/components/AdvancedGraphCanvas/GraphCanvasNotices.jsx ; présentation paramétrée au rendu. Sens et rôle : « Position bornée au domaine sûr [-32768, 32767] en Y. ». Action courte, onglet, badge ou libellé accessible ; conserver la formulation compacte.",
     "maxLength": 116,
     "en": {
       "sourceHash": "f3f3bb75ad6d",
@@ -1875,7 +1875,7 @@
     }
   },
   "canvas.cache.armed": {
-    "context": "Éditeur graphe > canvas ; src/components/AdvancedGraphCanvas/GraphCanvasStage.jsx ; présentation paramétrée au rendu. Sens et rôle : « Mémorisation de la vue indisponible. ». Action courte, onglet, badge ou libellé accessible ; conserver la formulation compacte.",
+    "context": "Éditeur graphe > canvas ; src/components/AdvancedGraphCanvas/GraphCanvasNotices.jsx ; présentation paramétrée au rendu. Sens et rôle : « Mémorisation de la vue indisponible. ». Action courte, onglet, badge ou libellé accessible ; conserver la formulation compacte.",
     "maxLength": 84,
     "en": {
       "sourceHash": "925ac70c4b90",
@@ -1887,7 +1887,7 @@
     }
   },
   "canvas.cache.disarmed": {
-    "context": "Éditeur graphe > canvas ; src/components/AdvancedGraphCanvas/GraphCanvasStage.jsx ; présentation paramétrée au rendu. Sens et rôle : « Mémorisation de la vue indisponible (désarmée pour la session). ». Action courte, onglet, badge ou libellé accessible ; conserver la formulation compacte.",
+    "context": "Éditeur graphe > canvas ; src/components/AdvancedGraphCanvas/GraphCanvasNotices.jsx ; présentation paramétrée au rendu. Sens et rôle : « Mémorisation de la vue indisponible (désarmée pour la session). ». Action courte, onglet, badge ou libellé accessible ; conserver la formulation compacte.",
     "maxLength": 138,
     "en": {
       "sourceHash": "0f716d6ed280",
@@ -2268,7 +2268,7 @@
     }
   },
   "canvas.anchors.ignoredCount_one": {
-    "context": "Éditeur graphe > canvas ; src/components/AdvancedGraphCanvas/GraphCanvasStage.jsx ; présentation paramétrée au rendu. Sens et rôle : « {{count}} ancrage mémorisé ne désigne plus rien : ignoré, non supprimé. ». Action courte, onglet, badge ou libellé accessible ; conserver la formulation compacte. Variante one du compteur : count est le nombre réel ; la forme FR historique est conservée, y compris les clés explicites pour zéro.",
+    "context": "Éditeur graphe > canvas ; src/components/AdvancedGraphCanvas/GraphCanvasNotices.jsx ; présentation paramétrée au rendu. Sens et rôle : « {{count}} ancrage mémorisé ne désigne plus rien : ignoré, non supprimé. ». Action courte, onglet, badge ou libellé accessible ; conserver la formulation compacte. Variante one du compteur : count est le nombre réel ; la forme FR historique est conservée, y compris les clés explicites pour zéro.",
     "maxLength": 140,
     "en": {
       "sourceHash": "d1f9911ce95a",
@@ -2280,7 +2280,7 @@
     }
   },
   "canvas.anchors.ignoredCount_many": {
-    "context": "Éditeur graphe > canvas ; src/components/AdvancedGraphCanvas/GraphCanvasStage.jsx ; présentation paramétrée au rendu. Sens et rôle : « {{count}} ancrages mémorisés ne désignent plus rien : ignorés, non supprimés. ». Action courte, onglet, badge ou libellé accessible ; conserver la formulation compacte. Variante many du compteur : count est le nombre réel ; la forme FR historique est conservée, y compris les clés explicites pour zéro.",
+    "context": "Éditeur graphe > canvas ; src/components/AdvancedGraphCanvas/GraphCanvasNotices.jsx ; présentation paramétrée au rendu. Sens et rôle : « {{count}} ancrages mémorisés ne désignent plus rien : ignorés, non supprimés. ». Action courte, onglet, badge ou libellé accessible ; conserver la formulation compacte. Variante many du compteur : count est le nombre réel ; la forme FR historique est conservée, y compris les clés explicites pour zéro.",
     "maxLength": 140,
     "it": {
       "sourceHash": "4f986d831733",
@@ -2288,7 +2288,7 @@
     }
   },
   "canvas.anchors.ignoredCount_other": {
-    "context": "Éditeur graphe > canvas ; src/components/AdvancedGraphCanvas/GraphCanvasStage.jsx ; présentation paramétrée au rendu. Sens et rôle : « {{count}} ancrages mémorisés ne désignent plus rien : ignorés, non supprimés. ». Action courte, onglet, badge ou libellé accessible ; conserver la formulation compacte. Variante other du compteur : count est le nombre réel ; la forme FR historique est conservée, y compris les clés explicites pour zéro.",
+    "context": "Éditeur graphe > canvas ; src/components/AdvancedGraphCanvas/GraphCanvasNotices.jsx ; présentation paramétrée au rendu. Sens et rôle : « {{count}} ancrages mémorisés ne désignent plus rien : ignorés, non supprimés. ». Action courte, onglet, badge ou libellé accessible ; conserver la formulation compacte. Variante other du compteur : count est le nombre réel ; la forme FR historique est conservée, y compris les clés explicites pour zéro.",
     "maxLength": 140,
     "en": {
       "sourceHash": "4f986d831733",
@@ -3712,14 +3712,14 @@
     }
   },
   "remove.selection.entry": {
-    "context": "Éditeur graphe > confirmations de retrait ; refus du retrait de l’entrée ; doit être résolu par un autre point d’entrée.",
+    "context": "Éditeur graphe > refus du retrait ou de la coupe de l’Écran d’entrée et modifications possibles dans l’Inspecteur.",
     "en": {
       "status": "ai-reviewed",
-      "sourceHash": "9e837e5ca79f"
+      "sourceHash": "07d7a1e60385"
     },
     "it": {
       "status": "ai-reviewed",
-      "sourceHash": "9e837e5ca79f"
+      "sourceHash": "07d7a1e60385"
     }
   },
   "remove.selection.description": {

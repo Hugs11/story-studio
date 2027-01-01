@@ -22,7 +22,9 @@ export function CheckerEntry({ card, exemplar = null, onClose }) {
       if (mounted.current) {
         const lifetime = createCheckerPreparationLifetime(() => catalogueFilesApi.releaseChecker(prepared.preparationId), cause => { if (mounted.current) setError(cause); });
         releaseOwner.current = lifetime.retain();
-        setEntry({ prepared, lifetime });
+        const title = fresh.fields?.find(item => item.field === 'title' && !item.language)?.effective;
+        const catalogueTitle = title?.origin === 'filename' ? '' : title?.value || '';
+        setEntry({ prepared: { ...prepared, catalogueTitle }, lifetime });
       }
       else await catalogueFilesApi.releaseChecker(prepared.preparationId);
     } catch (cause) { if (mounted.current) setError(cause); }

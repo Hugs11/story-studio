@@ -14,11 +14,73 @@ pub fn rename_media_file(
     path: String,
     name: String,
     related_paths: Vec<String>,
+    publication: Option<project_files::RenamePublication>,
 ) -> Result<String, UserMessage> {
-    project_files::rename_media_file(&path, &name, &related_paths)
+    project_files::rename_media_with_project(&path, &name, &related_paths, publication.as_ref())
 }
 
-#[tauri::command]
+pub mod media {
+    use super::*;
+    use crate::services::project_files::{MediaDeletionScope, ProjectMediaDestination};
+    use crate::support::temp;
+    use std::path::Path;
+
+    fn scope(
+        app: &tauri::AppHandle,
+        workspace: &str,
+        project: Option<ProjectMediaDestination>,
+    ) -> Result<MediaDeletionScope, String> {
+        let sessions = temp::app_cache_subdir(app, temp::SESSION_WORKSPACES_DIR)?;
+        if temp::is_session_workspace_dir(&sessions, Path::new(workspace))? {
+            return Ok(MediaDeletionScope::Session);
+        }
+        project.map(MediaDeletionScope::Project).ok_or_else(|| {
+            UserMessage::new(codes::FILES_FOREIGN_UNRESERVED_MEDIA_TARGET).into_transport()
+        })
+    }
+
+    #[tauri::command(async)]
+    pub fn deletable_project_media(
+        app: tauri::AppHandle,
+        paths: Vec<String>,
+        workspace_dir: String,
+        project: Option<ProjectMediaDestination>,
+    ) -> Vec<String> {
+        let Ok(scope) = scope(&app, &workspace_dir, project) else {
+            return vec![];
+        };
+        scope.permitted_paths(&workspace_dir, paths)
+    }
+
+    #[tauri::command]
+    pub fn delete_workspace_media_file(
+        app: tauri::AppHandle,
+        path: String,
+        workspace_dir: String,
+        project: Option<ProjectMediaDestination>,
+        preserve_paths: Option<Vec<String>>,
+        cascade: Option<bool>,
+    ) -> Result<(), UserMessage> {
+        if cascade == Some(false) && project.is_none() {
+            return super::delete_workspace_media_file(
+                path,
+                workspace_dir,
+                preserve_paths,
+                cascade,
+            );
+        }
+        user_message::user_message_result(|| {
+            let scope = scope(&app, &workspace_dir, project)?;
+            project_files::delete_project_media_file(
+                &path,
+                &workspace_dir,
+                preserve_paths.as_deref().unwrap_or_default(),
+                &scope,
+            )
+        })
+    }
+}
+
 pub fn delete_workspace_media_file(
     path: String,
     workspace_dir: String,
@@ -124,6 +186,54 @@ fn is_zero(count: &usize) -> bool {
 const ARCHIVE_EXTENSIONS: &[&str] = &["zip", "7z"];
 const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp", "bmp", "gif"];
 
+// Keep in sync with compareMediaNames. Digit runs may exceed any integer type.
+fn compare_names(left: &str, right: &str) -> std::cmp::Ordering {
+    fn number(s: &str) -> (&str, &str) {
+        let end = s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len());
+        s.split_at(end)
+    }
+
+    fn folded(name: &str) -> String {
+        use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
+        name.nfd()
+            .filter(|&c| !is_combining_mark(c))
+            .collect::<String>()
+            .to_lowercase()
+            .replace('œ', "oe")
+            .replace('æ', "ae")
+    }
+
+    let (a, b) = (folded(left), folded(right));
+    let (mut a, mut b) = (a.as_str(), b.as_str());
+    while let (Some(x), Some(y)) = (a.chars().next(), b.chars().next()) {
+        if x.is_ascii_digit() && y.is_ascii_digit() {
+            let (n, rest_a) = number(a);
+            let (m, rest_b) = number(b);
+            let (v, w) = (n.trim_start_matches('0'), m.trim_start_matches('0'));
+            let order = v.len().cmp(&w.len()).then_with(|| v.cmp(w));
+            if !order.is_eq() {
+                return order;
+            }
+            (a, b) = (rest_a, rest_b);
+        } else if x == y {
+            (a, b) = (&a[x.len_utf8()..], &b[y.len_utf8()..]);
+        } else {
+            return x.cmp(&y);
+        }
+    }
+    a.len().cmp(&b.len()).then_with(|| left.cmp(right))
+}
+
+fn sorted_entries(read_dir: std::fs::ReadDir) -> Vec<(String, std::path::PathBuf)> {
+    let mut entries: Vec<_> = read_dir
+        .flatten()
+        .map(|e| (e.file_name().to_string_lossy().into_owned(), e.path()))
+        .collect();
+    entries
+        .sort_by(|(a, path_a), (b, path_b)| compare_names(a, b).then_with(|| path_a.cmp(path_b)));
+    entries
+}
+
 fn scan_dir_recursive(
     dir: &std::path::Path,
     skipped_videos: &mut usize,
@@ -142,14 +252,8 @@ fn scan_dir_recursive(
             .into_transport()
     })?;
 
-    let mut raw: Vec<(String, std::path::PathBuf)> = read_dir
-        .filter_map(|e| e.ok())
-        .map(|e| (e.file_name().to_string_lossy().to_string(), e.path()))
-        .collect();
-    raw.sort_by_key(|a| a.0.to_lowercase());
-
     let mut entries = Vec::new();
-    for (name, path) in raw {
+    for (name, path) in sorted_entries(read_dir) {
         if path.is_dir() {
             let children = scan_dir_recursive(&path, skipped_videos)?;
             if !children.is_empty() {
@@ -235,28 +339,10 @@ fn collect_media_files_recursive(dir: &std::path::Path, out: &mut Vec<String>) {
     let Ok(read_dir) = std::fs::read_dir(dir) else {
         return;
     };
-    let mut entries: Vec<std::path::PathBuf> =
-        read_dir.filter_map(|e| e.ok()).map(|e| e.path()).collect();
-    entries.sort_by(|a, b| {
-        a.file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .to_lowercase()
-            .cmp(
-                &b.file_name()
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .to_lowercase(),
-            )
-    });
-    for path in entries {
+    for (name, path) in sorted_entries(read_dir) {
         if path.is_dir() {
             collect_media_files_recursive(&path, out);
         } else {
-            let name = path
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
             // Ignorer les backups visibles d'édition audio (`{stem}.original{-N}.{ext}`)
             if project_files::is_original_backup(&name) {
                 continue;
@@ -609,6 +695,71 @@ fn proposed_import_folder_name(root: &std::path::Path, proposed: Option<&str>) -
 
 #[cfg(test)]
 mod proposed_names_tests {
+    #[test]
+    fn natural_names_have_a_total_order() {
+        let large = format!("é{}", "9".repeat(80));
+        let larger = format!("é1{}", "0".repeat(80));
+        let names = [
+            "0",
+            "00",
+            "1",
+            "02",
+            "2",
+            "10",
+            "A2",
+            "a2",
+            "a10",
+            "Cœur",
+            "Cygne",
+            "É2",
+            "é2",
+            "é10",
+            &large,
+            &larger,
+            "Eau",
+            "E\u{301}cole 2",
+            "École 2",
+            "École 10",
+            "Éle\u{301}phant",
+            "Fable",
+            "Œuf",
+            "Ours",
+            "Zèbre",
+        ];
+        for (i, a) in names.iter().enumerate() {
+            for (j, b) in names.iter().enumerate() {
+                assert_eq!(super::compare_names(a, b), i.cmp(&j));
+            }
+        }
+    }
+
+    #[test]
+    fn folder_scans_order_nested_tracks_naturally() {
+        let dir = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        for album in ["10", "2", "1"] {
+            std::fs::create_dir_all(dir.join(album)).unwrap();
+            for track in ["p10.mp3", "p02.mp3", "p2.mp3", "p1.mp3"] {
+                std::fs::write(dir.join(album).join(track), b"x").unwrap();
+            }
+        }
+        let path = dir.to_string_lossy().into_owned();
+        let tree = super::scan_import_folder(path.clone(), None).unwrap();
+        let files = super::list_folder_media_files(path).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        let mut expected = Vec::new();
+        for (album, entry) in ["1", "2", "10"].iter().zip(&tree.children) {
+            assert_eq!(entry.name, *album);
+            let tracks = ["p1.mp3", "p02.mp3", "p2.mp3", "p10.mp3"];
+            assert!(entry.children.iter().map(|e| e.name.as_str()).eq(tracks));
+            for track in tracks {
+                expected.push(crate::support::paths::path_for_frontend(
+                    dir.join(album).join(track),
+                ));
+            }
+        }
+        assert_eq!(files, expected);
+    }
+
     #[test]
     fn a_folder_gives_its_sounds_but_not_the_videos_next_to_them() {
         let dir = std::env::temp_dir().join(format!("dossier-sons-{}", uuid::Uuid::new_v4()));

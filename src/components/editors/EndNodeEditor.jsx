@@ -3,6 +3,7 @@ import { translateTree as t } from "../../i18n/treePresentation.js";
 import { Toggle } from '../common/Toggle';
 import { AudioField } from './AudioField';
 import { packStartReturnLabel, NavigationTargetSelect } from './story/storyUtils';
+import { encodeStoryPlayNavigationTarget } from '../../store/navigationTargets';
 import { Trash2 } from '../icons/LucideLocal';
 import {
   collectEndMessagePresentations,
@@ -38,6 +39,10 @@ export function EndNodeEditor({
   const hasAudio = typeof nightModeAudio === 'string' && nightModeAudio.trim().length > 0;
   const startReturnLabel = packStartReturnLabel(project);
   const isSimpleProject = project?.projectType === 'simple';
+  const savedDirectStory = isSimpleProject && nightModeReturn
+    ? allStories.find((story) => encodeStoryPlayNavigationTarget(story.id) === nightModeReturn)
+    : null;
+  const fallbackReturn = isSimpleProject && nightModeReturn === 'next_story' ? 'root' : null;
   const presentations = collectEndMessagePresentations(project);
   const globalStories = presentations.filter((item) => item.presentationKind === 'global');
   const localStories = presentations.filter((item) => item.presentationKind === 'local_prompt' || item.presentationKind === 'local_sequence');
@@ -155,8 +160,12 @@ export function EndNodeEditor({
               <NavigationTargetSelect
                 value={nightModeReturn ?? ''}
                 includeNextStory={!isSimpleProject}
-                resolvedDefaultValue={isSimpleProject && nightModeReturn === 'next_story' ? 'root' : null}
-                resolvedDefaultLabel={startReturnLabel}
+                includeStoryPlay={!isSimpleProject}
+                resolvedDefaultValue={savedDirectStory ? nightModeReturn : fallbackReturn}
+                resolvedDefaultKind={savedDirectStory ? 'story_play' : 'default'}
+                resolvedDefaultLabel={savedDirectStory
+                  ? t("tree:navigation.story.direct", { name: savedDirectStory.name || t("tree:navigation.name.fallback") })
+                  : startReturnLabel}
                 onChange={(value) => onUpdateNightModeReturn?.(value)}
                 allMenus={allMenus}
                 allStories={allStories}

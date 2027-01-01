@@ -24,6 +24,7 @@ register('./nodeSourceResolver.mjs', import.meta.url);
 const { useProjectStore } = await import('../src/store/projectStore.js');
 const { useAdvancedAuthoring } = await import('../src/hooks/useAdvancedAuthoring.js');
 const { useAdvancedExamples } = await import('../src/hooks/useAdvancedExamples.js');
+const { runStageMediaAssignment } = await import('../src/store/advancedAuthoring/advancedAudioActions.js');
 const { createAdvancedProject, readAuthoringPayload } = await import('../src/store/projectModel/authoring.js');
 
 const controls = { wheel: false, ok: true, home: true, pause: false, autoplay: false };
@@ -47,7 +48,7 @@ function withDocument(project, update) {
   return { ...project, authoring: { ...project.authoring, payload: JSON.stringify(payload) } };
 }
 
-function harness({ gateImages = false } = {}) {
+function harness({ gateImages = false, missingCode = 'STAGE_NOT_FOUND' } = {}) {
   const files = { written: [], removed: [] };
   const jobs = [];
   const created = [];
@@ -85,13 +86,13 @@ function harness({ gateImages = false } = {}) {
     }
     if (gesture.gesture === 'set-stage-media') {
       if (!readDocument(project).stageNodes.some((stage) => stage.uuid === gesture.stageUuid)) {
-        throw Object.assign(new Error('Écran introuvable.'), { code: 'STAGE_NOT_FOUND' });
+        throw Object.assign(new Error('Écran introuvable.'), { code: missingCode });
       }
       return {
         project: withDocument(project, (document) => ({
           ...document,
           stageNodes: document.stageNodes.map((stage) => (stage.uuid === gesture.stageUuid
-            ? { ...stage, media: { ...stage.media, [gesture.kind]: gesture.path } } : stage)),
+            ? { ...stage, media: { ...stage.media, [gesture.field]: gesture.update.location.path } } : stage)),
         })),
         report: { gesture: 'set-stage-media' },
       };
@@ -102,17 +103,9 @@ function harness({ gateImages = false } = {}) {
   // L'écran neuf porte déjà du contenu : l'exemple s'ajoute à côté.
   const readView = async () => ({ stages: [{ uuid: 'auteur', layout: { x: 0, y: 0 } }], actions: [] });
   const live = {};
-  // Le même raccord que `assignStageMedia` de l'Éditeur graphe : relance au
-  // repos quand un geste est déjà en vol, et `history` transmis tel quel.
-  const onAssignMedia = async (stageUuid, kind, path, { history = true } = {}) => {
-    const build = () => ({ gesture: 'set-stage-media', stageUuid, kind, path });
-    let outcome = await live.authoring.runGestureFor('set-stage-media', build, { history });
-    for (let attempt = 0; outcome?.status === 'busy' && attempt < 8; attempt += 1) {
-      await live.authoring.whenIdle();
-      outcome = await live.authoring.runGestureFor('set-stage-media', build, { history });
-    }
-    return outcome;
-  };
+  const onAssignMedia = (stageUuid, kind, path, options) => runStageMediaAssignment(
+    live.authoring, { stageUuid, kind, path, ...options },
+  );
   const app = runner(() => {
     const store = useProjectStore();
     const authoring = useAdvancedAuthoring({ store, applyGesture, readView });
@@ -224,6 +217,36 @@ test('un audio qui revient après l’annulation de l’exemple est refusé et n
   h.render();
   assert.equal(h.live.store.project, before);
   assert.equal(h.live.store.canRedo, true, 'l’exemple reste rétablissable');
+});
+
+test('late voices skip missing stages and reach restored stages', async () => {
+  const h = harness({ missingCode: 'UNKNOWN_NODE' });
+  h.live.examples.open(example);
+  h.render();
+  await h.live.examples.confirm({ images: false, audios: true, anchor: { x: 0, y: 0 } });
+  h.render();
+  h.live.store.undo();
+  h.render();
+  await h.jobs[0].target.apply('/missing.wav');
+  h.render();
+  assert.equal(h.live.authoring.refusal, null);
+  assert.equal(h.live.store.canRedo, true);
+  h.live.store.redo();
+  h.render();
+  assert.equal((await h.jobs[1].target.apply('/restored.wav')).status, 'applied');
+});
+
+test('other voice assignment errors stay visible', async () => {
+  const h = harness({ missingCode: 'AMBIGUOUS_NODE' });
+  h.live.examples.open(example);
+  h.render();
+  await h.live.examples.confirm({ images: false, audios: true, anchor: { x: 0, y: 0 } });
+  h.render();
+  h.live.store.undo();
+  h.render();
+  await h.jobs[0].target.apply('/voice.wav');
+  h.render();
+  assert.equal(h.live.authoring.refusal.error.code, 'AMBIGUOUS_NODE');
 });
 
 test('double clic : une seule insertion et une seule génération', async () => {

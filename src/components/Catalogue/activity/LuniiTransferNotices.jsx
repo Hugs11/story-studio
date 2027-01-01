@@ -74,8 +74,13 @@ export function LuniiTransferNotices({ api = luniiDeviceApi }) {
           : notice.replacement ? t('catalogue:lunii.replacement.failedNotice', { title: notice.title, name })
             : t('catalogue:lunii.transferNotice.sendFailed', { title: notice.title, name });
       const reason = notice.replacement && notice.reason?.code === 'STORYTELLER_DEVICE_CHANGED' ? { message: t('catalogue:lunii.replacement.changed') } : notice.reason ? presentCatalogueError(notice.reason) : null;
-      const presentation = refusalPresentation(notice.reason, { replacement: notice.replacement });
-      const detail = presentation.key === 'catalogue:lunii.replacement.noSpace' ? t('catalogue:lunii.replacement.noSpace', { size: cell(bytesCell(presentation.bytes)) }) : presentation.key === 'catalogue:lunii.replacement.noSpaceUnknown' ? t('catalogue:lunii.replacement.noSpaceUnknown') : reason?.message;
+      const { key, bytes } = refusalPresentation(notice.reason?.userMessage ?? notice.reason, { replacement: notice.replacement });
+      let detail = reason?.message;
+      if (key === 'catalogue:lunii.replacement.noSpace' || key === 'catalogue:lunii.replacement.noSpaceUnknown') {
+        detail = bytes == null ? t('catalogue:lunii.replacement.noSpaceUnknown') : t('catalogue:lunii.replacement.noSpace', { size: cell(bytesCell(bytes)) });
+      } else if (key === 'catalogue:lunii.sendRefused.noSpace' || key === 'catalogue:lunii.sendRefused.noSpaceUnknown') {
+        detail = bytes == null ? t('catalogue:lunii.sendRefused.noSpaceUnknown') : t('catalogue:lunii.sendRefused.noSpace', { size: cell(bytesCell(bytes)) });
+      }
       return <NotificationToast key={run} severity={notice.deviceFault ? 'error' : 'warning'} visible
         title={title} detail={detail} actionLabel={t('catalogue:lunii.transferNotice.report')}
         onAction={() => showReport(notice)} onClose={() => close(run)} />;
